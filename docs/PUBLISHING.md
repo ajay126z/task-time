@@ -46,12 +46,12 @@ Complete these checks in Obsidian before public release:
 
 ## Publish and submit
 
-1. Create a public GitHub repository and push the source, default branch, and matching release tag. This local repository currently has no remote configured.
+1. Push the source and matching release tag to [ajay126z/task-time](https://github.com/ajay126z/task-time). The default branch is `main`; `origin` points to this repository.
 2. Create a non-prerelease GitHub release for `0.7.18` and upload the individual assets above. Confirm downloaded files match `SHA256SUMS.txt`.
 3. Sign into the Obsidian Community directory, connect the GitHub account that owns the repository, and submit the plugin through its submission form.
 4. Review and resolve scanner feedback. For updates after publication, increment the version and publish a new matching tag/release; do not replace a published release tag.
 
-The current local tag can be updated during this unpublished preparation. Once pushed or published, treat release tags and assets as immutable.
+Once pushed or published, treat release tags and assets as immutable. Make subsequent changes in a new version.
 
 ## References
 

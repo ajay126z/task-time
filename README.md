@@ -23,7 +23,7 @@ TaskTime is being prepared for community-directory submission. Until it is liste
 
 ### Manual installation
 
-1. Obtain the TaskTime **0.7.18** release files, or build them from this repository.
+1. Download the [TaskTime 0.7.18 release](https://github.com/ajay126z/task-time/releases/tag/0.7.18), or build the files from this repository.
 2. Create a `tasktime` folder inside your vault’s `.obsidian/plugins/` directory.
 3. Copy these files into it:
 
