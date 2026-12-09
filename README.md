@@ -41,7 +41,7 @@ TaskTime is being prepared for community-directory submission. Until it is liste
 
 Obsidian’s community installer downloads only `main.js`, `manifest.json`, and `styles.css`. Both license notices are embedded in `main.js`; the additional license files are included with manual packages.
 
-The source repository folder is named `TaskTimePlugin`; the installed plugin folder and ID remain `tasktime`. When updating an existing installation, replace the release files and retain your existing `data.json` settings file.
+The source repository folder is named `TaskTime`; the installed plugin folder and ID remain `tasktime`. When updating an existing installation, replace the release files and retain your existing `data.json` settings file.
 
 ## Quick start
 

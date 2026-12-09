@@ -10,6 +10,8 @@
 
 ## Prepare assets
 
+Run the following commands from the `TaskTime` repository root. The manual-install archive is named `TaskTime-0.7.18.zip`; its top-level folder is `tasktime`, matching the installed plugin ID.
+
 Use Node.js 22.13+ (22.x), 24.x, or 26+:
 
 ```sh
