@@ -1,0 +1,161 @@
+import { freeSlotAt, toTime } from "../../domain/plan";
+import type { Activity } from "../../core/types";
+import type { Span } from "../../domain/plan";
+export interface AllDayDrag { date: string; id: string; name: string; preserveTime?: boolean }
+export interface AllDayDestination { date: string; label?: string; convertToAllDay?: boolean; preserveTime?: boolean; start?: number; duration?: number }
+interface Zone {
+  preview?(destination: AllDayDestination | null): void;
+  resolve(point: { clientX: number; clientY: number }): AllDayDestination | null;
+  drop(task: AllDayDrag, destination: AllDayDestination): Promise<boolean>;
+}
+const zones = new WeakMap<Element, Zone>();
+let active: { handle: HTMLElement; cancel(): void } | undefined;
+export function cancelAllDayDrag(root: HTMLElement) {
+  if (active && root.contains(active.handle)) active.cancel();
+}
+export function bindAllDayTarget(host: Element, resolve: Zone["resolve"], drop: Zone["drop"], preview?: Zone["preview"]) {
+  zones.set(host, { resolve, drop, preview });
+}
+export function bindAllDayTimeTarget(host: Element, plan: Activity[], minuteAt: (point: { clientX: number; clientY: number }) => number,
+  drop: ((from: string, id: string, span: Span) => Promise<boolean>) | undefined, date = "", preview?: (span: Span | null) => void) {
+  if (!drop) return;
+  bindAllDayTarget(host, (point) => {
+    const minute = minuteAt(point);
+    if (!Number.isFinite(minute) || minute < 0 || minute >= 1440) return null;
+    const span = freeSlotAt(plan, minute);
+    return span ? { date, ...span } : null;
+  }, (task, destination) => drop(task.date, task.id, { start: destination.start!, duration: destination.duration! }), (destination) => preview?.(destination ? { start: destination.start!, duration: destination.duration! } : null));
+}
+/** Scroll the nearest overflowing pane at its edge, leaving child controls independent. */
+export function scrollDragPane(node: Element | null, y: number): boolean {
+  while (node) {
+    const pane = node as HTMLElement;
+    const rect = pane.getBoundingClientRect();
+    const overflow = pane.ownerDocument?.defaultView?.getComputedStyle?.(pane).overflowY;
+    if ((!overflow || /auto|scroll/.test(overflow)) && pane.scrollHeight > pane.clientHeight && pane.clientHeight > 0 && y >= rect.top && y <= rect.bottom) {
+      const edge = Math.min(36, rect.height / 4);
+      const direction = y < rect.top + edge ? -1 : y > rect.bottom - edge ? 1 : 0;
+      const before = pane.scrollTop;
+      if (direction && (direction < 0 ? before > 0 : before < pane.scrollHeight - pane.clientHeight)) {
+        pane.scrollTop = Math.max(0, Math.min(pane.scrollHeight - pane.clientHeight, before + direction * 10));
+        if (pane.scrollTop !== before) return true;
+      }
+    }
+    node = node.parentElement;
+  }
+  return false;
+}
+/** Pointer dragging supports mouse, pen and touch; task data remains in memory only. */
+export function bindAllDaySource(handle: HTMLElement, task: AllDayDrag, busy: (value: boolean) => void) {
+  let dragged = false;
+  handle.addEventListener("click", event => { if (dragged) { event.preventDefault(); event.stopPropagation(); dragged = false; } }, true);
+  handle.addEventListener("pointerdown", (down: PointerEvent) => {
+    if (down.button !== 0) return;
+    dragged = false;
+    down.preventDefault(); down.stopPropagation(); active?.cancel();
+    const doc = handle.ownerDocument;
+    let previewZone: Zone | undefined;
+    let frame: number | undefined, lastPoint: PointerEvent | undefined;
+    let dragging = false, ghost: HTMLElement | undefined, highlighted: Element | undefined;
+    const find = (point: { clientX: number; clientY: number }) => {
+      let node = doc.elementFromPoint(point.clientX, point.clientY);
+      while (node) {
+        const zone = zones.get(node);
+        if (zone) {
+          const destination = zone.resolve(point);
+          // A time target rejecting an overlap must not fall through to an all-day parent.
+          return destination && (!task.preserveTime || destination.preserveTime || destination.convertToAllDay) ? { node, zone, destination } : null;
+        }
+        node = node.parentElement;
+      }
+      return null;
+    };
+    const move = (event: PointerEvent) => {
+      if (event.pointerId !== down.pointerId) return;
+      if (!dragging && Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) < 5) return;
+      event.preventDefault(); event.stopPropagation();
+      if (!dragging) {
+        dragging = true; dragged = true; busy(true);
+        ghost = doc.body.createDiv({ cls: "tasktime-all-day-drag-preview" });
+      }
+      lastPoint = event;
+      if (frame === undefined && doc.defaultView?.requestAnimationFrame) frame = doc.defaultView.requestAnimationFrame(tick);
+      const target = find(event);
+      if (previewZone !== target?.zone) previewZone?.preview?.(null);
+      previewZone = target?.zone;
+      previewZone?.preview?.(target!.destination);
+      highlighted?.classList.remove("tasktime-all-day-drop-target");
+      highlighted = target?.node;
+      highlighted?.classList.add("tasktime-all-day-drop-target");
+      ghost!.textContent = target ? `${target.destination.label ?? `${target.destination.date} · ${task.preserveTime && target.destination.preserveTime ? "Keep time" : target.destination.start === undefined ? "All-day" : toTime(target.destination.start)}`} · ${task.name}` : "Drop on a day or free time slot";
+      ghost!.style.left = `${event.clientX + 12}px`; ghost!.style.top = `${event.clientY + 12}px`;
+    };
+    const tick = () => {
+      frame = undefined;
+      if (!dragging || !lastPoint) return;
+      scrollDragPane(doc.elementFromPoint(lastPoint.clientX, lastPoint.clientY), lastPoint.clientY);
+      move(lastPoint); // Recompute the target and preview even while the pointer is stationary.
+    };
+    const cleanup = () => {
+      if (frame !== undefined) doc.defaultView?.cancelAnimationFrame(frame);
+      frame = undefined; lastPoint = undefined;
+      previewZone?.preview?.(null); previewZone = undefined;
+      doc.removeEventListener("pointermove", move, true);
+      doc.removeEventListener("pointerup", up, true);
+      doc.removeEventListener("pointercancel", cancel, true);
+      doc.removeEventListener("keydown", key, true);
+      doc.defaultView?.removeEventListener("blur", abort);
+      highlighted?.classList.remove("tasktime-all-day-drop-target"); ghost?.remove();
+      try { handle.releasePointerCapture(down.pointerId); } catch { /* optional capture */ }
+      active = undefined;
+    };
+    const finish = async (event?: PointerEvent) => {
+      const target = dragging && event ? find(event) : null;
+      cleanup();
+      try { if (target) await target.zone.drop(task, target.destination); }
+      catch (error) { console.error("TaskTime: all-day drop failed", error); }
+      finally { if (dragging) busy(false); }
+    };
+    const up = (event: PointerEvent) => { if (event.pointerId === down.pointerId) void finish(event); };
+    const cancel = (event: PointerEvent) => { if (event.pointerId === down.pointerId) void finish(); };
+    const abort = () => { void finish(); };
+    const key = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); abort(); } };
+    active = { handle, cancel: abort };
+    try { handle.setPointerCapture(down.pointerId); } catch { /* optional capture */ }
+    doc.addEventListener("pointermove", move, { capture: true, passive: false });
+    doc.addEventListener("pointerup", up, true); doc.addEventListener("pointercancel", cancel, true);
+    doc.addEventListener("keydown", key, true); doc.defaultView?.addEventListener("blur", abort);
+  });
+}
+
+/** Reuse all-day drop zones from existing calendar move gestures, never edge resizes. */
+export function timedAllDayHover(doc: Document, drop?: (date: string) => Promise<boolean>) {
+  let hovered: Element | undefined;
+  let date: string | undefined;
+  const clear = () => { hovered?.classList.remove("tasktime-all-day-drop-target"); hovered = undefined; date = undefined; };
+  return {
+    update(point: { clientX: number; clientY: number }): boolean {
+      clear();
+      if (!drop) return false;
+      let node = doc.elementFromPoint?.(point.clientX, point.clientY);
+      while (node) {
+        const zone = zones.get(node);
+        if (zone) {
+          const target = zone.resolve(point);
+          if (!target || target.start !== undefined || target.preserveTime) return false;
+          hovered = node; date = target.date;
+          hovered.classList.add("tasktime-all-day-drop-target");
+          return true;
+        }
+        node = node.parentElement;
+      }
+      return false;
+    },
+    finish(commit: boolean): boolean {
+      const target = date; clear();
+      if (!commit || target === undefined || !drop) return false;
+      void drop(target).catch((error) => console.error("TaskTime: conversion to all-day failed", error));
+      return true;
+    },
+  };
+}

@@ -1,0 +1,26 @@
+import type { Activity } from "../core/types";
+export interface DayHours { startHour: number; endHour: number; hideOutsideHours?: boolean }
+export const DEFAULT_HOURS: DayHours = { startHour: 9, endHour: 17 };
+export function validHours(hours: DayHours): boolean {
+  return Number.isInteger(hours.startHour) && Number.isInteger(hours.endHour)
+    && hours.startHour >= 0 && hours.endHour <= 24 && hours.startHour < hours.endHour;
+}
+/** Grey regions are visual only; clipping supports both halves of the circle. */
+export function outsideHours(hours?: DayHours, from = 0, to = 1440): { start: number; duration: number }[] {
+  if (!hours || !validHours(hours)) return [];
+  return [[0, hours.startHour * 60], [hours.endHour * 60, 1440]]
+    .map(([start, end]) => ({ start: Math.max(from, start), end: Math.min(to, end) }))
+    .filter(({ start, end }) => end > start)
+    .map(({ start, end }) => ({ start, duration: end - start }));
+}
+
+export function visibleHours(hours?: DayHours): { from: number; to: number } {
+  return hours?.hideOutsideHours && validHours(hours)
+    ? { from: hours.startHour * 60, to: hours.endHour * 60 } : { from: 0, to: 1440 };
+}
+/** Transient blockers keep pointer edits inside the visible range without changing notes. */
+export function hourBoundedPlan(plan: Activity[], hours?: DayHours): Activity[] {
+  const { from, to } = visibleHours(hours);
+  return [...plan, ...(from ? [{ id: "__hours-before", name: "Hidden hours", start: 0, duration: from }] : []),
+    ...(to < 1440 ? [{ id: "__hours-after", name: "Hidden hours", start: to, duration: 1440 - to }] : [])];
+}

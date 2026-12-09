@@ -1,0 +1,35 @@
+{
+  "name": "tasktime",
+  "version": "0.7.18",
+  "description": "Plan tasks from daily and weekly notes in day, week, and month calendars.",
+  "main": "main.js",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+    "test": "vitest run",
+    "release": "npm run lint && npm test -- --cache=false && npm run build && node scripts/prepare-release.mjs",
+    "lint": "eslint . --max-warnings 0"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
+    "eslint-plugin-obsidianmd": "^0.6.0",
+    "obsidian": "latest",
+    "tslib": "^2.6.0",
+    "typescript": "^5.4.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "obsidian-daily-notes-interface": "^0.9.5"
+  },
+  "engines": {
+    "node": "^22.13.0 || ^24.0.0 || >=26.0.0"
+  },
+  "overrides": {
+    "eslint-plugin-n": {
+      "minimatch": "^11.0.12"
+    }
+  }
+}

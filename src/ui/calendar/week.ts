@@ -1,0 +1,394 @@
+import { trackTaskDrag } from "./drag-lifecycle";
+import type { GridInterval } from "../../core/types";
+import { fittedHorizontalScale, fittedVerticalScale, fittedTickStep } from "./fit";
+import { taskIsPast } from "../task-tooltip";
+import { displayTaskName } from "../../domain/priority";
+import type { TaskPriority } from "../../core/types";
+import { bindTaskContext } from "../task-actions";
+import type { TaskMenuPoint } from "../task-actions";
+import { bindAllDayTimeTarget, timedAllDayHover } from "./all-day-drag";
+import { drawChildItems } from "../children-view";
+import { outsideHours, visibleHours, hourBoundedPlan } from "../../domain/hours";
+import type { DayHours } from "../../domain/hours";
+import { clampZoom } from "./zoom";
+import { drawTimeline, PX_PER_MIN } from "./timeline";
+import { renderTaskTitle } from "../task-links";
+import { moment } from "obsidian";
+import type { Activity } from "../../core/types";
+import type { Span } from "../../domain/plan";
+import {
+  applyDrag, formatClock, freeSlotAt, nearestFreeStart, neighbours, parseKey, snap,
+  weekdayName,
+} from "../../domain/plan";
+
+// Seven-day overview: a shared 24h axis with one column per day. Blocks are
+// positioned by minutes, so the whole week is readable at a glance. Blocks can
+// be dragged to another time or day, and dragged by an edge to resize.
+
+export const WEEK_HOUR_PX = 44;
+
+export interface WeekViewOptions {
+  hideAllDay?: boolean;
+  childDisclosure?(day: string, id: string): { collapsed: boolean; onChange(collapsed: boolean): void };
+  gridInterval?: GridInterval;
+  priorityTags?: Record<TaskPriority, string>;
+  onMenu?(point: TaskMenuPoint, day: string, task: Activity): void;
+  onToAllDay?(from: string, id: string, to: string): Promise<boolean>;
+  hours?: DayHours;
+  renderAllDay?(host: HTMLElement, day: string): void;
+  onAllDayDrop?(from: string, id: string, day: string, span: Span): Promise<boolean>;
+  onChildDone?(day: string, id: string, line: number, done: boolean): Promise<boolean>;
+  zoom?: number;
+  selection?: { date: string; start: number; duration: number };
+  layout?: "vertical" | "horizontal";
+  onLink?(date: string, target: string, newLeaf: boolean): void;
+  days: string[]; // 7 date keys, Monday first
+  plans: Record<string, Activity[]>;
+  clockFormat: "24h" | "12h";
+  todayKey: string;
+  nowMin: number | null;
+  onOpen(date: string, a: Activity): void;
+  onNew(date: string, start: number, duration: number): void;
+  onMove(from: string, id: string, to: string, start: number, duration: number): void;
+  onOpenDay(date: string): void;
+  onBusy(busy: boolean): void;
+}
+
+
+
+function hourLabel(h: number, fmt: "24h" | "12h"): string {
+  if (fmt === "24h") return String(h).padStart(2, "0");
+  return `${h % 12 || 12} ${h >= 12 ? "PM" : "AM"}`;
+}
+
+export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
+  const { from, to } = visibleHours(o.hours);
+  const zoom = clampZoom(o.zoom ?? 1);
+  let hourPx = WEEK_HOUR_PX * zoom;
+  let pxPerMin = PX_PER_MIN * zoom;
+  if (o.layout === "horizontal") {
+    const wrap = root.createDiv({ cls: "tasktime-week-horizontal" });
+    const fixedWidth = o.hideAllDay ? 88 : 228;
+    if (o.hideAllDay) wrap.classList.add("without-all-day");
+    pxPerMin = fittedHorizontalScale(to - from, wrap.clientWidth ? Math.max(80, wrap.clientWidth - fixedWidth) : 0, zoom, PX_PER_MIN);
+    const width = (to - from) * pxPerMin;
+    wrap.style.setProperty("--tasktime-week-time-width", `${width}px`);
+    const heading = wrap.createDiv({ cls: "tasktime-week-horizontal-heading" });
+    heading.createDiv({ cls: "tasktime-week-horizontal-label", text: "Day" });
+    if (!o.hideAllDay) heading.createDiv({ cls: "tasktime-week-horizontal-allday", text: "All-day" });
+    const axis = heading.createDiv({ cls: "tasktime-week-shared-axis" });
+    const step = fittedTickStep(pxPerMin);
+    for (let minute = from; minute < to; minute += step) {
+      const label = axis.createSpan({ text: minute % 60 === 0 ? hourLabel(minute / 60, o.clockFormat) : formatClock(minute, o.clockFormat) });
+      label.style.left = `${(minute - from) * pxPerMin}px`;
+    }
+    const targets = new Map<string, { scroll: HTMLElement; track: HTMLElement }>();
+    for (const day of o.days) {
+      const row = wrap.createDiv({ cls: "tasktime-week-row" });
+      row.createEl("button", { cls: `tasktime-week-horizontal-label${day === o.todayKey ? " is-today" : ""}`, text: `${weekdayName(day)} ${moment(parseKey(day)).format("D MMM")}` }).onclick = () => o.onOpenDay(day);
+      if (!o.hideAllDay) {
+        const allDay = row.createDiv({ cls: "tasktime-week-horizontal-allday" });
+        o.renderAllDay?.(allDay, day);
+      }
+      const scroll = drawTimeline(row, {
+        gridInterval: o.gridInterval,
+        pixelsPerMinute: pxPerMin, hideTimeLabels: true, pastDay: day < o.todayKey,
+        priorityTags: o.priorityTags,
+        onMenu: o.onMenu ? (point, task) => o.onMenu!(point, day, task) : undefined,
+        onToAllDay: o.onToAllDay ? (id, to) => o.onToAllDay!(day, id, to) : undefined,
+        onAllDayDrop: o.onAllDayDrop ? (from, id, span) => o.onAllDayDrop!(from, id, day, span) : undefined,
+        hours: o.hours, zoom, selection: o.selection?.date === day ? o.selection : undefined,
+        dayDrag: {
+          date: day,
+          targetAt: (x, y, activity, grab) => {
+            if (wrap.clientWidth) {
+              const viewport = wrap.getBoundingClientRect();
+              if (x < viewport.left + fixedWidth || x > viewport.right || y < heading.getBoundingClientRect().bottom || y > viewport.bottom) return null;
+            }
+            for (const [date, target] of targets) {
+              const rect = target.scroll.getBoundingClientRect();
+              if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) continue;
+              const plan = o.plans[date] ?? [];
+              const minute = from + (x - target.track.getBoundingClientRect().left) / pxPerMin - grab;
+              const start = nearestFreeStart(hourBoundedPlan(plan, o.hours), snap(minute), activity.duration, date === day ? activity.id : undefined);
+              return start === null ? null : { date, track: target.track, start };
+            }
+            return null;
+          },
+          onMove: (id, target, start, duration) => o.onMove(day, id, target, start, duration),
+        },
+        plan: o.plans[day] ?? [], clockFormat: o.clockFormat, nowMin: day === o.todayKey ? o.nowMin : null,
+        onBusy: busy => o.onBusy(busy),
+        onOpen: (a) => o.onOpen(day, a), onNew: (start, duration) => o.onNew(day, start, duration),
+        onMove: (id, start, duration) => o.onMove(day, id, day, start, duration),
+        onLink: o.onLink ? (target, newLeaf) => o.onLink!(day, target, newLeaf) : undefined,
+      });
+      const track = scroll.querySelector<HTMLElement>(".tasktime-tl-track")!;
+      targets.set(day, { scroll, track });
+    }
+    return;
+  }
+  const fmt = o.clockFormat;
+  const wrap = root.createDiv({ cls: "tasktime-week" });
+
+  const head = wrap.createDiv({ cls: "tasktime-week-head" });
+  head.createDiv({ cls: "tasktime-week-gutter" }).style.flexBasis = zoom >= 1.5 ? "60px" : "34px";
+  for (const day of o.days) {
+    const isToday = day === o.todayKey;
+    const cell = head.createDiv({ cls: isToday ? "tasktime-week-day is-today" : "tasktime-week-day" });
+    cell.createDiv({ cls: "tasktime-week-dow", text: weekdayName(day) });
+    cell.createDiv({ cls: "tasktime-week-date", text: moment(parseKey(day)).format("D MMM") });
+    cell.title = "Open this day";
+    cell.onclick = () => o.onOpenDay(day);
+  }
+
+
+
+  if (o.renderAllDay) {
+    const band = wrap.createDiv({ cls: "tasktime-week-all-day-band" });
+    band.createDiv({ cls: "tasktime-week-gutter" }).style.flexBasis = zoom >= 1.5 ? "60px" : "34px";
+    for (const day of o.days) {
+      const cell = band.createDiv({ cls: "tasktime-week-all-day-cell" });
+      o.renderAllDay(cell, day);
+    }
+  }
+
+  const body = wrap.createDiv({ cls: "tasktime-week-body" });
+  hourPx = fittedVerticalScale(to - from, body.clientHeight, zoom, !!o.hours?.hideOutsideHours, WEEK_HOUR_PX / 60) * 60;
+  body.setAttribute("data-hour-px", String(hourPx));
+  const gutter = body.createDiv({ cls: "tasktime-week-hours" });
+  gutter.style.flexBasis = zoom >= 1.5 ? "60px" : "34px";
+  gutter.style.height = `${(to - from) / 60 * hourPx}px`;
+  const tickStep = zoom >= 3 ? 15 : zoom >= 1.5 ? 30 : 60;
+  for (let minute = from; minute < to; minute += tickStep) {
+    const h = minute / 60;
+    const label = gutter.createDiv({ cls: minute === from ? "tasktime-week-hour is-first" : "tasktime-week-hour", text: minute % 60 === 0 ? hourLabel(h, fmt) : formatClock(minute, fmt) });
+    label.style.top = `${(h - from / 60) * hourPx}px`;
+  }
+
+  const cols = body.createDiv({ cls: "tasktime-week-cols" });
+  cols.style.height = `${(to - from) / 60 * hourPx}px`;
+  const colEls: HTMLElement[] = [];
+
+  const minuteAt = (clientY: number) => {
+    const rect = cols.getBoundingClientRect();
+    return from + ((clientY - rect.top) / hourPx) * 60;
+  };
+  const dayAt = (clientX: number) => {
+    const rect = cols.getBoundingClientRect();
+    const width = rect.width / o.days.length;
+    const i = Math.max(0, Math.min(o.days.length - 1, Math.floor((clientX - rect.left) / width)));
+    return o.days[i];
+  };
+  const placeBlock = (block: HTMLElement, day: string, start: number, duration: number) => {
+    const col = colEls[o.days.indexOf(day)];
+    if (col && block.parentElement !== col) col.appendChild(block);
+    block.style.top = `${((start - from) / 60) * hourPx}px`;
+    block.style.height = `${Math.max((duration / 60) * hourPx, 12)}px`;
+  };
+  const titleFor = (a: Activity, start: number, duration: number) =>
+    `${a.name}\n${formatClock(start, fmt)}–${formatClock(start + duration, fmt)}`;
+  // Top and bottom strips resize; the middle moves. Computed from the live
+  // rectangle because dragged blocks change height with their duration.
+  const edgeModeAt = (block: HTMLElement, clientY: number): "move" | "top" | "bottom" => {
+    const rect = block.getBoundingClientRect();
+    const relY = clientY - rect.top;
+    const edge = Math.min(Math.max(3, rect.height / 4), 8);
+    return relY <= edge ? "top" : relY >= rect.height - edge ? "bottom" : "move";
+  };
+
+  for (const day of o.days) {
+    const plan = o.plans[day] ?? [];
+    const interactionPlan = hourBoundedPlan(plan, o.hours);
+    const isToday = day === o.todayKey;
+    const col = cols.createDiv({ cls: isToday ? "tasktime-week-col is-today" : "tasktime-week-col" });
+    col.style.height = `${(to - from) / 60 * hourPx}px`;
+    colEls.push(col);
+    let dropPreview: HTMLElement | undefined;
+    if (o.hours?.hideOutsideHours) col.classList.add("tasktime-clip");
+    bindAllDayTimeTarget(col, interactionPlan, (point) => minuteAt(point.clientY),
+      o.onAllDayDrop ? (from, id, span) => o.onAllDayDrop!(from, id, day, span) : undefined, day, (span) => {
+        if (!span) { if (dropPreview) dropPreview.classList.toggle("tasktime-display-none", true); return; }
+        dropPreview ??= col.createDiv({ cls: "tasktime-selection tasktime-selection-vertical tasktime-drop-preview" });
+        dropPreview.classList.toggle("tasktime-display-none", false); dropPreview.classList.add("tasktime-display-block");
+        dropPreview.style.top = `${(span.start - from) / 60 * hourPx}px`;
+        dropPreview.style.height = `${span.duration / 60 * hourPx}px`;
+        dropPreview.textContent = `${formatClock(span.start, fmt)}–${formatClock(span.start + span.duration, fmt)}`;
+      });
+
+
+
+
+    for (const span of outsideHours(o.hours)) {
+      const shade = col.createDiv({ cls: "tasktime-hours-shade tasktime-hours-vertical", attr: { "aria-hidden": "true" } });
+      shade.style.top = `${(span.start - from) / 60 * hourPx}px`;
+      shade.style.height = `${span.duration / 60 * hourPx}px`;
+    }
+
+    for (let minute = from; minute <= to; minute += o.gridInterval ?? 10) {
+      const line = col.createDiv({ cls: `tasktime-week-line${minute % 60 === 0 ? " is-major" : minute % 30 === 0 ? " is-half-hour" : ""}`, attr: { "aria-hidden": "true" } });
+      line.style.top = `${(minute - from) / 60 * hourPx}px`;
+    }
+
+    if (isToday && o.nowMin !== null && o.nowMin >= from && o.nowMin < to) {
+      const now = col.createDiv({ cls: "tasktime-week-now" });
+      now.style.top = `${((o.nowMin - from) / 60) * hourPx}px`;
+    }
+
+    if (o.selection?.date === day) {
+      const selection = col.createDiv({ cls: "tasktime-selection tasktime-selection-vertical",
+        text: `New task · ${formatClock(o.selection.start, fmt)}–${formatClock(o.selection.start + o.selection.duration, fmt)}` });
+      selection.style.top = `${(o.selection.start - from) / 60 * hourPx}px`;
+      selection.style.height = `${o.selection.duration / 60 * hourPx}px`;
+    }
+    for (const a of plan) {
+      if (a.start >= to || a.start + a.duration <= from) continue;
+      const block = col.createDiv({ cls: "tasktime-week-block" });
+      block.style.top = `${((a.start - from) / 60) * hourPx}px`;
+      block.style.height = `${Math.max((a.duration / 60) * hourPx, 12)}px`;
+      block.classList.add("tasktime-task-background");
+      block.classList.add("tasktime-task-foreground");
+      block.classList.toggle("is-done", !!a.done);
+      block.classList.toggle("is-past", taskIsPast(a, day < o.todayKey, day === o.todayKey ? o.nowMin : null));
+      block.setAttribute("tabindex", "0");
+      if (o.onMenu) bindTaskContext(block, (point) => o.onMenu!(point, day, a));
+      block.title = titleFor(a, a.start, a.duration);
+      if (a.duration >= 30) {
+        renderTaskTitle(block.createDiv({ cls: "tasktime-week-block-name" }), displayTaskName(a.name, o.priorityTags), o.onLink ? (target, newLeaf) => o.onLink!(day, target, newLeaf) : undefined);
+        if (a.duration >= 50) {
+          block.createDiv({ cls: "tasktime-week-block-time", text: `${formatClock(a.start, fmt)}–${formatClock(a.start + a.duration, fmt)}` });
+        }
+      }
+
+
+      if (a.children?.length) {
+        block.classList.add("has-children");
+        block.createEl("button", { cls: "tasktime-block-grip", text: "⠿", attr: { "aria-label": `Drag ${a.name} to another day or time`, title: "Drag task (including checklist)" } });
+      }
+      drawChildItems(block, a.children,
+        o.onChildDone ? (line, done) => o.onChildDone!(day, a.id, line, done) : undefined,
+        o.onLink ? (target, newLeaf) => o.onLink!(day, target, newLeaf) : undefined, o.childDisclosure?.(day, a.id));
+
+      block.addEventListener("pointermove", (e: PointerEvent) => {
+        if (block.classList.contains("is-dragging")) return;
+        block.style.cursor = edgeModeAt(block, e.clientY) === "move" ? "grab" : "ns-resize";
+      });
+      block.addEventListener("pointerleave", () => {
+        if (!block.classList.contains("is-dragging")) block.style.cursor = "";
+      });
+
+      block.addEventListener("pointerdown", (e: PointerEvent) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        const rect = block.getBoundingClientRect();
+        const relY = e.clientY - rect.top;
+        const mode = (e.target as HTMLElement)?.closest?.(".tasktime-block-grip") ? "move" : edgeModeAt(block, e.clientY);
+        const grab = (relY / hourPx) * 60;
+        const downX = e.clientX;
+        const downY = e.clientY;
+        const orig: Span = { start: a.start, duration: a.duration };
+        const bounds = neighbours(interactionPlan, a.id);
+        const doc = block.ownerDocument;
+        const allDay = timedAllDayHover(doc, mode === "move" && o.onToAllDay ? (to) => o.onToAllDay!(day, a.id, to) : undefined);
+        const pointerId = e.pointerId;
+        let cur: Span = { ...orig };
+        let target = day;
+        let moved = false;
+
+        // Keep events flowing if the pointer leaves the block; the document
+        // listeners below are the fallback when reparenting drops capture.
+        try { block.setPointerCapture(pointerId); } catch { /* not fatal */ }
+
+        // Listen on the document, not the block: the block is reparented into
+        // the hovered day column while dragging, which can drop pointer capture
+        // and stop the drag after one column. Document listeners keep tracking
+        // across all seven days.
+        const onPointerMove = (ev: PointerEvent) => {
+          if (ev.pointerId !== pointerId) return;
+          if (!moved) {
+            if (Math.abs(ev.clientX - downX) < 3 && Math.abs(ev.clientY - downY) < 3) return;
+            moved = true;
+            o.onBusy(true);
+            block.classList.add("is-dragging");
+          }
+
+          if (allDay.update(ev)) return;
+          const minute = minuteAt(ev.clientY);
+          if (mode === "move") {
+            const next = dayAt(ev.clientX);
+            const start = nearestFreeStart(
+              hourBoundedPlan(o.plans[next] ?? [], o.hours),
+              snap(minute - grab),
+              orig.duration,
+              next === day ? a.id : undefined,
+            );
+            if (start === null) return;
+            target = next;
+            cur = { start, duration: orig.duration };
+          } else {
+            target = day;
+            const anchor = mode === "top" ? orig.start : orig.start + orig.duration;
+            cur = applyDrag(mode === "top" ? "left" : "right", orig, snap(minute) - anchor, bounds);
+          }
+
+          placeBlock(block, target, cur.start, cur.duration);
+          block.title = titleFor(a, cur.start, cur.duration);
+          const time = block.querySelector<HTMLElement>(".tasktime-week-block-time");
+          if (time) time.textContent = `${formatClock(cur.start, fmt)}–${formatClock(cur.start + cur.duration, fmt)}`;
+        };
+
+        const finish = (commit: boolean) => {
+          untrack();
+          doc.removeEventListener("pointermove", onPointerMove, true);
+          doc.removeEventListener("pointerup", onUp, true);
+          doc.removeEventListener("pointercancel", onCancel, true);
+          doc.removeEventListener("keydown", onKey, true);
+          doc.defaultView?.removeEventListener("blur", onCancel);
+          block.classList.remove("is-dragging");
+          if (!moved) {
+            if (commit) o.onOpen(day, a);
+            return;
+          }
+          if (allDay.finish(commit)) {
+            placeBlock(block, day, orig.start, orig.duration);
+            block.title = titleFor(a, orig.start, orig.duration);
+            o.onBusy(false); return;
+          }
+          o.onBusy(false);
+          const unchanged = target === day && cur.start === orig.start && cur.duration === orig.duration;
+          if (!commit || unchanged) {
+            placeBlock(block, day, orig.start, orig.duration);
+            block.title = titleFor(a, orig.start, orig.duration);
+            const time = block.querySelector<HTMLElement>(".tasktime-week-block-time");
+            if (time) time.textContent = `${formatClock(orig.start, fmt)}–${formatClock(orig.start + orig.duration, fmt)}`;
+            return;
+          }
+          o.onMove(day, a.id, target, cur.start, cur.duration);
+        };
+        const onUp = (ev: PointerEvent) => { if (ev.pointerId === pointerId) { if (moved) onPointerMove(ev); finish(true); } };
+        const onCancel = (ev: Event) => {
+          if ("pointerId" in ev && ev.pointerId !== pointerId) return;
+          finish(false);
+        };
+
+        const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); finish(false); } };
+        const untrack = trackTaskDrag(col, () => finish(false));
+        doc.addEventListener("keydown", onKey, true);
+        doc.addEventListener("pointermove", onPointerMove, true);
+        doc.addEventListener("pointerup", onUp, true);
+        doc.addEventListener("pointercancel", onCancel, true);
+        doc.defaultView?.addEventListener("blur", onCancel);
+      });
+    }
+
+    col.onclick = (e: MouseEvent) => {
+      if ((e.target as HTMLElement).closest(".tasktime-week-block")) return;
+      const rect = col.getBoundingClientRect();
+      const minute = from + ((e.clientY - rect.top) / hourPx) * 60;
+      const slot = freeSlotAt(interactionPlan, minute);
+      if (slot) o.onNew(day, slot.start, slot.duration);
+    };
+  }
+}

@@ -1,0 +1,24 @@
+import { clampZoom } from "./zoom";
+/** Zoom is relative to fitting the visible time range, not a fixed 24-hour canvas. */
+export function fittedMinuteScale(minutes: number, width: number, zoom = 1, fallback = 1): number {
+  return (Number.isFinite(width) && width > 0 ? width / Math.max(1, minutes) : fallback) * clampZoom(zoom);
+}
+export function fittedTickStep(scale: number): number {
+  return [10, 15, 30, 60, 120, 180, 240, 360, 720].find(step => step * scale >= 44) ?? 720;
+}
+export function fittedClockSize(width: number, height: number, zoom = 1): number {
+  return Math.max(1, Math.min(width > 0 ? width : 300, height > 0 ? height * .6 : 300)) * clampZoom(zoom);
+}
+
+/** Once the full time range fits, zooming out must not leave an empty canvas. */
+export function horizontalZoom(zoom = 1): number { return Math.max(1, clampZoom(zoom)); }
+export function fittedHorizontalScale(minutes: number, width: number, zoom = 1, fallback = 1): number {
+  return fittedMinuteScale(minutes, width, horizontalZoom(zoom), fallback);
+}
+
+/** Preserve normal full-day density, but never shrink the grid below its viewport. */
+export function fittedVerticalScale(minutes: number, height: number, zoom = 1, fitHours = false, fallback = 44 / 60): number {
+  const fit = Number.isFinite(height) && height > 0 ? height / Math.max(1, minutes) : 0;
+  const base = fitHours && fit > 0 ? fit : fallback;
+  return Math.max(fit, base * clampZoom(zoom));
+}

@@ -1,0 +1,342 @@
+import { cancelTaskDrags } from "../src/ui/calendar/drag-lifecycle";
+import { bindAllDayTarget } from "../src/ui/calendar/all-day-drag";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("obsidian", () => ({ Modal: class {}, setIcon: vi.fn(), moment: () => ({ format: () => "Dec" }) }));
+vi.mock("../src/ui/task-links", () => ({ renderTaskTitle: vi.fn() }));
+import { drawWeek } from "../src/ui/calendar/week";
+import type { Activity } from "../src/core/types";
+
+class Events {
+  listeners = new Map<string, Set<(event: any) => void>>();
+  addEventListener(type: string, listener: (event: any) => void) {
+    if (!this.listeners.has(type)) this.listeners.set(type, new Set());
+    this.listeners.get(type)!.add(listener);
+  }
+  removeEventListener(type: string, listener: (event: any) => void) { this.listeners.get(type)?.delete(listener); }
+  fire(type: string, event: any) { for (const listener of [...(this.listeners.get(type) ?? [])]) listener(event); }
+}
+class Doc extends Events { defaultView = new Events(); }
+class Node extends Events {
+  children: Node[] = [];
+  parentElement: Node | null = null;
+  style: Record<string, any> = { setProperty: (key: string, value: string) => { this.style[key] = value; } };
+  dataset: Record<string, string> = {};
+  textContent = "";
+  onclick?: (event: any) => void;
+  setAttribute(_key: string, _value: string) {}
+  className = "";
+  rect = { left: 0, right: 1440, top: 0, bottom: 44, width: 1440, height: 44 };
+  scrollLeft = 0;
+  classList = {
+    add: (name: string) => this.addClass(name),
+    remove: (name: string) => this.removeClass(name),
+    contains: (name: string) => this.className.split(" ").includes(name),
+    toggle: (name: string, on: boolean) => on ? this.addClass(name) : this.removeClass(name),
+  };
+  constructor(public ownerDocument: Doc, options: { cls?: string; text?: string } = {}) {
+    super(); this.className = options.cls ?? ""; this.textContent = options.text ?? "";
+  }
+  addClass(...names: string[]) { this.className = [...new Set([...this.className.split(" "), ...names])].join(" "); }
+  removeClass(...names: string[]) { this.className = this.className.split(" ").filter((name) => !names.includes(name)).join(" "); }
+  appendChild(child: Node) {
+    if (child.parentElement) child.parentElement.children = child.parentElement.children.filter((node) => node !== child);
+    child.parentElement = this; this.children.push(child); return child;
+  }
+  createEl(_tag: string, options = {}) { return this.appendChild(new Node(this.ownerDocument, options)); }
+  createDiv(options = {}) { return this.createEl("div", options); }
+  createSpan(options = {}) { return this.createEl("span", options); }
+  setText(text: string) { this.textContent = text; }
+  all(): Node[] { return this.children.flatMap((child) => [child, ...child.all()]); }
+  get clientHeight() { return 0; }
+  querySelectorAll(selector: string) { return this.all().filter(node => node.classList.contains(selector.slice(1))); }
+  querySelector(selector: string) { return this.all().find((node) => node.classList.contains(selector.slice(1))) ?? null; }
+  getBoundingClientRect() { return this.rect; }
+  setPointerCapture() {}
+  releasePointerCapture() {}
+}
+const source: Activity = { id: "block", name: "Work", start: 540, duration: 60 };
+function fixture(target: Activity[] = [], cut = false, zoom = 1, selection?: { date: string; start: number; duration: number }, hideOutsideHours = false) {
+  const doc = new Doc(); const root = new Node(doc);
+  const onMove = vi.fn(), onOpen = vi.fn(), onBusy = vi.fn(), onToAllDay = vi.fn(async () => true);
+  drawWeek(root as unknown as HTMLElement, {
+    layout: "horizontal", zoom, selection, hours: { startHour: 9, endHour: 17, hideOutsideHours }, days: ["2026-12-05", "2026-12-06"], plans: { "2026-12-05": [source], "2026-12-06": target },
+    clockFormat: "24h", todayKey: "2026-12-06", nowMin: null,
+    onToAllDay, onMove, onOpen, onBusy, onNew() {}, onOpenDay() {},
+  });
+  const tracks = root.all().filter((node) => node.classList.contains("tasktime-tl-track"));
+  const scrolls = root.all().filter((node) => node.classList.contains("tasktime-tl-scroll"));
+  tracks.forEach((track, i) => { track.rect = { left: -200, right: 1240, top: i * 100, bottom: i * 100 + 44, width: 1440, height: 44 }; });
+  scrolls.forEach((scroll, i) => { scroll.rect = { left: 100, right: 1100, top: i * 100, bottom: i * 100 + 44, width: 1000, height: 44 }; });
+  const bar = tracks[0].querySelector(".tasktime-bar")!;
+  const event = (x: number, y: number, target = bar, pointerId = 1) => ({ clientX: x, clientY: y, target, pointerId, button: 0, pointerType: "mouse", preventDefault() {}, stopPropagation() {} });
+  const down = (target = bar, x = 370) => bar.fire("pointerdown", event(x, 20, target));
+  const move = (x = 370, y = 120, pointerId = 1) => doc.fire("pointermove", event(x, y, bar, pointerId));
+  const up = (x = 370, y = 120, pointerId = 1) => doc.fire("pointerup", event(x, y, bar, pointerId));
+  return { root, doc, bar, tracks, onToAllDay, onMove, onOpen, onBusy, event, down, move, up };
+}
+describe("horizontal week pointer dragging", () => {
+  it("keeps the preview attached while moving within the same day", () => {
+    const f = fixture(); f.down(); f.move();
+    const append = vi.spyOn(f.tracks[1], "appendChild");
+    f.move(380, 120); f.move(390, 120);
+    expect(append).not.toHaveBeenCalled();
+    f.up(390, 120);
+    expect(f.onMove).toHaveBeenCalledOnce();
+  });
+  it("moves straight to another day without changing the time", () => {
+    const f = fixture(); f.down(); f.move();
+    expect(f.bar.parentElement).toBe(f.tracks[1]);
+    expect(f.tracks[1].classList.contains("is-drop-target")).toBe(true);
+    f.up();
+    expect(f.onMove).toHaveBeenCalledWith("2026-12-05", "block", "2026-12-06", 540, 60);
+    expect(f.onOpen).not.toHaveBeenCalled();
+    expect(f.bar.parentElement).toBe(f.tracks[0]); // note confirmation owns the actual move
+    expect(f.onBusy.mock.calls).toEqual([[true], [false]]);
+  });
+  it("uses the scrolled target coordinates and retains the grab offset", () => {
+    const f = fixture(); f.down(); f.move(430); f.up(430);
+    expect(f.onMove).toHaveBeenCalledWith("2026-12-05", "block", "2026-12-06", 600, 60);
+  });
+  it("still moves horizontally within the original day", () => {
+    const f = fixture(); f.down(); f.move(430, 20); f.up(430, 20);
+    expect(f.onMove).toHaveBeenCalledWith("2026-12-05", "block", "2026-12-05", 600, 60);
+  });
+  it("resizing stays on the original day even when the pointer crosses rows", () => {
+    const f = fixture(); f.down(f.bar.querySelector(".r")!, 400); f.move(430); f.up(430);
+    expect(f.onMove).toHaveBeenCalledWith("2026-12-05", "block", "2026-12-05", 540, 90);
+  });
+  it.each(["pointercancel", "Escape", "blur", "outside"])("cancels safely on %s and removes gesture listeners", (reason) => {
+    const f = fixture(); f.down(); f.move();
+    if (reason === "Escape") f.doc.fire("keydown", { key: "Escape", preventDefault() {} });
+    else if (reason === "blur") f.doc.defaultView.fire("blur", {});
+    else if (reason === "outside") f.up(370, 300);
+    else f.doc.fire("pointercancel", f.event(370, 120));
+    expect(f.onMove).not.toHaveBeenCalled();
+    expect(f.bar.parentElement).toBe(f.tracks[0]);
+    expect(f.bar.style.left).toBe("540px");
+    expect([...f.doc.listeners.values()].every((listeners) => listeners.size === 0)).toBe(true);
+    expect(f.tracks[1].classList.contains("is-drop-target")).toBe(false);
+  });
+  it("rejects a full target day", () => {
+    const target = { ...source, id: "other", start: 0, duration: 1440 };
+    const f = fixture([target]); f.down(); f.move(); f.up();
+    expect(f.onMove).not.toHaveBeenCalled();
+    expect(f.bar.parentElement).toBe(f.tracks[0]);
+  });
+  it("ignores another pointer during the gesture", () => {
+    const f = fixture(); f.down(); f.move(430, 120, 2); f.up(430, 120, 2);
+    expect(f.onMove).not.toHaveBeenCalled();
+    f.move(); f.up(); expect(f.onMove).toHaveBeenCalledTimes(1);
+  });
+  it("opens on click without moving", () => {
+    const f = fixture(); f.down(); f.up(370, 20);
+    expect(f.onOpen).toHaveBeenCalledWith("2026-12-05", source);
+    expect(f.onMove).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("zoomed schedule geometry and selected slots", () => {
+  it("uses scaled coordinates for cross-day dragging", () => {
+    const f = fixture([], false, 2);
+    expect(f.bar.style.left).toBe("1080px"); expect(f.bar.style.width).toBe("120px");
+    f.down(f.bar, 940); f.move(1000); f.up(1000);
+    expect(f.onMove).toHaveBeenCalledWith("2026-12-05", "block", "2026-12-06", 570, 60);
+  });
+  it("shows a persistent draft block only on the selected horizontal day", () => {
+    const f = fixture([], false, 2, { date: "2026-12-06", start: 600, duration: 30 });
+    expect(f.tracks[0].querySelector(".tasktime-selection")).toBeNull();
+    const preview = f.tracks[1].querySelector(".tasktime-selection")!;
+    expect(preview.style.left).toBe("1200px"); expect(preview.style.width).toBe("60px");
+    expect(preview.textContent).toContain("New task");
+    f.tracks[1].fire("pointerleave", {});
+    expect(preview.parentElement).toBe(f.tracks[1]);
+  });
+  it("scales vertical blocks, selection and click-to-add coordinates together", () => {
+    const root = new Node(new Doc()); const onNew = vi.fn();
+    drawWeek(root as unknown as HTMLElement, {
+      layout: "vertical", zoom: 2, selection: { date: "2026-12-05", start: 600, duration: 30 },
+      days: ["2026-12-05"], plans: { "2026-12-05": [source] }, clockFormat: "24h",
+      todayKey: "2026-12-06", nowMin: null, onNew, onOpen() {}, onMove() {}, onOpenDay() {}, onBusy() {},
+    });
+    const block = root.querySelector(".tasktime-week-block")!;
+    expect(block.style.top).toBe("792px"); expect(block.style.height).toBe("88px");
+    const preview = root.querySelector(".tasktime-selection")!;
+    expect(preview.style.top).toBe("880px"); expect(preview.style.height).toBe("44px");
+    const col = root.querySelector(".tasktime-week-col")!;
+    col.onclick!({ clientY: 880, target: { closest: () => null } });
+    expect(onNew).toHaveBeenCalledWith("2026-12-05", 600, 30);
+  });
+});
+
+it("scales hour shading across horizontal and vertical day/week timelines", () => {
+  for (const layout of ["horizontal", "vertical"] as const) for (const days of [["2026-12-05"], ["2026-12-05", "2026-12-06"]]) {
+    const root = new Node(new Doc());
+    drawWeek(root as unknown as HTMLElement, {
+      layout, zoom: 2, hours: { startHour: 8, endHour: 18 }, days, plans: {}, clockFormat: "24h",
+      todayKey: "2026-12-06", nowMin: null, onNew() {}, onOpen() {}, onMove() {}, onOpenDay() {}, onBusy() {},
+    });
+    const shades = root.all().filter((node) => node.classList.contains("tasktime-hours-shade"));
+    expect(shades).toHaveLength(days.length * 2);
+    if (layout === "horizontal") {
+      expect(shades[0].style.width).toBe("960px");
+      expect(shades[1].style.left).toBe("2160px");
+    } else {
+      expect(shades[0].style.height).toBe("704px");
+      expect(shades[1].style.top).toBe("1584px");
+    }
+  }
+});
+
+it("shows child items inside vertical blocks and keeps checklist clicks out of drag handling", async () => {
+  const root = new Node(new Doc()); const onChildDone = vi.fn(async () => true);
+  const task = { ...source, children: [{ line: 1, text: "Child", depth: 0, marker: "-", checked: false }, { line: 2, text: "Bullet", depth: 0, marker: "-" }] };
+  drawWeek(root as unknown as HTMLElement, {
+    layout: "vertical", days: ["2026-12-05"], plans: { "2026-12-05": [task] }, clockFormat: "24h",
+    todayKey: "2026-12-06", nowMin: null, onChildDone, onNew() {}, onOpen() {}, onMove() {}, onOpenDay() {}, onBusy() {},
+  });
+  const list = root.querySelector(".tasktime-week-block")!.querySelector(".tasktime-children")!;
+  expect(list.querySelectorAll(".tasktime-child")).toHaveLength(2);
+  const event = { stopPropagation: vi.fn() }; list.fire("pointerdown", event);
+  expect(event.stopPropagation).toHaveBeenCalledOnce();
+  const checkbox = list.querySelectorAll(".tasktime-child")[0].children[0] as unknown as { checked: boolean; onchange(): Promise<void> };
+  checkbox.checked = true; await checkbox.onchange();
+  expect(onChildDone).toHaveBeenCalledWith("2026-12-05", "block", 1, true);
+});
+
+it("converts a horizontal timed drag to all-day and restores its preview before saving", () => {
+  const f = fixture(); const zone = new Node(f.doc);
+  bindAllDayTarget(zone as unknown as Element, () => ({ date: "2026-12-06" }), vi.fn(async () => true));
+  Object.assign(f.doc, { elementFromPoint: () => zone });
+  f.down(); f.move(); f.up();
+  expect(f.onToAllDay).toHaveBeenCalledWith("2026-12-05", "block", "2026-12-06");
+  expect(f.onMove).not.toHaveBeenCalled();
+  expect(f.bar.parentElement).toBe(f.tracks[0]); expect(f.bar.style.left).toBe("540px");
+});
+it("does not convert edge resizing or a canceled drag to all-day", () => {
+  for (const resize of [true, false]) {
+    const f = fixture(); const zone = new Node(f.doc);
+    bindAllDayTarget(zone as unknown as Element, () => ({ date: "2026-12-06" }), vi.fn(async () => true));
+    Object.assign(f.doc, { elementFromPoint: () => zone });
+    if (resize) { f.down(f.bar.querySelector(".r")!, 400); f.move(430); f.up(430); }
+    else { f.down(); f.move(); f.doc.fire("keydown", { key: "Escape", preventDefault() {} }); }
+    expect(f.onToAllDay).not.toHaveBeenCalled();
+    expect(zone.classList.contains("tasktime-all-day-drop-target")).toBe(false);
+  }
+});
+it("converts a vertical timed block to all-day without moving its time", () => {
+  const doc = new Doc(), root = new Node(doc), zone = new Node(doc);
+  const onToAllDay = vi.fn(async () => true), onMove = vi.fn();
+  bindAllDayTarget(zone as unknown as Element, () => ({ date: "2026-12-06" }), vi.fn(async () => true));
+  Object.assign(doc, { elementFromPoint: () => zone });
+  drawWeek(root as unknown as HTMLElement, {
+    layout: "vertical", days: ["2026-12-05"], plans: { "2026-12-05": [source] }, clockFormat: "24h",
+    todayKey: "2026-12-06", nowMin: null, onToAllDay, onMove, onNew() {}, onOpen() {}, onOpenDay() {}, onBusy() {},
+  });
+  const block = root.querySelector(".tasktime-week-block")!;
+  const event = (y: number) => ({ pointerId: 1, pointerType: "mouse", button: 0, clientX: 50, clientY: y, preventDefault() {}, stopPropagation() {} });
+  block.fire("pointerdown", event(20)); doc.fire("pointermove", event(120)); doc.fire("pointerup", event(120));
+  expect(onToAllDay).toHaveBeenCalledWith("2026-12-05", "block", "2026-12-06");
+  expect(onMove).not.toHaveBeenCalled(); expect(block.style.top).toBe("396px");
+});
+
+it("positions horizontal blocks relative to the configured start hour", () => {
+  const f = fixture([], false, 2, undefined, true);
+  expect(f.bar.style.left).toBe("0px");
+  expect(f.bar.style.width).toBe("120px");
+  expect(f.tracks[0].parentElement!.style.width).toBe("960px");
+  f.down(); f.move(); f.up();
+  expect(f.onMove).toHaveBeenCalledWith("2026-12-05", "block", "2026-12-06", 540, 60);
+});
+it("uses the start-hour offset for vertical click-to-schedule", () => {
+  const doc = new Doc(), root = new Node(doc), onNew = vi.fn();
+  drawWeek(root as unknown as HTMLElement, {
+    layout: "vertical", zoom: 2, days: ["2026-12-05"], plans: {},
+    hours: { startHour: 9, endHour: 17, hideOutsideHours: true },
+    clockFormat: "24h", todayKey: "", nowMin: null,
+    onNew, onMove() {}, onOpen() {}, onBusy() {}, onOpenDay() {},
+  });
+  const col = root.querySelector(".tasktime-week-col")!;
+  expect(col.style.height).toBe("704px");
+  col.onclick!({ clientY: 88, target: { closest: () => null } });
+  expect(onNew).toHaveBeenCalledWith("2026-12-05", 600, 30);
+});
+
+it("moves a checklist block across days from its dedicated grip even at the resize edge", () => {
+  const doc = new Doc(), root = new Node(doc), onMove = vi.fn();
+  const task = { ...source, children: Array.from({ length: 12 }, (_, i) => ({ line: i + 1, text: `Child ${i}`, depth: 0, marker: "-", checked: false })) };
+  drawWeek(root as unknown as HTMLElement, {
+    layout: "vertical", days: ["2026-12-05", "2026-12-06"], plans: { "2026-12-05": [task] }, clockFormat: "24h",
+    todayKey: "2026-12-06", nowMin: null, onMove, onNew() {}, onOpen() {}, onOpenDay() {}, onBusy() {},
+  });
+  const block = root.querySelector(".tasktime-week-block")!, grip = block.querySelector(".tasktime-block-grip")!;
+  expect(grip).toBeTruthy(); expect(block.querySelectorAll(".tasktime-child")).toHaveLength(12);
+  Object.assign(grip, { closest: () => grip });
+  block.rect = { left: 0, right: 720, width: 720, top: 396, bottom: 440, height: 44 };
+  const event = (x: number) => ({ target: grip, pointerId: 1, pointerType: "mouse", button: 0, clientX: x, clientY: 397, preventDefault() {}, stopPropagation() {} });
+  block.fire("pointerdown", event(10)); doc.fire("pointermove", event(1000)); doc.fire("pointerup", event(1000));
+  expect(onMove).toHaveBeenCalledWith("2026-12-05", "block", "2026-12-06", 540, 60);
+});
+
+it("renders one shared horizontal time axis with labels removed from all day tracks", () => {
+  const f = fixture();
+  expect(f.root.all().filter(node => node.classList.contains("tasktime-week-shared-axis"))).toHaveLength(1);
+  expect(f.root.querySelector(".tasktime-week-shared-axis")!.children).toHaveLength(24);
+  for (const track of f.tracks) expect(track.all().filter(node => node.classList.contains("tasktime-tl-tick")).every(tick => tick.children.length === 0)).toBe(true);
+});
+
+it("draws ten-minute horizontal time divisions independently of label density", () => {
+  const f = fixture([], false, 2, undefined, true);
+  const lines = f.tracks[0].all().filter(node => node.classList.contains("tasktime-tl-grid-line"));
+  expect(lines).toHaveLength(48);
+  expect(lines[1].style.left).toBe("20px");
+  expect(lines.filter(node => node.classList.contains("is-major"))).toHaveLength(8);
+});
+it("draws ten-minute vertical time divisions through the cropped end hour", () => {
+  const root = new Node(new Doc());
+  drawWeek(root as unknown as HTMLElement, { layout: "vertical", days: ["2026-12-05"], plans: {}, clockFormat: "24h", zoom: 2,
+    hours: { startHour: 9, endHour: 17, hideOutsideHours: true }, todayKey: "2026-12-06", nowMin: null,
+    onMove() {}, onNew() {}, onOpen() {}, onOpenDay() {}, onBusy() {} });
+  const lines = root.all().filter(node => node.classList.contains("tasktime-week-line"));
+  expect(lines).toHaveLength(49);
+  expect(parseFloat(lines[1].style.top)).toBeCloseTo(88 / 6);
+  expect(lines.filter(node => node.classList.contains("is-major"))).toHaveLength(9);
+});
+it.each([10, 15, 30, 60] as const)("uses the selected %s-minute interval in both calendar orientations", gridInterval => {
+  for (const layout of ["horizontal", "vertical"] as const) {
+    const root = new Node(new Doc());
+    drawWeek(root as unknown as HTMLElement, { layout, gridInterval, days: ["2026-12-05"], plans: {}, clockFormat: "24h", zoom: 2,
+      hours: { startHour: 9, endHour: 17, hideOutsideHours: true }, todayKey: "2026-12-06", nowMin: null,
+      onMove() {}, onNew() {}, onOpen() {}, onOpenDay() {}, onBusy() {} });
+    const lines = root.all().filter(node => node.classList.contains(layout === "horizontal" ? "tasktime-tl-grid-line" : "tasktime-week-line"));
+    expect(lines).toHaveLength(480 / gridInterval + (layout === "vertical" ? 1 : 0));
+    expect(parseFloat(layout === "horizontal" ? lines[1].style.left : lines[1].style.top)).toBeCloseTo(layout === "horizontal" ? gridInterval * 2 : gridInterval / 60 * 88);
+  }
+});
+
+it("fits cropped vertical geometry to the viewport and zooms from that scale", () => {
+  const height = vi.spyOn(Node.prototype, "clientHeight", "get").mockReturnValue(640);
+  try {
+    for (const zoom of [.5, .75, 1, 2]) {
+      const root = new Node(new Doc());
+      drawWeek(root as unknown as HTMLElement, {
+        days: ["2026-12-05"], plans: { "2026-12-05": [source] }, hours: { startHour: 8, endHour: 16, hideOutsideHours: true }, zoom,
+        clockFormat: "24h", todayKey: "2026-12-06", nowMin: null,
+        onOpen() {}, onNew() {}, onMove() {}, onOpenDay() {}, onBusy() {},
+      });
+      expect(root.querySelector(".tasktime-week-cols")!.style.height).toBe(`${640 * Math.max(1, zoom)}px`);
+      const block = root.querySelector(".tasktime-week-block")!;
+      expect(block.style.top).toBe(`${80 * Math.max(1, zoom)}px`);
+      expect(block.style.height).toBe(`${80 * Math.max(1, zoom)}px`);
+    }
+  } finally { height.mockRestore(); }
+});
+
+it("cancels a live cross-day timed drag when its owning view closes", () => {
+  const f = fixture(); f.down(); f.move();
+  cancelTaskDrags({ contains: (node: unknown) => f.root.all().includes(node as Node) } as unknown as HTMLElement);
+  expect(f.onMove).not.toHaveBeenCalled();
+  expect(f.bar.parentElement).toBe(f.tracks[0]);
+  for (const event of ["pointermove", "pointerup", "pointercancel", "keydown"]) expect(f.doc.listeners.get(event)?.size ?? 0).toBe(0);
+  f.up(); expect(f.onMove).not.toHaveBeenCalled();
+});

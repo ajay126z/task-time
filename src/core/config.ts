@@ -1,0 +1,57 @@
+import { DEFAULT_HOURS, validHours } from "../domain/hours";
+import type { TaskTimeData } from "./types";
+import { DEFAULT_PRIORITY_TAGS } from "../domain/priority";
+export const DATA_VERSION = 9;
+/** Explicit allowlist: task data must never pass through saveData. */
+export function configuration(raw: unknown): TaskTimeData {
+  const d = (raw && typeof raw === "object" ? raw : {}) as Partial<TaskTimeData>;
+  return {
+    schemaVersion: DATA_VERSION,
+    gridInterval: [10, 15, 30, 60].includes(d.gridInterval ?? 0) ? d.gridInterval! : 10,
+    gridLightVisibility: typeof d.gridLightVisibility === "number" && Number.isFinite(d.gridLightVisibility) ? Math.round(Math.max(0, Math.min(100, d.gridLightVisibility))) : 34,
+    gridDarkVisibility: typeof d.gridDarkVisibility === "number" && Number.isFinite(d.gridDarkVisibility) ? Math.round(Math.max(0, Math.min(100, d.gridDarkVisibility))) : 40,
+    hideOutsideHours: d.hideOutsideHours === true,
+    showDayTasks: d.showDayTasks === true,
+    showWeekTasks: d.showWeekTasks === true,
+    continuousMonthAgenda: d.continuousMonthAgenda === true,
+    showDayTimeline: d.showDayTimeline !== false,
+    enableWeekHorizontal: d.enableWeekHorizontal !== false,
+    showMonthWeeks: d.showMonthWeeks !== false,
+    weeklyTasksEnabled: d.weeklyTasksEnabled === true,
+    weeklyNoteSource: d.weeklyNoteSource === "journals" || (!d.weeklyNoteSource && d.noteSource === "journals") ? "journals" : "periodic",
+    weeklyJournalName: typeof d.weeklyJournalName === "string" ? d.weeklyJournalName : "",
+    weeklyTaskHeading: typeof d.weeklyTaskHeading === "string" && d.weeklyTaskHeading.replace(/^#+\s*/, "").trim() ? d.weeklyTaskHeading.replace(/^#+\s*/, "").trim() : "Tasks",
+    ...(validHours(d as TaskTimeData) ? { startHour: d.startHour!, endHour: d.endHour! } : DEFAULT_HOURS),
+    weekStartsOn: Number.isInteger(d.weekStartsOn) && d.weekStartsOn! >= 0 && d.weekStartsOn! <= 6 ? d.weekStartsOn! : 1,
+    dayLayout: d.dayLayout === "vertical" ? d.dayLayout : "circle",
+    weekLayout: d.weekLayout === "list" ? "list" : d.weekLayout === "horizontal" && d.enableWeekHorizontal !== false ? "horizontal" : "vertical",
+    prioritiesEnabled: d.prioritiesEnabled === true,
+    priorityTags: Object.fromEntries((["high", "medium", "low"] as const).map((key) => [key,
+      typeof d.priorityTags?.[key] === "string" ? d.priorityTags[key] : DEFAULT_PRIORITY_TAGS[key],
+    ])) as TaskTimeData["priorityTags"],
+    noteSource: d.noteSource === "journals" ? "journals" : "daily",
+    journalName: typeof d.journalName === "string" ? d.journalName : "",
+    ringHours: d.ringHours === 24 ? 24 : 12,
+    clockFormat: d.clockFormat === "12h" ? "12h" : "24h",
+    noteHeading: typeof d.noteHeading === "string" && d.noteHeading.trim() ? d.noteHeading.replace(/^#+\s*/, "").trim() : "TaskTime",
+  };
+}
+/** One-time human-readable archive before retiring the legacy database. */
+export function legacyArchive(raw: unknown): string | null {
+  if (!raw || typeof raw !== "object") return null;
+  const saved = raw as Record<string, unknown>;
+  const keys = ["tasks", "blocks", "plans", "allDay", "synced", "syncedAllDay", "categories"];
+  const present = keys.filter((key) => saved[key] && typeof saved[key] === "object" && Object.keys(saved[key]).length);
+  if (!present.length) return null;
+  const lines = ["# TaskTime legacy recovery", "", "Archived once before switching to a Daily Notes-only planner. This file is not read by the planner. Existing Daily Notes remain authoritative. Plugin-only entries can be copied into a Daily Note if needed.", ""];
+  function render(value: unknown, indent: string) {
+    if (value && typeof value === "object") {
+      for (const [key, child] of Object.entries(value)) {
+        lines.push(`${indent}- ${key}:`);
+        render(child, indent + "  ");
+      }
+    } else for (const line of String((value as string | number | boolean | bigint | symbol | null | undefined) ?? "").split(/\r?\n/)) lines.push(`${indent}> ${line}`);
+  }
+  for (const key of present) { lines.push(`## ${key}`, ""); render(saved[key], ""); lines.push(""); }
+  return lines.join("\n");
+}

@@ -1,0 +1,480 @@
+import { cancelTaskDrags } from "./calendar/drag-lifecycle";
+import { visibleHours } from "../domain/hours";
+import { effectivePriorityTags } from "../domain/priority";
+import { fittedVerticalScale, horizontalZoom } from "./calendar/fit";
+import { PlannerCalendarBindings } from "./planner/calendar-bindings";
+import type { PlannerContext } from "./planner/context";
+import { resizePlannerPanes } from "./planner/pane-resize";
+import { PlannerTaskLists } from "./planner/task-lists";
+import { renderPlannerToolbar } from "./planner/toolbar";
+
+import { ItemView, WorkspaceLeaf, moment } from "obsidian";
+import type { Activity } from "../core/types";
+import { addDays, dateKey, formatClock, parseKey } from "../domain/plan";
+import type TaskTimePlugin from "../main";
+import { cancelAllDayDrag } from "./calendar/all-day-drag";
+import { drawMonth, monthDays } from "./calendar/month";
+import { timelineScrollFor } from "./calendar/timeline-position";
+import { WEEK_HOUR_PX } from "./calendar/week";
+import type { ZoomPoint } from "./calendar/zoom";
+import { bindPlannerZoom, clampZoom, zoomScroll } from "./calendar/zoom";
+
+import { weekNumber, weekStart } from "../domain/weekly";
+
+export const VIEW_TYPE = "tasktime-view";
+export type PlannerTarget = "day-clock" | "day-timeline" | "day-vertical" | "week-vertical" | "week-horizontal" | "week-list" | "month" | "today";
+
+export class TaskTimeView extends ItemView {
+  private disposed = false;
+  private zoom = 1;
+  private weeklyTasksCollapsed = false;
+  private focusNow = false;
+  private monthListJump = true;
+  private renderedMonthContinuous: boolean | undefined;
+  private showCircleTimeline = true;
+  private collapsedAllDay = new Set<string>();
+  private hideWeekAllDay = false;
+  private collapsedChecklists = new Set<string>();
+  private childDisclosure(day: string, id: string) {
+    const key = `${day}:${id}`;
+    return { collapsed: this.collapsedChecklists.has(key), onChange: (collapsed: boolean) => {
+      if (collapsed) this.collapsedChecklists.add(key); else this.collapsedChecklists.delete(key);
+    } };
+  }
+  private get priorityTags() { return effectivePriorityTags(this.plugin.data); }
+  private get showTasks() { return this.mode === "day" ? this.plugin.data.showDayTasks : this.plugin.data.showWeekTasks; }
+  private set showTasks(value: boolean) {
+    if (this.mode === "day") this.plugin.data.showDayTasks = value;
+    else this.plugin.data.showWeekTasks = value;
+  }
+  private dialScroll = { left: 0, top: 0 };
+  private date = dateKey(new Date());
+  private mode: "day" | "week" | "month" = "day";
+  private half: 0 | 1 | null = null; // null = follow the current time (today) or AM (other days)
+  private lastMinute = -1;
+  private renderedDate = "";
+  private clockRatio = 60;
+  private weekRatio = 60;
+  private monthRatio = 70;
+  private busy = false; // true while a timeline or dial drag is in progress
+  private dirty = false;
+  private tlScroll: number | null = null;
+  private dayTimelineObserver?: ResizeObserver;
+  private centerTimeline = true;
+  private weekScroll: number | null = null;
+  private horizontalWeekScroll = 0;
+  private horizontalWeekTop = 0;
+  private captureSpan: { start: number; duration: number } | undefined;
+
+  constructor(leaf: WorkspaceLeaf, private plugin: TaskTimePlugin) {
+    super(leaf);
+  }
+
+  private get renderContext(): PlannerContext {
+    // Live getters must retain the view as their receiver rather than the adapter object.
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- Accessor receivers are the adapter, so retain the view in the closure.
+    const view = this;
+    return {
+      get plugin() { return view.plugin; },
+      get priorityTags() { return view.priorityTags; },
+      get mode() { return view.mode; }, set mode(value) { view.mode = value; },
+      get date() { return view.date; }, set date(value) { view.date = value; },
+      get zoom() { return view.zoom; }, set zoom(value) { view.zoom = value; },
+      get showTasks() { return view.showTasks; }, set showTasks(value) { view.showTasks = value; },
+      get hideWeekAllDay() { return view.hideWeekAllDay; }, set hideWeekAllDay(value) { view.hideWeekAllDay = value; },
+      get weeklyTasksCollapsed() { return view.weeklyTasksCollapsed; }, set weeklyTasksCollapsed(value) { view.weeklyTasksCollapsed = value; },
+      get collapsedAllDay() { return view.collapsedAllDay; },
+      get busy() { return view.busy; }, set busy(value) { view.busy = value; },
+      get dirty() { return view.dirty; }, set dirty(value) { view.dirty = value; },
+      get monthListJump() { return view.monthListJump; }, set monthListJump(value) { view.monthListJump = value; },
+      get captureSpan() { return view.captureSpan; }, set captureSpan(value) { view.captureSpan = value; },
+      get centerTimeline() { return view.centerTimeline; }, set centerTimeline(value) { view.centerTimeline = value; },
+      get weekScroll() { return view.weekScroll; }, set weekScroll(value) { view.weekScroll = value; },
+      get horizontalWeekScroll() { return view.horizontalWeekScroll; }, set horizontalWeekScroll(value) { view.horizontalWeekScroll = value; },
+      get horizontalWeekTop() { return view.horizontalWeekTop; }, set horizontalWeekTop(value) { view.horizontalWeekTop = value; },
+      get tlScroll() { return view.tlScroll; }, set tlScroll(value) { view.tlScroll = value; },
+      get dayTimelineObserver() { return view.dayTimelineObserver; }, set dayTimelineObserver(value) { view.dayTimelineObserver = value; },
+      get focusNow() { return view.focusNow; }, set focusNow(value) { view.focusNow = value; },
+      get half() { return view.half; }, set half(value) { view.half = value; },
+      get dialScroll() { return view.dialScroll; }, set dialScroll(value) { view.dialScroll = value; },
+      get contentEl() { return view.contentEl; },
+      get clockRatio() { return view.clockRatio; }, set clockRatio(value) { view.clockRatio = value; },
+      get weekRatio() { return view.weekRatio; }, set weekRatio(value) { view.weekRatio = value; },
+      get monthRatio() { return view.monthRatio; }, set monthRatio(value) { view.monthRatio = value; },
+      render: (...args) => view.render(...args),
+      syncVisible: (...args) => view.syncVisible(...args),
+      selectDate: (...args) => view.selectDate(...args),
+      setZoom: (...args) => view.setZoom(...args),
+      positionTimeline: (...args) => view.positionTimeline(...args),
+      drawEditTools: (...args) => view.drawEditTools(...args),
+      focusCapture: (...args) => view.focusCapture(...args),
+      drawAllDay: (...args) => view.drawAllDay(...args),
+      childDisclosure: (...args) => view.childDisclosure(...args),
+    };
+  }
+
+  getViewType() { return VIEW_TYPE; }
+  getDisplayText() { return "TaskTime"; }
+  getIcon() { return "clock"; }
+
+  async onOpen() {
+    this.disposed = false;
+    this.addAction("panel-top", "Open TaskTime in main pane", () => void this.plugin.openInMainPane());
+    this.contentEl.addClass("tasktime-view");
+    this.register(() => { this.disposed = true; cancelTaskDrags(this.contentEl); cancelAllDayDrag(this.contentEl); });
+    this.register(() => this.dayTimelineObserver?.disconnect());
+    this.register(bindPlannerZoom(this.contentEl, () => this.zoom, (zoom, point) => this.setZoom(zoom, point)));
+    this.render();
+    this.syncVisible();
+    this.registerEvent(this.app.workspace.on("active-leaf-change", (leaf) => {
+      if (leaf === this.leaf) { this.centerTimeline = true; this.positionTimeline(); }
+    }));
+    let previousWidth = this.contentEl.clientWidth;
+    let previousHeight = this.contentEl.clientHeight;
+    const observer = new ResizeObserver(() => {
+      const width = this.contentEl.clientWidth;
+      if (width > 0 && previousWidth === 0) this.centerTimeline = true;
+      const height = this.contentEl.clientHeight;
+      const changed = width !== previousWidth || height !== previousHeight;
+      previousWidth = width; previousHeight = height;
+      if (changed) this.render();
+      this.positionTimeline();
+    });
+    observer.observe(this.contentEl);
+    this.register(() => observer.disconnect());
+    this.registerInterval(window.setInterval(() => {
+      const n = new Date();
+      if (n.getHours() * 60 + n.getMinutes() !== this.lastMinute) this.render();
+    }, 5000));
+  }
+
+  refresh() { this.render(); }
+
+  private render() {
+    if (this.disposed) return;
+    if (this.busy) { this.dirty = true; return; }
+    this.dirty = false;
+    this.dayTimelineObserver?.disconnect();
+    this.dayTimelineObserver = undefined;
+    const root = this.contentEl;
+    const oldScroll = root.querySelector(".tasktime-week-horizontal") ?? root.querySelector(".tasktime-tl-scroll");
+    if (oldScroll && !this.centerTimeline) this.tlScroll = oldScroll.scrollLeft;
+    if (this.mode === "week" && oldScroll) { this.horizontalWeekScroll = oldScroll.scrollLeft; this.horizontalWeekTop = oldScroll.scrollTop; }
+    const oldWeek = root.querySelector(".tasktime-week-body");
+    if (oldWeek && !this.focusNow) this.weekScroll = oldWeek.scrollTop;
+    const listScroll = this.renderedDate === this.date ? root.querySelector(".tasktime-task-pane")?.scrollTop ?? 0 : 0;
+    const upperScroll = this.renderedDate === this.date ? root.querySelector(".tasktime-clock-pane")?.scrollTop ?? 0 : 0;
+    this.renderedDate = this.date;
+    const oldDial = root.querySelector(".tasktime-dial-viewport");
+    if (oldDial) this.dialScroll = { left: oldDial.scrollLeft, top: oldDial.scrollTop };
+    root.empty();
+    root.style.setProperty("--tasktime-grid-light", String(this.plugin.data.gridLightVisibility / 100));
+    root.style.setProperty("--tasktime-grid-dark", String(this.plugin.data.gridDarkVisibility / 100));
+
+    root.classList.toggle("tasktime-day-layout", this.mode === "day");
+    const now = new Date();
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    this.lastMinute = nowMin;
+    const today = dateKey(now);
+
+    if (this.mode === "month") {
+      const continuous = this.plugin.data.continuousMonthAgenda;
+      if (this.renderedMonthContinuous !== continuous) this.monthListJump = true;
+      this.renderedMonthContinuous = continuous;
+      this.drawNav(root, this.date === today);
+      const split = root.createDiv({ cls: "tasktime-split tasktime-month-split" });
+      const upper = split.createDiv({ cls: "tasktime-clock-pane" });
+      upper.createEl("h3", { cls: "tasktime-month-title", text: new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(parseKey(this.date)) });
+      const monthCells = drawMonth(upper, { showWeeks: this.plugin.data.showMonthWeeks, date: this.date, today, weekStartsOn: this.plugin.data.weekStartsOn,
+        clockFormat: this.plugin.data.clockFormat, priorityTags: this.priorityTags,
+        tasks: day => [...this.plugin.getAllDay(day), ...this.plugin.getPlan(day)], select: day => this.selectDate(day),
+        openWeek: day => { this.mode = "week"; this.selectDate(day); },
+        move: (from, id, to) => this.plugin.moveTaskToDate(from, id, to),
+        busy: busy => { this.busy = busy; if (!busy && this.dirty) this.render(); } });
+      const divider = split.createDiv({ cls: "tasktime-divider", attr: { role: "separator", tabindex: "0", "aria-orientation": "horizontal", "aria-label": "Resize month calendar and task list", "aria-valuemin": "20", "aria-valuemax": "80" } });
+      const lower = split.createDiv({ cls: "tasktime-task-pane" });
+      const groups = new Map<string, HTMLElement>();
+      const agendaDays = continuous
+        ? monthDays(this.date, this.plugin.data.weekStartsOn).filter(day => day.slice(0, 7) === this.date.slice(0, 7))
+        : [this.date];
+      for (const day of agendaDays) {
+        const group = lower.createDiv({ cls: "tasktime-month-agenda-day" });
+        groups.set(day, group);
+        this.bindDayListTarget(group, day);
+        this.drawTaskListHeader(group, day, moment(parseKey(day)).format("ddd, D MMM"));
+        const open = group.createEl("button", { text: "Open day", cls: "tasktime-month-open-day", attr: { "aria-label": `Open day ${day}` } });
+        open.onclick = () => { this.mode = "day"; this.selectDate(day); };
+        this.drawAllDay(group, day);
+        this.drawList(group, this.plugin.getPlan(day), day === today ? nowMin : null, day);
+      }
+      this.resizePanes(split, upper, divider, lower, false);
+      upper.scrollTop = upperScroll;
+      if (this.monthListJump) {
+        const selected = groups.get(this.date);
+        if (selected) lower.scrollTop = selected.getBoundingClientRect().top - lower.getBoundingClientRect().top + lower.scrollTop;
+        this.monthListJump = false;
+      } else lower.scrollTop = listScroll;
+      if (continuous) lower.onscroll = () => {
+        if (this.busy) return;
+        const top = lower.getBoundingClientRect().top + 8;
+        let focused = groups.keys().next().value as string | undefined;
+        for (const [day, group] of groups) {
+          if (group.getBoundingClientRect().top <= top) focused = day; else break;
+        }
+        if (lower.scrollTop > 0 && lower.scrollTop + lower.clientHeight >= lower.scrollHeight - 2) focused = [...groups.keys()].at(-1);
+        if (!focused || focused === this.date) return;
+        this.date = focused; this.renderedDate = focused;
+        for (const [day, cell] of monthCells) {
+          cell.classList.toggle("is-selected", day === focused);
+          cell.setAttribute("aria-pressed", String(day === focused));
+        }
+        const picker = root.querySelector<HTMLInputElement>(".tasktime-date-picker");
+        if (picker) picker.value = focused;
+      };
+      return;
+    }
+
+    if (this.mode === "week") {
+      this.drawNav(root, this.date === today);
+      if (this.plugin.data.weeklyTasksEnabled) this.drawWeeklyNoteTasks(root);
+      if (this.plugin.data.weekLayout === "list") {
+        const list = root.createDiv({ cls: "tasktime-task-pane tasktime-week-list-only" });
+        this.drawWeekList(list, nowMin, today); list.scrollTop = listScroll;
+      } else {
+        const split = root.createDiv({ cls: "tasktime-split tasktime-week-split" });
+        const upper = split.createDiv({ cls: "tasktime-clock-pane" });
+
+        if (this.showTasks) {
+          const divider = split.createDiv({ cls: "tasktime-divider", attr: { role: "separator", tabindex: "0", "aria-orientation": "horizontal", "aria-label": "Resize weekly schedule and task list", "aria-valuemin": "20", "aria-valuemax": "80" } });
+          const lower = split.createDiv({ cls: "tasktime-task-pane" });
+          this.drawWeekList(lower, nowMin, today);
+          this.resizePanes(split, upper, divider, lower, true);
+          lower.scrollTop = listScroll;
+        } else {
+          upper.classList.add("tasktime-fill-pane");
+          upper.addClass("tasktime-calendar-expanded");
+        }
+        upper.addClass("tasktime-vertical-pane");
+        this.renderWeek(upper, nowMin, today);
+        upper.scrollTop = upperScroll;
+      }
+      return;
+    }
+
+    const isToday = this.date === today;
+    const fmt = this.plugin.data.clockFormat;
+    const plan = this.plugin.getPlan(this.date);
+
+    this.drawNav(root, isToday);
+
+    const split = root.createDiv({ cls: "tasktime-split" });
+    const upper = split.createDiv({ cls: "tasktime-clock-pane" });
+    const clock = upper.createDiv({ cls: "tasktime-time" });
+    if (this.plugin.data.dayLayout !== "circle") clock.classList.toggle("tasktime-display-none", true);
+    clock.createDiv({ cls: "tasktime-date", text: moment(parseKey(this.date)).format("DD MMM YYYY") });
+    clock.createDiv({ cls: "tasktime-clock", text: isToday ? formatClock(nowMin, fmt) : "—" });
+
+    if (this.plugin.data.dayLayout !== "vertical") this.drawAllDay(upper, this.date);
+    const half = this.half ?? (isToday && nowMin >= 720 ? 1 : 0);
+    if (this.plugin.data.dayLayout === "circle") {
+      const controls = upper.createDiv({ cls: "tasktime-nav tasktime-circle-controls" });
+      const nowButton = controls.createEl("button", { text: "Now", attr: { "aria-label": "Show current time on Clock" } });
+      nowButton.onclick = () => { this.showCircleTimeline = true; this.selectDate(dateKey(new Date())); };
+      const ring = controls.createEl("select", { attr: { "aria-label": "Clock ring hours" } });
+      ring.createEl("option", { value: "12", text: "12 hours · AM/PM" });
+      ring.createEl("option", { value: "24", text: "24 hours" });
+      ring.value = String(this.plugin.data.ringHours);
+      ring.onchange = () => { this.plugin.data.ringHours = ring.value === "24" ? 24 : 12; void this.plugin.persist(); };
+      this.renderDial(upper, plan, half, isToday ? nowMin : null);
+      if (this.plugin.data.ringHours === 12) this.drawHalfToggle(upper, half);
+      if (this.plugin.data.showDayTimeline) {
+      const toggle = upper.createEl("button", { cls: "tasktime-timeline-toggle",
+        text: `${this.showCircleTimeline ? "▾" : "▸"} Timeline`, attr: { "aria-expanded": String(this.showCircleTimeline) } });
+      toggle.onclick = () => { this.showCircleTimeline = !this.showCircleTimeline; this.render(); };
+      if (this.showCircleTimeline) this.drawTimeline(upper, plan, isToday ? nowMin : null, false);
+      }
+    }
+
+    if (isToday && plan.length && this.plugin.data.dayLayout === "circle") this.drawPills(upper, plan, nowMin);
+
+    if (this.showTasks) {
+      const divider = split.createDiv({ cls: "tasktime-divider", attr: { role: "separator", tabindex: "0", "aria-orientation": "horizontal", "aria-label": "Resize clock and task list", "aria-valuemin": "20", "aria-valuemax": "80" } });
+      const lower = split.createDiv({ cls: "tasktime-task-pane" });
+      this.drawList(lower, plan, isToday ? nowMin : null);
+      this.resizePanes(split, upper, divider, lower, false);
+
+    } else {
+      upper.classList.add("tasktime-fill-pane");
+      if (this.plugin.data.dayLayout === "vertical") upper.addClass("tasktime-calendar-expanded");
+    }
+
+    if (this.plugin.data.dayLayout === "vertical") {
+      upper.addClass("tasktime-vertical-pane");
+      this.renderWeek(upper, nowMin, today, true);
+    }
+    const list = root.querySelector(".tasktime-task-pane");
+    if (list) list.scrollTop = listScroll;
+    upper.scrollTop = upperScroll;
+  }
+
+  private resizePanes(split: HTMLElement, upper: HTMLElement, divider: HTMLElement, lower: HTMLElement, weekly: boolean) {
+    resizePlannerPanes(this.renderContext, split, upper, divider, lower, weekly);
+  }
+
+  private selectDate(date: string) {
+    this.monthListJump = true;
+    const sameMonth = this.mode === "month" && date.slice(0, 7) === this.date.slice(0, 7);
+    this.captureSpan = undefined;
+    this.date = date;
+    this.half = null;
+    this.tlScroll = null;
+    this.centerTimeline = true;
+    if (sameMonth) void this.plugin.syncDay(date); else this.syncVisible();
+    this.render();
+  }
+
+  /** Sync the days currently on screen, if daily-note sync is enabled. */
+  private syncVisible() {
+    if (this.mode === "month") { void this.plugin.syncDays(monthDays(this.date, this.plugin.data.weekStartsOn)); return; }
+    if (this.mode === "week") {
+      const start = weekStart(this.date, this.plugin.data.weekStartsOn);
+      void this.plugin.syncDays(Array.from({ length: 7 }, (_, i) => addDays(start, i)));
+      return;
+    }
+    void this.plugin.syncDay(this.date);
+  }
+
+  private drawNav(root: HTMLElement, isToday: boolean) { renderPlannerToolbar(this.renderContext, root, isToday); }
+
+  /** Palette navigation preserves the selected date unless Today is requested. */
+  showPlanner(target: PlannerTarget) {
+    if (this.busy) return;
+    if (target === "week-horizontal" && !this.plugin.data.enableWeekHorizontal) return;
+    if (target === "day-timeline" && !this.plugin.data.showDayTimeline) return;
+    if (target === "today") { this.selectDate(dateKey(new Date())); return; }
+    const previousDay = this.plugin.data.dayLayout, previousWeek = this.plugin.data.weekLayout;
+    if (target.startsWith("day-")) {
+      this.mode = "day";
+      this.plugin.data.dayLayout = target === "day-vertical" ? "vertical" : "circle";
+      if (target === "day-timeline") this.showCircleTimeline = true;
+    } else if (target.startsWith("week-")) {
+      this.mode = "week";
+      this.plugin.data.weekLayout = target === "week-list" ? "list" : target === "week-horizontal" ? "horizontal" : "vertical";
+    } else this.mode = "month";
+    this.captureSpan = undefined; this.monthListJump = true;
+    this.weekScroll = null; this.tlScroll = null; this.horizontalWeekScroll = 0;
+    this.centerTimeline = true;
+    this.syncVisible(); this.render();
+    if (target === "day-timeline") this.contentEl.querySelector<HTMLElement>(".tasktime-tl-scroll")?.scrollIntoView?.({ block: "nearest" });
+    if (previousDay !== this.plugin.data.dayLayout || previousWeek !== this.plugin.data.weekLayout) void this.plugin.persist();
+  }
+
+  /** Explicitly opening the clock returns to today and the current time. */
+  showToday() {
+    this.mode = "day"; this.centerTimeline = true;
+    this.focusCapture(dateKey(new Date()));
+  }
+
+  private setZoom(value: number, point?: ZoomPoint) {
+    if (this.busy) return;
+    const next = clampZoom(value);
+    if (Math.abs(next - this.zoom) < 0.001) return;
+    let layout = this.mode === "week" ? this.plugin.data.weekLayout : this.plugin.data.dayLayout;
+    if (layout === "circle" && point) {
+      const timeline = this.contentEl.querySelector<HTMLElement>(".tasktime-tl-scroll");
+      const r = timeline?.getBoundingClientRect();
+      if (r && point.x >= r.left && point.x <= r.right && point.y >= r.top && point.y <= r.bottom) layout = "horizontal";
+    }
+    const selector = layout === "circle" ? ".tasktime-dial-viewport" : layout === "vertical" ? ".tasktime-week-body" : this.mode === "week" ? ".tasktime-week-horizontal" : ".tasktime-tl-scroll";
+    const hosts = Array.from(this.contentEl.querySelectorAll<HTMLElement>(selector));
+    const host = point ? hosts.find((el) => { const r = el.getBoundingClientRect(); return point.x >= r.left && point.x <= r.right && point.y >= r.top && point.y <= r.bottom; }) ?? hosts[0] : hosts[0];
+    const rect = host?.getBoundingClientRect();
+    const x = host ? point && rect ? point.x - rect.left : host.clientWidth / 2 : 0;
+    const y = host ? point && rect ? point.y - rect.top : host.clientHeight / 2 : 0;
+    const timeX = layout === "horizontal" && this.mode === "week" ? Math.max(0, x - (this.hideWeekAllDay ? 88 : 228)) : x;
+    const left = zoomScroll(host?.scrollLeft ?? 0, timeX,
+      layout === "horizontal" ? horizontalZoom(this.zoom) : this.zoom,
+      layout === "horizontal" ? horizontalZoom(next) : next);
+    const { from, to } = visibleHours(this.plugin.data);
+    const verticalScale = (zoom: number) => fittedVerticalScale(to - from, host?.clientHeight ?? 0,
+      zoom, this.plugin.data.hideOutsideHours, WEEK_HOUR_PX / 60);
+    const top = zoomScroll(host?.scrollTop ?? 0, y,
+      layout === "vertical" ? verticalScale(this.zoom) : this.zoom,
+      layout === "vertical" ? verticalScale(next) : next);
+    this.zoom = next; this.centerTimeline = false;
+    this.render();
+    this.contentEl.querySelectorAll<HTMLElement>(selector).forEach((el) => {
+      if (layout !== "vertical") el.scrollLeft = left;
+      if (layout !== "horizontal") el.scrollTop = top;
+    });
+    if (layout === "horizontal") { this.tlScroll = left; this.horizontalWeekScroll = left; }
+    else if (layout === "vertical") this.weekScroll = top;
+    else this.dialScroll = { left, top };
+  }
+
+  private positionTimeline() {
+    if (!this.centerTimeline || this.mode !== "day") return;
+    const scroll = this.contentEl.querySelector<HTMLElement>(".tasktime-tl-scroll");
+    if (!scroll || scroll.clientWidth <= 0) return;
+    const now = new Date();
+    const minute = this.date === dateKey(now) ? now.getHours() * 60 + now.getMinutes() : 9 * 60;
+    const from = this.plugin.data.hideOutsideHours ? this.plugin.data.startHour * 60 : 0;
+    const to = this.plugin.data.hideOutsideHours ? this.plugin.data.endHour * 60 : 1440;
+    const trackWidth = scroll.querySelector<HTMLElement>(".tasktime-tl")?.getBoundingClientRect().width ?? scroll.scrollWidth;
+    scroll.scrollLeft = timelineScrollFor((minute - from) * trackWidth / (to - from), scroll.clientWidth, trackWidth);
+    this.tlScroll = scroll.scrollLeft; this.centerTimeline = false;
+  }
+
+  private drawEditTools(root: HTMLElement, weekly = false) {
+    const tools = root.createDiv({ cls: "tasktime-nav tasktime-edit-tools" });
+    tools.createSpan({ text: weekly ? `Week ${weekNumber(this.date, this.plugin.data.weekStartsOn).week}` : "Timeline", cls: "tasktime-tools-label" });
+    tools.createDiv({ cls: "tasktime-spacer" });
+    if (!weekly && this.plugin.data.dayLayout !== "circle") {
+      const now = tools.createEl("button", { text: "Now", attr: { "aria-label": "Show current time" } });
+      now.onclick = () => { this.focusNow = true; this.weekScroll = null; this.centerTimeline = true; this.selectDate(dateKey(new Date())); };
+    }
+  }
+
+  /** Keep a slot preview only while its task dialog is open. */
+  focusCapture(date = this.date, start?: number, duration = 30) {
+    const changed = this.date !== date;
+    this.date = date;
+    this.captureSpan = start === undefined ? undefined : { start, duration };
+    if (changed) { this.half = null; this.centerTimeline = true; this.syncVisible(); }
+    if (start !== undefined) this.half = start >= 720 ? 1 : 0;
+    this.render();
+    if (start !== undefined) this.plugin.openActivityModal(date, undefined, { start, duration }, undefined, () => {
+      this.captureSpan = undefined; this.render();
+    });
+  }
+
+  private renderWeek(root: HTMLElement, nowMin: number, today: string, singleDay = false) { return new PlannerCalendarBindings(this.renderContext).renderWeek(root, nowMin, today, singleDay); }
+
+  private renderDial(root: HTMLElement, plan: Activity[], half: 0 | 1, nowMin: number | null) { return new PlannerCalendarBindings(this.renderContext).renderDial(root, plan, half, nowMin); }
+
+  private drawTimeline(root: HTMLElement, plan: Activity[], nowMin: number | null, showHeading = true) { return new PlannerCalendarBindings(this.renderContext).drawTimeline(root, plan, nowMin, showHeading); }
+
+  private drawHalfToggle(root: HTMLElement, half: 0 | 1) {
+    const row = root.createDiv({ cls: "tasktime-half" });
+    (["AM", "PM"] as const).forEach((label, i) => {
+      const b = row.createEl("button", { text: label, cls: half === i ? "is-on" : "" });
+      b.onclick = () => { this.half = i as 0 | 1; this.render(); };
+    });
+  }
+
+  private drawPills(root: HTMLElement, plan: ReturnType<TaskTimePlugin["getPlan"]>, nowMin: number) { return new PlannerTaskLists(this.renderContext).drawPills(root, plan, nowMin); }
+
+  private drawAllDay(root: HTMLElement, day: string) { return new PlannerTaskLists(this.renderContext).drawAllDay(root, day); }
+
+  private drawWeeklyNoteTasks(root: HTMLElement) { return new PlannerTaskLists(this.renderContext).drawWeeklyNoteTasks(root); }
+
+  private drawWeekList(root: HTMLElement, nowMin: number, today: string) { return new PlannerTaskLists(this.renderContext).drawWeekList(root, nowMin, today); }
+
+  private bindDayListTarget(group: HTMLElement, day: string) { return new PlannerTaskLists(this.renderContext).bindDayListTarget(group, day); }
+
+  private taskActions(row: HTMLElement, controls: HTMLElement, date: string, task: Activity) { return new PlannerTaskLists(this.renderContext).taskActions(row, controls, date, task); }
+
+  private drawTaskListHeader(root: HTMLElement, date: string, title: string) { return new PlannerTaskLists(this.renderContext).drawTaskListHeader(root, date, title); }
+
+  private drawList(root: HTMLElement, plan: ReturnType<TaskTimePlugin["getPlan"]>, nowMin: number | null, date = this.date) { return new PlannerTaskLists(this.renderContext).drawList(root, plan, nowMin, date); }
+}

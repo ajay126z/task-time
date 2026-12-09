@@ -1,0 +1,130 @@
+# TaskTime architecture
+
+TaskTime is an Obsidian plugin that projects tasks from Daily Notes and optional Weekly Notes into calendars. Markdown is the task store. `data.json` contains configuration only; task IDs, caches, selection, zoom and drag state are transient.
+
+## Module map
+
+| Location | Responsibility |
+| --- | --- |
+| `src/main.ts` | Plugin lifecycle, configuration persistence, workspace routing, dialogs and a stable public facade for task operations. |
+| `src/application/` | Command registration and `TaskService`: read caches, serialized guarded mutations, note creation confirmation and projection refresh. |
+| `src/core/` | Shared task/configuration types and the configuration persistence allowlist. |
+| `src/domain/` | Pure scheduling, date/week calculations, visible-hour constraints, priority interpretation, validation and display data. No Obsidian or DOM calls. |
+| `src/notes/` | Markdown parsing, heading boundaries, nested items and exact-entry replacement helpers. No vault writes. |
+| `src/integrations/` | Daily/Periodic Notes and Journals lookup/creation. Weekly provider access is separate from weekly Markdown parsing. |
+| `src/ui/` | Planner view, settings, task dialog, nested editor, note-link suggestions, task actions and reusable task presentation. |
+| `src/ui/planner/` | Toolbar, task lists, calendar bindings and pane resizing, connected through typed live view adapters. |
+| `src/ui/calendar/` | Clock, horizontal timeline, Week and Month renderers; fitting, zoom, pointer interactions and drop previews. |
+| `tests/` | All automated tests. `tests/support/obsidian.ts` is the runtime resolution stub; individual integration tests mock the host APIs they use. |
+| `docs/` | Architecture and user-interaction design documentation. |
+
+The entry point remains `src/main.ts`. There are no compatibility wrapper files at the old flat source paths. Imports reference the owning module directly. References from UI modules to the plugin class are type-only where possible; mutation callbacks use the plugin facade, which delegates to `TaskService`.
+
+```mermaid
+flowchart TD
+    Host[Obsidian lifecycle and commands] --> Main[src/main.ts]
+    Main --> Core[core: types and configuration]
+    Main --> UI[ui: planner, dialogs and settings]
+    UI --> Calendar[ui/calendar: renderers and gestures]
+    UI -->|task mutation requests| Main
+    Main --> Service[application: TaskService]
+    Main --> Commands[application: command registration]
+    UI --> Components[ui/planner: composition helpers]
+    Service --> Providers[integrations: note providers]
+    Service --> Notes[notes: Markdown parsing and edits]
+    Notes --> Domain[domain: scheduling and validation]
+    Calendar --> Domain
+    UI --> Domain
+    Core --> Domain
+    Providers --> Vault[(Obsidian vault)]
+    Service -->|guarded reads and writes| Vault
+    Main -->|configuration only| JSON[(data.json)]
+```
+
+## View composition and state ownership
+
+`ui/view.ts` remains the Obsidian view entry point. It owns lifecycle, layout composition, selected date, zoom, scroll positions, disclosure state and active interactions. `ui/planner/context.ts` describes a live adapter to that state; each component accepts a narrower `Pick` of the fields and callbacks it uses. Getters and setters retain live state across event callbacks rather than copying a render-time snapshot.
+
+- `toolbar.ts` builds navigation and layout controls.
+- `task-lists.ts` renders daily, weekly and weekly-note task sections, actions and list drop targets.
+- `calendar-bindings.ts` wires view state and task operations into the existing calendar renderers, including scroll restoration and timeline observers.
+- `pane-resize.ts` handles pointer and keyboard resizing with view-owned ratios.
+
+These modules do not own task persistence. The public plugin methods remain stable delegates, so dialogs, views and integrations continue to use the same operations. One service instance owns the queue and caches for the plugin lifetime; extracting render components does not create additional queues or copies of task state.
+
+## Reads and projections
+
+1. A view selects a day, week or month and requests the corresponding note dates.
+2. The configured provider resolves existing files. Background reads never create notes and never silently switch providers.
+3. The Markdown helpers identify timed entries, untimed checkboxes and nested items. Weekly entries are restricted to their configured heading.
+4. The task service holds in-memory projections and refreshes open views. Renderers receive task data and callbacks, not ownership of persistence.
+
+Daily timed entries come from the configured schedule heading. Untimed top-level Daily Note checkboxes appear as all-day tasks. Indented checkboxes/bullets remain children of their parent. Weekly task text may contain dates, but those dates do not automatically schedule a daily task.
+
+`notes/weekly-store.ts` owns weekly heading scoping and exact-entry lookup. `integrations/weekly-notes.ts` owns Periodic Notes/Journals weekly file access. `domain/weekly.ts` owns week boundaries, week numbers and transient weekly endpoint keys. `domain/priority.ts` owns priority tags independently of week calculations.
+
+## Writes and conflict handling
+
+All task changes pass through `TaskService`’s serialized mutation queue. A task ID identifies an in-memory read, not a persistent database record. Before changing a note, the plugin re-reads it and locates the exact original entry. Missing or ambiguous matches fail rather than guessing.
+
+```mermaid
+sequenceDiagram
+    participant UI as Dialog or calendar
+    participant Main as TaskService
+    participant Provider as Note provider
+    participant User as User
+    participant Vault as Vault
+    UI->>Main: Move task to another note
+    Main->>Vault: Re-read source and validate original entry
+    Main->>Provider: Resolve destination
+    alt Destination does not exist
+        Main->>User: Ask to create note
+        alt Approved
+            Main->>Provider: Create via selected provider
+        else Canceled
+            break Note creation declined
+                Main-->>UI: Keep task at source
+            end
+        end
+    end
+    Main->>Vault: Re-read destination and validate placement
+    Main->>Vault: Write destination with exact-text guard
+    Main->>Vault: Remove source with exact-text guard
+    alt Source changed during the move
+        Main->>Vault: Roll back destination only if still unchanged
+        Main-->>UI: Report conflict for review
+    else Move completed
+        Main->>Main: Refresh note projections and views
+    end
+```
+
+The cancellation branch ends the operation before destination reads/writes. Creation may include provider-owned template/path prompts. Rollback is conditional and never overwrites an intervening external edit. The task and its nested content move together. Tasks-plugin metadata is preserved as text; TaskTime does not implement recurrence or completion-date automation.
+
+`ui/settings.ts` returns named, grouped settings definitions for Obsidian 1.13.4+ search indexing. Custom render callbacks preserve provider lookup, validation and configuration-only persistence. Building definitions has no write or provider-query side effects; async journal lookups start only when their rows render and ignore detached rows.
+
+`ui/calendar/drag-lifecycle.ts` tracks active timed gestures. View disposal cancels them without committing a drop and removes document listeners. `ui/confirm-action.ts` provides destructive-action confirmation with cancellation on Escape or dismissal.
+
+## Configuration versus transient state
+
+`core/config.ts` normalizes and allowlists saved fields. New options must be added to `core/types.ts` and to this allowlist; never serialize a view or task object.
+
+- Persisted: providers, journals, headings, week start, enabled features, layout preferences, visible hours, priority settings and grid styling.
+- Transient: selected date, zoom, scroll, draft tasks, selection/drop previews, note projections, checklist disclosure and weekly all-day visibility.
+- Markdown: task names, times, checkboxes, tags, links and nested content.
+
+`prioritiesEnabled` defaults to **false**, including when an older settings file has no such field. Explicit opt-in persists. Disabling priorities hides the dialog selector and priority presentation. Stored tag mappings and note text are retained. `effectivePriorityTags()` supplies an empty mapping to renderers while disabled; it does not alter the saved configuration.
+
+## Build, tests and distribution
+
+- `npm run lint`: official Obsidian recommended rules across production source, manifest, package metadata and license, with zero warnings permitted.
+- `npm run release`: lint, all tests, production build, and validated loose assets/checksums under `dist/<version>/`.
+- `npm run build`: type-check `src/` and `tests/`, then bundle only `src/main.ts` into `main.js`.
+- `npm test -- --cache=false`: discover `tests/**/*.test.ts` through Vitest.
+- The Obsidian runtime remains external. The build embeds `LICENSE` and `THIRD_PARTY_LICENSES.md` in the generated bundle.
+- Install packages contain `tasktime/main.js`, `tasktime/manifest.json`, `tasktime/styles.css`, `tasktime/LICENSE` and `tasktime/THIRD_PARTY_LICENSES.md`.
+
+Tests cover pure scheduling/Markdown logic, provider routing, guarded mutations, drag/zoom geometry, dialogs, view navigation and configuration. Priority tests exercise both daily and weekly dialogs with the feature enabled and disabled, including preservation of existing tags and nested content. Mock-host tests do not replace testing inside a real Obsidian vault.
+
+## Extending the plugin
+
+Put time/date or validation rules in `domain/`, Markdown transformations in `notes/`, and host/provider operations in `integrations/` or the mutation coordinator. Keep renderer callbacks narrow and route every edit through existing guarded mutations. Add tests under `tests/`, update this module map if responsibilities change, and keep source paths in third-party notices accurate.

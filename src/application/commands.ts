@@ -1,0 +1,27 @@
+import { dateKey } from "../domain/plan";
+import type TaskTimePlugin from "../main";
+import type { PlannerTarget } from "../ui/view";
+
+/** Register once; availability checks never open a view or alter state. */
+export function registerPlannerCommands(plugin: TaskTimePlugin, openSidebar: () => Promise<void>) {
+  plugin.addRibbonIcon("clock", "Open TaskTime", () => void openSidebar());
+  plugin.addCommand({ id: "open-sidebar", name: "Open weekly planner in sidebar", callback: () => void openSidebar() });
+  plugin.addCommand({ id: "open-main-pane", name: "Open weekly planner in main pane", callback: () => void plugin.openInMainPane() });
+  plugin.addCommand({ id: "add-activity", name: "Add timed task for today", callback: () => plugin.openActivityModal(dateKey(new Date())) });
+  plugin.addCommand({ id: "sync-daily-notes", name: "Reload Daily Notes", callback: () => void plugin.syncAll() });
+  const views: [PlannerTarget, string][] = [
+    ["day-clock", "Open Day: Clock"], ["day-timeline", "Open Day: Timeline"], ["day-vertical", "Open Day: Vertical"],
+    ["week-vertical", "Open Week: Vertical"], ["week-horizontal", "Open Week: Horizontal"], ["week-list", "Open Week: Tasks list"],
+    ["month", "Open Month"], ["today", "Go to today in current view"],
+  ];
+  for (const [target, name] of views) plugin.addCommand({
+    id: `planner-${target}`, name,
+    checkCallback: (checking) => {
+      if (target === "week-horizontal" && !plugin.data.enableWeekHorizontal) return false;
+      if (target === "day-timeline" && !plugin.data.showDayTimeline) return false;
+      if (!checking) void plugin.openPlannerView(target);
+      return true;
+    },
+  });
+
+}

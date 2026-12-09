@@ -1,0 +1,44 @@
+import type { ChildItem } from "../notes/children";
+export type GridInterval = 10 | 15 | 30 | 60;
+export type TaskPriority = "low" | "medium" | "high";
+/** In-memory projection of a timed Markdown entry; never serialized. */
+export interface Activity {
+  id: string;
+  name: string;
+  start: number;
+  duration: number;
+  done?: boolean;
+  allDay?: boolean;
+  children?: ChildItem[];
+}
+export type Slot = Activity & { empty?: boolean };
+/** The only values written to data.json. */
+export interface TaskTimeData {
+  schemaVersion: number;
+  gridInterval: GridInterval;
+  gridLightVisibility: number;
+  gridDarkVisibility: number;
+  showDayTasks: boolean;
+  showWeekTasks: boolean;
+  continuousMonthAgenda: boolean;
+  showMonthWeeks: boolean;
+  showDayTimeline: boolean;
+  enableWeekHorizontal: boolean;
+  weeklyTasksEnabled: boolean;
+  weeklyNoteSource: "periodic" | "journals";
+  weeklyJournalName: string;
+  weeklyTaskHeading: string;
+  weekStartsOn: number;
+  hideOutsideHours: boolean;
+  startHour: number;
+  endHour: number;
+  dayLayout: "circle" | "vertical";
+  weekLayout: "vertical" | "horizontal" | "list";
+  prioritiesEnabled: boolean;
+  priorityTags: Record<TaskPriority, string>;
+  noteSource: "daily" | "journals";
+  journalName: string;
+  ringHours: 12 | 24;
+  clockFormat: "24h" | "12h";
+  noteHeading: string;
+}

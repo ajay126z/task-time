@@ -1,0 +1,60 @@
+# Publishing TaskTime
+
+## Release identity
+
+- Plugin name: **TaskTime**; plugin ID and installed folder: `tasktime`.
+- Current release: **0.7.18**, with Git tag exactly `0.7.18` (no `v` prefix).
+- Minimum Obsidian version: **1.13.4**. The plugin uses searchable settings definitions and current destructive-button controls. This is the public release supporting the required 1.13 APIs; runtime testing on that exact app version remains outstanding.
+- `isDesktopOnly: false`: the production bundle requires only Obsidian; it contains no external Node.js/Electron dependencies. Real-device mobile validation is still required.
+- MIT project license in `LICENSE`; retained adapted code and dependency notices in `THIRD_PARTY_LICENSES.md`. Both are embedded in `main.js`, including when the community installer downloads only the three standard files.
+
+## Prepare assets
+
+Use Node.js 22.13+ (22.x), 24.x, or 26+:
+
+```sh
+npm ci
+npm run release
+git diff --check
+```
+
+`npm run release` runs the official lint rules with zero warnings allowed, runs all tests, builds the plugin, and checks version consistency, embedded licenses, the production bundle, and bundled dependency scope. It stages loose files and SHA-256 checksums in `dist/0.7.18/`. `dist/` is generated and ignored by Git. No command here uploads or publishes anything.
+
+Attach these files individually to the GitHub release:
+
+- `main.js`
+- `manifest.json`
+- `styles.css`
+
+Also attach `LICENSE`, `THIRD_PARTY_LICENSES.md`, and `SHA256SUMS.txt` for convenience. A manual-install ZIP may include the five plugin/license files inside a `tasktime/` directory. A ZIP or GitHub’s automatic source archive alone is not sufficient for the community installer.
+
+Commit the generated root `main.js` and metadata alongside source changes before tagging. The root manifest, release manifest, package versions, compatibility map, and Git tag must agree. Do not publish `data.json`, vault contents, `node_modules`, test fixtures, or source maps as plugin assets.
+
+## Validation before submission
+
+The source review is complete: lint has zero errors/warnings, 259 tests pass, browser comparisons passed 48 scenarios, and the full dependency audit reports zero vulnerabilities. See [Source review](SOURCE_REVIEW.md) for scope and evidence. The retained upstream MIT notices were checked, and no matching `tasktime` ID or `TaskTime` name was found in the public community-plugin list on 2026-12-08. This is not a name reservation or a guarantee of directory approval.
+
+Complete these checks in Obsidian before public release:
+
+- Install the exact release assets in a clean vault; enable, disable, reload, and reopen the planner.
+- Exercise Day, Week, and Month in the main pane and sidebar; check the supported minimum app version.
+- Test note creation cancellation, cross-note moves, nested content, and concurrent edits with Daily Notes, Periodic Notes, and Journals as applicable.
+- Test touch/scroll/pinch and task dialogs on mobile before advertising tested mobile support.
+- Address any additional findings from the community directory’s automated review. Local checks do not guarantee directory approval.
+
+## Publish and submit
+
+1. Create a public GitHub repository and push the source, default branch, and matching release tag. This local repository currently has no remote configured.
+2. Create a non-prerelease GitHub release for `0.7.18` and upload the individual assets above. Confirm downloaded files match `SHA256SUMS.txt`.
+3. Sign into the Obsidian Community directory, connect the GitHub account that owns the repository, and submit the plugin through its submission form.
+4. Review and resolve scanner feedback. For updates after publication, increment the version and publish a new matching tag/release; do not replace a published release tag.
+
+The current local tag can be updated during this unpublished preparation. Once pushed or published, treat release tags and assets as immutable.
+
+## References
+
+- [Submit your plugin](https://docs.obsidian.md/Plugins/Releasing/Submit%20your%20plugin)
+- [Manifest schema](https://docs.obsidian.md/Reference/Manifest)
+- [Submission requirements](https://docs.obsidian.md/community-directory/submission-requirements-for-plugins)
+- [Developer policies](https://docs.obsidian.md/community-directory/developer-policies)
+- [Official Obsidian ESLint plugin](https://github.com/obsidianmd/eslint-plugin)

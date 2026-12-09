@@ -1,0 +1,72 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import type { Setting, SettingDefinition, SettingDefinitionGroup } from "obsidian";
+vi.mock("obsidian", () => ({
+  PluginSettingTab: class { constructor(public app: unknown) {} update = vi.fn(); },
+  Notice: vi.fn(),
+}));
+vi.mock("../src/integrations/journals", () => ({ dailyJournals: vi.fn(async () => ["Personal"]), weeklyJournals: vi.fn(async () => ["Weekly"]) }));
+import { dailyJournals } from "../src/integrations/journals";
+import { TaskTimeSettingTab } from "../src/ui/settings";
+import { configuration } from "../src/core/config";
+
+function fixture(saved: unknown = null) {
+  const plugin = { data: configuration(saved), resetNoteCache: vi.fn(), persist: vi.fn(async () => {}), syncAll: vi.fn(async () => {}) };
+  const tab = new TaskTimeSettingTab({} as never, plugin as never);
+  const definitions = () => (tab.getSettingDefinitions() as SettingDefinitionGroup[]).flatMap(group => group.items ?? []) as SettingDefinition[];
+  const render = (name: string) => {
+    let change: (value: any) => unknown = () => {}, click: () => unknown = () => {};
+    const control = {
+      setValue() { return this; }, setPlaceholder() { return this; }, addOption() { return this; }, setLimits() { return this; }, setButtonText() { return this; },
+      onChange(callback: typeof change) { change = callback; return this; }, onClick(callback: typeof click) { click = callback; return this; },
+    };
+    const build = (fn: (c: typeof control) => void) => { fn(control); return setting; };
+    const setting = { settingEl: { isConnected: true }, setDesc: vi.fn(), addDropdown: build, addToggle: build, addText: build, addSlider: build, addButton: build };
+    definitions().find(def => def.name === name)!.render!(setting as unknown as Setting, {} as never);
+    return { change: (value: unknown) => change(value), click: () => click(), setting };
+  };
+  return { plugin, tab, definitions, render };
+}
+beforeEach(() => vi.clearAllMocks());
+it("exposes searchable settings without writes or journal queries during indexing", () => {
+  const f = fixture({ noteSource: "journals" });
+  expect(f.definitions().map(d => d.name)).toEqual(expect.arrayContaining(["Daily journal", "Start hour", "Grid line interval", "Enable priorities"]));
+  expect(f.definitions().some(d => d.name === "High priority")).toBe(false);
+  expect(f.plugin.persist).not.toHaveBeenCalled(); expect(dailyJournals).not.toHaveBeenCalled();
+});
+it("persists source changes and rebuilds conditional definitions", async () => {
+  const f = fixture();
+  await f.render("Enable weekly note tasks").change(true);
+  expect(f.plugin.resetNoteCache).toHaveBeenCalledOnce(); expect(f.plugin.persist).toHaveBeenCalledOnce(); expect(f.tab.update).toHaveBeenCalledOnce();
+  expect(f.definitions().some(d => d.name === "Weekly tasks heading")).toBe(true);
+  await f.render("Daily schedule heading").change("## Agenda");
+  expect(f.plugin.data.noteHeading).toBe("Agenda");
+});
+it("keeps priority validation and horizontal-layout fallback", async () => {
+  const f = fixture({ prioritiesEnabled: true, weekLayout: "horizontal" });
+  const priority = f.render("High priority");
+  await priority.change("bad tag"); expect(f.plugin.persist).not.toHaveBeenCalled();
+  await priority.change("#priority/medium"); expect(f.plugin.persist).not.toHaveBeenCalled();
+  await priority.change("#urgent"); expect(f.plugin.data.priorityTags.high).toBe("#urgent");
+  await f.render("Enable horizontal Week view").change(false); expect(f.plugin.data.weekLayout).toBe("vertical");
+});
+it("saves valid hours together and rejects an inverted range", async () => {
+  const f = fixture({ startHour: 8, endHour: 18 });
+  // A displayed group shares one draft between its rows.
+  const defs = f.definitions();
+  let start: (v: string) => void = () => {}, end: (v: string) => void = () => {}, save: () => Promise<void> = async () => {};
+  for (const [name, setter] of [["Start hour", (cb: typeof start) => { start = cb; }], ["End hour", (cb: typeof end) => { end = cb; }]] as const) {
+    const dd = { addOption() { return dd; }, setValue() { return dd; }, onChange(cb: typeof start) { setter(cb); return dd; } };
+    defs.find(d => d.name === name)!.render!({ addDropdown: (fn: (c: typeof dd) => void) => fn(dd) } as unknown as Setting, {} as never);
+  }
+  const b = { setButtonText() { return b; }, onClick(cb: typeof save) { save = cb; return b; } };
+  defs.find(d => d.name === "Save day hours")!.render!({ addButton: (fn: (c: typeof b) => void) => fn(b) } as unknown as Setting, {} as never);
+  start("20"); end("10"); await save(); expect(f.plugin.persist).not.toHaveBeenCalled();
+  expect(f.plugin.data.startHour).toBe(8);
+  start("9"); end("17"); await save(); expect(f.plugin.data).toMatchObject({ startHour: 9, endHour: 17 }); expect(f.plugin.persist).toHaveBeenCalledOnce();
+});
+it("does not populate a detached journal row after its async lookup", async () => {
+  const f = fixture({ noteSource: "journals" });
+  const { setting } = f.render("Daily journal"); setting.settingEl.isConnected = false;
+  await Promise.resolve(); await Promise.resolve();
+  expect(dailyJournals).toHaveBeenCalledOnce(); expect(setting.setDesc).toHaveBeenCalledTimes(1);
+});

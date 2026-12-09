@@ -1,0 +1,174 @@
+import { confirmAction } from "./confirm-action";
+import { NestedEditor } from "./nested-editor";
+import { nestedDraft } from "../notes/children";
+import { NoteLinkSuggest } from "./note-link-suggest";
+import { priorityFromTags, withPriority } from "../domain/priority";
+import { validActivityInput } from "../domain/activity-input";
+import { App, Modal, Notice, Setting } from "obsidian";
+import type { TextComponent } from "obsidian";
+import type TaskTimePlugin from "../main";
+import type { NoteEntry } from "../notes/note-store";
+import type { Activity } from "../core/types";
+import { findOverlap, toMinutes, toTime } from "../domain/plan";
+
+
+export class ActivityModal extends Modal {
+  private name: string;
+  private start: string;
+  private duration: string;
+  private selectedDate: string;
+  private done: boolean;
+  private saving = false;
+  private noteSuggest?: NoteLinkSuggest;
+  private nestedEditor?: NestedEditor;
+  private nested: string;
+  private originalNested: string;
+  private allDay: boolean;
+
+  constructor(app: App, private plugin: TaskTimePlugin, private date: string, private existing?: Activity, preset?: { start: number; duration: number; allDay?: boolean; name?: string }, private onSaved?: () => void, private onClosed?: () => void, private weekly = false) {
+    super(app);
+    this.nested = this.originalNested = nestedDraft((existing as Partial<NoteEntry> | undefined)?.raw ?? []);
+    this.name = existing?.name ?? preset?.name ?? "";
+    this.allDay = existing?.allDay ?? preset?.allDay ?? false;
+    this.done = !!existing?.done;
+    const start = existing?.start ?? preset?.start ?? 9 * 60;
+    this.duration = String(existing?.duration ?? preset?.duration ?? 30);
+    this.selectedDate = date;
+    this.start = toTime(start);
+
+  }
+
+  onOpen() {
+    const { contentEl } = this;
+    this.noteSuggest?.destroy();
+    this.nestedEditor?.destroy();
+    contentEl.empty();
+    contentEl.createEl("h3", { text: this.weekly ? this.existing ? "Edit weekly task" : "Add weekly task" : this.existing ? "Edit task" : "Add task" });
+
+    let nameInput: TextComponent | null = null;
+    new Setting(contentEl).setName("Name").addText((t) => {
+      nameInput = t;
+      t.setPlaceholder("Deep work").setValue(this.name).onChange((v) => (this.name = v));
+      this.noteSuggest = new NoteLinkSuggest(this.app, t.inputEl, value => { this.name = value; });
+      window.setTimeout(() => t.inputEl.focus(), 0);
+    });
+
+    if (this.plugin.data.prioritiesEnabled) new Setting(contentEl).setName("Priority").setDesc("Stored as a tag in the note.").addDropdown((dd) => {
+      dd.addOption("", "None").addOption("high", "High").addOption("medium", "Medium").addOption("low", "Low");
+      dd.setValue(priorityFromTags(this.name, this.plugin.data.priorityTags) ?? "").onChange((value) => {
+        this.name = withPriority(this.name, value as "high" | "medium" | "low" | "", this.plugin.data.priorityTags);
+        nameInput?.setValue(this.name);
+      });
+    });
+    if (this.weekly) contentEl.createEl("p", { cls: "tasktime-hint", text: `Week of ${this.date} · ${this.plugin.data.weeklyTaskHeading}. Save to the weekly note; schedule on a day later.` });
+    if (!this.weekly) {
+      new Setting(contentEl).setName("Date")
+        .setDesc("Choose any date for this task.")
+        .addText((t) => {
+          t.inputEl.type = "date";
+          t.setValue(this.selectedDate).onChange((value) => { this.selectedDate = value; });
+        });
+
+      if (!this.existing) {
+        new Setting(contentEl).setName("All-day").setDesc("Create an untimed checkbox in this Daily Note. Turn off to choose a time.")
+          .addToggle((toggle) => toggle.setValue(this.allDay).onChange((value) => {
+            this.allDay = value;
+            startSetting.settingEl.style.display = value ? "none" : "";
+            durationSetting.settingEl.style.display = value ? "none" : "";
+          }));
+      }
+      const startSetting = new Setting(contentEl).setName("Start").addText((t) => {
+        t.inputEl.type = "time";
+        t.setValue(this.start).onChange((v) => (this.start = v));
+      });
+      const durationSetting = new Setting(contentEl).setName("Duration (minutes)").setDesc("At least 10 minutes; the block must end by midnight.").addText((t) => {
+        t.inputEl.type = "number";
+        t.inputEl.min = "10";
+        t.inputEl.max = "1440";
+        t.inputEl.step = "1";
+        t.setValue(this.duration).onChange((v) => (this.duration = v));
+      });
+
+
+
+      startSetting.settingEl.style.display = this.allDay ? "none" : "";
+      durationSetting.settingEl.style.display = this.allDay ? "none" : "";
+
+    }
+
+    if (this.existing) {
+      new Setting(contentEl).setName("Completed").setDesc("Turn off to mark unfinished.")
+        .addToggle((toggle) => toggle.setValue(this.done).onChange((done) => { this.done = done; }));
+    }
+
+
+    new Setting(contentEl).setName("Subtasks and bullet lists")
+      .setDesc("Edit items below. Drag the grip to reorder; use arrows to move or nest items. Changes are applied when you save the task.");
+    this.nestedEditor = new NestedEditor(this.app, contentEl.createDiv({ cls: "tasktime-nested-editor" }), this.nested, value => { this.nested = value; });
+
+    const row = new Setting(contentEl);
+    if (this.existing) row.addButton((b) => b.setButtonText("Delete").setDestructive().onClick(() => void this.remove()));
+    row.addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()));
+    row.addButton((b) => b.setButtonText(this.existing ? "Save" : "Add task").setCta().onClick(() => void this.save()));
+
+    contentEl.createEl("p", {
+      cls: "tasktime-hint",
+      text: this.existing
+        ? "Tip: Mod+Enter saves."
+        : "Tip: Mod+Enter adds the task.",
+    });
+
+    contentEl.addEventListener("keydown", (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+        event.preventDefault();
+        void this.save();
+      }
+    });
+  }
+
+  private build(): { name: string; start: number; duration: number; allDay: boolean } | null {
+    if (!validActivityInput(this.selectedDate, 0, 10)) {
+      new Notice("Choose a valid date."); return null;
+    }
+    const name = this.name.trim();
+    if (!name) { new Notice("Give the activity a name."); return null; }
+    if (this.allDay) return { name, start: 0, duration: 0, allDay: true };
+    const start = toMinutes(this.start);
+    const duration = Number(this.duration);
+    if (!validActivityInput(this.selectedDate, start, duration)) {
+      new Notice("Choose a valid date, start time and duration of at least 10 minutes, ending by midnight.");
+      return null;
+    }
+    if (this.weekly) return { name, start, duration, allDay: false };
+    const clash = findOverlap(this.plugin.getPlan(this.selectedDate), start, duration, this.selectedDate === this.date ? this.existing?.id : undefined);
+    if (clash) { new Notice(`Overlaps with “${clash.name}”. Choose another time.`); return null; }
+    return { name, start, duration, allDay: false };
+  }
+
+  private async save() {
+    if (this.saving) return;
+    const built = this.build();
+    if (!built) return;
+    this.saving = true;
+    const nested = this.nested === this.originalNested ? [] : [this.nested] as [string];
+    const ok = this.weekly
+      ? this.existing ? await this.plugin.saveWeeklyTask(this.date, { ...this.existing, ...built, done: this.done }, ...nested) : await this.plugin.addWeeklyTask(this.date, built.name, ...nested)
+      : this.existing
+      ? await this.plugin.saveActivityEdit(this.date, this.selectedDate, { ...this.existing, ...built, done: this.done }, ...nested)
+      : await this.plugin.addActivity(this.selectedDate, built, ...nested);
+    this.saving = false;
+    if (ok) { this.close(); this.onSaved?.(); }
+  }
+
+  private async remove() {
+    if (this.saving || !this.existing) return;
+    this.saving = true;
+    try {
+      if (!await confirmAction(this.app, "Delete task?", `Delete this task and its nested items from its ${this.weekly ? "weekly" : "daily"} note?`)) return;
+      const ok = this.weekly ? await this.plugin.deleteWeeklyTask(this.date, this.existing.id) : await this.plugin.deleteActivity(this.date, this.existing.id);
+      if (ok) this.close();
+    } finally { this.saving = false; }
+  }
+
+  onClose() { this.noteSuggest?.destroy(); this.nestedEditor?.destroy(); this.contentEl.empty(); this.onClosed?.(); }
+}

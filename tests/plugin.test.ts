@@ -1,0 +1,619 @@
+vi.mock("obsidian-daily-notes-interface", () => ({}));
+vi.mock("../src/integrations/weekly-notes", async original => ({ ...await original<typeof import("../src/integrations/weekly-notes")>(), weeklyNote: vi.fn() }));
+import { weeklyNote } from "../src/integrations/weekly-notes";
+import { beforeEach, expect, it, vi } from "vitest";
+const menuState = vi.hoisted(() => ({ actions: new Map<string, () => void>(), point: {} }));
+vi.mock("obsidian", () => ({ Plugin: class {}, Notice: vi.fn(), TFile: class {}, Menu: class {
+  addItem(build: (item: any) => void) {
+    let title = "";
+    const item = { setTitle(value: string) { title = value; return item; }, setIcon() { return item; }, onClick(fn: () => void) { menuState.actions.set(title, fn); return item; } };
+    build(item); return this;
+  }
+  addSeparator() { return this; }
+  showAtPosition(point: unknown) { menuState.point = point as object; }
+} }));
+vi.mock("../src/ui/view", () => ({ TaskTimeView: class {}, VIEW_TYPE: "tasktime-view" }));
+vi.mock("../src/ui/settings", () => ({ TaskTimeSettingTab: class {} }));
+vi.mock("../src/ui/modal", () => ({ ActivityModal: class {} }));
+vi.mock("../src/integrations/daily", () => ({ findDailyNote: vi.fn(), createNoteFor: vi.fn(), invalidateDailyNotes: vi.fn() }));
+vi.mock("../src/ui/confirm-note", () => ({ confirmDailyNoteCreation: vi.fn() }));
+vi.mock("../src/ui/confirm-action", () => ({ confirmAction: vi.fn() }));
+import TaskTimePlugin from "../src/main";
+import { TaskTimeView } from "../src/ui/view";
+import { configuration } from "../src/core/config";
+import { findDailyNote, createNoteFor } from "../src/integrations/daily";
+import { confirmDailyNoteCreation } from "../src/ui/confirm-note";
+const sunday = "2026-12-06", saturday = "2026-12-05";
+const original = "# Daily\n## TaskTime\n- [ ] 09:00 - 10:00 Work #priority/high 📅 2026-12-06\n  - [ ] Child\nAfterword\n";
+function fixture() {
+  const notes = new Map([[sunday, original]]);
+  const plugin = new TaskTimePlugin({} as never, {} as never);
+  plugin.data = configuration({ noteSource: "journals", journalName: "Personal" });
+  const file = (path: string) => ({ path }) as never;
+  vi.mocked(findDailyNote).mockImplementation(async (day) => notes.has(day) ? file(day) : null);
+  vi.mocked(createNoteFor).mockImplementation(async (day) => { notes.set(day, "# Created by Journals\n"); return file(day); });
+  vi.mocked(confirmDailyNoteCreation).mockResolvedValue(true);
+  vi.mocked(weeklyNote).mockImplementation(async (start, _context, create) => {
+    const path = `week:${start}`;
+    if (!notes.has(path) && create) notes.set(path, "# Weekly\n");
+    return notes.has(path) ? file(path) : null;
+  });
+  const process = vi.fn(async (f: { path: string }, transform: (text: string) => string) => { const next = transform(notes.get(f.path)!); notes.set(f.path, next); return next; });
+  Object.assign(plugin, { app: { vault: { read: async (f: { path: string }) => notes.get(f.path), process }, workspace: { getLeavesOfType: () => [] } }, saveData: vi.fn(async () => {}) });
+  return { plugin, notes, process };
+}
+beforeEach(() => vi.clearAllMocks());
+it("rebuilds from notes without writes and persists configuration only", async () => {
+  const { plugin, process } = fixture();
+  await plugin.syncDay(sunday);
+  expect(plugin.getPlan(sunday)).toHaveLength(1);
+  expect(process).not.toHaveBeenCalled();
+  await plugin.persist();
+  expect(plugin.saveData).toHaveBeenCalledWith(configuration(plugin.data));
+  expect(Object.keys(vi.mocked(plugin.saveData).mock.calls[0][0])).not.toContain("tasks");
+});
+it("confirms a missing destination and uses interactive Journals creation before moving", async () => {
+  const { plugin, notes } = fixture();
+  await plugin.syncDay(sunday);
+  const id = plugin.getPlan(sunday)[0].id;
+  expect(await plugin.moveActivityToDay(sunday, id, saturday, 600, 60)).toBe(true);
+  expect(confirmDailyNoteCreation).toHaveBeenCalledWith(plugin.app, saturday, "Personal");
+  expect(createNoteFor).toHaveBeenCalledWith(saturday, expect.anything(), true);
+  expect(notes.get(saturday)).toContain("10:00 - 11:00 Work #priority/high 📅 2026-12-06\n  - [ ] Child");
+  expect(notes.get(sunday)).toBe("# Daily\n## TaskTime\nAfterword\n");
+});
+it("cancels a move without creating a note or changing the source", async () => {
+  const { plugin, notes, process } = fixture();
+  vi.mocked(confirmDailyNoteCreation).mockResolvedValue(false);
+  await plugin.syncDay(sunday);
+  expect(await plugin.moveActivityToDay(sunday, plugin.getPlan(sunday)[0].id, saturday, 600, 60)).toBe(false);
+  expect(createNoteFor).not.toHaveBeenCalled(); expect(process).not.toHaveBeenCalled();
+  expect(notes.get(sunday)).toBe(original);
+});
+it("does not create missing notes during refresh, and confirms explicit additions", async () => {
+  const { plugin, notes } = fixture();
+  await plugin.syncDay(saturday); await plugin.syncAll();
+  expect(createNoteFor).not.toHaveBeenCalled(); expect(confirmDailyNoteCreation).not.toHaveBeenCalled();
+  expect(await plugin.addActivity(saturday, { name: "New", start: 600, duration: 30 })).toBe(true);
+  expect(confirmDailyNoteCreation).toHaveBeenCalledTimes(1);
+  expect(notes.get(saturday)).toContain("10:00 - 10:30 New");
+});
+it("refuses stale task edits and preserves external changes", async () => {
+  const { plugin, notes } = fixture(); await plugin.syncDay(sunday);
+  const a = plugin.getPlan(sunday)[0];
+  notes.set(sunday, original.replace("Work", "Edited externally"));
+  expect(await plugin.saveActivityEdit(sunday, sunday, { ...a, name: "Lost update" })).toBe(false);
+  expect(notes.get(sunday)).toContain("Edited externally");
+});
+it("rechecks destination overlaps after the creation dialog", async () => {
+  const { plugin, notes } = fixture(); await plugin.syncDay(sunday);
+  vi.mocked(confirmDailyNoteCreation).mockImplementation(async () => { notes.set(saturday, "## TaskTime\n- [ ] 10:00 - 11:00 Occupied\n"); return true; });
+  expect(await plugin.moveActivityToDay(sunday, plugin.getPlan(sunday)[0].id, saturday, 600, 60)).toBe(false);
+  expect(notes.get(sunday)).toBe(original); expect(createNoteFor).not.toHaveBeenCalled();
+});
+it("rolls back the destination if removing the source fails", async () => {
+  const { plugin, notes, process } = fixture(); await plugin.syncDay(sunday);
+  notes.set(saturday, "# Existing\n");
+  const normal = process.getMockImplementation()!;
+  process.mockImplementation(async (file, fn) => { if (file.path === sunday) throw new Error("Write failed"); return normal(file, fn); });
+  expect(await plugin.moveActivityToDay(sunday, plugin.getPlan(sunday)[0].id, saturday, 600, 60)).toBe(false);
+  expect(notes.get(sunday)).toBe(original); expect(notes.get(saturday)).toBe("# Existing\n");
+});
+it("aborts a write when the note changes inside vault.process", async () => {
+  const { plugin, notes, process } = fixture(); await plugin.syncDay(sunday);
+  const normal = process.getMockImplementation()!;
+  process.mockImplementationOnce(async (file, fn) => { notes.set(file.path, original + "External text\n"); return normal(file, fn); });
+  expect(await plugin.deleteActivity(sunday, plugin.getPlan(sunday)[0].id)).toBe(false);
+  expect(notes.get(sunday)).toBe(original + "External text\n");
+});
+it("completes and deletes directly in Markdown without a backlog or logbook", async () => {
+  const { plugin, notes } = fixture(); await plugin.syncDay(sunday);
+  expect(await plugin.markBlockDone(sunday, plugin.getPlan(sunday)[0].id, true)).toBe(true);
+  expect(notes.get(sunday)).toContain("- [x] 09:00");
+  expect(await plugin.deleteActivity(sunday, plugin.getPlan(sunday)[0].id)).toBe(true);
+  expect(plugin.getPlan(sunday)).toEqual([]); expect(notes.get(sunday)).not.toContain("Child");
+});
+it("keeps weekly calendar drags within the selected week", async () => {
+  const { plugin, process } = fixture(); await plugin.syncDay(sunday);
+  expect(await plugin.moveActivityToDay(sunday, plugin.getPlan(sunday)[0].id, "2026-12-07", 600, 60)).toBe(false);
+  expect(process).not.toHaveBeenCalled();
+});
+
+it("preserves external edits if a cross-day rollback can no longer restore exactly", async () => {
+  const { plugin, notes, process } = fixture(); await plugin.syncDay(sunday);
+  notes.set(saturday, "# Existing\n");
+  const normal = process.getMockImplementation()!;
+  process.mockImplementation(async (file, fn) => {
+    if (file.path === sunday) { notes.set(saturday, notes.get(saturday)! + "External edit\n"); throw new Error("Source failed"); }
+    return normal(file, fn);
+  });
+  expect(await plugin.moveActivityToDay(sunday, plugin.getPlan(sunday)[0].id, saturday, 600, 60)).toBe(false);
+  expect(notes.get(sunday)).toBe(original);
+  expect(notes.get(saturday)).toContain("External edit");
+});
+
+function upgradeFixture(failArchive = false) {
+  const { plugin } = fixture();
+  const archives = new Map<string, string>();
+  const old = { ...configuration(null), tasks: [{ id: "old", title: "Plugin-only task" }] };
+  const events: string[] = [];
+  Object.assign(plugin, {
+    loadData: vi.fn(async () => old),
+    saveData: vi.fn(async () => { events.push("config"); }),
+    registerView: vi.fn(), addRibbonIcon: vi.fn(), addCommand: vi.fn(), addSettingTab: vi.fn(), registerEvent: vi.fn(),
+  });
+  Object.assign(plugin.app.vault, {
+    adapter: { exists: async (path: string) => archives.has(path), read: async (path: string) => archives.get(path) },
+    create: vi.fn(async (path: string, text: string) => { if (failArchive) throw new Error("Archive failed"); archives.set(path, text); events.push("archive"); }),
+    on: vi.fn(),
+  });
+  Object.assign(plugin.app.workspace, { onLayoutReady: vi.fn() });
+  return { plugin, archives, events };
+}
+it("archives legacy data before replacing it with configuration, without overwriting an existing note", async () => {
+  const { plugin, archives, events } = upgradeFixture();
+  archives.set("TaskTime legacy recovery.md", "Existing user note");
+  await plugin.onload();
+  expect(events).toEqual(["archive", "config"]);
+  expect(archives.get("TaskTime legacy recovery.md")).toBe("Existing user note");
+  expect(archives.get("TaskTime legacy recovery 2.md")).toContain("Plugin-only task");
+  expect(plugin.saveData).toHaveBeenCalledWith(configuration(null));
+});
+it("does not discard the old database if the recovery archive fails", async () => {
+  const { plugin } = upgradeFixture(true);
+  await expect(plugin.onload()).rejects.toThrow("Archive failed");
+  expect(plugin.saveData).not.toHaveBeenCalled();
+});
+
+it("opens a main tab alongside the sidebar and reuses it on subsequent requests", async () => {
+  const { plugin } = fixture();
+  const rootSplit = {}, rightSplit = {}, leftSplit = {};
+  const sidebar = { getRoot: () => rightSplit };
+  const pane = { getRoot: () => rootSplit, setViewState: vi.fn(async () => {}) };
+  const getLeavesOfType = vi.fn().mockReturnValue([sidebar]);
+  const getLeaf = vi.fn(() => pane), revealLeaf = vi.fn(async () => {});
+  Object.assign(plugin.app.workspace, { rootSplit, rightSplit, leftSplit, getLeavesOfType, getLeaf, revealLeaf });
+  await plugin.openInMainPane();
+  expect(getLeaf).toHaveBeenCalledWith("tab");
+  expect(pane.setViewState).toHaveBeenCalledWith({ type: "tasktime-view", active: true });
+  expect(revealLeaf).toHaveBeenLastCalledWith(pane);
+  getLeavesOfType.mockReturnValue([sidebar, pane]);
+  await plugin.openInMainPane();
+  expect(getLeaf).toHaveBeenCalledTimes(1);
+  expect(pane.setViewState).toHaveBeenCalledTimes(1);
+});
+it("still opens the sidebar when only a main-pane planner exists", async () => {
+  const { plugin } = fixture();
+  const rootSplit = {}, rightSplit = {}, leftSplit = {};
+  const pane = { getRoot: () => rootSplit };
+  const sidebar = { getRoot: () => rightSplit, setViewState: vi.fn(async () => {}) };
+  const getRightLeaf = vi.fn(() => sidebar), revealLeaf = vi.fn(async () => {});
+  Object.assign(plugin.app.workspace, { rootSplit, rightSplit, leftSplit, getLeavesOfType: () => [pane], getRightLeaf, revealLeaf });
+  await (plugin as unknown as { activateView(): Promise<void> }).activateView();
+  expect(getRightLeaf).toHaveBeenCalledWith(false);
+  expect(sidebar.setViewState).toHaveBeenCalledWith({ type: "tasktime-view", active: true });
+  expect(revealLeaf).toHaveBeenCalledWith(sidebar);
+});
+
+it("toggles a nested checklist in Markdown without completing its parent or saving task JSON", async () => {
+  const { plugin, notes } = fixture(); await plugin.syncDay(sunday);
+  const parent = plugin.getPlan(sunday)[0];
+  expect(parent.children).toMatchObject([{ text: "Child", checked: false }]);
+  expect(await plugin.markChildDone(sunday, parent.id, parent.children![0].line, true)).toBe(true);
+  expect(notes.get(sunday)).toBe(original.replace("  - [ ] Child", "  - [x] Child"));
+  expect(plugin.getPlan(sunday)[0].done).toBe(false);
+  expect(plugin.saveData).not.toHaveBeenCalled();
+  const updated = plugin.getPlan(sunday)[0];
+  expect(await plugin.markChildDone(sunday, updated.id, updated.children![0].line, false)).toBe(true);
+  expect(notes.get(sunday)).toBe(original);
+});
+it("rejects a stale child toggle instead of overwriting a note edit", async () => {
+  const { plugin, notes } = fixture(); await plugin.syncDay(sunday);
+  const parent = plugin.getPlan(sunday)[0];
+  notes.set(sunday, original.replace("Child", "Edited externally"));
+  expect(await plugin.markChildDone(sunday, parent.id, parent.children![0].line, true)).toBe(false);
+  expect(notes.get(sunday)).toContain("- [ ] Edited externally");
+});
+
+it("reads untimed Daily Note checkboxes as all-day, excluding child and fenced tasks", async () => {
+  const { plugin, notes } = fixture();
+  notes.set(sunday, "---\nlabel: test\n---\n## Tasks\n- [ ] Untimed #priority/high\n  - [ ] Child\n```md\n- [ ] Example\n```\n" + original);
+  await plugin.syncDay(sunday);
+  expect(plugin.getPlan(sunday)).toHaveLength(1);
+  expect(plugin.getAllDay(sunday)).toMatchObject([{ name: "Untimed #priority/high", allDay: true, children: [{ text: "Child" }] }]);
+  const all = plugin.getAllDay(sunday)[0];
+  expect(await plugin.markBlockDone(sunday, all.id, true)).toBe(true);
+  expect(notes.get(sunday)).toContain("- [x] Untimed #priority/high");
+});
+it("moves all-day tasks between notes with confirmation, keeping children and no time range", async () => {
+  const { plugin, notes } = fixture(); notes.set(sunday, "## Tasks\n- [ ] Untimed\n  - [ ] Child\n");
+  await plugin.syncDay(sunday);
+  expect(await plugin.moveAllDay(sunday, plugin.getAllDay(sunday)[0].id, saturday)).toBe(true);
+  expect(confirmDailyNoteCreation).toHaveBeenCalledOnce();
+  expect(notes.get(saturday)).toContain("- [ ] Untimed\n  - [ ] Child");
+  expect(plugin.getAllDay(saturday)).toHaveLength(1); expect(plugin.getPlan(saturday)).toEqual([]);
+  expect(notes.get(sunday)).not.toContain("Untimed");
+});
+it("schedules an all-day task at its dropped date and time and keeps nested text", async () => {
+  const { plugin, notes } = fixture(); notes.set(sunday, "## Tasks\n- [ ] Untimed 📅 2026-12-06\n  - [ ] Child\n");
+  await plugin.syncDay(sunday);
+  expect(await plugin.moveAllDay(sunday, plugin.getAllDay(sunday)[0].id, saturday, 600, 30)).toBe(true);
+  expect(notes.get(saturday)).toContain("- [ ] 10:00 - 10:30 Untimed 📅 2026-12-06\n  - [ ] Child");
+  expect(plugin.getPlan(saturday)).toHaveLength(1); expect(plugin.getAllDay(saturday)).toEqual([]);
+  expect(plugin.saveData).not.toHaveBeenCalled();
+});
+it("rejects occupied time slots and canceled note creation without losing an all-day task", async () => {
+  const { plugin, notes } = fixture(); notes.set(sunday, original + "\n- [ ] Untimed\n");
+  await plugin.syncDay(sunday); const task = plugin.getAllDay(sunday)[0];
+  expect(await plugin.moveAllDay(sunday, task.id, sunday, 550, 30)).toBe(false);
+  expect(notes.get(sunday)).toContain("- [ ] Untimed");
+  vi.mocked(confirmDailyNoteCreation).mockResolvedValue(false);
+  expect(await plugin.moveAllDay(sunday, plugin.getAllDay(sunday)[0].id, saturday, 600, 30)).toBe(false);
+  expect(notes.get(sunday)).toContain("- [ ] Untimed"); expect(createNoteFor).not.toHaveBeenCalled();
+});
+
+it("schedules an all-day entry from another heading into the configured section of the same note", async () => {
+  const { plugin, notes } = fixture();
+  notes.set(sunday, "## Tasks\n- [ ] Untimed\n  - [ ] Child\nKeep this prose\n\n## TaskTime\n- [ ] 09:00 - 10:00 Existing\n");
+  await plugin.syncDay(sunday);
+  expect(await plugin.moveAllDay(sunday, plugin.getAllDay(sunday)[0].id, sunday, 600, 30)).toBe(true);
+  expect(plugin.getAllDay(sunday)).toEqual([]);
+  expect(plugin.getPlan(sunday).map((item) => item.name)).toEqual(["Existing", "Untimed"]);
+  expect(notes.get(sunday)).toContain("## Tasks\nKeep this prose");
+  expect(notes.get(sunday)).toContain("10:00 - 10:30 Untimed\n  - [ ] Child");
+});
+it("creates a schedule heading when scheduling an all-day task in a note without one", async () => {
+  const { plugin, notes } = fixture(); notes.set(sunday, "# Journal\n- [ ] Untimed\n");
+  await plugin.syncDay(sunday);
+  expect(await plugin.moveAllDay(sunday, plugin.getAllDay(sunday)[0].id, sunday, 1000, 30)).toBe(true);
+  expect(plugin.getPlan(sunday)).toMatchObject([{ name: "Untimed", start: 1000, duration: 30 }]);
+  expect(notes.get(sunday)).toContain("## TaskTime");
+});
+it("rolls back the destination if removing an all-day source fails", async () => {
+  const { plugin, notes, process } = fixture();
+  notes.set(sunday, "## Tasks\n- [ ] Untimed\n"); notes.set(saturday, "# Existing\n");
+  await plugin.syncDay(sunday);
+  const normal = process.getMockImplementation()!;
+  process.mockImplementation(async (file, fn) => { if (file.path === sunday) throw new Error("Source failed"); return normal(file, fn); });
+  expect(await plugin.moveAllDay(sunday, plugin.getAllDay(sunday)[0].id, saturday, 600, 30)).toBe(false);
+  expect(notes.get(saturday)).toBe("# Existing\n"); expect(notes.get(sunday)).toContain("- [ ] Untimed");
+});
+
+it("removes only the time range when returning a completed task to all-day", async () => {
+  const { plugin, notes } = fixture();
+  const text = "## TaskTime\r\n* [X] #task 4:20 PM – 5:50 PM Work #priority/medium 📅 2026-12-06 ^work\r\n  - [ ] Child\r\n  - Reference\r\n";
+  notes.set(sunday, text); await plugin.syncDay(sunday);
+  expect(await plugin.moveTimedToAllDay(sunday, plugin.getPlan(sunday)[0].id, sunday)).toBe(true);
+  expect(notes.get(sunday)).toBe(text.replace("4:20 PM – 5:50 PM ", ""));
+  expect(plugin.getPlan(sunday)).toEqual([]);
+  expect(plugin.getAllDay(sunday)).toMatchObject([{ done: true, children: [{ text: "Child", checked: false }, { text: "Reference" }] }]);
+  expect(plugin.saveData).not.toHaveBeenCalled();
+});
+it("converts timed tasks across days with confirmation and keeps the child checklist", async () => {
+  const { plugin, notes } = fixture(); await plugin.syncDay(sunday);
+  expect(await plugin.moveTimedToAllDay(sunday, plugin.getPlan(sunday)[0].id, saturday)).toBe(true);
+  expect(confirmDailyNoteCreation).toHaveBeenCalledOnce();
+  expect(notes.get(saturday)).toContain("- [ ] Work #priority/high 📅 2026-12-06\n  - [ ] Child");
+  expect(plugin.getPlan(saturday)).toEqual([]); expect(plugin.getAllDay(saturday)).toHaveLength(1);
+  expect(notes.get(sunday)).not.toContain("Work");
+});
+it("preserves the timed source when conversion note creation is canceled", async () => {
+  const { plugin, notes } = fixture(); await plugin.syncDay(sunday);
+  vi.mocked(confirmDailyNoteCreation).mockResolvedValue(false);
+  expect(await plugin.moveTimedToAllDay(sunday, plugin.getPlan(sunday)[0].id, saturday)).toBe(false);
+  expect(notes.get(sunday)).toBe(original); expect(createNoteFor).not.toHaveBeenCalled();
+});
+it("adds a checkbox when a plain timed bullet becomes an all-day task", async () => {
+  const { plugin, notes } = fixture(); notes.set(sunday, "## TaskTime\n- 09:00 - 10:00 Work #tag\n");
+  await plugin.syncDay(sunday);
+  expect(await plugin.moveTimedToAllDay(sunday, plugin.getPlan(sunday)[0].id, sunday)).toBe(true);
+  expect(notes.get(sunday)).toBe("## TaskTime\n- [ ] Work #tag\n");
+});
+
+it("creates untimed list tasks as plain checkboxes, with no time range or task JSON", async () => {
+  const { plugin, notes } = fixture();
+  expect(await plugin.addActivity(saturday, { name: "New list task #priority/high", allDay: true, start: 0, duration: 0 })).toBe(true);
+  expect(notes.get(saturday)).toContain("- [ ] New list task #priority/high");
+  expect(notes.get(saturday)).not.toContain("00:00");
+  expect(plugin.getAllDay(saturday)).toHaveLength(1); expect(plugin.getPlan(saturday)).toEqual([]);
+  expect(confirmDailyNoteCreation).toHaveBeenCalledOnce(); expect(plugin.saveData).not.toHaveBeenCalled();
+});
+
+it("offers task actions for the correct date without changing the source until selected", () => {
+  const { plugin } = fixture(); menuState.actions.clear();
+  const convert = vi.spyOn(plugin, "moveTimedToAllDay").mockResolvedValue(true);
+  const complete = vi.spyOn(plugin, "markBlockDone").mockResolvedValue(true);
+  const open = vi.spyOn(plugin, "openDailyNote").mockResolvedValue();
+  const task = { id: "task", name: "Work", start: 540, duration: 30 };
+  plugin.showTaskMenu({ x: 30, y: 40 }, saturday, task);
+  expect(convert).not.toHaveBeenCalled();
+  expect(menuState.point).toEqual({ x: 30, y: 40 });
+  menuState.actions.get("Move to all-day")!();
+  expect(convert).toHaveBeenCalledWith(saturday, "task", saturday);
+  menuState.actions.get("Mark complete")!();
+  expect(complete).toHaveBeenCalledWith(saturday, "task", true);
+  menuState.actions.get("Open Daily Note")!(); expect(open).toHaveBeenCalledWith(saturday);
+  menuState.actions.clear(); plugin.showTaskMenu({ x: 0, y: 0 }, saturday, { ...task, allDay: true });
+  expect(menuState.actions.has("Schedule…")).toBe(true);
+  expect(menuState.actions.has("Move to all-day")).toBe(false);
+});
+it("opens the existing Daily Note without creating one for an empty date", async () => {
+  const { plugin } = fixture();
+  const open = vi.fn(async () => {}); Object.assign(plugin.app.workspace, { openLinkText: open });
+  await plugin.openDailyNote(sunday);
+  expect(open).toHaveBeenCalledWith(sunday, "", false);
+  await plugin.openDailyNote(saturday);
+  expect(open).toHaveBeenCalledTimes(1); expect(createNoteFor).not.toHaveBeenCalled();
+});
+
+it("allows editor moves outside the displayed week with missing-note confirmation", async () => {
+  const { plugin, notes } = fixture(); await plugin.syncDay(sunday);
+  const task = plugin.getPlan(sunday)[0];
+  expect(await plugin.saveActivityEdit(sunday, "2027-01-20", task)).toBe(true);
+  expect(confirmDailyNoteCreation).toHaveBeenCalledWith(plugin.app, "2027-01-20", "Personal");
+  expect(notes.get("2027-01-20")).toContain("09:00 - 10:00 Work");
+  expect(notes.get(sunday)).not.toContain("09:00");
+});
+
+it("loads a month-sized date batch without creating missing notes or writing tasks", async () => {
+  const { plugin, process } = fixture();
+  const days = Array.from({ length: 31 }, (_, i) => `2026-12-${String(i + 1).padStart(2, "0")}`);
+  await plugin.syncDays(days);
+  expect(plugin.getPlan(sunday)).toHaveLength(1);
+  expect(createNoteFor).not.toHaveBeenCalled();
+  expect(confirmDailyNoteCreation).not.toHaveBeenCalled();
+  expect(process).not.toHaveBeenCalled();
+});
+
+it("moves a timed task across month weeks with its time, tags and children intact", async () => {
+  const { plugin, notes } = fixture(); await plugin.syncDay(sunday);
+  expect(await plugin.moveTaskToDate(sunday, plugin.getPlan(sunday)[0].id, "2026-12-22")).toBe(true);
+  expect(confirmDailyNoteCreation).toHaveBeenCalledWith(plugin.app, "2026-12-22", "Personal");
+  expect(notes.get("2026-12-22")).toContain("09:00 - 10:00 Work #priority/high 📅 2026-12-06\n  - [ ] Child");
+  expect(notes.get(sunday)).not.toContain("Work");
+});
+it("leaves a monthly drag unchanged when note creation is canceled or the time is occupied", async () => {
+  const { plugin, notes } = fixture(); await plugin.syncDay(sunday);
+  const id = plugin.getPlan(sunday)[0].id;
+  vi.mocked(confirmDailyNoteCreation).mockResolvedValue(false);
+  expect(await plugin.moveTaskToDate(sunday, id, "2026-12-22")).toBe(false);
+  expect(notes.get(sunday)).toBe(original);
+  notes.set("2026-12-22", "## TaskTime\n- [ ] 09:30 - 10:30 Busy\n");
+  expect(await plugin.moveTaskToDate(sunday, id, "2026-12-22")).toBe(false);
+  expect(notes.get(sunday)).toBe(original);
+});
+it("keeps monthly all-day moves untimed", async () => {
+  const { plugin, notes } = fixture(); notes.set(sunday, "- [ ] Read #tag\n  - [ ] Child\n");
+  await plugin.syncDay(sunday);
+  expect(await plugin.moveTaskToDate(sunday, plugin.getAllDay(sunday)[0].id, "2026-12-22")).toBe(true);
+  expect(notes.get("2026-12-22")).toContain("- [ ] Read #tag\n  - [ ] Child");
+});
+
+it("converts a Month timed task to all-day across weeks, keeping tags and children", async () => {
+  const { plugin, notes } = fixture(); await plugin.syncDay(sunday);
+  expect(await plugin.moveTimedToAllDay(sunday, plugin.getPlan(sunday)[0].id, "2026-12-22", true)).toBe(true);
+  expect(confirmDailyNoteCreation).toHaveBeenCalledWith(plugin.app, "2026-12-22", "Personal");
+  expect(notes.get("2026-12-22")).toContain("- [ ] Work #priority/high 📅 2026-12-06\n  - [ ] Child");
+  expect(notes.get("2026-12-22")).not.toContain("09:00");
+});
+
+const weeklyStart = "2026-12-07";
+const weeklyText = "# Weekly\n## Tasks\n- [ ] Plan launch 📅 2026-12-09 #priority/high\n  - [ ] Brief team\n- [ ] Undated task\n## Other\n- [ ] Leave alone\n";
+async function weeklyFixture() {
+  const f = fixture();
+  f.plugin.data = configuration({ ...f.plugin.data, weeklyTasksEnabled: true, weeklyNoteSource: "periodic", weeklyTaskHeading: "Tasks" });
+  f.notes.set(`week:${weeklyStart}`, weeklyText);
+  f.notes.set(weeklyStart, original);
+  await f.plugin.syncDays([weeklyStart]);
+  return f;
+}
+it("reads only weekly-heading tasks, with dated and undated tasks remaining in the weekly list", async () => {
+  const { plugin, process } = await weeklyFixture();
+  expect(plugin.getWeeklyTasks(weeklyStart).map(t => t.name)).toEqual(["Plan launch 📅 2026-12-09 #priority/high", "Undated task"]);
+  expect(plugin.getPlan("2026-12-09")).toEqual([]);
+  expect(process).not.toHaveBeenCalled();
+  expect(confirmDailyNoteCreation).not.toHaveBeenCalled();
+});
+it("schedules weekly tasks into a missing daily note, preserving child content and date metadata", async () => {
+  const { plugin, notes } = await weeklyFixture();
+  const task = plugin.getWeeklyTasks(weeklyStart)[0];
+  expect(await plugin.moveAllDay(`weekly:${weeklyStart}`, task.id, "2026-12-09", 600, 45)).toBe(true);
+  expect(confirmDailyNoteCreation).toHaveBeenCalledWith(plugin.app, "2026-12-09", "Personal");
+  expect(notes.get("2026-12-09")).toContain("10:00 - 10:45 Plan launch 📅 2026-12-09 #priority/high\n  - [ ] Brief team");
+  expect(notes.get(`week:${weeklyStart}`)).not.toContain("Plan launch");
+  expect(notes.get(`week:${weeklyStart}`)).toContain("Leave alone");
+});
+it("returns a timed daily task to a missing weekly note with confirmation and no time range", async () => {
+  const { plugin, notes } = await weeklyFixture();
+  notes.delete(`week:${weeklyStart}`);
+  expect(await plugin.moveTimedToAllDay(weeklyStart, plugin.getPlan(weeklyStart)[0].id, `weekly:${weeklyStart}`)).toBe(true);
+  expect(confirmDailyNoteCreation).toHaveBeenCalledWith(plugin.app, weeklyStart, undefined, "weekly");
+  expect(notes.get(`week:${weeklyStart}`)).toContain("## Tasks\n- [ ] Work #priority/high 📅 2026-12-06\n  - [ ] Child");
+  expect(notes.get(weeklyStart)).not.toContain("Work");
+});
+it("cancels weekly transfers without writes when creation is declined", async () => {
+  const { plugin, notes, process } = await weeklyFixture();
+  vi.mocked(confirmDailyNoteCreation).mockResolvedValue(false);
+  expect(await plugin.transferWeekly(weeklyStart, true, plugin.getWeeklyTasks(weeklyStart)[0].id, "2026-12-10")).toBe(false);
+  expect(notes.get(`week:${weeklyStart}`)).toBe(weeklyText);
+  expect(process).not.toHaveBeenCalled();
+});
+it("rejects weekly transfers outside the week, into occupied times, after edits, or when disabled", async () => {
+  const { plugin, notes, process } = await weeklyFixture();
+  const id = plugin.getWeeklyTasks(weeklyStart)[0].id;
+  expect(await plugin.transferWeekly(weeklyStart, true, id, "2026-12-14")).toBe(false);
+  expect(await plugin.transferWeekly(weeklyStart, true, id, weeklyStart, { start: 540, duration: 30 })).toBe(false);
+  notes.set(`week:${weeklyStart}`, weeklyText.replace("Plan launch", "Changed"));
+  expect(await plugin.transferWeekly(weeklyStart, true, id, weeklyStart)).toBe(false);
+  plugin.data.weeklyTasksEnabled = false;
+  expect(await plugin.transferWeekly(weeklyStart, false, plugin.getPlan(weeklyStart)[0].id, weeklyStart)).toBe(false);
+  expect(process).not.toHaveBeenCalled();
+});
+it("rolls back the weekly transfer destination when source removal fails", async () => {
+  const { plugin, notes, process } = await weeklyFixture();
+  const targetBefore = notes.get(weeklyStart);
+  const normal = process.getMockImplementation()!;
+  process.mockImplementation(async (file, transform) => {
+    if (file.path === `week:${weeklyStart}`) throw new Error("Source write failed");
+    return normal(file, transform);
+  });
+  expect(await plugin.transferWeekly(weeklyStart, true, plugin.getWeeklyTasks(weeklyStart)[0].id, weeklyStart)).toBe(false);
+  expect(notes.get(weeklyStart)).toBe(targetBefore);
+  expect(notes.get(`week:${weeklyStart}`)).toBe(weeklyText);
+});
+it("completes weekly parents and children without persisting task data", async () => {
+  const { plugin, notes } = await weeklyFixture();
+  await plugin.markWeeklyDone(weeklyStart, plugin.getWeeklyTasks(weeklyStart)[0].id, true, 1);
+  expect(notes.get(`week:${weeklyStart}`)).toContain("  - [x] Brief team");
+  await plugin.markWeeklyDone(weeklyStart, plugin.getWeeklyTasks(weeklyStart)[0].id, true);
+  expect(notes.get(`week:${weeklyStart}`)).toContain("- [x] Plan launch");
+  await plugin.persist();
+  expect(plugin.saveData).toHaveBeenCalledWith(configuration(plugin.data));
+  expect(JSON.stringify(vi.mocked(plugin.saveData).mock.lastCall)).not.toContain("Plan launch");
+});
+
+it("moves weekly tasks to a day's all-day list and daily all-day tasks back", async () => {
+  const { plugin, notes } = await weeklyFixture();
+  const id = plugin.getWeeklyTasks(weeklyStart)[1].id;
+  expect(await plugin.moveAllDay(`weekly:${weeklyStart}`, id, weeklyStart)).toBe(true);
+  const daily = plugin.getAllDay(weeklyStart).find(task => task.name === "Undated task")!;
+  expect(notes.get(weeklyStart)).toContain("- [ ] Undated task");
+  expect(await plugin.moveAllDay(weeklyStart, daily.id, `weekly:${weeklyStart}`)).toBe(true);
+  expect(notes.get(weeklyStart)).not.toContain("Undated task");
+  expect(plugin.getWeeklyTasks(weeklyStart).filter(task => task.name === "Undated task")).toHaveLength(1);
+});
+it("never overwrites a destination edit made during a failed weekly transfer", async () => {
+  const { plugin, notes, process } = await weeklyFixture();
+  const normal = process.getMockImplementation()!;
+  process.mockImplementation(async (file, transform) => {
+    if (file.path === `week:${weeklyStart}`) {
+      notes.set(weeklyStart, notes.get(weeklyStart)! + "External edit\n");
+      throw new Error("Source removal failed");
+    }
+    return normal(file, transform);
+  });
+  expect(await plugin.transferWeekly(weeklyStart, true, plugin.getWeeklyTasks(weeklyStart)[0].id, weeklyStart)).toBe(false);
+  expect(notes.get(weeklyStart)).toContain("External edit");
+  expect(notes.get(`week:${weeklyStart}`)).toBe(weeklyText);
+});
+it("does not create or write weekly notes while integration is disabled", async () => {
+  const { plugin, process } = fixture();
+  await plugin.syncDays([weeklyStart]);
+  expect(weeklyNote).not.toHaveBeenCalled();
+  expect(process).not.toHaveBeenCalled();
+  expect(plugin.getWeeklyTasks(weeklyStart)).toEqual([]);
+});
+
+it("adds weekly tasks under the configured heading with creation confirmation and no daily writes", async () => {
+  const { plugin, notes } = await weeklyFixture();
+  plugin.data.weeklyTaskHeading = "Weekly plan";
+  notes.delete(`week:${weeklyStart}`);
+  vi.mocked(confirmDailyNoteCreation).mockResolvedValueOnce(false);
+  expect(await plugin.addWeeklyTask(weeklyStart, "New [[Project]] #priority/high")).toBe(false);
+  expect(notes.has(`week:${weeklyStart}`)).toBe(false);
+  expect(await plugin.addWeeklyTask(weeklyStart, "New [[Project]] #priority/high")).toBe(true);
+  expect(notes.get(`week:${weeklyStart}`)).toContain("## Weekly plan\n- [ ] New [[Project]] #priority/high");
+  expect(confirmDailyNoteCreation).toHaveBeenLastCalledWith(plugin.app, weeklyStart, undefined, "weekly");
+  expect(notes.get(weeklyStart)).toBe(original);
+  plugin.data.weeklyTasksEnabled = false;
+  expect(await plugin.addWeeklyTask(weeklyStart, "Disabled")).toBe(false);
+});
+it("resolves weekly wiki links relative to the weekly source note", async () => {
+  const { plugin } = await weeklyFixture();
+  plugin.app.workspace.openLinkText = vi.fn(async () => {});
+  await plugin.openTaskLink("Project#Scope", true, `weekly:${weeklyStart}`);
+  expect(plugin.app.workspace.openLinkText).toHaveBeenCalledWith("Project#Scope", `week:${weeklyStart}`, true);
+});
+it("edits and deletes weekly tasks without altering daily notes or unrelated weekly sections", async () => {
+  const { plugin, notes } = await weeklyFixture();
+  const task = plugin.getWeeklyTasks(weeklyStart)[0];
+  expect(await plugin.saveWeeklyTask(weeklyStart, { ...task, name: "Updated [[Project]] #priority/high", done: true })).toBe(true);
+  expect(notes.get(`week:${weeklyStart}`)).toContain("- [x] Updated [[Project]] #priority/high\n  - [ ] Brief team");
+  expect(notes.get(weeklyStart)).toBe(original);
+  const edited = plugin.getWeeklyTasks(weeklyStart)[0];
+  expect(await plugin.deleteWeeklyTask(weeklyStart, edited.id)).toBe(true);
+  expect(notes.get(`week:${weeklyStart}`)).not.toContain("Brief team");
+  expect(notes.get(`week:${weeklyStart}`)).toContain("## Other\n- [ ] Leave alone");
+  expect(plugin.getWeeklyTasks(weeklyStart)).toHaveLength(1);
+});
+it("rejects stale weekly edits and deletes, and rejects mutations when weekly planning is disabled", async () => {
+  const { plugin, notes, process } = await weeklyFixture();
+  const task = plugin.getWeeklyTasks(weeklyStart)[0];
+  notes.set(`week:${weeklyStart}`, weeklyText.replace("Plan launch", "External edit"));
+  expect(await plugin.saveWeeklyTask(weeklyStart, { ...task, name: "Overwrite" })).toBe(false);
+  expect(await plugin.deleteWeeklyTask(weeklyStart, task.id)).toBe(false);
+  expect(process).not.toHaveBeenCalled();
+  plugin.data.weeklyTasksEnabled = false;
+  expect(await plugin.deleteWeeklyTask(weeklyStart, plugin.getWeeklyTasks(weeklyStart)[0]?.id ?? task.id)).toBe(false);
+});
+
+it("creates and edits nested daily tasks including a move to another note", async () => {
+  const { plugin, notes } = fixture();
+  expect(await plugin.addActivity(sunday, { name: "New", allDay: true, start: 0, duration: 0 }, "- [ ] First\n  - Detail\n- Bullet")).toBe(true);
+  let task = plugin.getAllDay(sunday).find(task => task.name === "New")!;
+  expect(task.children?.map(child => child.text)).toEqual(["First", "Detail", "Bullet"]);
+  expect(await plugin.saveActivityEdit(sunday, saturday, task, "- [x] Updated\n- [[Project]]")).toBe(true);
+  expect(notes.get(saturday)).toContain("- [ ] New\n  - [x] Updated\n  - [[Project]]");
+  expect(notes.get(sunday)).not.toContain("First");
+  task = plugin.getAllDay(saturday)[0];
+  expect(await plugin.saveActivityEdit(saturday, saturday, task, "")).toBe(true);
+  expect(plugin.getAllDay(saturday)[0].children).toEqual([]);
+});
+it("creates and edits weekly details, keeping other tasks and sections intact", async () => {
+  const { plugin, notes } = await weeklyFixture();
+  expect(await plugin.addWeeklyTask(weeklyStart, "New", "- [ ] Subtask\n- Bullet")).toBe(true);
+  const task = plugin.getWeeklyTasks(weeklyStart).find(task => task.name === "New")!;
+  expect(await plugin.saveWeeklyTask(weeklyStart, task, "- [x] Revised\n  - Nested")).toBe(true);
+  expect(notes.get(`week:${weeklyStart}`)).toContain("- [ ] New\n  - [x] Revised\n    - Nested");
+  expect(notes.get(`week:${weeklyStart}`)).toContain("## Other\n- [ ] Leave alone");
+  expect(notes.get(weeklyStart)).toBe(original);
+});
+it("does not overwrite an externally edited checklist from a stale dialog", async () => {
+  const { plugin, notes, process } = fixture(); await plugin.syncDay(sunday);
+  const task = plugin.getPlan(sunday)[0];
+  notes.set(sunday, original.replace("Child", "External child"));
+  expect(await plugin.saveActivityEdit(sunday, sunday, task, "- Replacement")).toBe(false);
+  expect(process).not.toHaveBeenCalled(); expect(notes.get(sunday)).toContain("External child");
+});
+
+it("registers palette destinations without opening panes during availability checks", async () => {
+  const { plugin } = upgradeFixture(); await plugin.onload();
+  const open = vi.spyOn(plugin, "openPlannerView").mockResolvedValue();
+  const commands = vi.mocked(plugin.addCommand).mock.calls.map(([command]) => command).filter(command => command.id.startsWith("planner-"));
+  expect(commands).toHaveLength(8);
+  expect(new Set(commands.map(command => command.id)).size).toBe(8);
+  for (const command of commands) expect(command.checkCallback!(true)).toBe(true);
+  expect(open).not.toHaveBeenCalled();
+  commands.find(command => command.id === "planner-month")!.checkCallback!(false);
+  expect(open).toHaveBeenCalledWith("month");
+  plugin.data.enableWeekHorizontal = false; plugin.data.showDayTimeline = false;
+  expect(commands.find(command => command.id === "planner-week-horizontal")!.checkCallback!(true)).toBe(false);
+  expect(commands.find(command => command.id === "planner-day-timeline")!.checkCallback!(false)).toBe(false);
+  expect(open).toHaveBeenCalledTimes(1);
+});
+it("routes palette shortcuts to the active planner, reuses other planners, and creates a main tab only when needed", async () => {
+  const { plugin } = fixture();
+  const view = () => Object.assign(Object.create(TaskTimeView.prototype), { showPlanner: vi.fn() });
+  const sidebar = { view: view() }, pane = { view: view() };
+  const fresh = { view: view(), setViewState: vi.fn(async () => {}) };
+  const getLeavesOfType = vi.fn().mockReturnValue([sidebar, pane]);
+  const getActiveViewOfType = vi.fn().mockReturnValue(pane.view);
+  const getLeaf = vi.fn(() => fresh), revealLeaf = vi.fn(async () => {});
+  Object.assign(plugin.app.workspace, { getLeavesOfType, getActiveViewOfType, getLeaf, revealLeaf });
+  await plugin.openPlannerView("week-list");
+  expect(pane.view.showPlanner).toHaveBeenCalledWith("week-list"); expect(getLeaf).not.toHaveBeenCalled();
+  getActiveViewOfType.mockReturnValue(null); await plugin.openPlannerView("month");
+  expect(sidebar.view.showPlanner).toHaveBeenCalledWith("month"); expect(getLeaf).not.toHaveBeenCalled();
+  getLeavesOfType.mockReturnValue([]); await plugin.openPlannerView("day-clock");
+  expect(getLeaf).toHaveBeenCalledWith("tab");
+  expect(fresh.setViewState).toHaveBeenCalledWith({ type: "tasktime-view", active: true });
+  expect(revealLeaf).toHaveBeenLastCalledWith(fresh); expect(fresh.view.showPlanner).toHaveBeenCalledWith("day-clock");
+});
+
+it("unloads without detaching planner leaves", () => {
+  const { plugin } = fixture();
+  const detachLeavesOfType = vi.fn();
+  Object.assign(plugin.app.workspace, { detachLeavesOfType });
+  plugin.onunload();
+  expect(detachLeavesOfType).not.toHaveBeenCalled();
+});
