@@ -63,3 +63,27 @@ it("preserves leading tags and trailing block references when moving or completi
   expect(editedLines(entry, { ...entry, done: true }, "24h")[0])
     .toBe("* [x] #task 09:00 – 10:00 Work 📅 2026-12-06 ^work");
 });
+
+it("defaults missing or invalid heading preferences to H2 without a separator", () => {
+  for (const saved of [null, { dailyHeadingLevel: 0, weeklyHeadingLevel: 7, dailyHeadingSeparator: "true" }]) {
+    expect(configuration(saved)).toMatchObject({
+      dailyHeadingLevel: 2, weeklyHeadingLevel: 2, dailyHeadingSeparator: false, weeklyHeadingSeparator: false,
+    });
+  }
+});
+
+it.each([1, 2, 3, 4, 5, 6] as const)("creates an H%i section once and preserves CRLF", level => {
+  const first = appendEntry("Journal\r\n", "Schedule", ["- [ ] 09:00 - 10:00 Work"], { level, separator: true });
+  expect(first).toBe(`Journal\r\n\r\n---\r\n\r\n${"#".repeat(level)} Schedule\r\n- [ ] 09:00 - 10:00 Work\r\n`);
+  const next = appendEntry(first, "Schedule", ["- [ ] 10:00 - 11:00 Call"], { level: 3, separator: true });
+  expect(next).toBe(first + "- [ ] 10:00 - 11:00 Call\r\n");
+  expect(readEntries(next, "Schedule")).toHaveLength(2);
+});
+
+it("avoids frontmatter ambiguity and reuses a template separator", () => {
+  const add = (text: string) => appendEntry(text, "Tasks", ["- [ ] Work"], { level: 4, separator: true });
+  expect(add("")).toBe("#### Tasks\n- [ ] Work\n");
+  expect(add("# Journal\n\n---\n\n")).toBe("# Journal\n\n---\n\n#### Tasks\n- [ ] Work\n");
+  expect(add("---\ntags: [daily]\n---\n")).toBe("---\ntags: [daily]\n---\n\n#### Tasks\n- [ ] Work\n");
+  expect(add("### Tasks\n\n## Other\n")).toBe("### Tasks\n- [ ] Work\n\n## Other\n");
+});

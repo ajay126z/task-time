@@ -8,11 +8,13 @@ This standalone TaskTime plugin uses the `tasktime` plugin ID and `.obsidian/plu
 
 Use the command palette: **TaskTime: Open weekly planner in main pane** opens a full workspace tab. The view header also has an **Open TaskTime in main pane** button. Repeating the command focuses the existing main-pane planner without resetting its selected date.
 
-The ribbon icon and **Open weekly planner in sidebar** command keep the sidebar option. Both locations can stay open together and edit the same Daily Notes.
+Day, Week, and Month commands, the ribbon icon, and **Open weekly planner in sidebar** use the sidebar. Both locations can stay open together and edit the same Daily Notes.
 
 ## Planning
 
-Navigate to any selected day, week, or month. Set the first weekday in settings.
+Use the **Day**, **Week** and **Month** buttons to switch views. The arrows move one day, one week or one month in the selected view. Click the center button (**Mon**, **W51** or **Dec**, for example) to return to today. The date picker beside the arrows shows `YYYY-MM-DD`. Click it to jump to a different date.
+
+Use the layout selector beside the view buttons to switch Day or Week layouts. The timer toggles day hours, the sun toggles all-day tasks and the checklist toggles the task pane. Week’s Tasks list layout keeps only the all-day toggle. The document icon immediately before **Add task** opens the selected Daily Note in Day and Month. In Week it opens the Weekly Note when Weekly Tasks is enabled. Hover over an icon for its label. Set the first weekday in settings.
 
 - Day layouts: Clock with a collapsible horizontal timeline, Vertical. Click the **Timeline** header beneath the clock to collapse or expand it; both displays edit the same daily tasks.
 - Week layouts: Vertical, Horizontal, Tasks list.
@@ -20,25 +22,43 @@ Navigate to any selected day, week, or month. Set the first weekday in settings.
 - Drag blocks between days within the selected week; drag edges to resize.
 - Optionally enable High, Medium, and Low priority tags; priorities are off by default.
 
-Use **+ Add task** to open an all-day task dialog. Click an empty calendar time to open the same dialog with that time and duration prefilled. A highlighted block or arc marks the selected slot while the dialog is open. Saving or closing the dialog (Cancel, Escape, or outside click) clears that selection automatically. Failed saves retain the dialog and preview. There is no inline text-entry box.
+Use **+** (Add task) to open an all-day task dialog. Click an empty calendar time to open the same dialog with that time and duration prefilled. A highlighted block or arc marks the selected slot while the dialog is open. Saving or closing the dialog (Cancel, Escape, or outside click) clears that selection automatically. Failed saves retain the dialog and preview. There is no inline text-entry box.
 
 Click an existing block to edit it. **Delete** removes that entry and its indented child content from the Daily Note. Completion changes its checkbox. Blocks must last at least 10 minutes, end by midnight, and cannot be added or moved over other timed entries. Existing overlapping entries in a note remain visible and are never silently removed.
 
-Week Horizontal is a single grid: one shared time axis across the top, seven day rows, and fixed day/all-day columns at the left. The entire grid scrolls together. Drag a block's middle between rows to change its day, or diagonally to change day and time together. Dragging an edge resizes it on its original day. Escape, losing focus, or dropping outside the rows cancels the move.
+Week Horizontal is a single grid: one shared time axis across the top, one row per visible day, and fixed day/all-day columns at the left. The entire grid scrolls together. Drag a block's middle between rows to change its day, or diagonally to change day and time together. Dragging an edge resizes it on its original day. Escape, losing focus, or dropping outside the rows cancels the move.
 
 ## Month overview
 
-Choose **Month** in the toolbar. The six-week calendar follows your configured week start, with today marked and the selected date outlined. Each date shows completed/total tasks; wider panes also show two task titles and an overflow count. Narrow sidebars keep the grid compact with counts only.
+Choose **Month** in the toolbar. The six-week calendar follows your configured week start. A filled circle marks today and an outline marks the selected date. With a calendar date focused, use Left and Right to move by a day, or Up and Down to move by a week.
 
-The resizable pane underneath shows the selected day’s tasks by default. Enable **Settings → Continuous Month agenda** to scroll through all days in the displayed month. Existing explicit preferences are retained. Hide the week-number column and its Week links with **Show week numbers in Month**. The preference is saved across restarts. Click a calendar date to jump to its section. Scrolling the agenda updates the selected calendar date without rebuilding the list; date headings remain visible while scrolling. Use **Add task**, completion checkboxes, nested checklists, and task menus there. **Open day** switches to that date's detailed schedule. Drag a task title in a month cell, or its grip in the task pane, onto another date. Dropping onto a calendar date retains timed tasks’ time and duration; all-day tasks stay untimed. Drop a timed task onto an agenda day’s **All-day** section to remove its time and move it to that Daily Note, keeping tags and children. Tags and nested items move to the destination Daily Note, with confirmation before creating a missing note. Occupied timed destinations are rejected.
+Dates with tasks show a completed/total count. Narrow panes show a progress bar below the count. Wider panes show the first two tasks, with unfinished tasks first, and a count of any additional tasks. Tinted labels identify all-day tasks. Timed tasks have an accent line and show their start time when space permits. The toolbar’s note and add buttons follow the selected date, including when you scroll the continuous agenda.
 
-In Week, **Hide all-day / Show all-day** hides or restores all-day sections in calendars and the task list. Horizontal Week also removes the all-day column and refits the time axis. Individual visible all-day headers can still fold their tasks. This visibility state lasts for the current view session.
+The resizable pane underneath shows the selected day’s tasks by default. Enable **Settings → Continuous Month agenda** to scroll through all days in the displayed month. Existing explicit preferences are retained. Hide the week-number column and its Week links with **Show week numbers in Month**. The preference is saved across restarts. Click a calendar date to jump to its section. Scrolling the agenda updates the selected calendar date without rebuilding the list; date headings remain visible while scrolling. Use **Add task**, completion checkboxes, nested checklists, and task menus there. The **Open day** calendar icon switches to that date's detailed schedule. Drag a task title in a month cell, or its grip in the task pane, onto another date. Dropping onto a calendar date retains timed tasks’ time and duration; all-day tasks stay untimed. Drop a timed task onto an agenda day’s **All-day** section to remove its time and move it to that Daily Note, keeping tags and children. Tags and nested items move to the destination Daily Note, with confirmation before creating a missing note. Occupied timed destinations are rejected.
 
-Week numbers appear beside each month row; click one to open that week. Week view shows the same number. Week 1 contains January 4, and boundaries follow your configured week start (ISO numbering when Monday is selected).
+## Choosing which days to show in Week
+
+Under **Settings → TaskTime → Week view**, choose **Days shown**. The default is seven. Choose 1–7 consecutive days starting on your configured first day, or **Workweek (Mon–Fri)** to skip Saturday and Sunday. For example, a Sunday start with four days shows Sunday through Wednesday. Workweek keeps your week boundary and displays only weekdays. **Shade weekends** adds a gray background to visible Saturdays and Sundays without blocking scheduling. It starts off.
+
+These preferences apply to both Week calendars and the Week task lists. The week arrows move seven days at a time. If your selected date is hidden, the Week date picker and Add task use the first visible date. The weekly note still covers the entire week. Hidden days remain available in Day and Month.
+
+The **Hide all-day tasks / Show all-day tasks** sun icon works in Clock, Day Vertical, and every Week layout. Day and Week remember their choices separately for the current session. Hiding the section removes its drop target. Show it again to drag timed tasks back to all-day. Horizontal Week also removes the all-day column and refits the time axis. Individual visible all-day headers can still fold their tasks.
+
+Week numbers appear beside each month row; click one to open that week. Week view shows the same number in the navigation bar. Week 1 contains January 4, and boundaries follow your configured week start (ISO numbering when Monday is selected).
 
 Month arrows preserve the day where possible, clamping to the last valid date for shorter months. Browsing a month never creates notes.
 
-Day's former standalone Horizontal layout now opens Clock with its timeline. **Now** beside the Clock returns to today, selects the current AM/PM half, and reveals the timeline. In Day Vertical, **Now** returns to today and centers the current time instead of restoring the old scroll position. The clock always shows 10-minute ticks, with longer half-hour and hour marks. Use **Settings → Day view → Show horizontal timeline in Day** to hide the timeline, or **Settings → Week view → Enable horizontal Week view** to remove that layout. Both are enabled by default. Turning off Week Horizontal switches it to Vertical. Hover over or focus a Clock or horizontal task for a styled popup with its name, time, priority (when enabled), completion, subtasks, and bullets. Long lists show the first ten items with a remaining count; open the task for the full list. The ring selector beside **Now** switches between 12-hour AM/PM and a full 24-hour ring and saves the same preference as Settings.
+## Clock and timeline
+
+Choose **AM**, **PM**, or **24h** at the upper right of the clock. TaskTime saves the 12-hour or 24-hour ring preference. Switching between AM and PM only changes the current view. If the visible hours fall entirely in one half of the day, the other half is disabled.
+
+The center shows planned time and the number of timed tasks in the visible portion of the ring. A task crossing noon contributes only its visible minutes to each half. Overlapping minutes count once. The red marker shows the current time when it falls within the displayed ring. The **Now** and **Next** rows below summarize today's current slot and next unfinished task across the day.
+
+On touchscreens, these gestures work on the Clock and on vertical and horizontal timelines in Day and Week. Tap a task to edit it. Drag its middle to move it or either edge to resize it. You can hold before dragging or resizing. Releasing a long press without moving leaves the task unchanged. For more actions, show the task list and tap **⋯** on the task row.
+
+Hover over a free arc to preview a new task’s start and end, then click to open the dialog. Dragging a block or its edges updates the center with the proposed times. Use Tab to focus an arc and Enter or Space to edit a task or add one at the start of a free interval.
+
+Both Day layouts show the date once, beside the abbreviated weekday. Click the time at the upper left of the clock to jump to now. On other dates this button reads **Now**. It returns to today, selects the current AM/PM half, and reveals the timeline. In Day Vertical, click the abbreviated weekday to return to today and center the current time. The clock always shows 10-minute ticks, with longer half-hour and hour marks. Use **Settings → Day view → Show horizontal timeline in Day** to hide the timeline, or **Settings → Week view → Enable horizontal Week view** to remove that layout. Both are enabled by default. Turning off Week Horizontal switches it to Vertical. Hover over or focus a Clock or horizontal task for a styled popup with its name, time, priority (when enabled), completion, subtasks, and bullets. Long lists show the first ten items with a remaining count; open the task for the full list.
 
 Timed tasks whose end time has passed, including tasks on previous dates, appear faded in calendar blocks and task lists. Current and future tasks keep their normal emphasis. All-day tasks are not faded based on time. This is display-only; notes and completion status are unchanged.
 
@@ -52,7 +72,7 @@ This interface takes inspiration from [Day Planner Enhanced](https://github.com/
 
 ## Add tasks from the task list
 
-Use **+ Add task** in the Day task list or beside any day heading in the Week task list, including empty days. The form opens on that date and defaults to **All-day**. Turn off All-day to choose a start time and duration. Tasks are saved directly to that day's Daily Note; missing notes still require confirmation. Canceling the missing-note prompt or a failed save keeps the form open without creating a task.
+Use **+** (Add task) in the Day task list or beside any day heading in the Week task list, including empty days. The form opens on that date and defaults to **All-day**. Turn off All-day to choose a start time and duration. Tasks are saved directly to that day's Daily Note; missing notes still require confirmation. Canceling the missing-note prompt or a failed save keeps the form open without creating a task.
 
 All-day Schedule buttons use the same compact size in Day and Week views.
 
@@ -115,23 +135,49 @@ Checkboxes, bullets, and numbered items retain their order and indentation. Chil
 - **Day / Horizontal or Clock:** child items appear beneath their parent in the task list.
 - **Week / Vertical:** child items appear inside task blocks, with a full weekly task list below.
 - **Week / Horizontal:** the weekly task list below the timelines shows each task and its children.
-- **Week / Tasks list:** select this layout for the list alone, grouped by all seven days of the selected week.
+- **Week / Tasks list:** select this layout for the list alone, grouped by the visible days of the selected week.
 
 Toggle a child checkbox to update that line in the Daily Note. Parent completion is independent. Bullets are display-only; add, rename, or delete child lines in Markdown. The plugin stores no checklist data or metadata in JSON.
 
 Long lists inside vertical blocks scroll without enlarging the scheduled duration. Use zoom or the task list to read items in short blocks. Touch-dragging inside a block's child list scrolls that list; drag the parent title or block edges to move or resize the task.
 
+Use the disclosure button on a checklist or bullet list to collapse its details. This works in vertical blocks, all-day tasks and task lists, including Weekly Tasks. The choice lasts for the current session.
+
 ## Day hours
 
 In settings, choose **Start hour** and **End hour**, then **Save day hours**. Defaults are 09:00–17:00. Time outside this range is shaded grey across all five layouts, in both sidebar and full-pane views. The end must follow the start; 24:00 means midnight at the end of the day. Use 00:00–24:00 for no shading.
 
-By default the full day stays visible with grey shading. Enable **Hide hours outside day hours** to shorten horizontal and vertical calendars to the configured range and hide out-of-range sectors and labels on the Clock. Pointer scheduling stays within the visible hours; the popup can still schedule any time. Tasks outside the range remain in Daily Notes and task lists. Tasks crossing a boundary are clipped visually without changing their times. The setting applies to all Day and Week calendars, including the timeline beneath Clock, and is saved in plugin configuration.
+Use the timer icon beside the all-day and task-list controls in Day or Week to switch between the full day and your configured hours. The icon is highlighted when only day hours are visible. The choice is shared across layouts and saved across restarts. The timer is hidden in the Week task list and Month view.
+
+By default the full day stays visible with grey shading. Enable **Hide hours outside day hours** to shorten horizontal and vertical calendars to the configured range and hide out-of-range sectors and labels on the Clock. The start and end hours both appear as labels. For example, a 09:00–17:00 grid ends at the 17:00 mark. Pointer scheduling stays within the visible hours; the popup can still schedule any time. Tasks outside the range remain in Daily Notes and task lists. Tasks crossing a boundary are clipped visually without changing their times. The setting applies to all Day and Week calendars, including the timeline beneath Clock, and is saved in plugin configuration.
 
 ## Zoom
 
-All five layouts support 50–400% zoom using **− / percentage / +**. Click the percentage to reset. Pinch on a trackpad or touchscreen, or use Ctrl/Command + mouse wheel over the calendar. Ordinary wheel scrolling remains native. On touchscreens, drag blank calendar space to pan; a second finger starts zooming and cancels any task drag.
+Use **− / percentage / +** to zoom. Day starts at 100% (the previous 50% size) and goes up to 800%. Week retains its 50–400% range. Each remembers its zoom separately while the planner is open. Click the percentage to reset the current view to 100%. Pinch on a trackpad or touchscreen, or use Ctrl/Command + mouse wheel over the calendar. Ordinary wheel scrolling remains native. On touchscreens, drag blank calendar space to pan; a second finger starts zooming and cancels any task drag.
 
-Timeline axes expand with zoom and display finer time marks. Clock view enlarges the ring; scroll or pan to reach its edges. Zoom and draft selections last only for the current view and are not stored as task metadata. At 100%, horizontal calendars fit the visible time range to the available pane width, including cropped day hours. Zoom expands relative to that fitted size; labels thin out in narrow panes. Vertical columns stretch to the pane width, and Clock scales to the available width and viewport height rather than a fixed 300px cap. Resizing the pane recalculates the fit. In **Settings → Calendar grid**, choose 10, 15, 30, or 60-minute grid divisions for Day and Week horizontal/vertical calendars. Separate **Light mode line visibility** and **Dark mode line visibility** sliders control contrast from 0 (hidden) to 100 (maximum). Hour lines remain stronger than minor divisions; labels adapt separately to available space. Defaults preserve 10-minute divisions and the existing light/dark contrast (34/40). Preferences persist across restarts and do not change task times, drag snapping, or Clock tick spacing.
+Timeline axes expand with zoom and display finer time marks. Clock view enlarges the ring; scroll or pan to reach its edges. Zoom and draft selections last only for the current view and are not stored as task metadata. At 100%, horizontal calendars fit the visible time range to the available pane width, including cropped day hours. Zoom expands relative to that fitted size; labels thin out in narrow panes. Vertical columns stretch to the pane width, and Clock scales to the available width and viewport height rather than a fixed 300px cap. Resizing the pane recalculates the fit. In **Settings → Calendar grid**, choose 10, 15, 30, or 60-minute grid divisions for Day and Week horizontal/vertical calendars. Separate **Light mode line visibility** and **Dark mode line visibility** sliders control contrast from 0 (hidden) to 100 (maximum). Hour lines remain stronger than minor divisions; labels adapt separately to available space. The default grid interval is 30 minutes, with light and dark contrast set to 34 and 40 respectively. Preferences persist across restarts and do not change task times, drag snapping, or Clock tick spacing.
+
+Day and Week grids fill the available space when you zoom out. Zooming in enables scrolling once the grid exceeds the pane. With **Hide hours outside day hours** on, the visible range stretches to fit. The calendar adjusts when you resize a pane or drag its divider.
+
+## Formatting new task sections
+
+In **Settings → TaskTime → Daily notes**, set **Daily schedule heading**, **Daily heading level** and **Add separator before daily heading**. In **Weekly notes**, enable **Weekly Tasks** to see the equivalent weekly controls. The two sets of preferences are independent. Both default to H2 with the separator off.
+
+For example, choose H3, set the daily heading to `Schedule` and enable the separator. Adding the first task to a note with a journal entry produces this layout.
+
+```markdown
+# Journal
+Morning reflections
+
+---
+
+### Schedule
+- [ ] 09:00 - 09:30 Review agenda
+```
+
+TaskTime creates a section only when saving a task that needs one. This includes moving a task into another note. If the heading already exists, TaskTime uses the first matching name at any level and keeps its formatting. Changing the level or separator never reformats previous sections. Renaming a heading in settings leaves the old section in place.
+
+The separator goes above a new heading when there is preceding content. TaskTime skips it in a blank note, after a closing YAML delimiter or if the template already ends in a divider. This avoids creating a leading YAML marker or duplicate rules.
 
 ## Daily Notes
 
@@ -155,9 +201,9 @@ Adding or moving a task to a missing Daily Note asks **Create daily note?**. **C
 
 Edits are serialized and re-read the source and destination. Changed or ambiguous entries are rejected instead of guessed. A failed cross-note move attempts a conditional rollback; if an external editor changed a note after writing, TaskTime preserves that external edit and asks you to review both notes.
 
-## Weekly Note planning (optional)
+## Weekly Tasks (optional)
 
-Enable **Settings → Weekly note tasks → Enable weekly note tasks**, choose **Periodic Notes / Calendar** or **Journals**, and select a weekly journal when using Journals. Configure **Weekly tasks heading** (default: `Tasks`). The provider’s week boundaries must match TaskTime’s configured week start; a mismatch is reported instead of reading the wrong week.
+Enable **Settings → Weekly notes → Enable Weekly Tasks**, choose **Periodic Notes / Calendar** or **Journals**, and select a weekly journal when using Journals. Configure **Weekly tasks heading** (default: `Tasks`). The provider’s week boundaries must match TaskTime’s configured week start; a mismatch is reported instead of reading the wrong week.
 
 ```markdown
 ## Tasks
@@ -167,14 +213,14 @@ Enable **Settings → Weekly note tasks → Enable weekly note tasks**, choose *
 - [ ] Write design notes
 ```
 
-A collapsible **Weekly note tasks** section appears above the Week calendar, including when the daily task pane is hidden. Use its **+ Add task** button to open a dialog and save an untimed task under the configured weekly heading, with confirmation before creating a missing note. A canceled creation keeps the dialog draft available. It reads top-level checkboxes and timed entries under the configured heading, retaining nested checklists and bullets. Dated and undated tasks remain in this list until you move them; dates in task text do not automatically schedule tasks.
+A collapsible **Weekly Tasks** section appears above the Week calendar, including when the daily task pane is hidden. Use its **+** (Add task) button to open a dialog and save an untimed task under the configured weekly heading, with confirmation before creating a missing note. A canceled creation keeps the dialog draft available. It reads top-level checkboxes and timed entries under the configured heading, retaining nested checklists and bullets. Dated and undated tasks remain in this list until you move them; dates in task text do not automatically schedule tasks.
 
 - Drag a weekly task’s grip to a day’s **All-day** section or a time slot. **Plan…** also offers each day as an all-day destination.
-- Drag daily tasks back to **Weekly note tasks**, or use their **Move to weekly note** menu action. Returning a task removes its time range while preserving tags, date metadata, and children.
+- Drag daily tasks back to **Weekly Tasks**, or use their **Move to weekly note** menu action. Returning a task removes its time range while preserving tags, date metadata, and children.
 - Moves transfer the Markdown entry between notes rather than creating a second task. Missing Daily or Weekly Notes require confirmation before the selected provider creates them. Canceled moves leave the source unchanged.
 - Click a weekly task row (or focus it and press Enter) to edit its name, optional priority, or completion in the task dialog. Save writes back to the same weekly note and preserves nested items. Delete asks for confirmation and removes the task with its nested items. Checkboxes, links, and drag grips keep their separate actions.
 - Wiki links such as `[[Project Note]]` are clickable in both weekly task titles and nested items, and resolve relative to the weekly note. Ctrl/Command-click opens a new pane.
-- Complete parent and child checkboxes directly in the weekly list. Use **Open note** to edit the weekly list in Markdown; simply viewing or opening a missing note never creates it.
+- Complete parent and child checkboxes directly in the weekly list. Use the **Open weekly note** icon to edit the weekly list in Markdown; simply viewing or opening a missing note never creates it.
 
 Weekly-note planning is disabled by default. Disabling it hides the section without changing your notes. Only provider, journal, heading, and display preferences are stored in plugin configuration; task contents and identity remain in Markdown and transient memory.
 
@@ -182,7 +228,7 @@ Weekly-note planning is disabled by default. Disabling it hides the section with
 
 In the Name field or nested-item editor of any daily or weekly task dialog, type `[[` to show vault Markdown notes, then type part of a note name or folder to filter. Use Up/Down and Enter or Tab to insert a link, or click a suggestion. Escape dismisses suggestions; existing text and tags stay intact. Suggestions show paths for context, but insert `[[ProjectName]]` when that name is unique in the vault. Duplicate names insert `[[Folder/ProjectName]]` for reliable resolution. You can also type a link to a note that does not exist yet; suggestions do not create notes.
 
-Settings are grouped into Daily note settings, Weekly note settings, Day view, Week view, Month view, Calendar grid, Time range, and Priorities. The redundant selected-note shortcut is removed from the Week toolbar; individual day headers still open their Daily Notes.
+Settings are grouped into Daily note settings, Weekly note settings, Day view, Week view, Month view, Calendar grid, Time range, and Priorities. To open a Daily Note from Week, use the task menu or open the day and use the document icon.
 
 ## Configuration and upgrade
 
@@ -212,22 +258,11 @@ Copy `main.js`, `manifest.json`, and `styles.css` into `<vault>/.obsidian/plugin
 ## Development
 
 ```sh
-npm install
-npm run build
-npm test
+npm ci
+npm run release
 ```
 
 The build type-checks TypeScript and generates `main.js`. Tests cover note editing, conflict handling, migration, provider routing, calendar geometry, cross-day dragging, selected-slot previews, and zoom. Current third-party notices are in [THIRD_PARTY_LICENSES.md](../THIRD_PARTY_LICENSES.md) and are embedded in generated `main.js`. Keep the notices intact when distributing the plugin.
-
-With **Hide hours outside start/end hours** enabled, Day and Week vertical calendars fit those hours to the available calendar height at 100% zoom. Changing pane size, task-list visibility or the divider recalculates the scale; zoom, task placement and the Now button use the same scale.
-
-Each displayed checklist/bullet list has a compact disclosure button. Collapse or expand details in vertical task blocks, all-day tasks, Day/Week/Month task lists and Weekly Note tasks. Disclosure state stays in memory while switching views; it writes nothing to notes or plugin JSON. Clock and horizontal tasks keep their detail tooltips and accompanying task lists.
-
-The Day horizontal timeline tracks its own viewport width, including sidebar reveals, theme padding and scrollbar changes. At 100% zoom the visible time range fills that width; larger zoom levels scroll horizontally. Resizing defers during active task drags.
-
-Day and Week horizontal timelines never shrink narrower than the available pane. Zoom levels below 100% keep the full time range fitted instead of leaving blank space; above 100%, the grid expands and scrolls. The Clock keeps its own zoom behavior.
-
-Day and Week vertical grids also stay at least as tall as their available pane when zooming out. Cropped-hour calendars stop shrinking at the fitted height; full-day calendars retain their normal zoom density until reaching that minimum. Task positions and zoom anchoring use the same effective scale.
 
 ## Command palette shortcuts
 
@@ -242,7 +277,7 @@ Search for **TaskTime** in Obsidian's command palette:
 - **Open Month**
 - **Go to today in current view** — preserves Day/Week/Month mode.
 
-View shortcuts preserve the selected date and reuse the active TaskTime pane, or another open TaskTime pane. If none is open, they create a main tab. Layout choices follow the same saved settings as the view selector. Day Timeline and Week Horizontal commands are unavailable when their corresponding settings are disabled. Existing sidebar/main-pane, Add timed task for today and Reload Daily Notes commands remain available. Commands can be assigned shortcuts in Obsidian's Hotkeys settings.
+Day, Week, and Month shortcuts reuse the planner in either sidebar and preserve its selected date. If neither sidebar has a planner, they open one on the right. **Go to today in current view** uses the active planner when available. Layout choices follow the same saved settings as the view selector. Day Timeline and Week Horizontal commands are unavailable when their corresponding settings are disabled. Existing sidebar/main-pane, Add timed task for today and Reload Daily Notes commands remain available. Commands can be assigned shortcuts in Obsidian's Hotkeys settings.
 
 ## Architecture and design
 

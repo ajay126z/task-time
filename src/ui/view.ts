@@ -2,39 +2,48 @@ import { moment } from "../integrations/moment";
 import { cancelTaskDrags } from "./calendar/drag-lifecycle";
 import { visibleHours } from "../domain/hours";
 import { effectivePriorityTags } from "../domain/priority";
-import { fittedVerticalScale, horizontalZoom } from "./calendar/fit";
+import { clockCornerSpace, fittedVerticalScale, horizontalZoom } from "./calendar/fit";
 import { PlannerCalendarBindings } from "./planner/calendar-bindings";
 import type { PlannerContext } from "./planner/context";
 import { resizePlannerPanes } from "./planner/pane-resize";
 import { PlannerTaskLists } from "./planner/task-lists";
+import { updatePeriodNav } from "./planner/period-nav";
 import { renderPlannerToolbar } from "./planner/toolbar";
 
-import { ItemView, WorkspaceLeaf } from "obsidian";
+import { ItemView, setTooltip, WorkspaceLeaf } from "obsidian";
 import type { Activity } from "../core/types";
-import { addDays, dateKey, formatClock, parseKey } from "../domain/plan";
+import { dateKey, formatClock, parseKey } from "../domain/plan";
 import type TaskTimePlugin from "../main";
 import { cancelAllDayDrag } from "./calendar/all-day-drag";
 import { drawMonth, monthDays } from "./calendar/month";
 import { timelineScrollFor } from "./calendar/timeline-position";
 import { WEEK_HOUR_PX } from "./calendar/week";
 import type { ZoomPoint } from "./calendar/zoom";
-import { bindPlannerZoom, clampZoom, zoomScroll } from "./calendar/zoom";
+import { DAY_DEFAULT_ZOOM, bindPlannerZoom, clampZoom, zoomScroll } from "./calendar/zoom";
 
-import { weekNumber, weekStart } from "../domain/weekly";
+import { weekDays } from "../domain/weekly";
 
 export const VIEW_TYPE = "tasktime-view";
 export type PlannerTarget = "day-clock" | "day-timeline" | "day-vertical" | "week-vertical" | "week-horizontal" | "week-list" | "month" | "today";
 
 export class TaskTimeView extends ItemView {
   private disposed = false;
-  private zoom = 1;
+  private dayZoom = DAY_DEFAULT_ZOOM;
+  private weekZoom = 1;
+  private get zoom() { return this.mode === "day" ? this.dayZoom : this.weekZoom; }
+  private set zoom(value: number) {
+    if (this.mode === "day") this.dayZoom = value;
+    else if (this.mode === "week") this.weekZoom = value;
+  }
   private weeklyTasksCollapsed = false;
   private focusNow = false;
   private monthListJump = true;
   private renderedMonthContinuous: boolean | undefined;
   private showCircleTimeline = true;
   private collapsedAllDay = new Set<string>();
-  private hideWeekAllDay = false;
+  private readonly hiddenAllDay = { day: false, week: false };
+  private get hideAllDay() { return this.mode !== "month" && this.hiddenAllDay[this.mode]; }
+  private set hideAllDay(value: boolean) { if (this.mode !== "month") this.hiddenAllDay[this.mode] = value; }
   private collapsedChecklists = new Set<string>();
   private childDisclosure(day: string, id: string) {
     const key = `${day}:${id}`;
@@ -82,7 +91,7 @@ export class TaskTimeView extends ItemView {
       get date() { return view.date; }, set date(value) { view.date = value; },
       get zoom() { return view.zoom; }, set zoom(value) { view.zoom = value; },
       get showTasks() { return view.showTasks; }, set showTasks(value) { view.showTasks = value; },
-      get hideWeekAllDay() { return view.hideWeekAllDay; }, set hideWeekAllDay(value) { view.hideWeekAllDay = value; },
+      get hideAllDay() { return view.hideAllDay; }, set hideAllDay(value) { view.hideAllDay = value; },
       get weeklyTasksCollapsed() { return view.weeklyTasksCollapsed; }, set weeklyTasksCollapsed(value) { view.weeklyTasksCollapsed = value; },
       get collapsedAllDay() { return view.collapsedAllDay; },
       get busy() { return view.busy; }, set busy(value) { view.busy = value; },
@@ -107,7 +116,6 @@ export class TaskTimeView extends ItemView {
       selectDate: (...args) => view.selectDate(...args),
       setZoom: (...args) => view.setZoom(...args),
       positionTimeline: (...args) => view.positionTimeline(...args),
-      drawEditTools: (...args) => view.drawEditTools(...args),
       focusCapture: (...args) => view.focusCapture(...args),
       drawAllDay: (...args) => view.drawAllDay(...args),
       childDisclosure: (...args) => view.childDisclosure(...args),
@@ -185,7 +193,6 @@ export class TaskTimeView extends ItemView {
       this.drawNav(root, this.date === today);
       const split = root.createDiv({ cls: "tasktime-split tasktime-month-split" });
       const upper = split.createDiv({ cls: "tasktime-clock-pane" });
-      upper.createEl("h3", { cls: "tasktime-month-title", text: new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(parseKey(this.date)) });
       const monthCells = drawMonth(upper, { showWeeks: this.plugin.data.showMonthWeeks, date: this.date, today, weekStartsOn: this.plugin.data.weekStartsOn,
         clockFormat: this.plugin.data.clockFormat, priorityTags: this.priorityTags,
         tasks: day => [...this.plugin.getAllDay(day), ...this.plugin.getPlan(day)], select: day => this.selectDate(day),
@@ -203,8 +210,6 @@ export class TaskTimeView extends ItemView {
         groups.set(day, group);
         this.bindDayListTarget(group, day);
         this.drawTaskListHeader(group, day, moment(parseKey(day)).format("ddd, D MMM"));
-        const open = group.createEl("button", { text: "Open day", cls: "tasktime-month-open-day", attr: { "aria-label": `Open day ${day}` } });
-        open.onclick = () => { this.mode = "day"; this.selectDate(day); };
         this.drawAllDay(group, day);
         this.drawList(group, this.plugin.getPlan(day), day === today ? nowMin : null, day);
       }
@@ -228,9 +233,9 @@ export class TaskTimeView extends ItemView {
         for (const [day, cell] of monthCells) {
           cell.classList.toggle("is-selected", day === focused);
           cell.setAttribute("aria-pressed", String(day === focused));
+          cell.tabIndex = day === focused ? 0 : -1;
         }
-        const picker = root.querySelector<HTMLInputElement>(".tasktime-date-picker");
-        if (picker) picker.value = focused;
+        updatePeriodNav(root, focused, this.mode, this.plugin.data.weekStartsOn);
       };
       return;
     }
@@ -263,40 +268,25 @@ export class TaskTimeView extends ItemView {
     }
 
     const isToday = this.date === today;
-    const fmt = this.plugin.data.clockFormat;
     const plan = this.plugin.getPlan(this.date);
 
     this.drawNav(root, isToday);
 
     const split = root.createDiv({ cls: "tasktime-split" });
     const upper = split.createDiv({ cls: "tasktime-clock-pane" });
-    const clock = upper.createDiv({ cls: "tasktime-time" });
-    if (this.plugin.data.dayLayout !== "circle") clock.classList.toggle("tasktime-display-none", true);
-    clock.createDiv({ cls: "tasktime-date", text: moment(parseKey(this.date)).format("DD MMM YYYY") });
-    clock.createDiv({ cls: "tasktime-clock", text: isToday ? formatClock(nowMin, fmt) : "—" });
-
     if (this.plugin.data.dayLayout !== "vertical") this.drawAllDay(upper, this.date);
-    const half = this.half ?? (isToday && nowMin >= 720 ? 1 : 0);
     if (this.plugin.data.dayLayout === "circle") {
-      const controls = upper.createDiv({ cls: "tasktime-nav tasktime-circle-controls" });
-      const nowButton = controls.createEl("button", { text: "Now", attr: { "aria-label": "Show current time on Clock" } });
-      nowButton.onclick = () => { this.showCircleTimeline = true; this.selectDate(dateKey(new Date())); };
-      const ring = controls.createEl("select", { attr: { "aria-label": "Clock ring hours" } });
-      ring.createEl("option", { value: "12", text: "12 hours · AM/PM" });
-      ring.createEl("option", { value: "24", text: "24 hours" });
-      ring.value = String(this.plugin.data.ringHours);
-      ring.onchange = () => { this.plugin.data.ringHours = ring.value === "24" ? 24 : 12; void this.plugin.persist(); };
-      this.renderDial(upper, plan, half, isToday ? nowMin : null);
-      if (this.plugin.data.ringHours === 12) this.drawHalfToggle(upper, half);
+      const { from, to } = visibleHours(this.plugin.data);
+      const half = to <= 720 ? 0 : from >= 720 ? 1 : this.half ?? (isToday && nowMin >= 720 ? 1 : 0);
+      this.drawClock(upper, plan, half, isToday ? nowMin : null);
+      if (isToday && plan.length) this.drawPills(upper, plan, nowMin);
       if (this.plugin.data.showDayTimeline) {
-      const toggle = upper.createEl("button", { cls: "tasktime-timeline-toggle",
-        text: `${this.showCircleTimeline ? "▾" : "▸"} Timeline`, attr: { "aria-expanded": String(this.showCircleTimeline) } });
-      toggle.onclick = () => { this.showCircleTimeline = !this.showCircleTimeline; this.render(); };
-      if (this.showCircleTimeline) this.drawTimeline(upper, plan, isToday ? nowMin : null, false);
+        const toggle = upper.createEl("button", { cls: "tasktime-timeline-toggle",
+          text: `${this.showCircleTimeline ? "▾" : "▸"} Timeline`, attr: { "aria-expanded": String(this.showCircleTimeline) } });
+        toggle.onclick = () => { this.showCircleTimeline = !this.showCircleTimeline; this.render(); };
+        if (this.showCircleTimeline) this.drawTimeline(upper, plan, isToday ? nowMin : null);
       }
     }
-
-    if (isToday && plan.length && this.plugin.data.dayLayout === "circle") this.drawPills(upper, plan, nowMin);
 
     if (this.showTasks) {
       const divider = split.createDiv({ cls: "tasktime-divider", attr: { role: "separator", tabindex: "0", "aria-orientation": "horizontal", "aria-label": "Resize clock and task list", "aria-valuemin": "20", "aria-valuemax": "80" } });
@@ -338,8 +328,8 @@ export class TaskTimeView extends ItemView {
   private syncVisible() {
     if (this.mode === "month") { void this.plugin.syncDays(monthDays(this.date, this.plugin.data.weekStartsOn)); return; }
     if (this.mode === "week") {
-      const start = weekStart(this.date, this.plugin.data.weekStartsOn);
-      void this.plugin.syncDays(Array.from({ length: 7 }, (_, i) => addDays(start, i)));
+      // Keep hidden days ready if the user expands the week without navigating.
+      void this.plugin.syncDays(weekDays(this.date, this.plugin.data.weekStartsOn));
       return;
     }
     void this.plugin.syncDay(this.date);
@@ -377,7 +367,7 @@ export class TaskTimeView extends ItemView {
   }
 
   private setZoom(value: number, point?: ZoomPoint) {
-    if (this.busy) return;
+    if (this.busy || this.mode === "month") return;
     const next = clampZoom(value);
     if (Math.abs(next - this.zoom) < 0.001) return;
     let layout = this.mode === "week" ? this.plugin.data.weekLayout : this.plugin.data.dayLayout;
@@ -392,7 +382,7 @@ export class TaskTimeView extends ItemView {
     const rect = host?.getBoundingClientRect();
     const x = host ? point && rect ? point.x - rect.left : host.clientWidth / 2 : 0;
     const y = host ? point && rect ? point.y - rect.top : host.clientHeight / 2 : 0;
-    const timeX = layout === "horizontal" && this.mode === "week" ? Math.max(0, x - (this.hideWeekAllDay ? 88 : 228)) : x;
+    const timeX = layout === "horizontal" && this.mode === "week" ? Math.max(0, x - (this.hideAllDay ? 88 : 228)) : x;
     const left = zoomScroll(host?.scrollLeft ?? 0, timeX,
       layout === "horizontal" ? horizontalZoom(this.zoom) : this.zoom,
       layout === "horizontal" ? horizontalZoom(next) : next);
@@ -426,16 +416,6 @@ export class TaskTimeView extends ItemView {
     this.tlScroll = scroll.scrollLeft; this.centerTimeline = false;
   }
 
-  private drawEditTools(root: HTMLElement, weekly = false) {
-    const tools = root.createDiv({ cls: "tasktime-nav tasktime-edit-tools" });
-    tools.createSpan({ text: weekly ? `Week ${weekNumber(this.date, this.plugin.data.weekStartsOn).week}` : "Timeline", cls: "tasktime-tools-label" });
-    tools.createDiv({ cls: "tasktime-spacer" });
-    if (!weekly && this.plugin.data.dayLayout !== "circle") {
-      const now = tools.createEl("button", { text: "Now", attr: { "aria-label": "Show current time" } });
-      now.onclick = () => { this.focusNow = true; this.weekScroll = null; this.centerTimeline = true; this.selectDate(dateKey(new Date())); };
-    }
-  }
-
   /** Keep a slot preview only while its task dialog is open. */
   focusCapture(date = this.date, start?: number, duration = 30) {
     const changed = this.date !== date;
@@ -453,14 +433,44 @@ export class TaskTimeView extends ItemView {
 
   private renderDial(root: HTMLElement, plan: Activity[], half: 0 | 1, nowMin: number | null) { return new PlannerCalendarBindings(this.renderContext).renderDial(root, plan, half, nowMin); }
 
-  private drawTimeline(root: HTMLElement, plan: Activity[], nowMin: number | null, showHeading = true) { return new PlannerCalendarBindings(this.renderContext).drawTimeline(root, plan, nowMin, showHeading); }
+  private drawTimeline(root: HTMLElement, plan: Activity[], nowMin: number | null) { return new PlannerCalendarBindings(this.renderContext).drawTimeline(root, plan, nowMin); }
 
-  private drawHalfToggle(root: HTMLElement, half: 0 | 1) {
-    const row = root.createDiv({ cls: "tasktime-half" });
-    (["AM", "PM"] as const).forEach((label, i) => {
-      const b = row.createEl("button", { text: label, cls: half === i ? "is-on" : "" });
-      b.onclick = () => { this.half = i as 0 | 1; this.render(); };
+  private drawClock(parent: HTMLElement, plan: Activity[], half: 0 | 1, nowMin: number | null) {
+    const root = parent.createDiv({ cls: "tasktime-clock-stage" });
+    const controls = root.createDiv({ cls: "tasktime-nav tasktime-circle-controls" });
+    const time = nowMin === null ? null : formatClock(nowMin, this.plugin.data.clockFormat);
+    const now = controls.createEl("button", {
+      cls: time ? "tasktime-clock-now tasktime-clock" : "tasktime-clock-now",
+      text: time ?? "Now",
+      attr: { "aria-label": time ? `${time} · Jump to now` : "Jump to now" },
     });
+    setTooltip(now, "Jump to now");
+    now.onclick = () => { this.showCircleTimeline = true; this.selectDate(dateKey(new Date())); };
+
+    const data = this.plugin.data;
+    const { from, to } = visibleHours(data);
+    const group = controls.createDiv({ cls: "tasktime-half", attr: { role: "group", "aria-label": "Clock ring hours" } });
+    for (const label of ["AM", "PM", "24h"] as const) {
+      const hours = label === "24h" ? 24 : 12;
+      const selected = hours === data.ringHours && (hours === 24 || (half === 0 ? "AM" : "PM") === label);
+      const button = group.createEl("button", { text: label, attr: { "aria-pressed": String(selected) } });
+      button.disabled = (label === "AM" && from >= 720) || (label === "PM" && to <= 720);
+      button.onclick = () => {
+        if (hours === 12) this.half = label === "PM" ? 1 : 0;
+        const changed = hours !== data.ringHours;
+        data.ringHours = hours;
+        this.render();
+        if (changed) void this.plugin.persist();
+      };
+    }
+
+    this.renderDial(root, plan, half, nowMin);
+    const dial = root.querySelector<HTMLElement>(".tasktime-dial");
+    if (!dial) return;
+    const corner = clockCornerSpace(controls.clientWidth, dial.offsetWidth, controls.offsetHeight + 2);
+    const fits = dial.offsetHeight <= (root.querySelector(".tasktime-dial-viewport")?.clientHeight ?? 0)
+      && corner >= Math.max(now.offsetWidth, group.offsetWidth) + 2;
+    controls.classList.toggle("is-inset", fits);
   }
 
   private drawPills(root: HTMLElement, plan: ReturnType<TaskTimePlugin["getPlan"]>, nowMin: number) { return new PlannerTaskLists(this.renderContext).drawPills(root, plan, nowMin); }

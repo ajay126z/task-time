@@ -191,7 +191,7 @@ it("still opens the sidebar when only a main-pane planner exists", async () => {
   Object.assign(plugin.app.workspace, { rootSplit, rightSplit, leftSplit, getLeavesOfType: () => [pane], getRightLeaf, revealLeaf });
   await (plugin as unknown as { activateView(): Promise<void> }).activateView();
   expect(getRightLeaf).toHaveBeenCalledWith(false);
-  expect(sidebar.setViewState).toHaveBeenCalledWith({ type: "tasktime-view", active: true });
+  expect(sidebar.setViewState).toHaveBeenCalledWith({ type: "tasktime-view", active: false });
   expect(revealLeaf).toHaveBeenCalledWith(sidebar);
 });
 
@@ -591,23 +591,32 @@ it("registers palette destinations without opening panes during availability che
   expect(commands.find(command => command.id === "planner-day-timeline")!.checkCallback!(false)).toBe(false);
   expect(open).toHaveBeenCalledTimes(1);
 });
-it("routes palette shortcuts to the active planner, reuses other planners, and creates a main tab only when needed", async () => {
+it("opens planner shortcuts in a sidebar even when a main planner is active", async () => {
   const { plugin } = fixture();
   const view = () => Object.assign(Object.create(TaskTimeView.prototype), { showPlanner: vi.fn() });
-  const sidebar = { view: view() }, pane = { view: view() };
+  const rootSplit = {}, rightSplit = {}, leftSplit = {};
+  const sidebar = { view: view(), getRoot: () => leftSplit };
+  const pane = { view: view(), getRoot: () => rootSplit };
   const fresh = { view: view(), setViewState: vi.fn(async () => {}) };
-  const getLeavesOfType = vi.fn().mockReturnValue([sidebar, pane]);
-  const getActiveViewOfType = vi.fn().mockReturnValue(pane.view);
-  const getLeaf = vi.fn(() => fresh), revealLeaf = vi.fn(async () => {});
-  Object.assign(plugin.app.workspace, { getLeavesOfType, getActiveViewOfType, getLeaf, revealLeaf });
-  await plugin.openPlannerView("week-list");
-  expect(pane.view.showPlanner).toHaveBeenCalledWith("week-list"); expect(getLeaf).not.toHaveBeenCalled();
-  getActiveViewOfType.mockReturnValue(null); await plugin.openPlannerView("month");
-  expect(sidebar.view.showPlanner).toHaveBeenCalledWith("month"); expect(getLeaf).not.toHaveBeenCalled();
-  getLeavesOfType.mockReturnValue([]); await plugin.openPlannerView("day-clock");
-  expect(getLeaf).toHaveBeenCalledWith("tab");
-  expect(fresh.setViewState).toHaveBeenCalledWith({ type: "tasktime-view", active: true });
-  expect(revealLeaf).toHaveBeenLastCalledWith(fresh); expect(fresh.view.showPlanner).toHaveBeenCalledWith("day-clock");
+  const getLeavesOfType = vi.fn().mockReturnValue([pane, sidebar]);
+  const getRightLeaf = vi.fn(() => fresh), getLeaf = vi.fn(), revealLeaf = vi.fn(async () => {});
+  Object.assign(plugin.app.workspace, { rootSplit, rightSplit, leftSplit, getLeavesOfType, getActiveViewOfType: () => pane.view, getRightLeaf, getLeaf, revealLeaf });
+  for (const target of ["week-list", "month"] as const) {
+    await plugin.openPlannerView(target);
+    expect(sidebar.view.showPlanner).toHaveBeenCalledWith(target);
+    expect(revealLeaf).toHaveBeenLastCalledWith(sidebar);
+  }
+  expect(pane.view.showPlanner).not.toHaveBeenCalled();
+  expect(getRightLeaf).not.toHaveBeenCalled();
+  getLeavesOfType.mockReturnValue([pane]);
+  await plugin.openPlannerView("day-clock");
+  expect(getRightLeaf).toHaveBeenCalledWith(false);
+  expect(fresh.setViewState).toHaveBeenCalledWith({ type: "tasktime-view", active: false });
+  expect(revealLeaf).toHaveBeenLastCalledWith(fresh);
+  expect(fresh.view.showPlanner).toHaveBeenCalledWith("day-clock");
+  expect(getLeaf).not.toHaveBeenCalled();
+  await plugin.openPlannerView("today");
+  expect(pane.view.showPlanner).toHaveBeenCalledWith("today");
 });
 
 it("unloads without detaching planner leaves", () => {
@@ -616,4 +625,17 @@ it("unloads without detaching planner leaves", () => {
   Object.assign(plugin.app.workspace, { detachLeavesOfType });
   plugin.onunload();
   expect(detachLeavesOfType).not.toHaveBeenCalled();
+});
+
+it("uses the destination heading preferences when moving tasks and adding weekly tasks", async () => {
+  const { plugin, notes } = await weeklyFixture();
+  plugin.data.dailyHeadingLevel = 3;
+  plugin.data.dailyHeadingSeparator = true;
+  plugin.data.weeklyHeadingLevel = 1;
+  const task = plugin.getWeeklyTasks(weeklyStart)[0];
+  expect(await plugin.moveAllDay(`weekly:${weeklyStart}`, task.id, "2026-12-09", 600, 45)).toBe(true);
+  expect(notes.get("2026-12-09")).toContain("# Created by Journals\n\n---\n\n### TaskTime\n- [ ] 10:00");
+  notes.set(`week:${weeklyStart}`, "# Weekly\n");
+  expect(await plugin.addWeeklyTask(weeklyStart, "Prepare")).toBe(true);
+  expect(notes.get(`week:${weeklyStart}`)).toBe("# Weekly\n\n# Tasks\n- [ ] Prepare\n");
 });

@@ -118,7 +118,11 @@ export class TaskService {
         if (!targetFile) return false;
         guard();
         if (from !== to && sourceFile?.path === targetFile.path) throw new Error("Weekly and daily notes must be separate files.");
-        const heading = isWeeklyKey(to) ? this.data.weeklyTaskHeading : this.data.noteHeading;
+        const weekly = isWeeklyKey(to);
+        const heading = weekly ? this.data.weeklyTaskHeading : this.data.noteHeading;
+        const format = weekly
+          ? { level: this.data.weeklyHeadingLevel, separator: this.data.weeklyHeadingSeparator }
+          : { level: this.data.dailyHeadingLevel, separator: this.data.dailyHeadingSeparator };
         const sourceHeading = from && isWeeklyKey(from) ? this.data.weeklyTaskHeading : this.data.noteHeading;
         const sourceText = sourceFile ? await this.app.vault.read(sourceFile) : "";
         const entry = original ? (from && isWeeklyKey(from) ? locateWeeklyEntry : locateEntry)(sourceText, sourceHeading, original) : undefined;
@@ -143,12 +147,12 @@ export class TaskService {
           const relocate = entry.allDay && change && !change.allDay
             && (!section || entry.line <= section.start || entry.line >= section.end);
           const after = relocate
-            ? appendEntry(replaceEntry(sourceText, entry, null), heading, raw!)
+            ? appendEntry(replaceEntry(sourceText, entry, null), heading, raw!, format)
             : replaceEntry(sourceText, entry, raw);
           await write(targetFile, sourceText, after);
         } else {
           // Destination first: if its write fails the original task remains untouched.
-          await write(targetFile, targetText, appendEntry(targetText, heading, raw!));
+          await write(targetFile, targetText, appendEntry(targetText, heading, raw!, format));
           if (entry && sourceFile) await write(sourceFile, sourceText, replaceEntry(sourceText, entry, null));
         }
         guard();

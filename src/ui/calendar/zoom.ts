@@ -1,4 +1,5 @@
 export const MIN_ZOOM = 0.5;
+export const DAY_DEFAULT_ZOOM = 0.5;
 export const MAX_ZOOM = 4;
 export function clampZoom(value: number): number {
   return Number.isFinite(value) ? Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, value)) : 1;

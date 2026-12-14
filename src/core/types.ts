@@ -1,4 +1,5 @@
 import type { ChildItem } from "../notes/children";
+export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 export type GridInterval = 10 | 15 | 30 | 60;
 export type TaskPriority = "low" | "medium" | "high";
 /** In-memory projection of a timed Markdown entry; never serialized. */
@@ -28,7 +29,11 @@ export interface TaskTimeData {
   weeklyNoteSource: "periodic" | "journals";
   weeklyJournalName: string;
   weeklyTaskHeading: string;
+  weeklyHeadingLevel: HeadingLevel;
+  weeklyHeadingSeparator: boolean;
   weekStartsOn: number;
+  weekDaysShown: 1 | 2 | 3 | 4 | 5 | 6 | 7 | "workweek";
+  shadeWeekends: boolean;
   hideOutsideHours: boolean;
   startHour: number;
   endHour: number;
@@ -41,4 +46,6 @@ export interface TaskTimeData {
   ringHours: 12 | 24;
   clockFormat: "24h" | "12h";
   noteHeading: string;
+  dailyHeadingLevel: HeadingLevel;
+  dailyHeadingSeparator: boolean;
 }

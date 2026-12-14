@@ -1,10 +1,12 @@
+import { axisLabel, horizontalTicks } from "./axis";
+import { DEFAULT_GRID_INTERVAL } from "../../core/config";
 import { trackTaskDrag } from "./drag-lifecycle";
 import type { GridInterval } from "../../core/types";
-import { fittedHorizontalScale, fittedTickStep } from "./fit";
+import { fittedHorizontalScale } from "./fit";
 import { bindTaskTooltip, taskIsPast } from "../task-tooltip";
 import { displayTaskName } from "../../domain/priority";
 import type { TaskPriority } from "../../core/types";
-import { bindTaskContext } from "../task-actions";
+import { bindTimelineTask } from "./timed-touch";
 import type { TaskMenuPoint } from "../task-actions";
 import { bindAllDayTimeTarget, timedAllDayHover } from "./all-day-drag";
 import type { Span as AllDaySpan } from "../../domain/plan";
@@ -51,13 +53,6 @@ export interface TimelineOptions {
   onBusy(busy: boolean): void;
 }
 
-function hourLabel(h: number, fmt: "24h" | "12h"): string {
-  if (fmt === "24h") return String(h).padStart(2, "0");
-  return `${h % 12 || 12} ${h >= 12 ? "PM" : "AM"}`;
-}
-
-
-
 function handleWidth(duration: number): number {
   if (duration <= 10) return 2;
   if (duration < 50) return 5;
@@ -88,16 +83,16 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
     place(shade, span.start, span.duration);
   }
 
-  for (let minute = from; minute < to; minute += o.gridInterval ?? 10) {
+  for (let minute = from; minute < to; minute += o.gridInterval ?? DEFAULT_GRID_INTERVAL) {
     const line = track.createDiv({ cls: `tasktime-tl-grid-line${minute % 60 === 0 ? " is-major" : minute % 30 === 0 ? " is-half-hour" : ""}`, attr: { "aria-hidden": "true" } });
     line.style.left = `${(minute - from) * pxPerMin}px`;
   }
-  const tickStep = fittedTickStep(pxPerMin);
-  for (let minute = from; minute < to; minute += tickStep) {
-    const h = minute / 60;
-    const tick = track.createDiv({ cls: "tasktime-tl-tick" });
-    tick.style.left = `${(h * 60 - from) * pxPerMin}px`;
-    if (!o.hideTimeLabels) tick.createSpan({ text: minute % 60 === 0 ? hourLabel(h, fmt) : formatClock(minute, fmt) });
+  if (!o.hideTimeLabels) {
+    for (const minute of horizontalTicks(from, to, pxPerMin, !!o.hours?.hideOutsideHours, fmt)) {
+      const tick = track.createDiv({ cls: minute === to ? "tasktime-tl-tick is-last" : "tasktime-tl-tick" });
+      if (minute !== to) tick.style.left = `${(minute - from) * pxPerMin}px`;
+      tick.createSpan({ text: axisLabel(minute, fmt) });
+    }
   }
 
   if (o.nowMin !== null && o.nowMin >= from && o.nowMin < to) {
@@ -140,7 +135,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
     bar.classList.add("tasktime-task-foreground");
     bar.classList.toggle("is-done", !!a.done);
     bar.setAttribute("tabindex", "0");
-    if (o.onMenu) bindTaskContext(bar, (point) => o.onMenu!(point, a));
+    const gesture = bindTimelineTask(bar, point => o.onMenu?.(point, a));
     renderTaskTitle(bar.createSpan({ cls: "tasktime-bar-name" }), displayTaskName(a.name, o.priorityTags), o.onLink);
     bindTaskTooltip(bar, a, range(a.start, a.duration), o.priorityTags);
     bar.classList.toggle("is-past", taskIsPast(a, !!o.pastDay, o.nowMin));
@@ -153,7 +148,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
     }
 
     bar.addEventListener("pointerdown", (e: PointerEvent) => {
-      if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (!gesture.begin(e)) return;
       e.preventDefault();
       e.stopPropagation();
 
@@ -167,6 +162,8 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
       const doc = bar.ownerDocument;
       const allDay = timedAllDayHover(doc, mode === "move" && o.onToAllDay ? (to) => o.onToAllDay!(a.id, to) : undefined);
       const pointerId = e.pointerId;
+      const touch = e.pointerType === "touch";
+      if (touch) o.onBusy(true);
       let cur = { ...orig };
       let targetDay = o.dayDrag?.date;
       let valid = true;
@@ -185,7 +182,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
         if (ev.pointerId !== pointerId) return;
         if (!moved && Math.abs(ev.clientX - startX) < 3
           && ((!o.dayDrag && !o.onToAllDay) || mode !== "move" || Math.abs(ev.clientY - startY) < 3)) return;
-        if (!moved) { moved = true; o.onBusy(true); bar.addClass("is-dragging"); }
+        if (!moved) { moved = true; if (!touch) o.onBusy(true); bar.addClass("is-dragging"); }
         if (allDay.update(ev)) { tip.classList.toggle("tasktime-display-none", true); return; }
         const dMin = (ev.clientX - startX) / pxPerMin;
         if (mode === "move" && o.dayDrag) {
@@ -209,7 +206,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
         tip.style.left = `${(cur.start - from) * pxPerMin}px`;
       };
 
-      const finish = (commit: boolean) => {
+      const finish = (commit: boolean, held = false) => {
         if (finished) return;
         finished = true;
         untrack();
@@ -225,7 +222,11 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
         // Restore before async note confirmation: only a successful save moves the task.
         track.appendChild(bar); track.appendChild(tip);
         place(bar, orig.start, orig.duration);
-        if (!moved) { if (commit) o.onOpen(a); return; }
+        if (!moved) {
+          if (touch) o.onBusy(false);
+          if (commit && !held) o.onOpen(a);
+          return;
+        }
         const converted = allDay.finish(commit);
         o.onBusy(false);
         if (converted) return;
@@ -237,8 +238,8 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
       };
       const onUp = (ev: PointerEvent) => {
         if (ev.pointerId !== pointerId) return;
-        if (moved) onMove(ev); // Validate the actual release point, including outside rows.
-        finish(true);
+        if (touch || moved) onMove(ev); // Validate the actual release point, including outside rows.
+        finish(true, gesture.held(e, ev));
       };
       const onCancel = (ev: PointerEvent) => { if (ev.pointerId === pointerId) finish(false); };
       const onBlur = () => finish(false);

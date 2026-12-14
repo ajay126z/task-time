@@ -4,7 +4,7 @@ import { registerPlannerCommands } from "./application/commands";
 import { TaskService } from "./application/task-service";
 import { configuration, legacyArchive } from "./core/config";
 import type { Activity, TaskTimeData } from "./core/types";
-import { endpointDate, isWeeklyKey, weekDays, weekStart } from "./domain/weekly";
+import { endpointDate, isWeeklyKey, visibleWeekDays, weekStart } from "./domain/weekly";
 import { findDailyNote, invalidateDailyNotes } from "./integrations/daily";
 import { weeklyNote } from "./integrations/weekly-notes";
 import { ActivityModal } from "./ui/modal";
@@ -92,7 +92,7 @@ export default class TaskTimePlugin extends Plugin {
   async markWeeklyDone(start: string, id: string, done: boolean, childLine?: number) { return this.tasks.markWeeklyDone(start, id, done, childLine); }
   showWeeklyTaskMenu(point: TaskMenuPoint, start: string, task: Activity) {
     const menu = new Menu();
-    for (const day of weekDays(start, this.data.weekStartsOn)) menu.addItem(item => item.setTitle(`Move to ${day} (all-day)`).setIcon("calendar").onClick(() => {
+    for (const day of visibleWeekDays(start, this.data)) menu.addItem(item => item.setTitle(`Move to ${day} (all-day)`).setIcon("calendar").onClick(() => {
       void this.transferWeekly(start, true, task.id, day);
     }));
     menu.showAtPosition(point);
@@ -151,14 +151,9 @@ export default class TaskTimePlugin extends Plugin {
     }
   }
   async openPlannerView(target: PlannerTarget) {
-    const workspace = this.app.workspace;
-    const active = workspace.getActiveViewOfType(TaskTimeView);
-    const leaves = workspace.getLeavesOfType(VIEW_TYPE);
-    const existing = leaves.find(leaf => leaf.view === active) ?? leaves[0];
-    const leaf = existing ?? workspace.getLeaf("tab");
-    if (!existing) await leaf.setViewState({ type: VIEW_TYPE, active: true });
-    await workspace.revealLeaf(leaf);
-    if (leaf.view instanceof TaskTimeView) leaf.view.showPlanner(target);
+    const current = target === "today" ? this.app.workspace.getActiveViewOfType(TaskTimeView) : null;
+    const view = current ?? await this.revealSidebar();
+    view?.showPlanner(target);
   }
   openToday() { void this.activateView(); }
   async openInMainPane() {
@@ -169,16 +164,17 @@ export default class TaskTimePlugin extends Plugin {
     await workspace.revealLeaf(leaf);
   }
   private async activateView() {
-    const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE)
-      .find((leaf) => leaf.getRoot() === this.app.workspace.rightSplit || leaf.getRoot() === this.app.workspace.leftSplit);
-    if (existing) {
-      await this.app.workspace.revealLeaf(existing);
-      if (existing.view instanceof TaskTimeView) existing.view.showToday();
-      return;
-    }
-    const leaf = this.app.workspace.getRightLeaf(false);
+    const view = await this.revealSidebar();
+    view?.showToday();
+  }
+  private async revealSidebar() {
+    const workspace = this.app.workspace;
+    const existing = workspace.getLeavesOfType(VIEW_TYPE)
+      .find(leaf => leaf.getRoot() === workspace.rightSplit || leaf.getRoot() === workspace.leftSplit);
+    const leaf = existing ?? workspace.getRightLeaf(false);
     if (!leaf) return;
-    await leaf.setViewState({ type: VIEW_TYPE, active: true });
-    await this.app.workspace.revealLeaf(leaf);
+    if (!existing) await leaf.setViewState({ type: VIEW_TYPE, active: false });
+    await workspace.revealLeaf(leaf);
+    return leaf.view instanceof TaskTimeView ? leaf.view : undefined;
   }
 }

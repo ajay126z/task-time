@@ -1,5 +1,5 @@
 import { readChildItems } from "./children";
-import type { Activity } from "../core/types";
+import type { Activity, HeadingLevel } from "../core/types";
 import { fencedLines, parseNoteBlock, sectionLines, serializeNoteBlock, splitEol } from "./note";
 import type { ClockFormat } from "./note";
 
@@ -80,10 +80,17 @@ export function editedLines(entry: NoteEntry, change: Activity, fmt: ClockFormat
   }
   return [line, ...entry.raw.slice(1)];
 }
-export function appendEntry(text: string, heading: string, raw: string[]): string {
+export function appendEntry(text: string, heading: string, raw: string[],
+  format: { level: HeadingLevel; separator: boolean } = { level: 2, separator: false }): string {
   const { lines, eol } = splitEol(text);
   const section = sectionLines(lines, heading);
-  if (!section) return text + (text && !text.endsWith("\n") ? eol : "") + (text ? eol : "") + `## ${heading}` + eol + raw.join(eol) + eol;
+  if (!section) {
+    const gap = text && !text.endsWith(eol + eol) ? (text.endsWith(eol) ? eol : eol + eol) : "";
+    // Never start a blank note with a frontmatter delimiter or repeat a template divider.
+    const last = format.separator ? text.trimEnd().split("\n").pop()?.trim() : "";
+    const divider = last && !/^-{3,}$/.test(last) ? "---" + eol + eol : "";
+    return text + gap + divider + "#".repeat(format.level) + " " + heading + eol + raw.join(eol) + eol;
+  }
   let at = section.end;
   while (at > section.start + 1 && !lines[at - 1].trim()) at--;
   lines.splice(at, 0, ...raw);

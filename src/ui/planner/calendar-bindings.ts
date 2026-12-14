@@ -1,27 +1,24 @@
-import { moment } from "../../integrations/moment";
-
 import type { Activity } from "../../core/types";
-import { addDays, dateKey, parseKey } from "../../domain/plan";
-import { weekStart } from "../../domain/weekly";
+import { dateKey } from "../../domain/plan";
+import { visibleWeekDays } from "../../domain/weekly";
 import { drawDial } from "../calendar/dial";
 import { drawTimeline } from "../calendar/timeline";
 import { WEEK_HOUR_PX, drawWeek } from "../calendar/week";
 import type { PlannerContext } from "./context";
-type CalendarContext = Pick<PlannerContext, "date" | "plugin" | "drawEditTools" | "zoom" | "captureSpan" | "priorityTags" | "hideWeekAllDay" | "childDisclosure" | "drawAllDay" | "focusCapture" | "mode" | "selectDate" | "busy" | "dirty" | "render" | "horizontalWeekScroll" | "horizontalWeekTop" | "focusNow" | "weekScroll" | "half" | "contentEl" | "dialScroll" | "dayTimelineObserver" | "centerTimeline" | "tlScroll" | "positionTimeline">;
+type CalendarContext = Pick<PlannerContext, "date" | "plugin" | "zoom" | "captureSpan" | "priorityTags" | "hideAllDay" | "childDisclosure" | "drawAllDay" | "focusCapture" | "mode" | "selectDate" | "busy" | "dirty" | "render" | "horizontalWeekScroll" | "horizontalWeekTop" | "focusNow" | "weekScroll" | "half" | "contentEl" | "dialScroll" | "dayTimelineObserver" | "centerTimeline" | "tlScroll" | "positionTimeline">;
 
 /** Adapts view state and plugin actions to the calendar renderers and restores scroll. */
 export class PlannerCalendarBindings {
   constructor(private context: CalendarContext) { }
   renderWeek(root: HTMLElement, nowMin: number, today: string, singleDay = false) {
-    const start = weekStart(this.context.date, this.context.plugin.data.weekStartsOn);
-    const days = singleDay ? [this.context.date] : Array.from({ length: 7 }, (_, i) => addDays(start, i));
-    if (singleDay) root.createDiv({ cls: "tasktime-week-range", text: moment(parseKey(this.context.date)).format("ddd, D MMM YYYY") });
+    const days = singleDay ? [this.context.date] : visibleWeekDays(this.context.date, this.context.plugin.data);
 
     const plans: Record<string, Activity[]> = {};
     for (const day of days) plans[day] = this.context.plugin.getPlan(day);
 
-    this.context.drawEditTools(root, !singleDay);
     drawWeek(root, {
+      showDayHeaders: !singleDay,
+      shadeWeekends: !singleDay && this.context.plugin.data.shadeWeekends,
       gridInterval: this.context.plugin.data.gridInterval,
       zoom: this.context.zoom,
       selection: this.context.captureSpan ? { date: this.context.date, ...this.context.captureSpan } : undefined,
@@ -35,9 +32,9 @@ export class PlannerCalendarBindings {
       clockFormat: this.context.plugin.data.clockFormat,
       todayKey: today,
       nowMin,
-      hideAllDay: !singleDay && this.context.hideWeekAllDay,
+      hideAllDay: this.context.hideAllDay,
       childDisclosure: (day, id) => this.context.childDisclosure(day, id),
-      renderAllDay: !singleDay && this.context.hideWeekAllDay ? undefined : (host, day) => this.context.drawAllDay(host, day),
+      renderAllDay: this.context.hideAllDay ? undefined : (host, day) => this.context.drawAllDay(host, day),
       onToAllDay: (from, id, to) => this.context.plugin.moveTimedToAllDay(from, id, to),
       onAllDayDrop: (from, id, day, span) => this.context.plugin.moveAllDay(from, id, day, span.start, span.duration),
       onMenu: (point, day, task) => this.context.plugin.showTaskMenu(point, day, task),
@@ -86,7 +83,7 @@ export class PlannerCalendarBindings {
         // The drag repaints only the dial, so keep the AM/PM buttons in step
         // without rebuilding the whole view (which would end the drag).
         this.context.contentEl.querySelectorAll<HTMLButtonElement>(".tasktime-half button")
-          .forEach((b, i) => b.classList.toggle("is-on", i === half));
+          .forEach((b, i) => b.setAttribute("aria-pressed", String(i === half)));
       },
       onBusy: (busy) => {
         this.context.busy = busy;
@@ -97,8 +94,7 @@ export class PlannerCalendarBindings {
     if (viewport) { viewport.scrollLeft = this.context.dialScroll.left; viewport.scrollTop = this.context.dialScroll.top; }
   }
 
-  drawTimeline(root: HTMLElement, plan: Activity[], nowMin: number | null, showHeading = true) {
-    if (showHeading) this.context.drawEditTools(root);
+  drawTimeline(root: HTMLElement, plan: Activity[], nowMin: number | null) {
     const scroll = drawTimeline(root, {
       gridInterval: this.context.plugin.data.gridInterval,
       onMenu: (point, task) => this.context.plugin.showTaskMenu(point, this.context.date, task),

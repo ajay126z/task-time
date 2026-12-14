@@ -3,6 +3,7 @@ import { bindAllDayTarget } from "../src/ui/calendar/all-day-drag";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("obsidian", () => ({ Modal: class {}, setIcon: vi.fn(), moment: () => ({ format: () => "Dec" }) }));
 vi.mock("../src/ui/task-links", () => ({ renderTaskTitle: vi.fn() }));
+import { drawTimeline } from "../src/ui/calendar/timeline";
 import { drawWeek } from "../src/ui/calendar/week";
 import type { Activity } from "../src/core/types";
 
@@ -74,6 +75,74 @@ function fixture(target: Activity[] = [], cut = false, zoom = 1, selection?: { d
   const up = (x = 370, y = 120, pointerId = 1) => doc.fire("pointerup", event(x, y, bar, pointerId));
   return { root, doc, bar, tracks, onToAllDay, onMove, onOpen, onBusy, event, down, move, up };
 }
+describe.each(["Day vertical", "Day horizontal", "Week vertical", "Week horizontal"])("%s touch gestures", layout => {
+  const horizontal = layout.endsWith("horizontal");
+  const weekly = layout.startsWith("Week");
+  function setup() {
+    const doc = new Doc(), root = new Node(doc);
+    const options = {
+      onMenu: vi.fn(), onOpen: vi.fn(), onMove: vi.fn(), onBusy: vi.fn(), onNew: vi.fn(),
+      clockFormat: "24h" as const, nowMin: null,
+    };
+    if (horizontal && !weekly) {
+      drawTimeline(root as unknown as HTMLElement, { ...options, plan: [source], pixelsPerMinute: 1 });
+    } else {
+      drawWeek(root as unknown as HTMLElement, {
+        ...options, layout: horizontal ? "horizontal" : "vertical",
+        days: weekly ? ["2026-12-05", "2026-12-06"] : ["2026-12-05"],
+        showDayHeaders: weekly, plans: { "2026-12-05": [source] },
+        todayKey: "2026-12-05", onOpenDay() {},
+      });
+    }
+    const block = root.querySelector(horizontal ? ".tasktime-bar" : ".tasktime-week-block")!;
+    if (!horizontal) Object.assign(block.rect, { top: 396, bottom: 440 });
+    const event = (timeStamp: number, pos = 0.5) => ({
+      timeStamp, pointerId: 1, pointerType: "touch", button: 0,
+      clientX: horizontal ? 540 + pos * 60 : 20, clientY: horizontal ? 20 : 396 + pos * 44,
+      target: block, preventDefault: vi.fn(), stopPropagation: vi.fn(),
+    });
+    return { ...options, block, doc, event };
+  }
+
+  it.each(["move", "resize start", "resize end"])("allows a hold before %s", action => {
+    const f = setup();
+    const pos = action === "move" ? 0.5 : action === "resize start" ? 0 : 1;
+    const down = f.event(0, pos);
+    if (horizontal && action !== "move") down.target = f.block.querySelector(pos ? ".r" : ".l")!;
+    f.block.fire("pointerdown", down);
+    f.block.fire("contextmenu", f.event(550));
+    f.doc.fire("pointermove", f.event(800, pos + 0.5));
+    f.doc.fire("pointerup", f.event(950, pos + 0.5));
+    f.block.fire("contextmenu", { ...f.event(1000), pointerType: undefined });
+    expect(f.onMove).toHaveBeenCalledOnce();
+    expect(f.onMove.mock.calls[0].slice(-2)).toEqual(action === "move" ? [570, 60] : pos ? [540, 90] : [570, 30]);
+    expect(f.onMenu).not.toHaveBeenCalled();
+    expect(f.onOpen).not.toHaveBeenCalled();
+    expect(f.onBusy.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it.each(["tap", "hold", "cancel", "native menu"])("handles a stationary %s", action => {
+    const f = setup();
+    f.block.fire("pointerdown", f.event(0));
+    if (action === "native menu") f.block.fire("contextmenu", f.event(80));
+    f.doc.fire(action === "cancel" ? "pointercancel" : "pointerup", f.event(action === "hold" ? 800 : 100));
+    expect(f.onOpen).toHaveBeenCalledTimes(action === "tap" ? 1 : 0);
+    expect(f.onMenu).not.toHaveBeenCalled();
+    expect(f.onMove).not.toHaveBeenCalled();
+    expect(f.onBusy.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it("keeps desktop right-click and keyboard actions", () => {
+    const f = setup();
+    const mouse = { ...f.event(0), pointerType: "mouse", button: 2 };
+    f.block.fire("pointerdown", mouse);
+    f.block.fire("contextmenu", mouse);
+    f.block.fire("keydown", { ...mouse, key: "F10", shiftKey: true });
+    expect(f.onMenu).toHaveBeenCalledTimes(2);
+    expect(f.onBusy).not.toHaveBeenCalled();
+  });
+});
+
 describe("horizontal week pointer dragging", () => {
   it("keeps the preview attached while moving within the same day", () => {
     const f = fixture(); f.down(); f.move();
@@ -182,6 +251,7 @@ it("scales hour shading across horizontal and vertical day/week timelines", () =
       expect(shades[0].style.width).toBe("960px");
       expect(shades[1].style.left).toBe("2160px");
     } else {
+      expect(root.all().filter(n => n.classList.contains("tasktime-week-date"))).toHaveLength(days.length === 1 ? 0 : days.length);
       expect(shades[0].style.height).toBe("704px");
       expect(shades[1].style.top).toBe("1584px");
     }
@@ -285,21 +355,21 @@ it("renders one shared horizontal time axis with labels removed from all day tra
   for (const track of f.tracks) expect(track.all().filter(node => node.classList.contains("tasktime-tl-tick")).every(tick => tick.children.length === 0)).toBe(true);
 });
 
-it("draws ten-minute horizontal time divisions independently of label density", () => {
+it("defaults to 30-minute horizontal time divisions independently of label density", () => {
   const f = fixture([], false, 2, undefined, true);
   const lines = f.tracks[0].all().filter(node => node.classList.contains("tasktime-tl-grid-line"));
-  expect(lines).toHaveLength(48);
-  expect(lines[1].style.left).toBe("20px");
+  expect(lines).toHaveLength(16);
+  expect(lines[1].style.left).toBe("60px");
   expect(lines.filter(node => node.classList.contains("is-major"))).toHaveLength(8);
 });
-it("draws ten-minute vertical time divisions through the cropped end hour", () => {
+it("defaults to 30-minute vertical time divisions through the cropped end hour", () => {
   const root = new Node(new Doc());
   drawWeek(root as unknown as HTMLElement, { layout: "vertical", days: ["2026-12-05"], plans: {}, clockFormat: "24h", zoom: 2,
     hours: { startHour: 9, endHour: 17, hideOutsideHours: true }, todayKey: "2026-12-06", nowMin: null,
     onMove() {}, onNew() {}, onOpen() {}, onOpenDay() {}, onBusy() {} });
   const lines = root.all().filter(node => node.classList.contains("tasktime-week-line"));
-  expect(lines).toHaveLength(49);
-  expect(parseFloat(lines[1].style.top)).toBeCloseTo(88 / 6);
+  expect(lines).toHaveLength(17);
+  expect(parseFloat(lines[1].style.top)).toBeCloseTo(88 / 2);
   expect(lines.filter(node => node.classList.contains("is-major"))).toHaveLength(9);
 });
 it.each([10, 15, 30, 60] as const)("uses the selected %s-minute interval in both calendar orientations", gridInterval => {
@@ -339,4 +409,42 @@ it("cancels a live cross-day timed drag when its owning view closes", () => {
   expect(f.bar.parentElement).toBe(f.tracks[0]);
   for (const event of ["pointermove", "pointerup", "pointercancel", "keydown"]) expect(f.doc.listeners.get(event)?.size ?? 0).toBe(0);
   f.up(); expect(f.onMove).not.toHaveBeenCalled();
+});
+
+it.each(["vertical", "horizontal"] as const)("shades only weekend dates in %s Week calendars", layout => {
+  for (const shadeWeekends of [true, false]) {
+    const root = new Node(new Doc());
+    drawWeek(root as unknown as HTMLElement, {
+      layout, shadeWeekends, days: ["2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07"], plans: {},
+      clockFormat: "24h", todayKey: "2026-12-06", nowMin: 600,
+      renderAllDay() {}, onNew() {}, onOpen() {}, onMove() {}, onOpenDay() {}, onBusy() {},
+    });
+    const surfaces = layout === "vertical" ? ["week-day", "week-col", "week-all-day-cell"] : ["week-row"];
+    for (const surface of surfaces) {
+      expect(root.querySelectorAll(".tasktime-" + surface).map(node => node.classList.contains("tasktime-weekend")))
+        .toEqual([false, shadeWeekends, shadeWeekends, false]);
+    }
+  }
+});
+
+it.each([
+  ["24h", 9, 17, "09", "17"],
+  ["12h", 9, 17, "9 AM", "5 PM"],
+  ["12h", 23, 24, "11 PM", "12 AM"],
+  ["24h", 23, 24, "23", "24"],
+] as const)("shows both cropped %s boundaries from %i to %i on Day and Week axes", (clockFormat, startHour, endHour, first, last) => {
+  const options = { clockFormat, hours: { startHour, endHour, hideOutsideHours: true }, nowMin: null,
+    onNew() {}, onOpen() {}, onMove() {}, onBusy() {} };
+  const day = new Node(new Doc());
+  drawTimeline(day as unknown as HTMLElement, { ...options, plan: [] });
+  const labels = day.querySelectorAll(".tasktime-tl-tick").map(tick => tick.children[0].textContent);
+  expect([labels[0], labels.at(-1)]).toEqual([first, last]);
+  for (const layout of ["vertical", "horizontal"] as const) {
+    const root = new Node(new Doc());
+    drawWeek(root as unknown as HTMLElement, { ...options, layout, days: ["2026-12-05", "2026-12-06"], plans: {}, todayKey: "2026-12-05", onOpenDay() {} });
+    const axis = root.querySelector(layout === "vertical" ? ".tasktime-week-hours" : ".tasktime-week-shared-axis")!;
+    expect(axis.children[0].textContent).toBe(first);
+    expect(axis.children.at(-1)?.textContent).toBe(last);
+    expect(axis.querySelectorAll(".is-last")).toHaveLength(1);
+  }
 });

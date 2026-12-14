@@ -1,0 +1,49 @@
+import { setTooltip } from "obsidian";
+import { addDays, dateKey, parseKey } from "../../domain/plan";
+import { weekNumber } from "../../domain/weekly";
+import { shiftMonth } from "../calendar/month";
+import type { PlannerContext } from "./context";
+import { iconButton } from "./icon-button";
+
+type NavContext = Pick<PlannerContext, "date" | "mode" | "plugin" | "selectDate" | "focusNow" | "weekScroll">;
+const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: "short" });
+const monthFormat = new Intl.DateTimeFormat(undefined, { month: "short" });
+
+export function updatePeriodNav(root: HTMLElement, date: string, mode: NavContext["mode"], first: number) {
+  const value = parseKey(date);
+  const center = root.querySelector<HTMLElement>(".tasktime-today");
+  if (center) center.textContent = mode === "day" ? weekdayFormat.format(value)
+    : mode === "week" ? `W${String(weekNumber(date, first).week).padStart(2, "0")}` : monthFormat.format(value);
+  const label = root.querySelector<HTMLElement>(".tasktime-date-label");
+  if (label) label.textContent = date;
+  const picker = root.querySelector<HTMLInputElement>(".tasktime-date-picker");
+  if (picker) picker.value = date;
+}
+
+export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: string, isToday: boolean) {
+  const nav = tools.createDiv({ cls: "tasktime-date-nav", attr: { role: "group", "aria-label": "Date navigation" } });
+  const { mode } = context;
+  const move = (step: number) => context.selectDate(mode === "month" ? shiftMonth(context.date, step)
+    : addDays(context.date, mode === "week" ? step * 7 : step));
+  iconButton(nav, "chevron-left", `Previous ${mode}`, () => move(-1));
+  const label = isToday && mode === "day" ? "Return to the current time" : "Return to today";
+  const center = nav.createEl("button", { cls: "tasktime-today", attr: { "aria-label": label } });
+  center.onclick = () => {
+    if (mode === "day" && context.plugin.data.dayLayout === "vertical") {
+      context.focusNow = true;
+      context.weekScroll = null;
+    }
+    context.selectDate(dateKey(new Date()));
+  };
+  setTooltip(center, label);
+  iconButton(nav, "chevron-right", `Next ${mode}`, () => move(1));
+  nav.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
+  const jump = nav.createDiv({ cls: "tasktime-jump" });
+  jump.createSpan({ cls: "tasktime-date-label", attr: { "aria-hidden": "true" } });
+  setTooltip(jump, "Jump to date");
+  const picker = jump.createEl("input", { cls: "tasktime-date-picker", attr: { type: "date", "aria-label": "Jump to date" } });
+  picker.onchange = () => {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(picker.value) && dateKey(parseKey(picker.value)) === picker.value) context.selectDate(picker.value);
+  };
+  updatePeriodNav(nav, date, mode, context.plugin.data.weekStartsOn);
+}

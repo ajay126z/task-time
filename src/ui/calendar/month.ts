@@ -31,8 +31,11 @@ export function drawMonth(root: HTMLElement, options: {
   const grid = root.createDiv({ cls: "tasktime-month-grid", attr: { "aria-label": "Month calendar" } });
   if (options.showWeeks === false) grid.addClass("without-week-numbers");
   else grid.createDiv({ cls: "tasktime-month-weekday", text: "Wk" });
+  const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" });
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
   for (const day of days.slice(0, 7)) grid.createDiv({ cls: "tasktime-month-weekday",
-    text: new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(parseKey(day)) });
+    text: weekday.format(parseKey(day)) });
   for (const [index, day] of days.entries()) {
     if (options.showWeeks !== false && index % 7 === 0) {
       const { year, week } = weekNumber(day, options.weekStartsOn);
@@ -40,28 +43,49 @@ export function drawMonth(root: HTMLElement, options: {
         attr: { "aria-label": `Open week ${week}, ${year}`, title: `Week ${week}, ${year}` } });
       button.onclick = () => options.openWeek(day);
     }
-    const tasks = options.tasks(day);
+    const tasks = [...options.tasks(day)].sort((a, b) =>
+      Number(!!a.done) - Number(!!b.done) || Number(!!b.allDay) - Number(!!a.allDay) || a.start - b.start);
     const done = tasks.filter(task => task.done).length;
     const cell = grid.createEl("button", { cls: "tasktime-month-day", attr: {
+      tabindex: day === options.date ? "0" : "-1",
       "aria-label": `${day}: ${tasks.length} tasks, ${done} complete`, "aria-pressed": String(day === options.date),
     } });
     cells.set(day, cell);
     if (day.slice(0, 7) !== options.date.slice(0, 7)) cell.addClass("is-other-month");
     if (day === options.today) { cell.addClass("is-today"); cell.setAttribute("aria-current", "date"); }
     if (day === options.date) cell.addClass("is-selected");
-    cell.createSpan({ cls: "tasktime-month-number", text: String(parseKey(day).getDate()) });
-    if (tasks.length) cell.createSpan({ cls: "tasktime-month-count", text: `${done}/${tasks.length}` });
+    const top = cell.createSpan({ cls: "tasktime-month-day-top" });
+    top.createSpan({ cls: "tasktime-month-number", text: String(parseKey(day).getDate()) });
+    if (tasks.length) {
+      const count = top.createSpan({ cls: "tasktime-month-count", text: `${done}/${tasks.length}`,
+        attr: { title: `${done} of ${tasks.length} tasks complete` } });
+      if (done === tasks.length) count.addClass("is-complete");
+      const meter = cell.createSpan({ cls: "tasktime-month-meter", attr: { "aria-hidden": "true" } });
+      meter.style.setProperty("--tasktime-month-progress", `${100 * done / tasks.length}%`);
+    }
     bindAllDayTarget(cell, () => ({ date: day, preserveTime: true }), (task, target) => options.move(task.date, task.id, target.date));
     for (const task of tasks.slice(0, 2)) {
-      const preview = cell.createSpan({ cls: `tasktime-month-preview${task.done ? " is-done" : ""}`,
-        text: `${task.allDay ? "" : formatClock(task.start, options.clockFormat) + " "}${displayTaskName(task.name, options.priorityTags)}`,
-        attr: { title: `Drag ${task.name} to another date` } });
-      const now = new Date();
-      preview.classList.toggle("is-past", taskIsPast(task, day < options.today, day === options.today ? now.getHours() * 60 + now.getMinutes() : null));
+      const name = displayTaskName(task.name, options.priorityTags);
+      const time = task.allDay ? "All-day" : formatClock(task.start, options.clockFormat);
+      const preview = cell.createSpan({ cls: `tasktime-month-preview${task.done ? " is-done" : ""}${task.allDay ? " is-all-day" : ""}`,
+        attr: { title: `${time} · ${name} — Drag to another date` } });
+      if (!task.allDay) preview.createSpan({ cls: "tasktime-month-start", text: time });
+      preview.createSpan({ cls: "tasktime-month-name", text: name });
+      preview.classList.toggle("is-past", taskIsPast(task, day < options.today, day === options.today ? nowMin : null));
       bindAllDaySource(preview, { date: day, id: task.id, name: task.name, preserveTime: !task.allDay }, busy => options.busy(busy));
     }
     if (tasks.length > 2) cell.createSpan({ cls: "tasktime-month-more", text: `+${tasks.length - 2} more` });
     cell.onclick = () => options.select(day);
+    cell.onkeydown = event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const step = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1
+        : event.key === "ArrowUp" ? -7 : event.key === "ArrowDown" ? 7 : 0;
+      if (!step) return;
+      event.preventDefault();
+      const planner = root.closest(".tasktime-view");
+      options.select(addDays(day, step));
+      planner?.querySelector<HTMLButtonElement>('.tasktime-month-day[aria-pressed="true"]')?.focus();
+    };
   }
   return cells;
 }

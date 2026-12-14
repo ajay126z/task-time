@@ -10,7 +10,7 @@ export interface PlannerContext {
   date: string;
   zoom: number;
   showTasks: boolean;
-  hideWeekAllDay: boolean;
+  hideAllDay: boolean;
   weeklyTasksCollapsed: boolean;
   readonly collapsedAllDay: Set<string>;
   busy: boolean;
@@ -35,7 +35,6 @@ export interface PlannerContext {
   selectDate(date: string): void;
   setZoom(value: number, point?: ZoomPoint): void;
   positionTimeline(): void;
-  drawEditTools(root: HTMLElement, weekly?: boolean): void;
   focusCapture(date?: string, start?: number, duration?: number): void;
   drawAllDay(root: HTMLElement, day: string): void;
   childDisclosure(day: string, id: string): { collapsed: boolean; onChange(collapsed: boolean): void };

@@ -1,47 +1,40 @@
+import { iconButton } from "./icon-button";
 import { moment } from "../../integrations/moment";
 import { setIcon } from "obsidian";
-import type { Activity, Slot } from "../../core/types";
-import { addDays, currentSlot, dateKey, formatClock, formatDuration, parseKey, slotColor } from "../../domain/plan";
+import type { Activity } from "../../core/types";
+import { currentSlot, dateKey, formatClock, formatDuration, parseKey, slotColor } from "../../domain/plan";
 import { displayTaskName, priorityFromTags } from "../../domain/priority";
-import { weekNumber, weekStart, weeklyKey } from "../../domain/weekly";
+import { isWeekend, visibleWeekDays, weekNumber, weekStart, weeklyKey } from "../../domain/weekly";
 import type TaskTimePlugin from "../../main";
 import { bindAllDaySource, bindAllDayTarget } from "../calendar/all-day-drag";
 import { drawChildItems } from "../children-view";
 import { bindTaskContext } from "../task-actions";
 import { renderTaskTitle } from "../task-links";
 import type { PlannerContext } from "./context";
-type TaskListContext = Pick<PlannerContext, "plugin" | "date" | "mode" | "hideWeekAllDay" | "collapsedAllDay" | "render" | "busy" | "dirty" | "priorityTags" | "childDisclosure" | "weeklyTasksCollapsed">;
+type TaskListContext = Pick<PlannerContext, "plugin" | "date" | "mode" | "selectDate" | "hideAllDay" | "collapsedAllDay" | "render" | "busy" | "dirty" | "priorityTags" | "childDisclosure" | "weeklyTasksCollapsed">;
 
 /** Daily, weekly-note, and grouped task presentation; mutations stay in the plugin API. */
 export class PlannerTaskLists {
   constructor(private context: TaskListContext) { }
   drawPills(root: HTMLElement, plan: ReturnType<TaskTimePlugin["getPlan"]>, nowMin: number) {
-    const { current, next } = currentSlot(plan, nowMin);
+    const { current } = currentSlot(plan, nowMin);
+    const next = plan.find(task => task.start > nowMin && !task.done);
+    if (!current && !next) return;
     const box = root.createDiv({ cls: "tasktime-pills" });
-    const pill = (parent: HTMLElement, s: Slot) => {
-      const p = parent.createSpan({ cls: "tasktime-pill" });
-      const dot = p.createSpan({ cls: "tasktime-dot" });
-      const color = slotColor(s);
-      if (color) dot.style.background = color;
-      else dot.addClass("is-empty");
-      renderTaskTitle(p.createSpan({ cls: "tasktime-pill-name" }), s.name, (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, this.context.date));
+    const row = (label: string, name: string, time: string) => {
+      const card = box.createDiv({ cls: "tasktime-card" });
+      card.createSpan({ cls: "tasktime-card-label", text: label });
+      const title = card.createSpan({ cls: "tasktime-pill-name" });
+      renderTaskTitle(title, displayTaskName(name, this.context.priorityTags),
+        (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, this.context.date));
+      card.createSpan({ cls: "tasktime-left", text: time });
     };
-
-    if (current) {
-      const row = box.createDiv({ cls: "tasktime-card" });
-      pill(row, current);
-      const left = current.start + current.duration - nowMin;
-      row.createSpan({ cls: "tasktime-left", text: `ends in ${formatDuration(left)}` });
-    }
-    if (next) {
-      const row = box.createDiv({ cls: "tasktime-card is-next" });
-      row.createSpan({ cls: "tasktime-left", text: "Next" });
-      pill(row, next);
-    }
+    if (current) row("Now", current.name, `${formatDuration(current.start + current.duration - nowMin)} left`);
+    if (next) row("Next", next.name, formatClock(next.start, this.context.plugin.data.clockFormat));
   }
 
   drawAllDay(root: HTMLElement, day: string) {
-    if (this.context.mode === "week" && this.context.hideWeekAllDay) return;
+    if (this.context.hideAllDay) return;
     const host = root.createDiv({ cls: "tasktime-all-day" });
     const items = this.context.plugin.getAllDay(day);
     const collapsed = this.context.collapsedAllDay.has(day);
@@ -61,7 +54,7 @@ export class PlannerTaskLists {
       return task.preserveTime ? this.context.plugin.moveTimedToAllDay(task.date, task.id, target.date) : this.context.plugin.moveAllDay(task.date, task.id, target.date);
     });
     if (collapsed) return; // Keep the header registered as a drop target while folded.
-    if (!items.length) host.createDiv({ cls: "tasktime-all-day-empty", text: "Drop untimed tasks here" });
+    if (!items.length && this.context.mode !== "month") host.createDiv({ cls: "tasktime-all-day-empty", text: "Drop untimed tasks here" });
     for (const task of items) {
       const row = host.createDiv({ cls: "tasktime-all-day-task" });
       const handle = row.createEl("button", { cls: "clickable-icon tasktime-all-day-grip", attr: { "aria-label": `Drag ${task.name} to a day or time`, title: "Drag to another day or onto a time slot" } });
@@ -89,17 +82,16 @@ export class PlannerTaskLists {
     const start = weekStart(this.context.date, this.context.plugin.data.weekStartsOn);
     const tasks = this.context.plugin.getWeeklyTasks(start);
     const shelf = root.createDiv({ cls: "tasktime-weekly-note-tasks" });
-    bindAllDayTarget(shelf, () => ({ date: weeklyKey(start), label: "Weekly note tasks", convertToAllDay: true }),
+    bindAllDayTarget(shelf, () => ({ date: weeklyKey(start), label: "Weekly Tasks", convertToAllDay: true }),
       (task) => task.date === weeklyKey(start) ? Promise.resolve(true) : this.context.plugin.transferWeekly(start, false, task.id, task.date));
     const header = shelf.createDiv({ cls: "tasktime-task-list-header" });
     const toggle = header.createEl("button", {
-      text: `${this.context.weeklyTasksCollapsed ? "▸" : "▾"} Weekly note tasks · ${tasks.length}`,
+      text: `${this.context.weeklyTasksCollapsed ? "▸" : "▾"} Weekly Tasks · ${tasks.length}`,
       attr: { "aria-expanded": String(!this.context.weeklyTasksCollapsed) }
     });
     toggle.onclick = () => { this.context.weeklyTasksCollapsed = !this.context.weeklyTasksCollapsed; this.context.render(); };
     const actions = header.createDiv({ cls: "tasktime-weekly-note-actions" });
-    actions.createEl("button", { text: "+ Add task", attr: { "aria-label": "Add task to weekly note" } }).onclick = () => this.context.plugin.openWeeklyTaskDialog(start);
-    actions.createEl("button", { text: "Open note" }).onclick = () => void this.context.plugin.openWeeklyNote(start);
+    iconButton(actions, "plus", "Add task to weekly note", () => this.context.plugin.openWeeklyTaskDialog(start));
     if (this.context.weeklyTasksCollapsed) return;
     const body = shelf.createDiv({ cls: "tasktime-weekly-note-body" });
     const error = this.context.plugin.getWeeklyError(start);
@@ -134,10 +126,9 @@ export class PlannerTaskLists {
   drawWeekList(root: HTMLElement, nowMin: number, today: string) {
     const section = root.createDiv({ cls: "tasktime-week-task-list" });
     section.createEl("h3", { text: `Week ${weekNumber(this.context.date, this.context.plugin.data.weekStartsOn).week} tasks` });
-    const start = weekStart(this.context.date, this.context.plugin.data.weekStartsOn);
-    for (let i = 0;i < 7;i++) {
-      const day = addDays(start, i);
+    for (const day of visibleWeekDays(this.context.date, this.context.plugin.data)) {
       const group = section.createDiv({ cls: "tasktime-week-task-day" });
+      if (this.context.plugin.data.shadeWeekends && isWeekend(day)) group.addClass("tasktime-weekend");
       this.drawTaskListHeader(group, day, moment(parseKey(day)).format("ddd, D MMM"));
       this.bindDayListTarget(group, day);
       this.drawAllDay(group, day);
@@ -165,16 +156,21 @@ export class PlannerTaskLists {
   drawTaskListHeader(root: HTMLElement, date: string, title: string) {
     const header = root.createDiv({ cls: "tasktime-task-list-header" });
     header.createEl("h4", { text: title });
-    const tasks = [...this.context.plugin.getPlan(date), ...this.context.plugin.getAllDay(date)];
+    const tasks = [...this.context.plugin.getPlan(date), ...(this.context.hideAllDay ? [] : this.context.plugin.getAllDay(date))];
     header.createSpan({ cls: "tasktime-task-count", text: `${tasks.filter((task) => task.done).length}/${tasks.length} done` });
-    const add = header.createEl("button", { cls: "tasktime-task-list-add", text: "+ Add task", attr: { "aria-label": `Add task for ${date}` } });
-    add.onclick = () => this.context.plugin.openTaskFromList(date);
+    if (this.context.mode === "month") iconButton(header, "calendar", `Open day ${date}`, () => {
+      this.context.mode = "day";
+      this.context.selectDate(date);
+    });
+    iconButton(header, "plus", `Add task for ${date}`, () => this.context.plugin.openTaskFromList(date)).addClass("tasktime-task-list-add");
   }
 
   drawList(root: HTMLElement, plan: ReturnType<TaskTimePlugin["getPlan"]>, nowMin: number | null, date = this.context.date) {
     if (this.context.mode === "day") this.drawTaskListHeader(root, date, "Tasks");
     if (!plan.length) {
-      root.createEl("p", { cls: "tasktime-hint", text: "Nothing planned for this day. Use Add task or choose a time in the calendar." });
+      if (this.context.mode !== "month" || !this.context.plugin.getAllDay(date).length) {
+        root.createEl("p", { cls: "tasktime-hint", text: this.context.mode === "month" ? "No tasks planned" : "No timed tasks. Use Add task or choose a time in the calendar." });
+      }
       return;
     }
     const fmt = this.context.plugin.data.clockFormat;

@@ -1,13 +1,23 @@
 import { DEFAULT_HOURS, validHours } from "../domain/hours";
-import type { TaskTimeData } from "./types";
+import type { HeadingLevel, TaskTimeData } from "./types";
 import { DEFAULT_PRIORITY_TAGS } from "../domain/priority";
 export const DATA_VERSION = 9;
+export const DEFAULT_GRID_INTERVAL = 30;
+export const HEADING_LEVELS = [1, 2, 3, 4, 5, 6] as const;
+export function normalizeHeadingLevel(level: unknown): HeadingLevel {
+  return HEADING_LEVELS.find(value => value === level) ?? 2;
+}
+export const WEEK_DAY_COUNTS = [7, 6, 5, 4, 3, 2, 1] as const;
+export function normalizeWeekDaysShown(value: unknown): TaskTimeData["weekDaysShown"] {
+  if (value === "workweek") return value;
+  return WEEK_DAY_COUNTS.find(count => count === value) ?? 7;
+}
 /** Explicit allowlist: task data must never pass through saveData. */
 export function configuration(raw: unknown): TaskTimeData {
   const d = (raw && typeof raw === "object" ? raw : {}) as Partial<TaskTimeData>;
   return {
     schemaVersion: DATA_VERSION,
-    gridInterval: [10, 15, 30, 60].includes(d.gridInterval ?? 0) ? d.gridInterval! : 10,
+    gridInterval: [10, 15, 30, 60].includes(d.gridInterval ?? 0) ? d.gridInterval! : DEFAULT_GRID_INTERVAL,
     gridLightVisibility: typeof d.gridLightVisibility === "number" && Number.isFinite(d.gridLightVisibility) ? Math.round(Math.max(0, Math.min(100, d.gridLightVisibility))) : 34,
     gridDarkVisibility: typeof d.gridDarkVisibility === "number" && Number.isFinite(d.gridDarkVisibility) ? Math.round(Math.max(0, Math.min(100, d.gridDarkVisibility))) : 40,
     hideOutsideHours: d.hideOutsideHours === true,
@@ -20,8 +30,12 @@ export function configuration(raw: unknown): TaskTimeData {
     weeklyTasksEnabled: d.weeklyTasksEnabled === true,
     weeklyNoteSource: d.weeklyNoteSource === "journals" || (!d.weeklyNoteSource && d.noteSource === "journals") ? "journals" : "periodic",
     weeklyJournalName: typeof d.weeklyJournalName === "string" ? d.weeklyJournalName : "",
+    weeklyHeadingLevel: normalizeHeadingLevel(d.weeklyHeadingLevel),
+    weeklyHeadingSeparator: d.weeklyHeadingSeparator === true,
     weeklyTaskHeading: typeof d.weeklyTaskHeading === "string" && d.weeklyTaskHeading.replace(/^#+\s*/, "").trim() ? d.weeklyTaskHeading.replace(/^#+\s*/, "").trim() : "Tasks",
     ...(validHours(d as TaskTimeData) ? { startHour: d.startHour!, endHour: d.endHour! } : DEFAULT_HOURS),
+    weekDaysShown: normalizeWeekDaysShown(d.weekDaysShown),
+    shadeWeekends: d.shadeWeekends === true,
     weekStartsOn: Number.isInteger(d.weekStartsOn) && d.weekStartsOn! >= 0 && d.weekStartsOn! <= 6 ? d.weekStartsOn! : 1,
     dayLayout: d.dayLayout === "vertical" ? d.dayLayout : "circle",
     weekLayout: d.weekLayout === "list" ? "list" : d.weekLayout === "horizontal" && d.enableWeekHorizontal !== false ? "horizontal" : "vertical",
@@ -33,6 +47,8 @@ export function configuration(raw: unknown): TaskTimeData {
     journalName: typeof d.journalName === "string" ? d.journalName : "",
     ringHours: d.ringHours === 24 ? 24 : 12,
     clockFormat: d.clockFormat === "12h" ? "12h" : "24h",
+    dailyHeadingLevel: normalizeHeadingLevel(d.dailyHeadingLevel),
+    dailyHeadingSeparator: d.dailyHeadingSeparator === true,
     noteHeading: typeof d.noteHeading === "string" && d.noteHeading.trim() ? d.noteHeading.replace(/^#+\s*/, "").trim() : "TaskTime",
   };
 }

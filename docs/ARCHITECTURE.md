@@ -43,14 +43,24 @@ flowchart TD
 
 ## View composition and state ownership
 
-`ui/view.ts` remains the Obsidian view entry point. It owns lifecycle, layout composition, selected date, zoom, scroll positions, disclosure state and active interactions. `ui/planner/context.ts` describes a live adapter to that state; each component accepts a narrower `Pick` of the fields and callbacks it uses. Getters and setters retain live state across event callbacks rather than copying a render-time snapshot.
+`domain/weekly.ts` separates the full planning week (`weekDays`) from the dates displayed in Week (`visibleWeekDays`). Calendar layouts, list groups, and weekly scheduling menus share the display filter. Note synchronization and cross-note validation use the full week.
 
-- `toolbar.ts` builds navigation and layout controls.
+
+`ui/view.ts` remains the Obsidian view entry point. It owns lifecycle, layout composition, selected date, separate Day and Week zoom scales, scroll positions, disclosure state and active interactions. `ui/planner/context.ts` describes a live adapter to that state; each component accepts a narrower `Pick` of the fields and callbacks it uses. Getters and setters retain live state across event callbacks rather than copying a render-time snapshot.
+
+- `main.ts` routes Day, Week, and Month shortcuts to a sidebar leaf. It reuses either sidebar and creates a right sidebar leaf when needed. Explicit main-pane commands use a separate path.
+- `period-nav.ts` renders one pair of arrows and a compact date picker for the active view. The continuous Month agenda updates the navigation label and date picker in place to preserve scroll position.
+- `toolbar.ts` builds navigation and layout controls and converts each view’s rendering scale to a percentage of its own default.
+- `icon-button.ts` provides Obsidian icons, accessible names, and tooltips for toolbar and task-list actions.
 - `task-lists.ts` renders daily, weekly and weekly-note task sections, actions and list drop targets.
 - `calendar-bindings.ts` wires view state and task operations into the existing calendar renderers, including scroll restoration and timeline observers.
+- `ui/calendar/axis.ts` formats time labels and reserves room for the configured end hour on horizontal axes.
+- `ui/calendar/timed-touch.ts` distinguishes taps from holds in the horizontal and vertical task renderers. The Clock shares the hold threshold and captures pointer events on its stable SVG while arcs are repainted. Touch starts mark the view busy until release or cancellation so note refreshes cannot replace the active block.
 - `pane-resize.ts` handles pointer and keyboard resizing with view-owned ratios.
 
-These modules do not own task persistence. The public plugin methods remain stable delegates, so dialogs, views and integrations continue to use the same operations. One service instance owns the queue and caches for the plugin lifetime; extracting render components does not create additional queues or copies of task state.
+When adding or moving a task, `application/task-service.ts` selects the destination note’s heading name, level and separator preference. `notes/note-store.ts` applies the format only when `sectionLines` finds no matching heading. Reads and guarded edits use the existing section boundaries regardless of the preferred creation level.
+
+The UI modules delegate task persistence to the task service. The public plugin methods remain stable delegates, so dialogs, views and integrations continue to use the same operations. One service instance owns the queue and caches for the plugin lifetime; extracting render components does not create additional queues or copies of task state.
 
 ## Reads and projections
 
@@ -108,8 +118,8 @@ The cancellation branch ends the operation before destination reads/writes. Crea
 
 `core/config.ts` normalizes and allowlists saved fields. New options must be added to `core/types.ts` and to this allowlist; never serialize a view or task object.
 
-- Persisted: providers, journals, headings, week start, enabled features, layout preferences, visible hours, priority settings and grid styling.
-- Transient: selected date, zoom, scroll, draft tasks, selection/drop previews, note projections, checklist disclosure and weekly all-day visibility.
+- Persisted: providers, journals, heading names, levels and separator preferences, week start, visible day count or workweek, weekend shading, enabled features, layout preferences, visible hours, priority settings and grid styling.
+- Transient: selected date, zoom, scroll, draft tasks, selection/drop previews, note projections, checklist disclosure and independent Day and Week all-day visibility.
 - Markdown: task names, times, checkboxes, tags, links and nested content.
 
 `prioritiesEnabled` defaults to **false**, including when an older settings file has no such field. Explicit opt-in persists. Disabling priorities hides the dialog selector and priority presentation. Stored tag mappings and note text are retained. `effectivePriorityTags()` supplies an empty mapping to renderers while disabled; it does not alter the saved configuration.

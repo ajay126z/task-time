@@ -35,7 +35,7 @@ it("exposes searchable settings without writes or journal queries during indexin
 });
 it("persists source changes and rebuilds conditional definitions", async () => {
   const f = fixture();
-  await f.render("Enable weekly note tasks").change(true);
+  await f.render("Enable Weekly Tasks").change(true);
   expect(f.plugin.resetNoteCache).toHaveBeenCalledOnce(); expect(f.plugin.persist).toHaveBeenCalledOnce(); expect(f.tab.update).toHaveBeenCalledOnce();
   expect(f.definitions().some(d => d.name === "Weekly tasks heading")).toBe(true);
   await f.render("Daily schedule heading").change("## Agenda");
@@ -69,4 +69,31 @@ it("does not populate a detached journal row after its async lookup", async () =
   const { setting } = f.render("Daily journal"); setting.settingEl.isConnected = false;
   await Promise.resolve(); await Promise.resolve();
   expect(dailyJournals).toHaveBeenCalledOnce(); expect(setting.setDesc).toHaveBeenCalledTimes(1);
+});
+
+it("saves Week display preferences without changing the configured week boundary", async () => {
+  const f = fixture({ weekStartsOn: 0 });
+  expect(f.plugin.data).toMatchObject({ weekDaysShown: 7, shadeWeekends: false });
+  for (const count of [1, 2, 3, 4, 5, 6, 7, "workweek"]) {
+    await f.render("Days shown").change(String(count));
+    expect(configuration(f.plugin.data).weekDaysShown).toBe(count);
+  }
+  await f.render("Shade weekends").change(true);
+  expect(configuration(f.plugin.data)).toMatchObject({ weekStartsOn: 0, weekDaysShown: "workweek", shadeWeekends: true });
+  expect(f.plugin.persist).toHaveBeenCalledTimes(9);
+  for (const invalid of [0, 8, 3.5, "invalid"]) expect(configuration({ weekDaysShown: invalid }).weekDaysShown).toBe(7);
+});
+
+it("saves independent daily and weekly section formats", async () => {
+  const f = fixture();
+  expect(f.definitions().some(d => d.name === "Weekly heading level")).toBe(false);
+  await f.render("Daily heading level").change("3");
+  await f.render("Add separator before daily heading").change(true);
+  await f.render("Enable Weekly Tasks").change(true);
+  await f.render("Weekly heading level").change("1");
+  await f.render("Add separator before weekly heading").change(false);
+  expect(configuration(f.plugin.data)).toMatchObject({
+    dailyHeadingLevel: 3, dailyHeadingSeparator: true, weeklyHeadingLevel: 1, weeklyHeadingSeparator: false,
+  });
+  expect(f.plugin.persist).toHaveBeenCalledTimes(5);
 });

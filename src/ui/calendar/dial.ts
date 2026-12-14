@@ -1,3 +1,4 @@
+import { TOUCH_HOLD_MS } from "./timed-touch";
 import { trackTaskDrag } from "./drag-lifecycle";
 import { fittedClockSize } from "./fit";
 import { bindTaskTooltip, taskIsPast } from "../task-tooltip";
@@ -8,11 +9,11 @@ import { bindAllDayTimeTarget, timedAllDayHover } from "./all-day-drag";
 import type { Span as AllDaySpan } from "../../domain/plan";
 import { outsideHours, visibleHours, hourBoundedPlan } from "../../domain/hours";
 import type { DayHours } from "../../domain/hours";
-import type { Activity } from "../../core/types";
+import type { Activity, Slot } from "../../core/types";
 import type { DragMode, Span } from "../../domain/plan";
 import {
   applyDrag, fillEmptyTime, formatClock, formatDuration, freeSlotAt, moveTarget, neighbours,
-  slotColor, splitHalves,
+  splitHalves,
 } from "../../domain/plan";
 
 // The AM/PM ring. It draws the same plan as the timeline and edits it the same
@@ -152,6 +153,28 @@ export function visibleEdgeMode(
   return "move";
 }
 
+function dialCenter(el: SVGSVGElement, slots: Slot[], base: number, startBound: number, endBound: number, fmt: DialOptions["clockFormat"]) {
+  const center = svg(el, "g", { class: "tasktime-dial-center", "text-anchor": "middle", "dominant-baseline": "central" });
+  const caption = svg(center, "text", { x: C, y: C - 27, class: "tasktime-dial-caption" });
+  const value = svg(center, "text", { x: C, y: C, class: "tasktime-dial-value" });
+  const detail = svg(center, "text", { x: C, y: C + 27, class: "tasktime-dial-detail" });
+  let count = 0, planned = 0, covered = startBound;
+  // Filled slots are ordered and rebased to the displayed ring. Count overlaps once.
+  for (const task of slots) {
+    if (task.empty) continue;
+    const start = Math.max(base + task.start, startBound), end = Math.min(base + task.start + task.duration, endBound);
+    if (end <= start) continue;
+    count++;
+    planned += Math.max(0, end - Math.max(start, covered));
+    covered = Math.max(covered, end);
+  }
+  return (span?: Span, action?: string) => {
+    caption.textContent = span ? action ?? "New task" : "Planned";
+    value.textContent = span ? formatClock(span.start, fmt) : formatDuration(planned).replace("hr", "h");
+    detail.textContent = span ? `to ${formatClock(span.start + span.duration, fmt)}` : `${count} ${count === 1 ? "task" : "tasks"}`;
+  };
+}
+
 export function drawDial(parent: HTMLElement, o: DialOptions): void {
   const fmt = o.clockFormat;
   const fullDay = o.ringHours === 24;
@@ -166,12 +189,30 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
   }
   if (fullDay) host.classList.add("is-24h");
   const el = svg(host, "svg", {
-    viewBox: `0 0 ${SIZE} ${SIZE}`, role: "img", "aria-label": `${o.half ? "PM" : "AM"} dial`,
+    viewBox: `0 0 ${SIZE} ${SIZE}`, role: "group", "aria-label": `${o.half ? "PM" : "AM"} dial`,
   });
-  const tip = host.createDiv({ cls: "tasktime-dial-tip" });
+
 
   let half = o.half;
   let drag: DragState | null = null;
+
+  // A WebView can dispatch a plain MouseEvent after a touch, even to a
+  // newly painted arc. Only an explicit secondary mouse press arms the menu.
+  // Keyboard menus are handled separately by bindTaskContext.
+  let mouseMenuTarget: EventTarget | null = null;
+  let touchMenuAttempted = false;
+  el.addEventListener("pointerdown", event => {
+    mouseMenuTarget = event.pointerType === "mouse" && (event.button === 2 || event.ctrlKey) ? event.target : null;
+  }, true);
+  el.addEventListener("contextmenu", event => {
+    const allow = mouseMenuTarget === event.target && mouseMenuTarget !== null && !drag
+      && !("pointerType" in event && event.pointerType === "touch");
+    mouseMenuTarget = null;
+    if (allow) return;
+    touchMenuAttempted = true;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
 
   const minuteAt = (e: { clientX: number; clientY: number }): number => {
     const rect = el.getBoundingClientRect();
@@ -182,6 +223,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
 
 
   let dropPreview: SVGPathElement | undefined;
+  let showCenter: (span?: Span, action?: string) => void;
   bindAllDayTimeTarget(el, interactionPlan, (point) => {
     const rect = el.getBoundingClientRect();
     const x = (point.clientX - rect.left) / rect.width * SIZE;
@@ -190,6 +232,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
     if (radius < R_IN || radius > R_OUT) return NaN;
     return minuteAt(point) + (fullDay ? 0 : half * HALF);
   }, o.onAllDayDrop ? (...args) => o.onAllDayDrop!(...args) : undefined, "", (span) => {
+    showCenter(span ?? undefined, "Schedule");
     if (!span) { dropPreview?.remove(); dropPreview = undefined; return; }
     dropPreview ??= svg(el, "path", { class: "tasktime-selection-arc tasktime-drop-preview" });
     const base = fullDay ? 0 : half * HALF;
@@ -216,7 +259,12 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
     const slots = fullDay ? fillEmptyTime(plan) : splitHalves(fillEmptyTime(plan))[half];
 
     while (el.firstChild) el.removeChild(el.firstChild);
-    svg(el, "circle", { cx: C, cy: C + 3, r: R_OUT + 8, class: "tasktime-plate" });
+    svg(el, "circle", { cx: C, cy: C, r: (R_OUT + R_IN) / 2, class: "tasktime-plate" });
+    const startBound = Math.max(from, base), endBound = Math.min(to, base + cycle);
+    showCenter = dialCenter(el, slots, base, startBound, endBound, fmt);
+    const selection = o.selection && o.selection.start < endBound && o.selection.start + o.selection.duration > startBound ? o.selection : undefined;
+    if (drag) showCenter(drag.cur, drag.mode === "move" ? "Move" : "Resize");
+    else showCenter(selection);
     el.setAttribute("aria-label", fullDay ? "24-hour dial" : `${half ? "PM" : "AM"} dial`);
 
     for (const originalSlot of slots) {
@@ -224,33 +272,57 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
       const end = Math.min(originalSlot.start + originalSlot.duration, to - base);
       if (end <= start) continue;
       const slot = { ...originalSlot, start, duration: end - start };
-      const color = slotColor(slot);
       const path = svg(el, "path", {
         d: band(slot.start, slot.duration, cycle),
         class: slot.empty ? "tasktime-seg is-empty" : "tasktime-seg",
         "stroke-width": INSET * 2,
         "stroke-linejoin": "round",
       });
-      if (color) {
-        path.setAttribute("fill", color);
-        path.setAttribute("stroke", color);
-      }
-
       const abs = slot.start + base;
-
+      if (!slot.empty && slot.duration >= 10) {
+        const [x1, y1] = pt(R_IN, slot.start, cycle);
+        const [x2, y2] = pt(R_OUT, slot.start, cycle);
+        svg(el, "line", { x1, y1, x2, y2, class: "tasktime-dial-divider" });
+      }
+      path.setAttribute("role", "button");
+      path.setAttribute("tabindex", "0");
       if (slot.empty) {
-        path.setAttribute("aria-label", `Free ${range(abs, slot.duration)}`);
-        svg(path, "title").textContent = `Free  ${range(abs, slot.duration)}\nClick to add.`;
-        path.addEventListener("click", (e: MouseEvent) => {
-          const free = freeSlotAt(interactionPlan, minuteAt(e) + base);
+        path.setAttribute("aria-label", `Free ${range(abs, slot.duration)}. Add task`);
+        let preview: SVGPathElement | undefined;
+        const clear = () => {
+          preview?.remove();
+          preview = undefined;
+          if (!drag && !dropPreview) showCenter(selection);
+        };
+        const suggest = (minute: number) => {
+          if (drag || dropPreview) return;
+          const free = freeSlotAt(interactionPlan, minute);
+          if (!free) { clear(); return; }
+          preview ??= svg(el, "path", { class: "tasktime-dial-suggestion", "aria-hidden": "true" });
+          const start = Math.max(base, free.start), end = Math.min(base + cycle, free.start + free.duration);
+          preview.setAttribute("d", band(start - base, end - start, cycle));
+          showCenter(free);
+        };
+        path.addEventListener("pointermove", e => suggest(minuteAt(e) + base));
+        path.addEventListener("pointerleave", clear);
+        path.addEventListener("focus", () => { if (path.matches(":focus-visible")) suggest(abs); });
+        path.addEventListener("blur", clear);
+        const create = (minute: number) => {
+          const free = freeSlotAt(interactionPlan, minute);
           if (free) o.onNew(free.start, free.duration);
+        };
+        path.addEventListener("click", e => create(e.detail === 0 ? abs : minuteAt(e) + base));
+        path.addEventListener("keydown", e => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); create(abs); }
         });
         continue;
       }
 
       const original = o.plan.find((a) => a.id === slot.id);
       if (!original) continue;
-      path.setAttribute("tabindex", "0");
+      path.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); o.onOpen(original); }
+      });
       if (o.onMenu) bindTaskContext(path, (point) => o.onMenu!(point, original));
       const active = drag && drag.id === slot.id ? drag : null;
       const shown = active ? active.cur : { start: original.start, duration: original.duration };
@@ -259,6 +331,8 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
       path.setAttribute("aria-label", `${original.name} ${label}`);
       bindTaskTooltip(path, original, label, o.priorityTags);
       path.classList.toggle("is-past", taskIsPast(original, !!o.pastDay, o.nowMin));
+      if (original.done) path.classList.add("is-done");
+      else if (o.nowMin !== null && o.nowMin >= original.start && o.nowMin < original.start + original.duration) path.classList.add("is-current");
       if (active) path.classList.add("is-dragging");
 
 
@@ -274,12 +348,19 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
         if (!drag) path.classList.remove("tasktime-cursor-move", "tasktime-cursor-resize");
       });
 
+      // Suppress the native long-press callout without interfering with
+      // pointer-based drag, resize and pinch handling.
+      path.addEventListener("touchstart", event => {
+        if (event.cancelable) event.preventDefault();
+      }, { passive: false });
       path.addEventListener("pointerdown", (e: PointerEvent) => {
         if (drag) return;
-        if (e.pointerType === "mouse" && e.button !== 0) return;
+        if (e.pointerType === "mouse" && (e.button !== 0 || e.ctrlKey)) return;
         e.preventDefault();
         e.stopPropagation();
 
+        const touch = e.pointerType === "touch";
+        touchMenuAttempted = false;
         const downLocal = minuteAt(e);
         const mode = visibleEdgeMode(
           downLocal, original.start, original.start + original.duration, base, grab, cycle,
@@ -297,6 +378,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
           moved: false,
         };
         drag = state;
+        if (touch) o.onBusy(true);
 
         const doc = el.ownerDocument;
         const allDay = timedAllDayHover(doc, mode === "move" && o.onToAllDay ? (to) => o.onToAllDay!(original.id, to) : undefined);
@@ -311,10 +393,10 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
           if (!state.moved) {
             if (Math.abs(ev.clientX - downX) < DRAG_MIN && Math.abs(ev.clientY - downY) < DRAG_MIN) return;
             state.moved = true;
-            o.onBusy(true);
+            if (!touch) o.onBusy(true);
           }
 
-          if (allDay.update(ev)) { tip.classList.toggle("tasktime-display-none", true); return; }
+          if (allDay.update(ev)) return;
 
           // Follow the pointer angle continuously. Crossing the top of the
           // dial wraps local minutes; trackPointer keeps the absolute
@@ -342,12 +424,10 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
             o.onHalf(half);
           }
 
-          tip.textContent = range(state.cur.start, state.cur.duration);
-          tip.classList.toggle("tasktime-display-none", false); tip.classList.add("tasktime-display-block");
           paint();
         };
 
-        const finish = (commit: boolean) => {
+        const finish = (commit: boolean, held = false) => {
           untrack();
           doc.removeEventListener("pointermove", onPointerMove, true);
           doc.removeEventListener("pointerup", onUp, true);
@@ -357,11 +437,11 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
           const state = drag;
           if (!state) return;
           drag = null;
-          tip.classList.toggle("tasktime-display-none", true);
 
           if (!state.moved) {
             paint();
-            if (commit) o.onOpen(original);
+            if (touch) o.onBusy(false);
+            if (commit && !held) o.onOpen(original);
             return;
           }
 
@@ -376,7 +456,11 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
           o.onMove(state.id, state.cur.start, state.cur.duration);
           o.onBusy(false);
         };
-        const onUp = (ev: PointerEvent) => { if (ev.pointerId === state.pointerId) { if (state.moved) onPointerMove(ev); finish(true); } };
+        const onUp = (ev: PointerEvent) => {
+          if (ev.pointerId !== state.pointerId) return;
+          if (touch || state.moved) onPointerMove(ev);
+          finish(true, touch && (touchMenuAttempted || ev.timeStamp - e.timeStamp >= TOUCH_HOLD_MS));
+        };
         const onCancel = (ev: Event) => {
           if ("pointerId" in ev && ev.pointerId !== state.pointerId) return;
           finish(false);
@@ -404,12 +488,16 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
       if (end > start) {
         const preview = svg(el, "path", { d: band(start - base, end - start, cycle), class: "tasktime-selection-arc", "aria-label": `New task ${range(o.selection.start, o.selection.duration)}` });
         svg(preview, "title").textContent = `New task · ${range(o.selection.start, o.selection.duration)}`;
-        svg(el, "text", { x: C, y: C + 28, class: "tasktime-selection-label", "text-anchor": "middle" }).textContent = "New task";
       }
     }
+    // Noon and midnight share a position with the start of the ring.
+    const visibleMark = (offset: number) => {
+      if (offset === 0 && base < from && base + cycle === to) return true;
+      return base < to && base + offset >= from && base + offset <= to;
+    };
     // Ten-minute ticks are always visible; longer hour and half-hour marks aid scanning.
     for (let minute = 0; minute < cycle; minute += 10) {
-      if (minute + base < from || minute + base >= to) continue;
+      if (!visibleMark(minute)) continue;
       const hour = minute % 60 === 0, halfHour = minute % 30 === 0;
       const length = hour ? 10 : halfHour ? 6 : 3;
       const [x1, y1] = pt(R_IN - 1, minute, cycle);
@@ -419,18 +507,18 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
     // Label every hour; emphasize three-hour landmarks and keep minor labels smaller.
     const hours = fullDay ? Array.from({ length: 24 }, (_, i) => i) : Array.from({ length: 12 }, (_, i) => i || 12);
     for (const h of hours) {
-      const absolute = (fullDay ? h : h % 12) * 60 + base;
-      if (absolute < from || absolute >= to) continue;
+      if (!visibleMark((fullDay ? h : h % 12) * 60)) continue;
       const [x, y] = pt(R_IN - 22, fullDay ? h * 60 : (h % 12) * 60, cycle);
       const t = svg(el, "text", { x, y, class: h % 3 === 0 ? "tasktime-num is-major" : "tasktime-num is-minor", "text-anchor": "middle", "dominant-baseline": "central" });
-      t.textContent = fullDay ? (fmt === "24h" ? String(h).padStart(2, "0") : `${h % 12 || 12}${h % 3 === 0 ? (h < 12 ? "a" : "p") : ""}`) : String(h);
+      t.textContent = fullDay ? (fmt === "24h" ? String(h === 0 && from > 0 && to === 1440 ? 24 : h).padStart(2, "0") : `${h % 12 || 12}${h % 3 === 0 ? (h < 12 ? "a" : "p") : ""}`) : String(h);
     }
 
     if (o.nowMin !== null && o.nowMin >= from && o.nowMin < to && (fullDay || (o.nowMin >= HALF ? 1 : 0) === half)) {
-      const [hx, hy] = pt(R_IN - 28, o.nowMin % cycle, cycle);
-      svg(el, "line", { x1: C, y1: C, x2: hx, y2: hy, class: "tasktime-hand" });
+      const [x1, y1] = pt(R_IN - 8, o.nowMin % cycle, cycle);
+      const [x2, y2] = pt(R_OUT + 4, o.nowMin % cycle, cycle);
+      svg(el, "line", { x1, y1, x2, y2, class: "tasktime-hand" });
+      svg(el, "circle", { cx: x2, cy: y2, r: 5, class: "tasktime-pin" });
     }
-    svg(el, "circle", { cx: C, cy: C, r: 8, class: "tasktime-pin" });
   };
 
   paint();

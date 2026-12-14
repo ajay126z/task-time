@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { fittedVerticalScale, fittedHorizontalScale, horizontalZoom, fittedClockSize, fittedMinuteScale, fittedTickStep } from "../src/ui/calendar/fit";
+import { clockCornerSpace, fittedVerticalScale, fittedHorizontalScale, horizontalZoom, fittedClockSize, fittedMinuteScale, fittedTickStep } from "../src/ui/calendar/fit";
 it("fits full-day and cropped time ranges at 100% and expands relative to fit when zooming", () => {
   for (const minutes of [1440, 480, 120]) for (const width of [240, 740, 1200]) {
     expect(fittedMinuteScale(minutes, width) * minutes).toBeCloseTo(width);
@@ -30,4 +30,11 @@ it("floors vertical zoom at viewport height for full-day and cropped calendars",
     expect(fittedVerticalScale(1440, height, zoom) * 1440).toBeCloseTo(Math.max(height, 1056 * zoom));
   }
   expect(fittedVerticalScale(480, 0, .5, true)).toBeCloseTo(44 / 120);
+});
+
+it("keeps clock controls outside the ring at compact and enlarged zoom", () => {
+  expect(clockCornerSpace(320, 160, 28)).toBeGreaterThan(95);
+  expect(clockCornerSpace(320, 320, 28)).toBeLessThan(80);
+  expect(clockCornerSpace(320, 420, 28)).toBe(0);
+  expect(clockCornerSpace(320, 40, 28)).toBe(140);
 });

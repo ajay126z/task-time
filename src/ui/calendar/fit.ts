@@ -22,3 +22,10 @@ export function fittedVerticalScale(minutes: number, height: number, zoom = 1, f
   const base = fitHours && fit > 0 ? fit : fallback;
   return Math.max(fit, base * clampZoom(zoom));
 }
+
+/** Width of each free upper corner, measured at the bottom of the controls. */
+export function clockCornerSpace(width: number, diameter: number, controlHeight: number): number {
+  if (!diameter || diameter > width) return 0;
+  const depth = Math.min(controlHeight, diameter / 2);
+  return width / 2 - Math.sqrt(depth * (diameter - depth));
+}

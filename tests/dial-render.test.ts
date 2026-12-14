@@ -12,6 +12,7 @@ class Node {
   constructor(public tag: string) {}
   get firstChild() { return this.children[0]; }
   appendChild(n: Node) { this.children.push(n); }
+  remove() { /* detached in this DOM stub */ }
   removeChild(n: Node) { this.children.splice(this.children.indexOf(n), 1); }
   setAttribute(key: string, value: string) { this.attrs[key] = value; }
   createDiv() { const n = new Node("div"); this.appendChild(n); return n; }
@@ -86,7 +87,7 @@ it("hides out-of-range clock sectors and labels without removing source tasks", 
       onOpen() {}, onNew() {}, onMove() {}, onHalf() {}, onBusy() {},
     });
     const svg = parent.children[0].children[0];
-    expect(svg.children.filter(n => n.tag === "text").map(n => n.textContent)).toEqual(["09", "10", "11", "12", "13", "14", "15", "16"]);
+    expect(svg.children.filter(n => n.tag === "text").map(n => n.textContent)).toEqual(["09", "10", "11", "12", "13", "14", "15", "16", "17"]);
     expect(svg.children.some(n => n.attrs["aria-label"]?.startsWith("Early task"))).toBe(false);
     expect(svg.children.some(n => n.attrs.class === "tasktime-hours-arc")).toBe(false);
   } finally { vi.unstubAllGlobals(); }
@@ -103,5 +104,125 @@ it.each([12, 24] as const)("renders ten-minute ticks on a %s-hour clock at norma
     expect(ticks.filter(n => n.attrs.class.endsWith("is-hour"))).toHaveLength(ringHours);
     expect(ticks.filter(n => n.attrs.class.endsWith("is-half-hour"))).toHaveLength(ringHours);
     expect(ticks.filter(n => n.attrs.class.endsWith("is-ten-minute"))).toHaveLength(ringHours * 4);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it.each([[12, 0, 9, 12, "12"], [12, 1, 13, 17, "5"], [24, 0, 20, 24, "24"]] as const)(
+  "includes the cropped end mark on a %i-hour clock", (ringHours, half, startHour, endHour, label) => {
+    vi.stubGlobal("document", { createElementNS: (_ns: string, tag: string) => new Node(tag) });
+    try {
+      const parent = new Node("div");
+      drawDial(parent as unknown as HTMLElement, {
+        hours: { startHour, endHour, hideOutsideHours: true }, plan: [], clockFormat: "24h", half, ringHours, nowMin: null,
+        onOpen() {}, onNew() {}, onMove() {}, onHalf() {}, onBusy() {},
+      });
+      const marks = parent.children[0].children[0].children;
+      expect(marks.filter(n => n.tag === "text" && n.textContent === label)).toHaveLength(1);
+      expect(marks.filter(n => n.attrs.class?.endsWith("is-hour"))).toHaveLength(endHour - startHour + 1);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+it("counts only visible scheduled minutes without double-counting overlaps", () => {
+  vi.stubGlobal("document", { createElementNS: (_ns: string, tag: string) => new Node(tag) });
+  try {
+    for (const [half, expected] of [[0, ["Planned", "1h 30m", "2 tasks"]], [1, ["Planned", "30m", "1 task"]]] as const) {
+      const parent = new Node("div");
+      drawDial(parent as unknown as HTMLElement, {
+        hours: { startHour: 9, endHour: 17, hideOutsideHours: true }, half, ringHours: 12,
+        plan: [{ id: "b", name: "Lunch", start: 690, duration: 60 }, { id: "a", name: "Meeting", start: 630, duration: 80 },
+          { id: "c", name: "Hidden", start: 360, duration: 30 }],
+        clockFormat: "24h", nowMin: null, onOpen() {}, onNew() {}, onMove() {}, onHalf() {}, onBusy() {},
+      });
+      const center = parent.children[0].children[0].children.find(n => n.attrs.class === "tasktime-dial-center")!;
+      expect(center.children.map(n => n.textContent)).toEqual(expected);
+    }
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it("previews the same snapped free slot that clicking creates and restores the summary on leave", () => {
+  vi.stubGlobal("document", { createElementNS: (_ns: string, tag: string) => new Node(tag) });
+  try {
+    const parent = new Node("div"), onNew = vi.fn(), onOpen = vi.fn();
+    const task = { id: "later", name: "Call", start: 200, duration: 30 };
+    drawDial(parent as unknown as HTMLElement, {
+      plan: [task], clockFormat: "24h", half: 0, nowMin: null, onNew, onOpen, onMove() {}, onHalf() {}, onBusy() {},
+    });
+    const nodes = parent.children[0].children[0].children;
+    const center = nodes.find(n => n.attrs.class === "tasktime-dial-center")!;
+    const gap = nodes.find(n => n.attrs.class === "tasktime-seg is-empty")!;
+    const point = { clientX: 256, clientY: 140, detail: 1 };
+    gap.listeners.pointermove(point);
+    expect(center.children.map(n => n.textContent)).toEqual(["New task", "03:00", "to 03:20"]);
+    gap.listeners.click(point);
+    expect(onNew).toHaveBeenCalledWith(180, 20);
+    gap.listeners.pointerleave({});
+    expect(center.children.map(n => n.textContent)).toEqual(["Planned", "30m", "1 task"]);
+    nodes.find(n => n.attrs.class === "tasktime-seg")!.listeners.keydown({ key: "Enter", preventDefault() {} });
+    expect(onOpen).toHaveBeenCalledWith(task);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+function touchClock(start: number) {
+  const listeners = new Map<string, (event: unknown) => void>();
+  vi.stubGlobal("document", {
+    createElementNS: (_ns: string, tag: string) => new Node(tag),
+    addEventListener: (name: string, listener: (event: unknown) => void) => listeners.set(name, listener),
+    removeEventListener: (name: string) => listeners.delete(name),
+  });
+  const parent = new Node("div");
+  const task = { id: "work", name: "Review", start: 120, duration: 120 };
+  const onMenu = vi.fn(), onOpen = vi.fn(), onMove = vi.fn(), onBusy = vi.fn();
+  drawDial(parent as unknown as HTMLElement, {
+    plan: [task], half: 0, clockFormat: "24h", nowMin: null,
+    onMenu, onOpen, onBusy, onMove, onNew() {}, onHalf() {},
+  });
+  const svg = parent.children[0].children[0];
+  const arc = svg.children.find(n => n.attrs.class === "tasktime-seg")!;
+  const point = (minute: number, timeStamp: number) => {
+    const angle = minute * Math.PI / 360;
+    return { pointerId: 3, pointerType: "touch", timeStamp, button: 0,
+      clientX: 140 + 116 * Math.sin(angle), clientY: 140 - 116 * Math.cos(angle),
+      preventDefault: vi.fn(), stopPropagation: vi.fn() };
+  };
+  arc.listeners.pointerdown(point(start, 0));
+  const menu = () => {
+    const event = { preventDefault: vi.fn(), stopPropagation: vi.fn() };
+    svg.listeners.contextmenu(event);
+    expect(event.preventDefault).toHaveBeenCalledOnce();
+    expect(event.stopPropagation).toHaveBeenCalledOnce();
+    expect(onMenu).not.toHaveBeenCalled();
+  };
+  return { task, onMenu, onOpen, onBusy, onMove, menu, listeners, point };
+}
+
+it.each([
+  ["move", 180, 210, 150, 120],
+  ["resize start", 125, 155, 150, 90],
+  ["resize end", 235, 265, 120, 150],
+] as const)("allows a touch hold before a Clock %s without opening task actions", (_, start, end, expectedStart, duration) => {
+  try {
+    const f = touchClock(start);
+    f.menu();
+    f.listeners.get("pointermove")!(f.point(end, 800));
+    f.menu();
+    f.listeners.get("pointerup")!(f.point(end, 950));
+    f.menu();
+    expect(f.onOpen).not.toHaveBeenCalled();
+    expect(f.onMove).toHaveBeenCalledExactlyOnceWith("work", expectedStart, duration);
+    expect(f.onBusy.mock.calls).toEqual([[true], [false]]);
+    expect(f.listeners.size).toBe(0);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it.each(["tap", "hold", "native menu", "cancel"] as const)("resolves a stationary Clock touch on %s", action => {
+  try {
+    const f = touchClock(180);
+    if (action === "native menu" || action === "cancel") f.menu();
+    f.listeners.get(action === "cancel" ? "pointercancel" : "pointerup")!(f.point(180, action === "tap" || action === "native menu" ? 100 : 800));
+    expect(f.onOpen).toHaveBeenCalledTimes(action === "tap" ? 1 : 0);
+    expect(f.onMenu).not.toHaveBeenCalled();
+    expect(f.onMove).not.toHaveBeenCalled();
+    expect(f.onBusy.mock.calls).toEqual([[true], [false]]);
+    expect(f.listeners.size).toBe(0);
   } finally { vi.unstubAllGlobals(); }
 });

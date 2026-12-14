@@ -1,11 +1,13 @@
+import { axisLabel, horizontalTicks } from "./axis";
+import { DEFAULT_GRID_INTERVAL } from "../../core/config";
 import { moment } from "../../integrations/moment";
 import { trackTaskDrag } from "./drag-lifecycle";
 import type { GridInterval } from "../../core/types";
-import { fittedHorizontalScale, fittedVerticalScale, fittedTickStep } from "./fit";
+import { fittedHorizontalScale, fittedVerticalScale } from "./fit";
 import { taskIsPast } from "../task-tooltip";
 import { displayTaskName } from "../../domain/priority";
 import type { TaskPriority } from "../../core/types";
-import { bindTaskContext } from "../task-actions";
+import { bindTimelineTask } from "./timed-touch";
 import type { TaskMenuPoint } from "../task-actions";
 import { bindAllDayTimeTarget, timedAllDayHover } from "./all-day-drag";
 import { drawChildItems } from "../children-view";
@@ -22,7 +24,9 @@ import {
   weekdayName,
 } from "../../domain/plan";
 
-// Seven-day overview: a shared 24h axis with one column per day. Blocks are
+import { isWeekend } from "../../domain/weekly";
+
+// Week overview: a shared 24h axis with one column per day. Blocks are
 // positioned by minutes, so the whole week is readable at a glance. Blocks can
 // be dragged to another time or day, and dragged by an edge to resize.
 
@@ -43,7 +47,9 @@ export interface WeekViewOptions {
   selection?: { date: string; start: number; duration: number };
   layout?: "vertical" | "horizontal";
   onLink?(date: string, target: string, newLeaf: boolean): void;
-  days: string[]; // 7 date keys, Monday first
+  days: string[]; // Visible date keys in display order
+  showDayHeaders?: boolean;
+  shadeWeekends?: boolean;
   plans: Record<string, Activity[]>;
   clockFormat: "24h" | "12h";
   todayKey: string;
@@ -57,13 +63,9 @@ export interface WeekViewOptions {
 
 
 
-function hourLabel(h: number, fmt: "24h" | "12h"): string {
-  if (fmt === "24h") return String(h).padStart(2, "0");
-  return `${h % 12 || 12} ${h >= 12 ? "PM" : "AM"}`;
-}
-
 export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
   const { from, to } = visibleHours(o.hours);
+  const weekendClass = (day: string) => o.shadeWeekends && isWeekend(day) ? " tasktime-weekend" : "";
   const zoom = clampZoom(o.zoom ?? 1);
   let hourPx = WEEK_HOUR_PX * zoom;
   let pxPerMin = PX_PER_MIN * zoom;
@@ -78,14 +80,14 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
     heading.createDiv({ cls: "tasktime-week-horizontal-label", text: "Day" });
     if (!o.hideAllDay) heading.createDiv({ cls: "tasktime-week-horizontal-allday", text: "All-day" });
     const axis = heading.createDiv({ cls: "tasktime-week-shared-axis" });
-    const step = fittedTickStep(pxPerMin);
-    for (let minute = from; minute < to; minute += step) {
-      const label = axis.createSpan({ text: minute % 60 === 0 ? hourLabel(minute / 60, o.clockFormat) : formatClock(minute, o.clockFormat) });
-      label.style.left = `${(minute - from) * pxPerMin}px`;
+    for (const minute of horizontalTicks(from, to, pxPerMin, !!o.hours?.hideOutsideHours, o.clockFormat)) {
+      const label = axis.createSpan({ text: axisLabel(minute, o.clockFormat) });
+      if (minute === to) label.classList.add("is-last");
+      else label.style.left = `${(minute - from) * pxPerMin}px`;
     }
     const targets = new Map<string, { scroll: HTMLElement; track: HTMLElement }>();
     for (const day of o.days) {
-      const row = wrap.createDiv({ cls: "tasktime-week-row" });
+      const row = wrap.createDiv({ cls: "tasktime-week-row" + weekendClass(day) });
       row.createEl("button", { cls: `tasktime-week-horizontal-label${day === o.todayKey ? " is-today" : ""}`, text: `${weekdayName(day)} ${moment(parseKey(day)).format("D MMM")}` }).onclick = () => o.onOpenDay(day);
       if (!o.hideAllDay) {
         const allDay = row.createDiv({ cls: "tasktime-week-horizontal-allday" });
@@ -133,24 +135,24 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
   const wrap = root.createDiv({ cls: "tasktime-week" });
   root.classList.add("tasktime-has-week");
 
-  const head = wrap.createDiv({ cls: "tasktime-week-head" });
-  head.createDiv({ cls: "tasktime-week-gutter" }).style.flexBasis = zoom >= 1.5 ? "60px" : "34px";
-  for (const day of o.days) {
-    const isToday = day === o.todayKey;
-    const cell = head.createDiv({ cls: isToday ? "tasktime-week-day is-today" : "tasktime-week-day" });
-    cell.createDiv({ cls: "tasktime-week-dow", text: weekdayName(day) });
-    cell.createDiv({ cls: "tasktime-week-date", text: moment(parseKey(day)).format("D MMM") });
-    cell.title = "Open this day";
-    cell.onclick = () => o.onOpenDay(day);
+  if (o.showDayHeaders ?? (o.days.length > 1)) {
+    const head = wrap.createDiv({ cls: "tasktime-week-head" });
+    head.createDiv({ cls: "tasktime-week-gutter" }).style.flexBasis = zoom >= 1.5 ? "60px" : "34px";
+    for (const day of o.days) {
+      const isToday = day === o.todayKey;
+      const cell = head.createDiv({ cls: `tasktime-week-day${isToday ? " is-today" : ""}${weekendClass(day)}` });
+      cell.createDiv({ cls: "tasktime-week-dow", text: weekdayName(day) });
+      cell.createDiv({ cls: "tasktime-week-date", text: moment(parseKey(day)).format("D MMM") });
+      cell.title = "Open this day";
+      cell.onclick = () => o.onOpenDay(day);
+    }
   }
-
-
 
   if (o.renderAllDay) {
     const band = wrap.createDiv({ cls: "tasktime-week-all-day-band" });
     band.createDiv({ cls: "tasktime-week-gutter" }).style.flexBasis = zoom >= 1.5 ? "60px" : "34px";
     for (const day of o.days) {
-      const cell = band.createDiv({ cls: "tasktime-week-all-day-cell" });
+      const cell = band.createDiv({ cls: "tasktime-week-all-day-cell" + weekendClass(day) });
       o.renderAllDay(cell, day);
     }
   }
@@ -160,16 +162,21 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
   body.setAttribute("data-hour-px", String(hourPx));
   const gutter = body.createDiv({ cls: "tasktime-week-hours" });
   gutter.style.flexBasis = zoom >= 1.5 ? "60px" : "34px";
-  gutter.style.height = `${(to - from) / 60 * hourPx}px`;
   const tickStep = zoom >= 3 ? 15 : zoom >= 1.5 ? 30 : 60;
+  const height = (to - from) / 60 * hourPx;
+  gutter.style.height = `${height}px`;
+  let previous = -Infinity;
   for (let minute = from; minute < to; minute += tickStep) {
-    const h = minute / 60;
-    const label = gutter.createDiv({ cls: minute === from ? "tasktime-week-hour is-first" : "tasktime-week-hour", text: minute % 60 === 0 ? hourLabel(h, fmt) : formatClock(minute, fmt) });
-    label.style.top = `${(h - from / 60) * hourPx}px`;
+    const top = (minute - from) / 60 * hourPx;
+    if (o.hours?.hideOutsideHours && minute !== from && (height - top < 22 || top - previous < (previous === 0 ? 22 : 14))) continue;
+    const label = gutter.createDiv({ cls: minute === from ? "tasktime-week-hour is-first" : "tasktime-week-hour", text: axisLabel(minute, fmt) });
+    label.style.top = `${top}px`;
+    previous = top;
   }
+  if (o.hours?.hideOutsideHours) gutter.createDiv({ cls: "tasktime-week-hour is-last", text: axisLabel(to, fmt) });
 
   const cols = body.createDiv({ cls: "tasktime-week-cols" });
-  cols.style.height = `${(to - from) / 60 * hourPx}px`;
+  cols.style.height = `${height}px`;
   const colEls: HTMLElement[] = [];
 
   const minuteAt = (clientY: number) => {
@@ -203,8 +210,8 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
     const plan = o.plans[day] ?? [];
     const interactionPlan = hourBoundedPlan(plan, o.hours);
     const isToday = day === o.todayKey;
-    const col = cols.createDiv({ cls: isToday ? "tasktime-week-col is-today" : "tasktime-week-col" });
-    col.style.height = `${(to - from) / 60 * hourPx}px`;
+    const col = cols.createDiv({ cls: `tasktime-week-col${isToday ? " is-today" : ""}${weekendClass(day)}` });
+    col.style.height = `${height}px`;
     colEls.push(col);
     let dropPreview: HTMLElement | undefined;
     if (o.hours?.hideOutsideHours) col.classList.add("tasktime-clip");
@@ -227,7 +234,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
       shade.style.height = `${span.duration / 60 * hourPx}px`;
     }
 
-    for (let minute = from; minute <= to; minute += o.gridInterval ?? 10) {
+    for (let minute = from; minute <= to; minute += o.gridInterval ?? DEFAULT_GRID_INTERVAL) {
       const line = col.createDiv({ cls: `tasktime-week-line${minute % 60 === 0 ? " is-major" : minute % 30 === 0 ? " is-half-hour" : ""}`, attr: { "aria-hidden": "true" } });
       line.style.top = `${(minute - from) / 60 * hourPx}px`;
     }
@@ -253,7 +260,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
       block.classList.toggle("is-done", !!a.done);
       block.classList.toggle("is-past", taskIsPast(a, day < o.todayKey, day === o.todayKey ? o.nowMin : null));
       block.setAttribute("tabindex", "0");
-      if (o.onMenu) bindTaskContext(block, (point) => o.onMenu!(point, day, a));
+      const gesture = bindTimelineTask(block, point => o.onMenu?.(point, day, a));
       block.title = titleFor(a, a.start, a.duration);
       if (a.duration >= 30) {
         renderTaskTitle(block.createDiv({ cls: "tasktime-week-block-name" }), displayTaskName(a.name, o.priorityTags), o.onLink ? (target, newLeaf) => o.onLink!(day, target, newLeaf) : undefined);
@@ -282,7 +289,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
       });
 
       block.addEventListener("pointerdown", (e: PointerEvent) => {
-        if (e.pointerType === "mouse" && e.button !== 0) return;
+        if (!gesture.begin(e)) return;
         e.preventDefault();
         e.stopPropagation();
 
@@ -297,6 +304,8 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
         const doc = block.ownerDocument;
         const allDay = timedAllDayHover(doc, mode === "move" && o.onToAllDay ? (to) => o.onToAllDay!(day, a.id, to) : undefined);
         const pointerId = e.pointerId;
+        const touch = e.pointerType === "touch";
+        if (touch) o.onBusy(true);
         let cur: Span = { ...orig };
         let target = day;
         let moved = false;
@@ -314,7 +323,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
           if (!moved) {
             if (Math.abs(ev.clientX - downX) < 3 && Math.abs(ev.clientY - downY) < 3) return;
             moved = true;
-            o.onBusy(true);
+            if (!touch) o.onBusy(true);
             block.classList.add("is-dragging");
           }
 
@@ -343,7 +352,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
           if (time) time.textContent = `${formatClock(cur.start, fmt)}–${formatClock(cur.start + cur.duration, fmt)}`;
         };
 
-        const finish = (commit: boolean) => {
+        const finish = (commit: boolean, held = false) => {
           untrack();
           doc.removeEventListener("pointermove", onPointerMove, true);
           doc.removeEventListener("pointerup", onUp, true);
@@ -352,7 +361,8 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
           doc.defaultView?.removeEventListener("blur", onCancel);
           block.classList.remove("is-dragging");
           if (!moved) {
-            if (commit) o.onOpen(day, a);
+            if (touch) o.onBusy(false);
+            if (commit && !held) o.onOpen(day, a);
             return;
           }
           if (allDay.finish(commit)) {
@@ -371,7 +381,11 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
           }
           o.onMove(day, a.id, target, cur.start, cur.duration);
         };
-        const onUp = (ev: PointerEvent) => { if (ev.pointerId === pointerId) { if (moved) onPointerMove(ev); finish(true); } };
+        const onUp = (ev: PointerEvent) => {
+          if (ev.pointerId !== pointerId) return;
+          if (touch || moved) onPointerMove(ev);
+          finish(true, gesture.held(e, ev));
+        };
         const onCancel = (ev: Event) => {
           if ("pointerId" in ev && ev.pointerId !== pointerId) return;
           finish(false);

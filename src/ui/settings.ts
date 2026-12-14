@@ -1,3 +1,4 @@
+import { HEADING_LEVELS, normalizeHeadingLevel, normalizeWeekDaysShown, WEEK_DAY_COUNTS } from "../core/config";
 import { validHours } from "../domain/hours";
 import { App, Notice, PluginSettingTab } from "obsidian";
 import type { Setting, SettingDefinitionGroup, SettingDefinitionItem } from "obsidian";
@@ -38,6 +39,27 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       });
     });
 
+    const headingOptions = (kind: "daily" | "weekly") => {
+      const label = kind === "daily" ? "Daily" : "Weekly";
+      const level = `${kind}HeadingLevel` as const;
+      const separator = `${kind}HeadingSeparator` as const;
+      row(`${label} heading level`, "Used when creating a section. Existing headings keep their level.", setting => {
+        setting.addDropdown(dd => {
+          for (const n of HEADING_LEVELS) dd.addOption(String(n), `H${n} (${"#".repeat(n)})`);
+          dd.setValue(String(d[level])).onChange(async value => {
+            d[level] = normalizeHeadingLevel(Number(value));
+            await this.plugin.persist();
+          });
+        });
+      });
+      row(`Add separator before ${kind} heading`, "Insert --- between existing note content and a new task section.", setting => {
+        setting.addToggle(toggle => toggle.setValue(d[separator]).onChange(async value => {
+          d[separator] = value;
+          await this.plugin.persist();
+        }));
+      });
+    };
+
     group("Daily notes");
     row("Daily notes are the schedule", "Timed entries under the selected heading are authoritative. Planner edits are saved directly to the daily note. Untimed checkboxes appear as all-day tasks.");
     row("Daily-note source", "Switching sources reloads the schedule from the selected notes.", setting => {
@@ -50,10 +72,11 @@ export class TaskTimeSettingTab extends PluginSettingTab {
         d.noteHeading = value.replace(/^#+\s*/, "").trim() || DEFAULT_NOTE_HEADING; await reload();
       }));
     });
+    headingOptions("daily");
     row("Sync now", "Reload the daily notes currently known to the planner.", setting => { setting.addButton(button => button.setButtonText("Sync").onClick(() => void this.plugin.syncAll())); });
 
     group("Weekly notes");
-    row("Enable weekly note tasks", "Read a weekly note's task list in Week view and move tasks between weekly and daily notes.", setting => {
+    row("Enable Weekly Tasks", "Read a weekly note's task list in Week view and move tasks between weekly and daily notes.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.weeklyTasksEnabled).onChange(async value => { d.weeklyTasksEnabled = value; await rebuild(); }));
     });
     if (d.weeklyTasksEnabled) {
@@ -65,6 +88,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       row("Weekly tasks heading", "Read tasks and nested details under this heading. Date metadata stays unchanged.", setting => {
         setting.addText(text => text.setValue(d.weeklyTaskHeading).onChange(async value => { d.weeklyTaskHeading = value.replace(/^#+\s*/, "").trim() || "Tasks"; await reload(); }));
       });
+      headingOptions("weekly");
     }
 
     group("Day view");
@@ -92,6 +116,24 @@ export class TaskTimeSettingTab extends PluginSettingTab {
           void this.plugin.persist().catch((error: unknown) => new Notice(error instanceof Error ? error.message : String(error)));
         });
       });
+    });
+    row("Days shown", "Show the first days from your week start, or choose Workweek to hide Saturday and Sunday.", setting => {
+      setting.addDropdown(dd => {
+        for (const count of WEEK_DAY_COUNTS) {
+          dd.addOption(String(count), count === 1 ? "1 day" : `${count} days`);
+          if (count === 7) dd.addOption("workweek", "Workweek (Mon–Fri)");
+        }
+        dd.setValue(String(d.weekDaysShown)).onChange(async value => {
+          d.weekDaysShown = normalizeWeekDaysShown(value === "workweek" ? value : Number(value));
+          await this.plugin.persist();
+        });
+      });
+    });
+    row("Shade weekends", "Give visible Saturdays and Sundays a gray background in Week calendars and task lists.", setting => {
+      setting.addToggle(toggle => toggle.setValue(d.shadeWeekends).onChange(async value => {
+        d.shadeWeekends = value;
+        await this.plugin.persist();
+      }));
     });
     row("Enable horizontal Week view", "Turning it off switches an active horizontal layout to Vertical.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.enableWeekHorizontal).onChange(async value => {

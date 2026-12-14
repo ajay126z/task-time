@@ -4,20 +4,28 @@
 
 TaskTime provides a compact calendar over tasks that remain readable and editable in ordinary notes. Views are alternate presentations of the same note content. The plugin avoids a second task database and advanced project-management state.
 
+## Note formatting
+
+Daily and weekly task sections have separate heading controls. Defaults preserve the existing H2 layout. Formatting applies only when a write creates a missing section, so a template’s heading hierarchy takes precedence. The optional horizontal rule separates a new task section from previous content.
+
 ## Views and navigation
 
 | View | Intended use | Layout behavior |
 | --- | --- | --- |
 | Day: Clock | Understand the shape of a day. | 12-hour AM/PM or 24-hour ring, ten-minute ticks, optional collapsible horizontal timeline. |
 | Day: Vertical | Place and adjust tasks along a time axis. | Single-day column, all-day section and optional task pane. |
-| Week: Vertical | Compare days side by side. | Shared time axis, seven date columns and optional task pane. |
+| Week: Vertical | Compare days side by side. | Shared time axis, one column per visible day and optional task pane. |
 | Week: Horizontal | Compare days in stacked rows. | One horizontal time axis and fixed day/all-day columns. Hiding all-day removes that column. |
-| Week: Tasks list | Plan through task text and details. | Seven daily groups without the calendar. |
-| Month | Navigate dates and move tasks between days. | Month grid with optional week links and a task pane below. Continuous agenda is opt-in. |
+| Week: Tasks list | Plan through task text and details. | One task group per visible day, without the calendar. |
+| Month | Navigate dates and move tasks between days. | Six-week grid with week links, a filled today marker, outlined selection, and a resizable agenda. Compact panes show completion bars. Wide panes preview unfinished tasks first. Continuous agenda is opt-in. |
 
-Direct view commands reuse an open planner and preserve its selected date. If none is open, they create a main tab. Go to today preserves the current mode. Disabled Day Timeline and Week Horizontal options also disable their palette commands.
+The Day, Week and Month buttons share a row with the layout and task controls. Below them, one pair of arrows steps through the active view’s dates. The center button shows the abbreviated weekday, the week number or the abbreviated month. A thin divider separates the next arrow from the date picker, which shows the selected date in `YYYY-MM-DD` format. In Day and Week, separators distinguish the view buttons from the layout selector and the visibility controls from note and task actions. Week’s list layout omits zoom and the timer. In Day Vertical, clicking the weekday returns to today and centers the current time.
 
-The Day and Week task panes have separate persisted visibility preferences. When shown, a divider adjusts calendar/list proportions. Weekly Note tasks have their own shelf, independent of the daily task pane. Checklist disclosure and weekly all-day visibility are session-only state.
+On the Clock, the current time doubles as the **Now** action. It sits opposite the AM/PM/24h selector in the upper corners of the clock. When the ring would overlap either control, both move above it. A rim marker leaves the center free for a summary of visible scheduled time. Hover, selection, and dragging replace the summary with the proposed time range. The Now and Next rows describe the whole day.
+
+Day, Week, and Month commands reuse a sidebar planner and preserve its selected date. If needed, they create a right sidebar planner. The explicit main-pane command opens a full tab. Go to today preserves the current mode. Disabled Day Timeline and Week Horizontal options also disable their palette commands.
+
+The Day and Week task panes have separate persisted visibility preferences. When shown, a divider adjusts calendar/list proportions. Weekly Tasks have their own shelf, independent of the daily task pane. Checklist disclosure and independent Day and Week all-day visibility last for the current session. The note button sits immediately before Add task and targets the selected daily or weekly note.
 
 ## Task creation and editing
 
@@ -63,11 +71,15 @@ flowchart TD
 
 The containing Daily Note determines a task's scheduled day. Adding a time writes a normal time range; moving to all-day removes the range while keeping tags and nested content. Moving to the weekly shelf removes the daily time. Cross-note moves prompt before creating a missing note.
 
+On Clock task arcs and timed blocks in Day and Week, a quick tap opens the editor. A long press can lead into a move or resize, and a stationary hold does nothing on release. Mouse right-click and keyboard shortcuts still open the task menu. Touch users can access the same actions from the task list.
+
 Day/Week calendar drags stay within the selected week. Month and list date targets can move tasks between dates; explicit all-day targets convert timed tasks. A nested vertical task has a dedicated move grip so its checklist can scroll without starting a task drag. Drop previews follow the pointer and clear on cancellation, invalid targets or release. Hidden all-day sections are not drop targets until shown again.
 
 ## Fitting, zoom and grid hierarchy
 
-Horizontal calendars fill available pane width at or below 100% zoom and expand above it. Vertical calendars never shrink below their available height. Cropped-hour vertical views fit that time range at 100%; full-day views retain their normal density until they reach the viewport-height floor. Drawing, placement and zoom anchoring share the same effective scale.
+Cropped calendars label both boundaries. The final label faces inward so it remains visible without extending the scheduling range.
+
+Day and Week have independent session zoom levels. Day displays a 0.5 rendering scale as 100%, and Week displays 1 as 100%. Horizontal calendars fill available pane width up to the fit threshold and expand above it. Vertical calendars never shrink below their available height. Cropped-hour vertical views fit that time range at 100%; full-day views retain their normal density until they reach the viewport-height floor. Drawing, placement and zoom anchoring share the same effective scale.
 
 The grid interval is configurable to 10, 15, 30 or 60 minutes. Hour lines are strongest, half-hour lines intermediate, and minor lines faint. Separate light/dark visibility controls change contrast without changing task times or snapping. Labels adapt to available space independently of grid lines. Outside-hours shading and hiding are display settings; they do not delete tasks outside the range.
 
