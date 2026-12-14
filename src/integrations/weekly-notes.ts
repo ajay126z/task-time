@@ -1,4 +1,5 @@
-import { moment } from "obsidian";
+import { moment } from "./moment";
+
 import type { App, TFile } from "obsidian";
 import { appHasWeeklyNotesPluginLoaded, WeeklyNotesFolderMissingError, createWeeklyNote, getAllWeeklyNotes, getWeeklyNote } from "obsidian-daily-notes-interface";
 import { weeklyJournalFile } from "./journals";

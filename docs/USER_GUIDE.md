@@ -207,7 +207,7 @@ Default mappings: `#priority/high`, `#priority/medium`, `#priority/low`. Change 
 
 ## Install
 
-Copy `main.js`, `manifest.json`, `styles.css`, `LICENSE`, and `THIRD_PARTY_LICENSES.md` into `<vault>/.obsidian/plugins/tasktime/`, then enable or reload TaskTime. Choose the Daily Note provider, journal, and heading before planning.
+Copy `main.js`, `manifest.json`, and `styles.css` into `<vault>/.obsidian/plugins/tasktime/`, then enable or reload TaskTime. Choose the Daily Note provider, journal, and heading before planning.
 
 ## Development
 

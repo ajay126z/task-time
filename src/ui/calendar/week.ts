@@ -1,3 +1,4 @@
+import { moment } from "../../integrations/moment";
 import { trackTaskDrag } from "./drag-lifecycle";
 import type { GridInterval } from "../../core/types";
 import { fittedHorizontalScale, fittedVerticalScale, fittedTickStep } from "./fit";
@@ -13,7 +14,7 @@ import type { DayHours } from "../../domain/hours";
 import { clampZoom } from "./zoom";
 import { drawTimeline, PX_PER_MIN } from "./timeline";
 import { renderTaskTitle } from "../task-links";
-import { moment } from "obsidian";
+
 import type { Activity } from "../../core/types";
 import type { Span } from "../../domain/plan";
 import {
@@ -130,6 +131,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
   }
   const fmt = o.clockFormat;
   const wrap = root.createDiv({ cls: "tasktime-week" });
+  root.classList.add("tasktime-has-week");
 
   const head = wrap.createDiv({ cls: "tasktime-week-head" });
   head.createDiv({ cls: "tasktime-week-gutter" }).style.flexBasis = zoom >= 1.5 ? "60px" : "34px";
@@ -271,10 +273,12 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
 
       block.addEventListener("pointermove", (e: PointerEvent) => {
         if (block.classList.contains("is-dragging")) return;
-        block.style.cursor = edgeModeAt(block, e.clientY) === "move" ? "grab" : "ns-resize";
+        const moving = edgeModeAt(block, e.clientY) === "move";
+        block.classList.toggle("tasktime-cursor-move", moving);
+        block.classList.toggle("tasktime-cursor-resize", !moving);
       });
       block.addEventListener("pointerleave", () => {
-        if (!block.classList.contains("is-dragging")) block.style.cursor = "";
+        if (!block.classList.contains("is-dragging")) block.classList.remove("tasktime-cursor-move", "tasktime-cursor-resize");
       });
 
       block.addEventListener("pointerdown", (e: PointerEvent) => {

@@ -16,7 +16,7 @@ export function completeLink(value: string, query: LinkQuery, path: string) {
   return { value: value.slice(0, query.start) + link + value.slice(query.end), caret: query.start + link.length };
 }
 export function noteLinkTarget(path: string, paths: string[]): string {
-  const stem = (value: string) => value.replace(/\.md$/i, "").split("/").at(-1)!;
+  const stem = (value: string) => value.replace(/\.md$/i, "").slice(value.lastIndexOf("/") + 1);
   const name = stem(path);
   return paths.filter(other => stem(other).toLocaleLowerCase() === name.toLocaleLowerCase()).length === 1 ? name : path.replace(/\.md$/i, "");
 }

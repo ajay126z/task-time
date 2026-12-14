@@ -267,10 +267,11 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
       path.addEventListener("pointermove", (e: PointerEvent) => {
         if (drag) return;
         const mode = visibleEdgeMode(minuteAt(e), original.start, original.start + original.duration, base, grab, cycle);
-        path.style.cursor = mode === "move" ? "grab" : "ns-resize";
+        path.classList.toggle("tasktime-cursor-move", mode === "move");
+        path.classList.toggle("tasktime-cursor-resize", !(mode === "move"));
       });
       path.addEventListener("pointerleave", () => {
-        if (!drag) path.style.cursor = "";
+        if (!drag) path.classList.remove("tasktime-cursor-move", "tasktime-cursor-resize");
       });
 
       path.addEventListener("pointerdown", (e: PointerEvent) => {

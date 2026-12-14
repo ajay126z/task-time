@@ -13,7 +13,7 @@ export class NestedDraft {
     lines.forEach((line, i) => {
       const m = !fenced.has(i) && line.match(/^(\s*)([-*+]|\d+[.)])\s+(?:\[([ xX])\]\s*)?(.*)$/);
       if (m) this.rows.push({ indent: m[1], marker: m[2], checked: m[3] === undefined ? undefined : m[3].toLowerCase() === "x", text: m[4], raw: line, tail: [] });
-      else (this.rows.at(-1)?.tail ?? this.prefix).push(line);
+      else (this.rows[this.rows.length - 1]?.tail ?? this.prefix).push(line);
     });
   }
   depth(i: number) { return this.rows[i].indent.replace(/\t/g, "    ").length; }

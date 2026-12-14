@@ -1,4 +1,5 @@
-import { moment, setIcon } from "obsidian";
+import { moment } from "../../integrations/moment";
+import { setIcon } from "obsidian";
 import type { Activity, Slot } from "../../core/types";
 import { addDays, currentSlot, dateKey, formatClock, formatDuration, parseKey, slotColor } from "../../domain/plan";
 import { displayTaskName, priorityFromTags } from "../../domain/priority";

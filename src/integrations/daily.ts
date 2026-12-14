@@ -1,6 +1,7 @@
+import { moment } from "./moment";
 import { journalDate, journalFile } from "./journals";
 import type { App } from "obsidian";
-import { TFile, moment } from "obsidian";
+import { TFile } from "obsidian";
 import {
   createDailyNote, getAllDailyNotes, getDailyNote, getDateFromFile,
 } from "obsidian-daily-notes-interface";

@@ -2,7 +2,7 @@
 
 Plan your day, week, and month using tasks stored in your Daily Notes and Weekly Notes. TaskTime brings your Markdown checkboxes into a visual calendar, with a clock view, timelines, and task lists.
 
-**Version:** 0.7.18 · **Author:** Ajay Zapadiya · **Requires:** Obsidian 1.13.4 or later
+**Version:** 0.7.19 · **Author:** Ajay Zapadiya · **Requires:** Obsidian 1.13.4 or later
 
 ## Features
 
@@ -23,7 +23,7 @@ TaskTime is being prepared for community-directory submission. Until it is liste
 
 ### Manual installation
 
-1. Download the [TaskTime 0.7.18 release](https://github.com/ajay126z/task-time/releases/tag/0.7.18), or build the files from this repository.
+1. Download the [TaskTime 0.7.19 release](https://github.com/ajay126z/task-time/releases/tag/0.7.19), or build the files from this repository.
 2. Create a `tasktime` folder inside your vault’s `.obsidian/plugins/` directory.
 3. Copy these files into it:
 
@@ -31,9 +31,7 @@ TaskTime is being prepared for community-directory submission. Until it is liste
    .obsidian/plugins/tasktime/
    ├── main.js
    ├── manifest.json
-   ├── styles.css
-   ├── LICENSE
-   └── THIRD_PARTY_LICENSES.md
+   └── styles.css
    ```
 
 4. Reload Obsidian and enable **TaskTime** under **Settings → Community plugins**. Allow community plugins if Obsidian prompts you.

@@ -3,14 +3,14 @@
 ## Release identity
 
 - Plugin name: **TaskTime**; plugin ID and installed folder: `tasktime`.
-- Current release: **0.7.18**, with Git tag exactly `0.7.18` (no `v` prefix).
+- Current release: **0.7.19**, with Git tag exactly `0.7.19` (no `v` prefix).
 - Minimum Obsidian version: **1.13.4**. The plugin uses searchable settings definitions and current destructive-button controls. This is the public release supporting the required 1.13 APIs; runtime testing on that exact app version remains outstanding.
 - `isDesktopOnly: false`: the production bundle requires only Obsidian; it contains no external Node.js/Electron dependencies. Real-device mobile validation is still required.
 - MIT project license in `LICENSE`; retained adapted code and dependency notices in `THIRD_PARTY_LICENSES.md`. Both are embedded in `main.js`, including when the community installer downloads only the three standard files.
 
 ## Prepare assets
 
-Run the following commands from the `TaskTime` repository root. The manual-install archive is named `TaskTime-0.7.18.zip`; its top-level folder is `tasktime`, matching the installed plugin ID.
+Run the following commands from the `TaskTime` repository root. The manual-install archive is named `TaskTime-0.7.19.zip`; its top-level folder is `tasktime`, matching the installed plugin ID.
 
 Use Node.js 22.13+ (22.x), 24.x, or 26+:
 
@@ -20,15 +20,9 @@ npm run release
 git diff --check
 ```
 
-`npm run release` runs the official lint rules with zero warnings allowed, runs all tests, builds the plugin, and checks version consistency, embedded licenses, the production bundle, and bundled dependency scope. It stages loose files and SHA-256 checksums in `dist/0.7.18/`. `dist/` is generated and ignored by Git. No command here uploads or publishes anything.
+`npm run release` runs the official lint rules with zero warnings allowed, runs all tests, builds the plugin, and checks version consistency, embedded licenses, the production bundle, and bundled dependency scope. It stages loose files and SHA-256 checksums in `dist/0.7.19/`. `dist/` is generated and ignored by Git. No command here uploads or publishes anything.
 
-Attach these files individually to the GitHub release:
-
-- `main.js`
-- `manifest.json`
-- `styles.css`
-
-Also attach `LICENSE`, `THIRD_PARTY_LICENSES.md`, and `SHA256SUMS.txt` for convenience. A manual-install ZIP may include the five plugin/license files inside a `tasktime/` directory. A ZIP or GitHub’s automatic source archive alone is not sufficient for the community installer.
+The [release workflow](../.github/workflows/release.yml) builds the tagged source, checks it against the committed bundle, and attests and publishes only `main.js`, `manifest.json`, and `styles.css`. Keep the ZIP, checksums, and standalone notices local. The bundle includes the licenses.
 
 Commit the generated root `main.js` and metadata alongside source changes before tagging. The root manifest, release manifest, package versions, compatibility map, and Git tag must agree. Do not publish `data.json`, vault contents, `node_modules`, test fixtures, or source maps as plugin assets.
 
@@ -46,8 +40,8 @@ Complete these checks in Obsidian before public release:
 
 ## Publish and submit
 
-1. Push the source and matching release tag to [ajay126z/task-time](https://github.com/ajay126z/task-time). The default branch is `main`; `origin` points to this repository.
-2. Create a non-prerelease GitHub release for `0.7.18` and upload the individual assets above. Confirm downloaded files match `SHA256SUMS.txt`.
+1. Commit the release notes in `docs/releases/0.7.19.md` with the source and generated files. Run `git tag 0.7.19` and `git push --atomic origin main refs/tags/0.7.19` from the release commit on main.
+2. Confirm the workflow succeeded. In an empty directory, run `gh release download 0.7.19 --repo ajay126z/task-time`. Confirm the three files match the local checksums. Run `gh attestation verify main.js --repo ajay126z/task-time` and repeat for the manifest and stylesheet.
 3. Sign into the Obsidian Community directory, connect the GitHub account that owns the repository, and submit the plugin through its submission form.
 4. Review and resolve scanner feedback. For updates after publication, increment the version and publish a new matching tag/release; do not replace a published release tag.
 

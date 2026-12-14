@@ -1,13 +1,13 @@
 {
   "name": "tasktime",
-  "version": "0.7.18",
+  "version": "0.7.19",
   "description": "Plan tasks from daily and weekly notes in day, week, and month calendars.",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",
     "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
     "test": "vitest run",
-    "release": "npm run lint && npm test -- --cache=false && npm run build && node scripts/prepare-release.mjs",
+    "release": "npm run lint && tsc -p tsconfig.plugin.json --noEmit --skipLibCheck && npm test -- --cache=false && npm run build && node scripts/prepare-release.mjs",
     "lint": "eslint . --max-warnings 0"
   },
   "license": "MIT",

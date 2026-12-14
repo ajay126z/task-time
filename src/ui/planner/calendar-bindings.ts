@@ -1,4 +1,5 @@
-import { moment } from "obsidian";
+import { moment } from "../../integrations/moment";
+
 import type { Activity } from "../../core/types";
 import { addDays, dateKey, parseKey } from "../../domain/plan";
 import { weekStart } from "../../domain/weekly";

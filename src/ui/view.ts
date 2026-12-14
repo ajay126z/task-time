@@ -1,3 +1,4 @@
+import { moment } from "../integrations/moment";
 import { cancelTaskDrags } from "./calendar/drag-lifecycle";
 import { visibleHours } from "../domain/hours";
 import { effectivePriorityTags } from "../domain/priority";
@@ -8,7 +9,7 @@ import { resizePlannerPanes } from "./planner/pane-resize";
 import { PlannerTaskLists } from "./planner/task-lists";
 import { renderPlannerToolbar } from "./planner/toolbar";
 
-import { ItemView, WorkspaceLeaf, moment } from "obsidian";
+import { ItemView, WorkspaceLeaf } from "obsidian";
 import type { Activity } from "../core/types";
 import { addDays, dateKey, formatClock, parseKey } from "../domain/plan";
 import type TaskTimePlugin from "../main";
@@ -217,11 +218,11 @@ export class TaskTimeView extends ItemView {
       if (continuous) lower.onscroll = () => {
         if (this.busy) return;
         const top = lower.getBoundingClientRect().top + 8;
-        let focused = groups.keys().next().value as string | undefined;
+        let focused: string | undefined = agendaDays[0];
         for (const [day, group] of groups) {
           if (group.getBoundingClientRect().top <= top) focused = day; else break;
         }
-        if (lower.scrollTop > 0 && lower.scrollTop + lower.clientHeight >= lower.scrollHeight - 2) focused = [...groups.keys()].at(-1);
+        if (lower.scrollTop > 0 && lower.scrollTop + lower.clientHeight >= lower.scrollHeight - 2) focused = agendaDays[agendaDays.length - 1];
         if (!focused || focused === this.date) return;
         this.date = focused; this.renderedDate = focused;
         for (const [day, cell] of monthCells) {

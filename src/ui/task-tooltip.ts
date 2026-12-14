@@ -10,9 +10,9 @@ export function bindTaskTooltip(host: Element, task: Activity, time: string, tag
     activeClose?.();
     const doc = host.ownerDocument, win = doc.defaultView;
     if (!win || !host.isConnected) return;
-    const popup = doc.createElement("div"); popup.className = "tasktime-task-tooltip";
+    const popup = doc.body.createDiv({ cls: "tasktime-task-tooltip" });
     popup.id = `tasktime-task-tooltip-${++nextId}`; popup.setAttribute("role", "tooltip");
-    const add = (cls: string, text: string) => { const el = doc.createElement("div"); el.className = cls; el.textContent = text; popup.appendChild(el); return el; };
+    const add = (cls: string, text: string) => { return popup.createDiv({ cls, text }); };
     add("tasktime-tooltip-name", displayTaskName(task.name, tags));
     add("tasktime-tooltip-time", time);
     const priority = priorityFromTags(task.name, tags);
@@ -22,7 +22,7 @@ export function bindTaskTooltip(host: Element, task: Activity, time: string, tag
       row.style.paddingInlineStart = `${item.depth * 12}px`;
     }
     if ((task.children?.length ?? 0) > 10) add("tasktime-tooltip-meta", `${task.children!.length - 10} more items · Open the task to see all`);
-    doc.body.appendChild(popup); host.setAttribute("aria-describedby", popup.id);
+    host.setAttribute("aria-describedby", popup.id);
     const r = host.getBoundingClientRect(), p = popup.getBoundingClientRect();
     popup.style.left = `${Math.max(8, Math.min(r.left, win.innerWidth - p.width - 8))}px`;
     popup.style.top = `${Math.max(8, r.bottom + p.height + 16 < win.innerHeight ? r.bottom + 8 : r.top - p.height - 8)}px`;
