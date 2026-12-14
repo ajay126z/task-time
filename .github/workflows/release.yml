@@ -1,28 +1,40 @@
 name: Build and attest release
 
 on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Existing release tag
+        required: true
+        type: string
   push:
     tags:
-      - '[0-9]*.[0-9]*.[0-9]*'
+      - '*.*.*'
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.version || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   release:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
+    env:
+      VERSION: ${{ inputs.version || github.ref_name }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
       id-token: write
       attestations: write
     steps:
+      - name: Validate release tag
+        run: '[[ "$VERSION" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]'
       - name: Check out the release source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          ref: refs/tags/${{ env.VERSION }}
           persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
@@ -31,8 +43,8 @@ jobs:
           cache: npm
       - name: Check tag and release notes
         run: |
-          node -e 'const m = require("./manifest.json"); if (process.env.GITHUB_REF_NAME !== m.version) throw new Error("Tag must match manifest version");'
-          test -f "docs/releases/${GITHUB_REF_NAME}.md"
+          node -e 'const m = require("./manifest.json"); if (process.env.VERSION !== m.version) throw new Error("Tag must match manifest version");'
+          test -f "docs/releases/${VERSION}.md"
       - name: Install locked dependencies
         run: npm ci
       - name: Lint, test, and build
@@ -50,7 +62,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" main.js manifest.json styles.css \
+          gh release create "$VERSION" main.js manifest.json styles.css \
             --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
-            --title "TaskTime $GITHUB_REF_NAME" \
-            --notes-file "docs/releases/${GITHUB_REF_NAME}.md"
+            --title "TaskTime $VERSION" \
+            --notes-file "docs/releases/${VERSION}.md"
