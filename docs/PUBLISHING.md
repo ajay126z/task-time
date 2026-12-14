@@ -3,14 +3,14 @@
 ## Release identity
 
 - Plugin name: **TaskTime**; plugin ID and installed folder: `tasktime`.
-- Current release: **0.7.19**, with Git tag exactly `0.7.19` (no `v` prefix).
+- Current release: **0.7.20**, with Git tag exactly `0.7.20` (no `v` prefix).
 - Minimum Obsidian version: **1.13.4**. The plugin uses searchable settings definitions and current destructive-button controls. This is the public release supporting the required 1.13 APIs; runtime testing on that exact app version remains outstanding.
 - `isDesktopOnly: false`: the production bundle requires only Obsidian; it contains no external Node.js/Electron dependencies. Real-device mobile validation is still required.
 - MIT project license in `LICENSE`; retained adapted code and dependency notices in `THIRD_PARTY_LICENSES.md`. Both are embedded in `main.js`, including when the community installer downloads only the three standard files.
 
 ## Prepare assets
 
-Run the following commands from the `TaskTime` repository root. The manual-install archive is named `TaskTime-0.7.19.zip`; its top-level folder is `tasktime`, matching the installed plugin ID.
+Run the following commands from the `TaskTime` repository root. The manual-install archive is named `TaskTime-0.7.20.zip`; its top-level folder is `tasktime`, matching the installed plugin ID.
 
 Use Node.js 22.13+ (22.x), 24.x, or 26+:
 
@@ -20,7 +20,7 @@ npm run release
 git diff --check
 ```
 
-`npm run release` runs the official lint rules with zero warnings allowed, runs all tests, builds the plugin, and checks version consistency, embedded licenses, the production bundle, and bundled dependency scope. It stages loose files and SHA-256 checksums in `dist/0.7.19/`. `dist/` is generated and ignored by Git. No command here uploads or publishes anything.
+`npm run release` runs the official lint rules with zero warnings allowed, runs all tests, builds the plugin, and checks version consistency, embedded licenses, the production bundle, and bundled dependency scope. It stages loose files and SHA-256 checksums in `dist/0.7.20/`. `dist/` is generated and ignored by Git. No command here uploads or publishes anything.
 
 The [release workflow](../.github/workflows/release.yml) builds the tagged source, checks it against the committed bundle, and attests and publishes only `main.js`, `manifest.json`, and `styles.css`. Keep the ZIP, checksums, and standalone notices local. The bundle includes the licenses.
 
@@ -40,8 +40,8 @@ Complete these checks in Obsidian before public release:
 
 ## Publish and submit
 
-1. Commit the release notes in `docs/releases/0.7.19.md` with the source and generated files. Run `git tag 0.7.19` and `git push --atomic origin main refs/tags/0.7.19` from the release commit on main.
-2. Confirm the workflow succeeded. In an empty directory, run `gh release download 0.7.19 --repo ajay126z/task-time`. Confirm the three files match the local checksums. Run `gh attestation verify main.js --repo ajay126z/task-time` and repeat for the manifest and stylesheet.
+1. Commit the release notes in `docs/releases/0.7.20.md` with the source and generated files. Run `git tag 0.7.20` and `git push --atomic origin main refs/tags/0.7.20` from the release commit on main.
+2. Confirm the workflow succeeded. In an empty directory, run `gh release download 0.7.20 --repo ajay126z/task-time`. Confirm the three files match the local checksums. Run `gh attestation verify main.js --repo ajay126z/task-time` and repeat for the manifest and stylesheet.
 3. Sign into the Obsidian Community directory, connect the GitHub account that owns the repository, and submit the plugin through its submission form.
 4. Review and resolve scanner feedback. For updates after publication, increment the version and publish a new matching tag/release; do not replace a published release tag.
 

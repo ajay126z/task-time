@@ -83,7 +83,10 @@ export class TaskTimeSettingTab extends PluginSettingTab {
     group("Week view");
     row("Week starts on", "First day of the planning week.", setting => {
       setting.addDropdown(dd => {
-        ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].forEach((name, i) => dd.addOption(String(i), name));
+        const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+        for (const [index, name] of weekdays.entries()) {
+          dd.addOption(String(index), name);
+        }
         dd.setValue(String(d.weekStartsOn)).onChange(value => {
           d.weekStartsOn = Number(value);
           void this.plugin.persist().catch((error: unknown) => new Notice(error instanceof Error ? error.message : String(error)));
