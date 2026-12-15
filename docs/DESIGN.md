@@ -79,7 +79,7 @@ Day/Week calendar drags stay within the selected week. Month and list date targe
 
 The default Clock center summarizes planned time on the visible ring. Enabling time blocks adds a second summary for today and future dates. Free blocks get the largest text because they answer how much time is still available. The caption gives the block number or daily total. The detail line gives the remaining whole blocks and their duration.
 
-The block count covers midnight to midnight, so changing the visible ring or cropping hours keeps the count stable. Two dots indicate the active summary. The center supports tap, click, Enter and Space. Scheduling and drag previews temporarily take priority over either summary.
+Block numbers and elapsed progress follow the full calendar day. Free and remaining counts use the enabled day hours across all views, regardless of ring selection or whether outside hours are shaded or hidden. Two dots indicate the active summary. The center supports tap, click, Enter and Space. Scheduling and drag previews temporarily take priority over either summary.
 
 A single row below Day, Week and Month navigation keeps elapsed time separate from task completion. The Clock only needs the progress bar and percentage for today because its center already shows availability. Day vertical and all Week layouts pair progress with whole free and remaining blocks. The bar flexes to accommodate narrow panes. Week shows a breakdown on hover. Month limits the totals to the selected calendar month and adds availability to date tooltips and accessible labels, preserving the existing task completion meters and drag targets. Past periods omit the summary.
 

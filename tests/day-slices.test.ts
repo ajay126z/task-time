@@ -23,3 +23,13 @@ it.each([10, 15, 30, 60] as const)("partitions every %i-minute block exactly onc
   }
   expect(daySlices(DEFAULT_SLICES, [], duration, 420)[1]).toMatchObject({ first: 420 / duration + 1, last: 600 / duration });
 });
+
+it("restricts free and remaining counts inside slices without renumbering them", () => {
+  const hours = { startHour: 9, endHour: 17 };
+  const plan = [{ id: "1", name: "Call", start: 990, duration: 60 }];
+  const rows = daySlices(DEFAULT_SLICES, plan, 10, 545, hours);
+  expect(rows.map(row => row.remaining)).toEqual([0, 5, 18, 18, 6, 0, 0]);
+  expect(rows[1]).toMatchObject({ first: 43, last: 60, current: 55 });
+  expect(rows[4].available).toBe(3);
+  expect(rows.reduce((sum, row) => sum + row.available, 0)).toBe(timeBlocks(plan, 10, 545, hours).available);
+});

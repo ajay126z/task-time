@@ -1,3 +1,4 @@
+import type { DayHours } from "../../domain/hours";
 import { timeBlocks } from "../../domain/time-blocks";
 import { taskIsPast } from "../task-tooltip";
 import { bindAllDaySource, bindAllDayTarget } from "./all-day-drag";
@@ -20,6 +21,7 @@ export function shiftMonth(date: string, offset: number): string {
 }
 export function drawMonth(root: HTMLElement, options: {
   blockDuration?: BlockDuration;
+  hours?: DayHours;
   showWeeks?: boolean;
   date: string; today: string; weekStartsOn: number; clockFormat: "12h" | "24h";
   priorityTags: Record<TaskPriority, string>; tasks(date: string): Activity[];
@@ -53,7 +55,7 @@ export function drawMonth(root: HTMLElement, options: {
       "aria-label": `${day}: ${tasks.length} tasks, ${done} complete`, "aria-pressed": String(day === options.date),
     } });
     if (options.blockDuration && day >= options.today) {
-      const blocks = timeBlocks(tasks, options.blockDuration, day === options.today ? nowMin : null);
+      const blocks = timeBlocks(tasks, options.blockDuration, day === options.today ? nowMin : null, options.hours);
       const info = `${blocks.available} free of ${blocks.remaining} remaining ${blocks.duration}-minute blocks`;
       cell.setAttribute("title", info);
       cell.setAttribute("aria-label", `${day}: ${tasks.length} tasks, ${done} complete, ${info}`);

@@ -64,7 +64,7 @@ The UI modules delegate task persistence to the task service. The public plugin 
 
 ## Time block calculation
 
-When enabled, PlannerCalendarBindings passes the full timed day plan and local minute to timeBlocks in `src/domain/time-blocks.ts`. Future dates use a null minute. Past dates skip the calculation. The calculator divides 1,440 wall-clock minutes into equal blocks starting at midnight and marks each remaining block intersecting a timed interval once. End times are exclusive.
+When enabled, PlannerCalendarBindings passes the full timed day plan and local minute to timeBlocks in `src/domain/time-blocks.ts`. Future dates use a null minute. Past dates skip the calculation. The calculator divides 1,440 wall-clock minutes into equal blocks starting at midnight and marks each remaining block intersecting a timed interval once. End times are exclusive. The calculator intersects the remaining whole blocks with the range supplied by `activeDayHours`. Only free and remaining counts use that intersection. The full-day ordinal, slice boundaries and elapsed minutes stay independent of calendar cropping.
 
 The dial receives only the calculated counts and duration for this summary. The view keeps the summary choice in memory across redraws. The configuration allowlist stores `timeBlocksEnabled`, `blockDuration`, `daySlicesEnabled` and the validated `daySliceSchedule` text. Calculations never write to notes or depend on calendar grid settings.
 

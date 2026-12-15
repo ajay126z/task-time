@@ -1,3 +1,4 @@
+import { activeDayHours } from "../../domain/hours";
 import { monthDays } from "../calendar/month";
 import { formatClock } from "../../domain/plan";
 import { daySlices } from "../../domain/day-slices";
@@ -15,7 +16,7 @@ export function drawBlockSummary(root: HTMLElement, mode: "day" | "week" | "mont
   const days = mode === "month"
     ? monthDays(date, data.weekStartsOn).filter(day => day.slice(0, 7) === date.slice(0, 7))
     : mode === "week" ? visibleWeekDays(date, data) : [date];
-  const { rows, remaining, available, elapsed, minutes } = periodBlocks(days, today, nowMin, data.blockDuration, getPlan);
+  const { rows, remaining, available, elapsed, minutes } = periodBlocks(days, today, nowMin, data.blockDuration, getPlan, activeDayHours(data));
   if (!rows.length) return;
 
   const group = root.createDiv({ cls: "tasktime-block-summary" });
@@ -33,12 +34,14 @@ export function drawBlockSummary(root: HTMLElement, mode: "day" | "week" | "mont
   }
   const scope = mode === "week" ? "Displayed days" : label;
   const details = mode === "month" ? ["Hover over a date for daily availability."] : rows.map(row => `${row.day} · ${row.available} free of ${row.remaining} left`);
+  const hours = activeDayHours(data);
+  if (hours) details.unshift(`Availability · ${formatClock(hours.startHour * 60, data.clockFormat)}–${formatClock(hours.endHour * 60, data.clockFormat)}`);
   setTooltip(group, [`${scope} · ${percent}% elapsed · ${data.blockDuration}-minute blocks`, ...details].join("\n"));
 }
 
 export function drawDaySlices(root: HTMLElement, data: TaskTimeData, plan: Activity[], minute: number | null,
   expanded: boolean, onToggle: (open: boolean) => void) {
-  const slices = daySlices(data.daySliceSchedule, plan, data.blockDuration, minute);
+  const slices = daySlices(data.daySliceSchedule, plan, data.blockDuration, minute, activeDayHours(data));
   const active = slices.find(slice => slice.current !== null);
   const panel = root.createEl("details", { cls: "tasktime-slices" });
   panel.open = expanded;

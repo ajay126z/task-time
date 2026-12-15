@@ -52,3 +52,18 @@ it("measures elapsed minutes across visible dates and skips past plans", () => {
   expect(periodBlocks(days, "2026-12-16", 0, 10, () => []))
     .toMatchObject({ elapsed: 4320, rows: [], remaining: 0, available: 0 });
 });
+
+it.each([10, 15, 30, 60] as const)("bounds whole %i-minute blocks to day hours and clips crossing tasks", duration => {
+  const hours = { startHour: 9, endHour: 17 };
+  const plan = [task(480, 60), task(530, 15), task(1015, 30), task(1020, 60)];
+  const capacity = 480 / duration;
+  for (const minute of [null, 0, 539, 540]) {
+    expect(timeBlocks(plan, duration, minute, hours)).toMatchObject({ remaining: capacity, available: capacity - 2 });
+  }
+  expect(timeBlocks(plan, duration, 541, hours)).toMatchObject({ remaining: capacity - 1, available: capacity - 2 });
+  expect(timeBlocks(plan, duration, 1020 - duration, hours)).toMatchObject({ remaining: 1, available: 0 });
+  for (const minute of [1019, 1020, 1100]) {
+    expect(timeBlocks(plan, duration, minute, hours)).toMatchObject({ remaining: 0, available: 0 });
+  }
+  expect(timeBlocks(plan, duration, 540, { startHour: 0, endHour: 24 })).toEqual(timeBlocks(plan, duration, 540));
+});

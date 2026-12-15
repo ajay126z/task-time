@@ -69,7 +69,7 @@ export class PlannerCalendarBindings {
     const { timeBlocksEnabled, blockDuration } = context.plugin.data;
     const pastDay = this.context.date < dateKey(new Date());
     drawDial(root, {
-      blocks: timeBlocksEnabled && !pastDay ? timeBlocks(plan, blockDuration, nowMin) : undefined,
+      blocks: timeBlocksEnabled && !pastDay ? timeBlocks(plan, blockDuration, nowMin, activeDayHours(context.plugin.data)) : undefined,
       get showPlanned() { return context.showPlanned; },
       onShowPlanned: value => { context.showPlanned = value; },
       onMenu: (point, task) => this.context.plugin.showTaskMenu(point, this.context.date, task),

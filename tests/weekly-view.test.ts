@@ -827,7 +827,7 @@ it("uses the shared date row for Month navigation, date jumps and returning to t
   } finally { vi.useRealTimers(); }
 });
 
-it("refreshes whole-day block availability across dates, ring changes and hidden hours", () => {
+it("uses day hours for availability across dates and rings while preserving block numbers", () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 11, 9, 14, 0));
   vi.stubGlobal("document", { activeElement: null });
@@ -842,13 +842,19 @@ it("refreshes whole-day block availability across dates, ring changes and hidden
     data.timeBlocksEnabled = true;
     for (const half of [0, 1]) {
       Object.assign(view, { half }); view.refresh();
-      expect(options().blocks).toMatchObject({ current: 85, remaining: 60, available: 54 });
+      expect(options().blocks).toMatchObject({ current: 85, total: 144, remaining: 18, available: 18 });
     }
     vi.setSystemTime(new Date(2026, 11, 9, 14, 11));
     data.ringHours = 24;
     view.refresh();
-    expect(options().blocks).toMatchObject({ current: 86, remaining: 58, available: 52 });
+    expect(options().blocks).toMatchObject({ current: 86, remaining: 16, available: 16 });
     Object.assign(view, { date: "2026-12-10" }); view.refresh();
+    expect(options().blocks).toMatchObject({ current: null, remaining: 48, available: 48 });
+    data.hideOutsideHours = false;
+    view.refresh();
+    expect(options().blocks).toMatchObject({ remaining: 48, available: 48 });
+    data.dayHoursEnabled = false;
+    view.refresh();
     expect(options().blocks).toMatchObject({ current: null, remaining: 144, available: 138 });
     Object.assign(view, { date: "2026-12-08" }); view.refresh();
     expect(options().blocks).toBeUndefined();
@@ -920,5 +926,34 @@ it("shows configured slices in Day layouts only and identifies the active time r
     expect(root.querySelector(".tasktime-slices")).toBeNull();
     Object.assign(view, { date: "2026-12-09", mode: "week" }); view.refresh();
     expect(root.querySelector(".tasktime-slices")).toBeNull();
+  } finally { vi.useRealTimers(); }
+});
+
+it("applies enabled day hours consistently to Day vertical, Week, Month and calendar dates", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 11, 9, 12, 0));
+  vi.stubGlobal("document", { activeElement: null });
+  try {
+    const data = configuration({ timeBlocksEnabled: true, blockDuration: 30, dayLayout: "vertical", weekStartsOn: 1,
+      weekDaysShown: "workweek", dayHoursEnabled: true, startHour: 9, endHour: 17 });
+    const plugin = { data, getAllDay: () => [], getPlan: () => [
+      { id: "early", name: "Early", start: 420, duration: 60 },
+      { id: "late", name: "Late", start: 990, duration: 90 },
+    ] };
+    const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+    const summary = (mode: string) => {
+      Object.assign(view, { contentEl: root, date: "2026-12-09", mode });
+      view.refresh();
+      return root.querySelector(".tasktime-block-summary")?.children.map(child => child.textContent);
+    };
+    for (const hide of [false, true]) {
+      data.hideOutsideHours = hide;
+      expect(summary("day")).toEqual(["Block 25/48", "", "50%", "9 free", "10 left · 30m"]);
+      expect(summary("week")).toEqual(["Week", "", "50%", "39 free", "42 left · 30m"]);
+      expect(summary("month")).toEqual(["Month", "", "27%", "339 free", "362 left · 30m"]);
+      expect(root.querySelector(".is-selected")?.attrs.title).toContain("9 free of 10");
+    }
+    data.dayHoursEnabled = false;
+    expect(summary("day")).toEqual(["Block 25/48", "", "50%", "21 free", "24 left · 30m"]);
   } finally { vi.useRealTimers(); }
 });

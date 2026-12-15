@@ -1,3 +1,4 @@
+import type { DayHours } from "./hours";
 import type { Activity, BlockDuration } from "../core/types";
 import { rangeBlocks } from "./time-blocks";
 
@@ -22,11 +23,11 @@ export function parseSlices(value: unknown) {
   return slices;
 }
 
-export function daySlices(value: string, plan: readonly Activity[], duration: BlockDuration, nowMin: number | null) {
+export function daySlices(value: string, plan: readonly Activity[], duration: BlockDuration, nowMin: number | null, hours?: DayHours) {
   const slices = parseSlices(value) ?? [];
   return slices.map(({ start, name }, i) => {
     const end = slices[i + 1]?.start ?? 1440;
-    const blocks = rangeBlocks(plan, duration, nowMin, start, end);
+    const blocks = rangeBlocks(plan, duration, nowMin, start, end, hours);
     const first = Math.ceil(start / duration) + 1;
     return { name, start, end, first, last: first + blocks.total - 1, ...blocks };
   });

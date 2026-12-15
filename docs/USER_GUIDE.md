@@ -14,7 +14,7 @@ Day, Week, and Month commands, the ribbon icon, and **Open weekly planner in sid
 
 Use the **Day**, **Week** and **Month** buttons to switch views. The arrows move one day, one week or one month in the selected view. Click the center button (**Mon**, **W51** or **Dec**, for example) to return to today. The date picker beside the arrows shows `YYYY-MM-DD`. Click it to jump to a different date.
 
-Use the layout selector beside the view buttons to switch Day or Week layouts. The timer toggles day hours, the sun toggles all-day tasks and the checklist toggles the task pane. Week’s Tasks list layout keeps the all-day toggle and the optional Weekly Tasks toggle. The document icon immediately before **Add task** opens the selected Daily Note in Day and Month. In Week it opens the Weekly Note when Weekly Tasks is enabled. Hover over an icon for its label. Set the first weekday in settings.
+Use the layout selector beside the view buttons to switch Day or Week layouts. The timer shows or hides hours outside the configured range, the sun toggles all-day tasks and the checklist toggles the task pane. Week’s Tasks list layout keeps the all-day toggle and the optional Weekly Tasks toggle. The document icon immediately before **Add task** opens the selected Daily Note in Day and Month. In Week it opens the Weekly Note when Weekly Tasks is enabled. Hover over an icon for its label. Set the first weekday in settings.
 
 - Day layouts: Clock with a collapsible horizontal timeline, Vertical. Click the **Timeline** header beneath the clock to collapse or expand it; both displays edit the same daily tasks.
 - Week layouts: Vertical, Horizontal, Tasks list.
@@ -147,11 +147,15 @@ Use the disclosure button on a checklist or bullet list to collapse its details.
 
 Turn on **Settings → TaskTime → Time blocks → Enable time blocks** to reveal **Block duration**. The feature starts off disabled. Choose 10 (default), 15, 30 or 60 minutes. Changing this setting leaves grid lines, drag snapping and task times unchanged.
 
-With 10-minute blocks at 14:00, the Clock shows **Block 85/144**. There are **60 left** until midnight. If your only scheduled task runs from 15:00 to 16:00, the center shows **54 free**. At 14:01 the current block has already started, so 59 whole blocks remain and 53 are free.
+With day hours disabled and 10-minute blocks at 14:00, the Clock shows **Block 85/144**. There are **60 left** until midnight. If your only scheduled task runs from 15:00 to 16:00, the center shows **54 free**. At 14:01 the current block has already started, so 59 whole blocks remain and 53 are free.
 
-- **Left** counts whole blocks from the current minute to midnight. A block counts at its starting minute.
+- **Left** counts whole blocks from the current minute to the end of the planning window. A block counts at its starting minute.
 - **Free** excludes any block touched by a timed task, including completed tasks. Overlapping tasks reserve a block only once. All-day tasks take no time.
-- Counts cover the full day even when you switch rings or hide hours. Future dates show the day's total without a current block. Past dates show planned time.
+- Future dates use the entire planning window without a current block. Past dates show planned time.
+
+With **Enable day hours** on, Day, Week, Month and day slices count only whole blocks inside your saved hours. Before the start hour, the entire window remains. At and after the end hour, today's counts are zero. Changing the clock ring or hiding outside hours leaves these counts unchanged. Block numbering and elapsed progress still follow the full calendar day.
+
+For example, with 09:00–17:00 day hours and 10-minute blocks, 48 blocks remain at 09:00. At 14:00 there are 18 left. A meeting from 16:30 to 17:30 uses the last three blocks, leaving 15 free if nothing else is scheduled.
 
 Tap or click the center to switch between time blocks and planned time. You can also focus the center and press Enter or Space.
 

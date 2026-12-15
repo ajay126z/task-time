@@ -70,6 +70,8 @@ In **Settings → TaskTime → Time blocks**, turn on **Enable time blocks** to 
 
 Day, Week and Month show elapsed time when time blocks are enabled. Week totals include only displayed days. Month totals cover the selected calendar month. Hover over a Week summary or a Month date to see daily availability.
 
+When **Enable day hours** is on, free and remaining blocks count only within your saved hours. Shading or hiding outside hours gives the same result. Block numbers and elapsed progress still follow the full day.
+
 Turn on **Enable day slices** to group blocks by named parts of your day. Expand the current slice in Day view to see each time range, block numbers and free blocks.
 
 ## Moving and editing tasks
