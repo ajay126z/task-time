@@ -1,4 +1,4 @@
-import { drawBlockSummary } from "./planner/block-summary";
+import { drawBlockSummary, drawDaySlices } from "./planner/block-summary";
 import { moment } from "../integrations/moment";
 import { cancelTaskDrags } from "./calendar/drag-lifecycle";
 import { activeDayHours, visibleHours } from "../domain/hours";
@@ -63,6 +63,7 @@ export class TaskTimeView extends ItemView {
     if (this.mode === "day") this.plugin.data.showDayTasks = value;
     else this.plugin.data.showWeekTasks = value;
   }
+  private slicesOpen = false;
   private showPlanned = false;
   private dialScroll = { left: 0, top: 0 };
   private date = dateKey(new Date());
@@ -193,15 +194,18 @@ export class TaskTimeView extends ItemView {
     const nowMin = now.getHours() * 60 + now.getMinutes();
     this.lastMinute = nowMin;
     const today = dateKey(now);
+    this.drawNav(root, this.date === today);
+    drawBlockSummary(root, this.mode, this.date, today, nowMin, this.plugin.data, day => this.plugin.getPlan(day));
 
     if (this.mode === "month") {
       const continuous = this.plugin.data.continuousMonthAgenda;
       if (this.renderedMonthContinuous !== continuous) this.monthListJump = true;
       this.renderedMonthContinuous = continuous;
-      this.drawNav(root, this.date === today);
       const split = root.createDiv({ cls: "tasktime-split tasktime-month-split" });
       const upper = split.createDiv({ cls: "tasktime-clock-pane" });
-      const monthCells = drawMonth(upper, { showWeeks: this.plugin.data.showMonthWeeks, date: this.date, today, weekStartsOn: this.plugin.data.weekStartsOn,
+      const monthCells = drawMonth(upper, {
+        blockDuration: this.plugin.data.timeBlocksEnabled ? this.plugin.data.blockDuration : undefined,
+        showWeeks: this.plugin.data.showMonthWeeks, date: this.date, today, weekStartsOn: this.plugin.data.weekStartsOn,
         clockFormat: this.plugin.data.clockFormat, priorityTags: this.priorityTags,
         tasks: day => [...this.plugin.getAllDay(day), ...this.plugin.getPlan(day)], select: day => this.selectDate(day),
         openWeek: day => { this.mode = "week"; this.selectDate(day); },
@@ -248,8 +252,6 @@ export class TaskTimeView extends ItemView {
       return;
     }
 
-    this.drawNav(root, this.date === today);
-    drawBlockSummary(root, this.mode, this.date, today, nowMin, this.plugin.data, day => this.plugin.getPlan(day));
 
     if (this.mode === "week") {
       if (this.plugin.data.weeklyTasksEnabled && !this.plugin.data.hideWeeklyNoteTasks) this.drawWeeklyNoteTasks(root);
@@ -279,6 +281,9 @@ export class TaskTimeView extends ItemView {
 
     const isToday = this.date === today;
     const plan = this.plugin.getPlan(this.date);
+    if (this.plugin.data.timeBlocksEnabled && this.plugin.data.daySlicesEnabled && this.date >= today) {
+      drawDaySlices(root, this.plugin.data, plan, isToday ? nowMin : null, this.slicesOpen, open => { this.slicesOpen = open; });
+    }
 
     const split = root.createDiv({ cls: "tasktime-split" });
     const upper = split.createDiv({ cls: "tasktime-clock-pane" });

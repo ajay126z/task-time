@@ -868,3 +868,19 @@
 }
 .tasktime-block-progress::-webkit-progress-bar { background: var(--background-modifier-border); }
 .tasktime-block-progress::-webkit-progress-value { background: var(--interactive-accent); }
+
+.tasktime-slices { font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.tasktime-slices > summary { cursor: pointer; overflow-wrap: anywhere; color: var(--text-normal); }
+.tasktime-slice-list { max-height: 24vh; overflow-y: auto; margin-top: 4px; }
+.tasktime-slice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 6px;
+  padding: 4px 6px;
+  border-radius: var(--radius-s);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.tasktime-slice > small { grid-column: 1 / -1; font-size: var(--font-smallest); }
+.tasktime-slice[aria-current="time"] { background: var(--background-modifier-active-hover); color: var(--text-normal); }
+.tasktime-slice[aria-current="time"] > span:first-child { color: var(--text-accent); font-weight: var(--font-medium); }

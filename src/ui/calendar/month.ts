@@ -1,6 +1,7 @@
+import { timeBlocks } from "../../domain/time-blocks";
 import { taskIsPast } from "../task-tooltip";
 import { bindAllDaySource, bindAllDayTarget } from "./all-day-drag";
-import type { Activity, TaskPriority } from "../../core/types";
+import type { Activity, BlockDuration, TaskPriority } from "../../core/types";
 import { addDays, dateKey, formatClock, parseKey } from "../../domain/plan";
 import { weekStart, weekNumber } from "../../domain/weekly";
 import { displayTaskName } from "../../domain/priority";
@@ -18,6 +19,7 @@ export function shiftMonth(date: string, offset: number): string {
   return dateKey(value);
 }
 export function drawMonth(root: HTMLElement, options: {
+  blockDuration?: BlockDuration;
   showWeeks?: boolean;
   date: string; today: string; weekStartsOn: number; clockFormat: "12h" | "24h";
   priorityTags: Record<TaskPriority, string>; tasks(date: string): Activity[];
@@ -50,6 +52,12 @@ export function drawMonth(root: HTMLElement, options: {
       tabindex: day === options.date ? "0" : "-1",
       "aria-label": `${day}: ${tasks.length} tasks, ${done} complete`, "aria-pressed": String(day === options.date),
     } });
+    if (options.blockDuration && day >= options.today) {
+      const blocks = timeBlocks(tasks, options.blockDuration, day === options.today ? nowMin : null);
+      const info = `${blocks.available} free of ${blocks.remaining} remaining ${blocks.duration}-minute blocks`;
+      cell.setAttribute("title", info);
+      cell.setAttribute("aria-label", `${day}: ${tasks.length} tasks, ${done} complete, ${info}`);
+    }
     cells.set(day, cell);
     if (day.slice(0, 7) !== options.date.slice(0, 7)) cell.addClass("is-other-month");
     if (day === options.today) { cell.addClass("is-today"); cell.setAttribute("aria-current", "date"); }

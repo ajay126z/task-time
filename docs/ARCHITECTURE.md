@@ -66,9 +66,11 @@ The UI modules delegate task persistence to the task service. The public plugin 
 
 When enabled, PlannerCalendarBindings passes the full timed day plan and local minute to timeBlocks in `src/domain/time-blocks.ts`. Future dates use a null minute. Past dates skip the calculation. The calculator divides 1,440 wall-clock minutes into equal blocks starting at midnight and marks each remaining block intersecting a timed interval once. End times are exclusive.
 
-The dial receives only the calculated counts and duration for this summary. The view keeps the summary choice in memory across redraws. Only `timeBlocksEnabled` and `blockDuration` are persisted for this feature. Calculations never write to notes or depend on calendar grid settings.
+The dial receives only the calculated counts and duration for this summary. The view keeps the summary choice in memory across redraws. The configuration allowlist stores `timeBlocksEnabled`, `blockDuration`, `daySlicesEnabled` and the validated `daySliceSchedule` text. Calculations never write to notes or depend on calendar grid settings.
 
-The planner's `block-summary.ts` calls `periodBlocks` with the selected Day or the dates from `visibleWeekDays`. Elapsed minutes include every past displayed date and today's local minute when today is visible. Only present and future dates need cached timed plans. The summary reuses the planner's minute refresh and stores no totals.
+The planner's `block-summary.ts` calls `periodBlocks` with the selected Day, the dates from `visibleWeekDays` or the in-month dates from `monthDays`. Elapsed minutes include every past displayed date and today's local minute when today is visible. Only present and future dates need cached timed plans. The summary reuses the planner's minute refresh and stores no totals.
+
+`domain/day-slices.ts` validates the midnight start and strictly increasing minute boundaries. It uses `rangeBlocks` to partition the same midnight-aligned blocks used for daily totals. Each slice includes block starts from its start up to, but excluding, its end. The Day view keeps expansion state in memory. Month date tooltips use the same daily calculator and the tasks already loaded for each cell.
 
 ## Reads and projections
 

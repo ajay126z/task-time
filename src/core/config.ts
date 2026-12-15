@@ -1,3 +1,4 @@
+import { DEFAULT_SLICES, parseSlices } from "../domain/day-slices";
 import { DEFAULT_HOURS, validHours } from "../domain/hours";
 import type { BlockDuration, HeadingLevel, TaskTimeData } from "./types";
 import { DEFAULT_PRIORITY_TAGS } from "../domain/priority";
@@ -22,6 +23,8 @@ export function configuration(raw: unknown): TaskTimeData {
   return {
     schemaVersion: DATA_VERSION,
     timeBlocksEnabled: d.timeBlocksEnabled === true,
+    daySlicesEnabled: d.daySlicesEnabled === true,
+    daySliceSchedule: typeof d.daySliceSchedule === "string" && parseSlices(d.daySliceSchedule) ? d.daySliceSchedule.trim() : DEFAULT_SLICES,
     blockDuration: normalizeBlockDuration(d.blockDuration),
     gridInterval: [10, 15, 30, 60].includes(d.gridInterval ?? 0) ? d.gridInterval! : DEFAULT_GRID_INTERVAL,
     gridLightVisibility: typeof d.gridLightVisibility === "number" && Number.isFinite(d.gridLightVisibility) ? Math.round(Math.max(0, Math.min(100, d.gridLightVisibility))) : 34,

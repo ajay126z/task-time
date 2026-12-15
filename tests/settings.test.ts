@@ -16,11 +16,12 @@ function fixture(saved: unknown = null) {
   const render = (name: string) => {
     let change: (value: any) => unknown = () => {}, click: () => unknown = () => {};
     const control = {
+      inputEl: { rows: 0, setAttribute: vi.fn() },
       setValue() { return this; }, setPlaceholder() { return this; }, addOption() { return this; }, setLimits() { return this; }, setButtonText() { return this; },
       onChange(callback: typeof change) { change = callback; return this; }, onClick(callback: typeof click) { click = callback; return this; },
     };
     const build = (fn: (c: typeof control) => void) => { fn(control); return setting; };
-    const setting = { settingEl: { isConnected: true }, setDesc: vi.fn(), addDropdown: build, addToggle: build, addText: build, addSlider: build, addButton: build };
+    const setting = { settingEl: { isConnected: true }, setDesc: vi.fn(), addTextArea: build, addDropdown: build, addToggle: build, addText: build, addSlider: build, addButton: build };
     definitions().find(def => def.name === name)!.render!(setting as unknown as Setting, {} as never);
     return { change: (value: unknown) => change(value), click: () => click(), setting };
   };
@@ -129,4 +130,22 @@ it("persists time blocks independently of grid settings and hides duration when 
   expect(hasDuration()).toBe(false);
   expect(configuration(f.plugin.data)).toMatchObject({ timeBlocksEnabled: false, blockDuration: 15, gridInterval: 60 });
   expect(f.plugin.persist).toHaveBeenCalledTimes(8);
+});
+
+it("saves valid named slices only when requested and keeps the schedule across toggles", async () => {
+  const f = fixture({ timeBlocksEnabled: true });
+  expect(f.definitions().some(d => d.name === "Day slices")).toBe(false);
+  await f.render("Enable day slices").change(true);
+  const editor = f.render("Day slices");
+  const before = f.plugin.data.daySliceSchedule;
+  editor.change("10:00 Work");
+  editor.click();
+  expect(f.plugin.data.daySliceSchedule).toBe(before);
+  const schedule = "00:00 Night\n07:30 Morning";
+  editor.change(schedule);
+  expect(f.plugin.data.daySliceSchedule).toBe(before);
+  editor.click();
+  await f.render("Enable time blocks").change(false);
+  expect(f.definitions().some(d => d.name === "Enable day slices")).toBe(false);
+  expect(configuration(f.plugin.data).daySliceSchedule).toBe(schedule);
 });

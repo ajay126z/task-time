@@ -155,7 +155,7 @@ With 10-minute blocks at 14:00, the Clock shows **Block 85/144**. There are **60
 
 Tap or click the center to switch between time blocks and planned time. You can also focus the center and press Enter or Space.
 
-### Day and Week progress
+### Day, Week and Month progress
 
 The bar below navigation shows how much of the displayed period has elapsed. It advances with local time. Checking off a task does not advance the bar.
 
@@ -163,9 +163,29 @@ The bar below navigation shows how much of the displayed period has elapsed. It 
 - **Day vertical** shows the current block, elapsed percentage, free blocks, whole blocks left and block duration.
 - **Week vertical, horizontal and list** share one summary. Hover over it to see each remaining day's availability. The counts follow your week start and displayed days. A workweek excludes Saturday and Sunday, even when they fall between displayed weekdays.
 
+- **Month** counts every date in the selected calendar month, including weekends. Dates from adjacent months do not affect the totals. Hover over today's date or a future date for its free and remaining blocks.
+
 For example, at noon on Wednesday, a Monday–Friday view is 50% elapsed. At 30 minutes per block, 120 whole blocks remain. If you have one hour scheduled each evening from Wednesday through Friday, 114 are free.
 
-Future periods start at 0%. The summary disappears when all displayed days have passed. Month stays unchanged.
+Future periods start at 0%. The summary disappears when all displayed days have passed.
+
+### Day slices
+
+Under **Settings → TaskTime → Time blocks**, turn on **Enable day slices**. This optional setting starts off. The seven example slices run from Sleep through Wind down. Replace them with your own schedule and choose **Save slices**.
+
+```text
+00:00 Sleep
+07:00 Morning routine
+09:00 Work
+17:30 Family time
+22:00 Wind down
+```
+
+Start at 00:00 and enter increasing 24-hour start times with a name on each line. Each slice ends when the next begins. The last ends at midnight. Invalid edits leave the saved schedule intact.
+
+In either Day layout, expand the current slice or **Day slices** on a future date. The list shows each time range, its block numbers and remaining availability. A block belongs to the slice where it starts. With 30-minute blocks and a slice starting at 09:15, the 09:00 block stays in the previous slice. The new slice gets its first block at 09:30.
+
+Slice names do not reserve time or create tasks. To reserve time, schedule a timed task in the Daily Note.
 
 ## Day hours
 

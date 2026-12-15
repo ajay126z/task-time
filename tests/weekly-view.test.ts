@@ -886,6 +886,39 @@ it("shows elapsed time and whole free blocks only for the selected Day or displa
     Object.assign(view, { date: "2026-12-02" });
     expect(summary()).toBeUndefined();
     Object.assign(view, { date: "2026-12-09", mode: "month" });
+    expect(summary()).toEqual(["Month", "", "27%", "1034 free", "1080 left · 30m"]);
+    expect(root.querySelector(".is-selected")?.attrs.title).toContain("22 free of 24");
+    Object.assign(view, { date: "2028-02-29" });
+    expect(summary()).toEqual(["Month", "", "0%", "1334 free", "1392 left · 30m"]);
+    data.timeBlocksEnabled = false;
     expect(summary()).toBeUndefined();
+  } finally { vi.useRealTimers(); }
+});
+
+it("shows configured slices in Day layouts only and identifies the active time range", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 11, 9, 7, 0));
+  vi.stubGlobal("document", { activeElement: null });
+  try {
+    const data = configuration({ timeBlocksEnabled: true });
+    const plugin = { data, getAllDay: () => [], getPlan: () => [] };
+    const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+    Object.assign(view, { contentEl: root, date: "2026-12-09" });
+    view.refresh();
+    expect(root.querySelector(".tasktime-slices")).toBeNull();
+    data.daySlicesEnabled = true;
+    for (const layout of ["circle", "vertical"] as const) {
+      data.dayLayout = layout;
+      view.refresh();
+      expect(root.querySelectorAll(".tasktime-slice")).toHaveLength(7);
+      expect(root.querySelector(".tasktime-slices")?.children[0].textContent).toBe("Morning routine · 18 free of 18 left");
+      expect(root.querySelectorAll(".tasktime-slice")[1].attrs["aria-current"]).toBe("time");
+    }
+    Object.assign(view, { date: "2026-12-10" }); view.refresh();
+    expect(root.querySelector(".tasktime-slices")?.children[0].textContent).toBe("Day slices");
+    Object.assign(view, { date: "2026-12-08" }); view.refresh();
+    expect(root.querySelector(".tasktime-slices")).toBeNull();
+    Object.assign(view, { date: "2026-12-09", mode: "week" }); view.refresh();
+    expect(root.querySelector(".tasktime-slices")).toBeNull();
   } finally { vi.useRealTimers(); }
 });

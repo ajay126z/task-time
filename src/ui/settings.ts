@@ -1,3 +1,4 @@
+import { parseSlices } from "../domain/day-slices";
 import { BLOCK_DURATIONS, normalizeBlockDuration, HEADING_LEVELS, normalizeHeadingLevel, normalizeWeekDaysShown, WEEK_DAY_COUNTS } from "../core/config";
 import { validHours } from "../domain/hours";
 import { App, Notice, PluginSettingTab } from "obsidian";
@@ -150,7 +151,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
     });
 
     group("Time blocks");
-    row("Enable time blocks", "Show progress and free blocks in Day and Week. Counts include hidden hours on displayed days.", setting => {
+    row("Enable time blocks", "Show progress and free blocks in Day, Week and Month. Counts include hidden hours on displayed days.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.timeBlocksEnabled).onChange(async value => {
         d.timeBlocksEnabled = value;
         await this.plugin.persist();
@@ -167,6 +168,31 @@ export class TaskTimeSettingTab extends PluginSettingTab {
           });
         });
       });
+      row("Enable day slices", "Group blocks into named parts of the day in both Day layouts.", setting => {
+        setting.addToggle(toggle => toggle.setValue(d.daySlicesEnabled).onChange(async value => {
+          d.daySlicesEnabled = value;
+          await this.plugin.persist();
+          this.update();
+        }));
+      });
+      if (d.daySlicesEnabled) {
+        row("Day slices", "Enter one start time and name per line, starting at 00:00. Each block belongs to the slice where it starts.", setting => {
+          let draft = d.daySliceSchedule;
+          setting.addTextArea(field => {
+            field.inputEl.rows = 7;
+            field.inputEl.setAttribute("aria-label", "Day slices");
+            field.setValue(draft).onChange(value => { draft = value; });
+          });
+          setting.addButton(button => button.setButtonText("Save slices").onClick(() => {
+            if (!parseSlices(draft)) {
+              new Notice("Start at 00:00 and use increasing times with names, one per line, such as 07:00 Morning.");
+              return;
+            }
+            d.daySliceSchedule = draft.trim();
+            void this.plugin.persist();
+          }));
+        });
+      }
     }
 
     group("Calendar grid");

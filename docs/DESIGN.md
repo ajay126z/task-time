@@ -81,7 +81,9 @@ The default Clock center summarizes planned time on the visible ring. Enabling t
 
 The block count covers midnight to midnight, so changing the visible ring or cropping hours keeps the count stable. Two dots indicate the active summary. The center supports tap, click, Enter and Space. Scheduling and drag previews temporarily take priority over either summary.
 
-A single row below Day and Week navigation keeps elapsed time separate from task completion. The Clock only needs the progress bar and percentage for today because its center already shows availability. Day vertical and all Week layouts pair progress with whole free and remaining blocks. The bar flexes to accommodate narrow panes. A tooltip gives a daily breakdown without adding rows to the calendar. Past periods omit the summary.
+A single row below Day, Week and Month navigation keeps elapsed time separate from task completion. The Clock only needs the progress bar and percentage for today because its center already shows availability. Day vertical and all Week layouts pair progress with whole free and remaining blocks. The bar flexes to accommodate narrow panes. Week shows a breakdown on hover. Month limits the totals to the selected calendar month and adds availability to date tooltips and accessible labels, preserving the existing task completion meters and drag targets. Past periods omit the summary.
+
+Named day slices are a separate opt-in within Time blocks. A collapsed disclosure highlights the active slice and its availability. Expanding it shows a height-limited list of time ranges, ordinal block numbers and counts. Future dates have no active slice. The schedule is shared by both Day layouts and remains independent of display hours and the grid interval.
 
 ## Fitting, zoom and grid hierarchy
 

@@ -1405,6 +1405,83 @@ ${this.data.weekStartsOn}`;
   }
 };
 
+// src/domain/time-blocks.ts
+function timeBlocks(plan, duration, nowMin) {
+  return rangeBlocks(plan, duration, nowMin, 0, 1440);
+}
+function rangeBlocks(plan, duration, nowMin, start, end) {
+  const offset = Math.ceil(start / duration);
+  const limit = Math.ceil(end / duration);
+  const total = limit - offset;
+  const now = Math.max(0, Math.min(1440, nowMin != null ? nowMin : 0));
+  const firstWhole = Math.min(limit, Math.max(offset, Math.ceil(now / duration)));
+  const remaining = limit - firstWhole;
+  const busy = new Uint8Array(remaining);
+  for (const task of plan) {
+    if (task.allDay || task.duration <= 0) continue;
+    const first = Math.max(firstWhole, Math.floor(task.start / duration));
+    const stop = Math.min(limit, Math.ceil((task.start + task.duration) / duration));
+    if (first < stop) busy.fill(1, first - firstWhole, stop - firstWhole);
+  }
+  return {
+    duration,
+    total,
+    remaining,
+    current: nowMin === null || now < start || now >= end ? null : Math.floor(now / duration) + 1,
+    available: remaining - busy.reduce((count, value) => count + value, 0)
+  };
+}
+function periodBlocks(days, today, nowMin, duration, getPlan) {
+  let elapsed = 0, remaining = 0, available = 0;
+  const rows = [];
+  for (const day of days) {
+    if (day < today) {
+      elapsed += 1440;
+      continue;
+    }
+    const minute = day === today ? nowMin : null;
+    elapsed += minute != null ? minute : 0;
+    const blocks = timeBlocks(getPlan(day), duration, minute);
+    remaining += blocks.remaining;
+    available += blocks.available;
+    rows.push({ day, ...blocks });
+  }
+  const minutes = days.length * 1440;
+  return { rows, remaining, available, elapsed, minutes };
+}
+
+// src/domain/day-slices.ts
+var DEFAULT_SLICES = `00:00 Sleep
+07:00 Morning routine
+10:00 Morning work
+13:00 Lunch and work
+16:00 Afternoon work
+19:00 Dinner and family
+22:00 Wind down`;
+function parseSlices(value) {
+  if (typeof value !== "string") return null;
+  const slices = [];
+  for (const line of value.trim().split(/\r?\n/)) {
+    const match = /^([01]\d|2[0-3]):([0-5]\d)\s+(.+)$/.exec(line.trim());
+    if (!match) return null;
+    const start = Number(match[1]) * 60 + Number(match[2]);
+    if (slices.length ? start <= slices[slices.length - 1].start : start !== 0) return null;
+    slices.push({ start, name: match[3] });
+  }
+  return slices;
+}
+function daySlices(value, plan, duration, nowMin) {
+  var _a;
+  const slices = (_a = parseSlices(value)) != null ? _a : [];
+  return slices.map(({ start, name }, i) => {
+    var _a2, _b;
+    const end = (_b = (_a2 = slices[i + 1]) == null ? void 0 : _a2.start) != null ? _b : 1440;
+    const blocks = rangeBlocks(plan, duration, nowMin, start, end);
+    const first = Math.ceil(start / duration) + 1;
+    return { name, start, end, first, last: first + blocks.total - 1, ...blocks };
+  });
+}
+
 // src/domain/priority.ts
 var DEFAULT_PRIORITY_TAGS = { high: "#priority/high", medium: "#priority/medium", low: "#priority/low" };
 function priorityFromTags(title, tags) {
@@ -1452,6 +1529,8 @@ function configuration(raw) {
   return {
     schemaVersion: DATA_VERSION,
     timeBlocksEnabled: d.timeBlocksEnabled === true,
+    daySlicesEnabled: d.daySlicesEnabled === true,
+    daySliceSchedule: typeof d.daySliceSchedule === "string" && parseSlices(d.daySliceSchedule) ? d.daySliceSchedule.trim() : DEFAULT_SLICES,
     blockDuration: normalizeBlockDuration(d.blockDuration),
     gridInterval: [10, 15, 30, 60].includes((_a = d.gridInterval) != null ? _a : 0) ? d.gridInterval : DEFAULT_GRID_INTERVAL,
     gridLightVisibility: typeof d.gridLightVisibility === "number" && Number.isFinite(d.gridLightVisibility) ? Math.round(Math.max(0, Math.min(100, d.gridLightVisibility))) : 34,
@@ -2484,7 +2563,7 @@ var TaskTimeSettingTab = class extends import_obsidian7.PluginSettingTab {
       }));
     });
     group("Time blocks");
-    row("Enable time blocks", "Show progress and free blocks in Day and Week. Counts include hidden hours on displayed days.", (setting) => {
+    row("Enable time blocks", "Show progress and free blocks in Day, Week and Month. Counts include hidden hours on displayed days.", (setting) => {
       setting.addToggle((toggle) => toggle.setValue(d.timeBlocksEnabled).onChange(async (value) => {
         d.timeBlocksEnabled = value;
         await this.plugin.persist();
@@ -2501,6 +2580,33 @@ var TaskTimeSettingTab = class extends import_obsidian7.PluginSettingTab {
           });
         });
       });
+      row("Enable day slices", "Group blocks into named parts of the day in both Day layouts.", (setting) => {
+        setting.addToggle((toggle) => toggle.setValue(d.daySlicesEnabled).onChange(async (value) => {
+          d.daySlicesEnabled = value;
+          await this.plugin.persist();
+          this.update();
+        }));
+      });
+      if (d.daySlicesEnabled) {
+        row("Day slices", "Enter one start time and name per line, starting at 00:00. Each block belongs to the slice where it starts.", (setting) => {
+          let draft = d.daySliceSchedule;
+          setting.addTextArea((field) => {
+            field.inputEl.rows = 7;
+            field.inputEl.setAttribute("aria-label", "Day slices");
+            field.setValue(draft).onChange((value) => {
+              draft = value;
+            });
+          });
+          setting.addButton((button) => button.setButtonText("Save slices").onClick(() => {
+            if (!parseSlices(draft)) {
+              new import_obsidian7.Notice("Start at 00:00 and use increasing times with names, one per line, such as 07:00 Morning.");
+              return;
+            }
+            d.daySliceSchedule = draft.trim();
+            void this.plugin.persist();
+          }));
+        });
+      }
     }
     group("Calendar grid");
     row("Grid line interval", "Time divisions in Day and Week calendars. Does not change task times or drag snapping.", (setting) => {
@@ -2588,60 +2694,180 @@ var TaskTimeSettingTab = class extends import_obsidian7.PluginSettingTab {
   }
 };
 
+// src/ui/task-tooltip.ts
+var activeClose;
+var nextId = 0;
+function bindTaskTooltip(host, task, time, tags = DEFAULT_PRIORITY_TAGS) {
+  let close;
+  const hide = () => close == null ? void 0 : close();
+  const show = () => {
+    var _a, _b, _c;
+    activeClose == null ? void 0 : activeClose();
+    const doc = host.ownerDocument, win = doc.defaultView;
+    if (!win || !host.isConnected) return;
+    const popup = doc.body.createDiv({ cls: "tasktime-task-tooltip" });
+    popup.id = `tasktime-task-tooltip-${++nextId}`;
+    popup.setAttribute("role", "tooltip");
+    const add = (cls, text) => {
+      return popup.createDiv({ cls, text });
+    };
+    add("tasktime-tooltip-name", displayTaskName(task.name, tags));
+    add("tasktime-tooltip-time", time);
+    const priority = priorityFromTags(task.name, tags);
+    add("tasktime-tooltip-meta", `${priority ? `${priority[0].toUpperCase()}${priority.slice(1)} priority \xB7 ` : ""}${task.done ? "Completed" : "Not completed"}`);
+    for (const item of ((_a = task.children) != null ? _a : []).slice(0, 10)) {
+      const row = add("tasktime-tooltip-child", `${item.checked === void 0 ? "\u2022" : item.checked ? "\u2611" : "\u2610"} ${item.text}`);
+      row.style.paddingInlineStart = `${item.depth * 12}px`;
+    }
+    if (((_c = (_b = task.children) == null ? void 0 : _b.length) != null ? _c : 0) > 10) add("tasktime-tooltip-meta", `${task.children.length - 10} more items \xB7 Open the task to see all`);
+    host.setAttribute("aria-describedby", popup.id);
+    const r = host.getBoundingClientRect(), p = popup.getBoundingClientRect();
+    popup.style.left = `${Math.max(8, Math.min(r.left, win.innerWidth - p.width - 8))}px`;
+    popup.style.top = `${Math.max(8, r.bottom + p.height + 16 < win.innerHeight ? r.bottom + 8 : r.top - p.height - 8)}px`;
+    const key = (e) => {
+      if (e.key === "Escape") hide();
+    };
+    const observer = new win.MutationObserver(() => {
+      if (!host.isConnected) hide();
+    });
+    close = () => {
+      popup.remove();
+      host.removeAttribute("aria-describedby");
+      observer.disconnect();
+      doc.removeEventListener("scroll", hide, true);
+      doc.removeEventListener("keydown", key);
+      win.removeEventListener("blur", hide);
+      win.removeEventListener("resize", hide);
+      if (activeClose === close) activeClose = void 0;
+      close = void 0;
+    };
+    activeClose = close;
+    observer.observe(doc.body, { childList: true, subtree: true });
+    doc.addEventListener("scroll", hide, true);
+    doc.addEventListener("keydown", key);
+    win.addEventListener("blur", hide);
+    win.addEventListener("resize", hide);
+  };
+  host.addEventListener("mouseenter", show);
+  host.addEventListener("focus", show);
+  host.addEventListener("mouseleave", hide);
+  host.addEventListener("blur", hide);
+  host.addEventListener("pointerdown", hide);
+}
+function taskIsPast(task, pastDay, now) {
+  return !task.allDay && (pastDay || now !== null && task.start + task.duration <= now);
+}
+
+// src/ui/calendar/month.ts
+function monthDays(date, firstWeekday) {
+  const first = `${date.slice(0, 7)}-01`;
+  const start = weekStart(first, firstWeekday);
+  return Array.from({ length: 42 }, (_, i) => addDays(start, i));
+}
+function shiftMonth(date, offset) {
+  const value = parseKey(date), day = value.getDate();
+  value.setDate(1);
+  value.setMonth(value.getMonth() + offset);
+  const last = new Date(value.getFullYear(), value.getMonth() + 1, 0).getDate();
+  value.setDate(Math.min(day, last));
+  return dateKey(value);
+}
+function drawMonth(root, options) {
+  const days = monthDays(options.date, options.weekStartsOn);
+  const cells = /* @__PURE__ */ new Map();
+  const grid = root.createDiv({ cls: "tasktime-month-grid", attr: { "aria-label": "Month calendar" } });
+  if (options.showWeeks === false) grid.addClass("without-week-numbers");
+  else grid.createDiv({ cls: "tasktime-month-weekday", text: "Wk" });
+  const weekday = new Intl.DateTimeFormat(void 0, { weekday: "short" });
+  const now = /* @__PURE__ */ new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  for (const day of days.slice(0, 7)) grid.createDiv({
+    cls: "tasktime-month-weekday",
+    text: weekday.format(parseKey(day))
+  });
+  for (const [index, day] of days.entries()) {
+    if (options.showWeeks !== false && index % 7 === 0) {
+      const { year, week } = weekNumber(day, options.weekStartsOn);
+      const button = grid.createEl("button", {
+        cls: "tasktime-month-week-number",
+        text: String(week),
+        attr: { "aria-label": `Open week ${week}, ${year}`, title: `Week ${week}, ${year}` }
+      });
+      button.onclick = () => options.openWeek(day);
+    }
+    const tasks = [...options.tasks(day)].sort((a, b) => Number(!!a.done) - Number(!!b.done) || Number(!!b.allDay) - Number(!!a.allDay) || a.start - b.start);
+    const done = tasks.filter((task) => task.done).length;
+    const cell = grid.createEl("button", { cls: "tasktime-month-day", attr: {
+      tabindex: day === options.date ? "0" : "-1",
+      "aria-label": `${day}: ${tasks.length} tasks, ${done} complete`,
+      "aria-pressed": String(day === options.date)
+    } });
+    if (options.blockDuration && day >= options.today) {
+      const blocks = timeBlocks(tasks, options.blockDuration, day === options.today ? nowMin : null);
+      const info = `${blocks.available} free of ${blocks.remaining} remaining ${blocks.duration}-minute blocks`;
+      cell.setAttribute("title", info);
+      cell.setAttribute("aria-label", `${day}: ${tasks.length} tasks, ${done} complete, ${info}`);
+    }
+    cells.set(day, cell);
+    if (day.slice(0, 7) !== options.date.slice(0, 7)) cell.addClass("is-other-month");
+    if (day === options.today) {
+      cell.addClass("is-today");
+      cell.setAttribute("aria-current", "date");
+    }
+    if (day === options.date) cell.addClass("is-selected");
+    const top = cell.createSpan({ cls: "tasktime-month-day-top" });
+    top.createSpan({ cls: "tasktime-month-number", text: String(parseKey(day).getDate()) });
+    if (tasks.length) {
+      const count = top.createSpan({
+        cls: "tasktime-month-count",
+        text: `${done}/${tasks.length}`,
+        attr: { title: `${done} of ${tasks.length} tasks complete` }
+      });
+      if (done === tasks.length) count.addClass("is-complete");
+      const meter = cell.createSpan({ cls: "tasktime-month-meter", attr: { "aria-hidden": "true" } });
+      meter.style.setProperty("--tasktime-month-progress", `${100 * done / tasks.length}%`);
+    }
+    bindAllDayTarget(cell, () => ({ date: day, preserveTime: true }), (task, target) => options.move(task.date, task.id, target.date));
+    for (const task of tasks.slice(0, 2)) {
+      const name = displayTaskName(task.name, options.priorityTags);
+      const time = task.allDay ? "All-day" : formatClock(task.start, options.clockFormat);
+      const preview = cell.createSpan({
+        cls: `tasktime-month-preview${task.done ? " is-done" : ""}${task.allDay ? " is-all-day" : ""}`,
+        attr: { title: `${time} \xB7 ${name} \u2014 Drag to another date` }
+      });
+      if (!task.allDay) preview.createSpan({ cls: "tasktime-month-start", text: time });
+      preview.createSpan({ cls: "tasktime-month-name", text: name });
+      preview.classList.toggle("is-past", taskIsPast(task, day < options.today, day === options.today ? nowMin : null));
+      bindAllDaySource(preview, { date: day, id: task.id, name: task.name, preserveTime: !task.allDay }, (busy) => options.busy(busy));
+    }
+    if (tasks.length > 2) cell.createSpan({ cls: "tasktime-month-more", text: `+${tasks.length - 2} more` });
+    cell.onclick = () => options.select(day);
+    cell.onkeydown = (event) => {
+      var _a;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const step = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : event.key === "ArrowUp" ? -7 : event.key === "ArrowDown" ? 7 : 0;
+      if (!step) return;
+      event.preventDefault();
+      const planner = root.closest(".tasktime-view");
+      options.select(addDays(day, step));
+      (_a = planner == null ? void 0 : planner.querySelector('.tasktime-month-day[aria-pressed="true"]')) == null ? void 0 : _a.focus();
+    };
+  }
+  return cells;
+}
+
 // src/ui/planner/block-summary.ts
 var import_obsidian8 = require("obsidian");
-
-// src/domain/time-blocks.ts
-function timeBlocks(plan, duration, nowMin) {
-  const total = 1440 / duration;
-  const now = Math.max(0, Math.min(1440, nowMin != null ? nowMin : 0));
-  const firstWhole = Math.ceil(now / duration);
-  const remaining = total - firstWhole;
-  const busy = new Uint8Array(total);
-  for (const task of plan) {
-    if (task.allDay || task.duration <= 0) continue;
-    const first = Math.max(firstWhole, Math.floor(task.start / duration));
-    const end = Math.min(total, Math.ceil((task.start + task.duration) / duration));
-    if (first < end) busy.fill(1, first, end);
-  }
-  return {
-    duration,
-    total,
-    remaining,
-    current: nowMin === null || now >= 1440 ? null : Math.floor(now / duration) + 1,
-    available: remaining - busy.reduce((count, value) => count + value, 0)
-  };
-}
-function periodBlocks(days, today, nowMin, duration, getPlan) {
-  let elapsed = 0, remaining = 0, available = 0;
-  const rows = [];
-  for (const day of days) {
-    if (day < today) {
-      elapsed += 1440;
-      continue;
-    }
-    const minute = day === today ? nowMin : null;
-    elapsed += minute != null ? minute : 0;
-    const blocks = timeBlocks(getPlan(day), duration, minute);
-    remaining += blocks.remaining;
-    available += blocks.available;
-    rows.push({ day, ...blocks });
-  }
-  const minutes = days.length * 1440;
-  return { rows, remaining, available, elapsed, minutes };
-}
-
-// src/ui/planner/block-summary.ts
 function drawBlockSummary(root, mode, date, today, nowMin, data, getPlan) {
   if (!data.timeBlocksEnabled) return;
   const clock = mode === "day" && data.dayLayout === "circle";
   if (clock && date !== today) return;
-  const days = mode === "week" ? visibleWeekDays(date, data) : [date];
+  const days = mode === "month" ? monthDays(date, data.weekStartsOn).filter((day) => day.slice(0, 7) === date.slice(0, 7)) : mode === "week" ? visibleWeekDays(date, data) : [date];
   const { rows, remaining, available, elapsed, minutes } = periodBlocks(days, today, nowMin, data.blockDuration, getPlan);
   if (!rows.length) return;
   const group = root.createDiv({ cls: "tasktime-block-summary" });
   const percent = Math.floor(100 * elapsed / minutes);
-  const label = mode === "day" ? "Day" : "Week";
+  const label = { day: "Day", week: "Week", month: "Month" }[mode];
   const current = mode === "day" && !clock ? rows[0].current : null;
   group.createSpan({ text: current ? `Block ${current}/${rows[0].total}` : label });
   group.createEl("progress", { cls: "tasktime-block-progress", attr: {
@@ -2655,9 +2881,29 @@ function drawBlockSummary(root, mode, date, today, nowMin, data, getPlan) {
     group.createSpan({ cls: "tasktime-block-free", text: `${available} free` });
     group.createSpan({ text: `${remaining} left \xB7 ${data.blockDuration}m` });
   }
-  const scope = mode === "week" ? "Displayed days" : "Day";
-  const details = rows.map((row) => `${row.day} \xB7 ${row.available} free of ${row.remaining} left`);
+  const scope = mode === "week" ? "Displayed days" : label;
+  const details = mode === "month" ? ["Hover over a date for daily availability."] : rows.map((row) => `${row.day} \xB7 ${row.available} free of ${row.remaining} left`);
   (0, import_obsidian8.setTooltip)(group, [`${scope} \xB7 ${percent}% elapsed \xB7 ${data.blockDuration}-minute blocks`, ...details].join("\n"));
+}
+function drawDaySlices(root, data, plan, minute, expanded, onToggle) {
+  const slices = daySlices(data.daySliceSchedule, plan, data.blockDuration, minute);
+  const active2 = slices.find((slice) => slice.current !== null);
+  const panel = root.createEl("details", { cls: "tasktime-slices" });
+  panel.open = expanded;
+  panel.ontoggle = () => {
+    if (panel.isConnected) onToggle(panel.open);
+  };
+  panel.createEl("summary", { text: active2 ? `${active2.name} \xB7 ${active2.available} free of ${active2.remaining} left` : "Day slices" });
+  const list = panel.createDiv({ cls: "tasktime-slice-list" });
+  for (const slice of slices) {
+    const row = list.createDiv({ cls: "tasktime-slice" });
+    if (slice === active2) row.setAttribute("aria-current", "time");
+    row.createSpan({ text: slice.name });
+    const past = minute !== null && slice.end <= minute;
+    row.createSpan({ text: past ? "Elapsed" : `${slice.available} free of ${slice.remaining} left` });
+    const range = slice.total ? `Blocks ${slice.first}\u2013${slice.last}` : "No block starts here";
+    row.createEl("small", { text: `${formatClock(slice.start, data.clockFormat)}\u2013${formatClock(slice.end, data.clockFormat)} \xB7 ${range}` });
+  }
 }
 
 // src/ui/calendar/drag-lifecycle.ts
@@ -2893,70 +3139,6 @@ function bindTimelineTask(block, open) {
       return down.pointerType === "touch" && (menuAttempted || up.timeStamp - down.timeStamp >= TOUCH_HOLD_MS);
     }
   };
-}
-
-// src/ui/task-tooltip.ts
-var activeClose;
-var nextId = 0;
-function bindTaskTooltip(host, task, time, tags = DEFAULT_PRIORITY_TAGS) {
-  let close;
-  const hide = () => close == null ? void 0 : close();
-  const show = () => {
-    var _a, _b, _c;
-    activeClose == null ? void 0 : activeClose();
-    const doc = host.ownerDocument, win = doc.defaultView;
-    if (!win || !host.isConnected) return;
-    const popup = doc.body.createDiv({ cls: "tasktime-task-tooltip" });
-    popup.id = `tasktime-task-tooltip-${++nextId}`;
-    popup.setAttribute("role", "tooltip");
-    const add = (cls, text) => {
-      return popup.createDiv({ cls, text });
-    };
-    add("tasktime-tooltip-name", displayTaskName(task.name, tags));
-    add("tasktime-tooltip-time", time);
-    const priority = priorityFromTags(task.name, tags);
-    add("tasktime-tooltip-meta", `${priority ? `${priority[0].toUpperCase()}${priority.slice(1)} priority \xB7 ` : ""}${task.done ? "Completed" : "Not completed"}`);
-    for (const item of ((_a = task.children) != null ? _a : []).slice(0, 10)) {
-      const row = add("tasktime-tooltip-child", `${item.checked === void 0 ? "\u2022" : item.checked ? "\u2611" : "\u2610"} ${item.text}`);
-      row.style.paddingInlineStart = `${item.depth * 12}px`;
-    }
-    if (((_c = (_b = task.children) == null ? void 0 : _b.length) != null ? _c : 0) > 10) add("tasktime-tooltip-meta", `${task.children.length - 10} more items \xB7 Open the task to see all`);
-    host.setAttribute("aria-describedby", popup.id);
-    const r = host.getBoundingClientRect(), p = popup.getBoundingClientRect();
-    popup.style.left = `${Math.max(8, Math.min(r.left, win.innerWidth - p.width - 8))}px`;
-    popup.style.top = `${Math.max(8, r.bottom + p.height + 16 < win.innerHeight ? r.bottom + 8 : r.top - p.height - 8)}px`;
-    const key = (e) => {
-      if (e.key === "Escape") hide();
-    };
-    const observer = new win.MutationObserver(() => {
-      if (!host.isConnected) hide();
-    });
-    close = () => {
-      popup.remove();
-      host.removeAttribute("aria-describedby");
-      observer.disconnect();
-      doc.removeEventListener("scroll", hide, true);
-      doc.removeEventListener("keydown", key);
-      win.removeEventListener("blur", hide);
-      win.removeEventListener("resize", hide);
-      if (activeClose === close) activeClose = void 0;
-      close = void 0;
-    };
-    activeClose = close;
-    observer.observe(doc.body, { childList: true, subtree: true });
-    doc.addEventListener("scroll", hide, true);
-    doc.addEventListener("keydown", key);
-    win.addEventListener("blur", hide);
-    win.addEventListener("resize", hide);
-  };
-  host.addEventListener("mouseenter", show);
-  host.addEventListener("focus", show);
-  host.addEventListener("mouseleave", hide);
-  host.addEventListener("blur", hide);
-  host.addEventListener("pointerdown", hide);
-}
-function taskIsPast(task, pastDay, now) {
-  return !task.allDay && (pastDay || now !== null && task.start + task.duration <= now);
 }
 
 // src/ui/calendar/dial.ts
@@ -4563,100 +4745,6 @@ var PlannerTaskLists = class {
 
 // src/ui/planner/period-nav.ts
 var import_obsidian11 = require("obsidian");
-
-// src/ui/calendar/month.ts
-function monthDays(date, firstWeekday) {
-  const first = `${date.slice(0, 7)}-01`;
-  const start = weekStart(first, firstWeekday);
-  return Array.from({ length: 42 }, (_, i) => addDays(start, i));
-}
-function shiftMonth(date, offset) {
-  const value = parseKey(date), day = value.getDate();
-  value.setDate(1);
-  value.setMonth(value.getMonth() + offset);
-  const last = new Date(value.getFullYear(), value.getMonth() + 1, 0).getDate();
-  value.setDate(Math.min(day, last));
-  return dateKey(value);
-}
-function drawMonth(root, options) {
-  const days = monthDays(options.date, options.weekStartsOn);
-  const cells = /* @__PURE__ */ new Map();
-  const grid = root.createDiv({ cls: "tasktime-month-grid", attr: { "aria-label": "Month calendar" } });
-  if (options.showWeeks === false) grid.addClass("without-week-numbers");
-  else grid.createDiv({ cls: "tasktime-month-weekday", text: "Wk" });
-  const weekday = new Intl.DateTimeFormat(void 0, { weekday: "short" });
-  const now = /* @__PURE__ */ new Date();
-  const nowMin = now.getHours() * 60 + now.getMinutes();
-  for (const day of days.slice(0, 7)) grid.createDiv({
-    cls: "tasktime-month-weekday",
-    text: weekday.format(parseKey(day))
-  });
-  for (const [index, day] of days.entries()) {
-    if (options.showWeeks !== false && index % 7 === 0) {
-      const { year, week } = weekNumber(day, options.weekStartsOn);
-      const button = grid.createEl("button", {
-        cls: "tasktime-month-week-number",
-        text: String(week),
-        attr: { "aria-label": `Open week ${week}, ${year}`, title: `Week ${week}, ${year}` }
-      });
-      button.onclick = () => options.openWeek(day);
-    }
-    const tasks = [...options.tasks(day)].sort((a, b) => Number(!!a.done) - Number(!!b.done) || Number(!!b.allDay) - Number(!!a.allDay) || a.start - b.start);
-    const done = tasks.filter((task) => task.done).length;
-    const cell = grid.createEl("button", { cls: "tasktime-month-day", attr: {
-      tabindex: day === options.date ? "0" : "-1",
-      "aria-label": `${day}: ${tasks.length} tasks, ${done} complete`,
-      "aria-pressed": String(day === options.date)
-    } });
-    cells.set(day, cell);
-    if (day.slice(0, 7) !== options.date.slice(0, 7)) cell.addClass("is-other-month");
-    if (day === options.today) {
-      cell.addClass("is-today");
-      cell.setAttribute("aria-current", "date");
-    }
-    if (day === options.date) cell.addClass("is-selected");
-    const top = cell.createSpan({ cls: "tasktime-month-day-top" });
-    top.createSpan({ cls: "tasktime-month-number", text: String(parseKey(day).getDate()) });
-    if (tasks.length) {
-      const count = top.createSpan({
-        cls: "tasktime-month-count",
-        text: `${done}/${tasks.length}`,
-        attr: { title: `${done} of ${tasks.length} tasks complete` }
-      });
-      if (done === tasks.length) count.addClass("is-complete");
-      const meter = cell.createSpan({ cls: "tasktime-month-meter", attr: { "aria-hidden": "true" } });
-      meter.style.setProperty("--tasktime-month-progress", `${100 * done / tasks.length}%`);
-    }
-    bindAllDayTarget(cell, () => ({ date: day, preserveTime: true }), (task, target) => options.move(task.date, task.id, target.date));
-    for (const task of tasks.slice(0, 2)) {
-      const name = displayTaskName(task.name, options.priorityTags);
-      const time = task.allDay ? "All-day" : formatClock(task.start, options.clockFormat);
-      const preview = cell.createSpan({
-        cls: `tasktime-month-preview${task.done ? " is-done" : ""}${task.allDay ? " is-all-day" : ""}`,
-        attr: { title: `${time} \xB7 ${name} \u2014 Drag to another date` }
-      });
-      if (!task.allDay) preview.createSpan({ cls: "tasktime-month-start", text: time });
-      preview.createSpan({ cls: "tasktime-month-name", text: name });
-      preview.classList.toggle("is-past", taskIsPast(task, day < options.today, day === options.today ? nowMin : null));
-      bindAllDaySource(preview, { date: day, id: task.id, name: task.name, preserveTime: !task.allDay }, (busy) => options.busy(busy));
-    }
-    if (tasks.length > 2) cell.createSpan({ cls: "tasktime-month-more", text: `+${tasks.length - 2} more` });
-    cell.onclick = () => options.select(day);
-    cell.onkeydown = (event) => {
-      var _a;
-      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      const step = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : event.key === "ArrowUp" ? -7 : event.key === "ArrowDown" ? 7 : 0;
-      if (!step) return;
-      event.preventDefault();
-      const planner = root.closest(".tasktime-view");
-      options.select(addDays(day, step));
-      (_a = planner == null ? void 0 : planner.querySelector('.tasktime-month-day[aria-pressed="true"]')) == null ? void 0 : _a.focus();
-    };
-  }
-  return cells;
-}
-
-// src/ui/planner/period-nav.ts
 var weekdayFormat = new Intl.DateTimeFormat(void 0, { weekday: "short" });
 var monthFormat = new Intl.DateTimeFormat(void 0, { month: "short" });
 function updatePeriodNav(root, date, mode, first) {
@@ -4827,6 +4915,7 @@ var TaskTimeView = class extends import_obsidian13.ItemView {
     this.showCircleTimeline = true;
     this.collapsedAllDay = /* @__PURE__ */ new Set();
     this.collapsedChecklists = /* @__PURE__ */ new Set();
+    this.slicesOpen = false;
     this.showPlanned = false;
     this.dialScroll = { left: 0, top: 0 };
     this.date = dateKey(/* @__PURE__ */ new Date());
@@ -5127,14 +5216,16 @@ var TaskTimeView = class extends import_obsidian13.ItemView {
     const nowMin = now.getHours() * 60 + now.getMinutes();
     this.lastMinute = nowMin;
     const today = dateKey(now);
+    this.drawNav(root, this.date === today);
+    drawBlockSummary(root, this.mode, this.date, today, nowMin, this.plugin.data, (day) => this.plugin.getPlan(day));
     if (this.mode === "month") {
       const continuous = this.plugin.data.continuousMonthAgenda;
       if (this.renderedMonthContinuous !== continuous) this.monthListJump = true;
       this.renderedMonthContinuous = continuous;
-      this.drawNav(root, this.date === today);
       const split2 = root.createDiv({ cls: "tasktime-split tasktime-month-split" });
       const upper2 = split2.createDiv({ cls: "tasktime-clock-pane" });
       const monthCells = drawMonth(upper2, {
+        blockDuration: this.plugin.data.timeBlocksEnabled ? this.plugin.data.blockDuration : void 0,
         showWeeks: this.plugin.data.showMonthWeeks,
         date: this.date,
         today,
@@ -5193,8 +5284,6 @@ var TaskTimeView = class extends import_obsidian13.ItemView {
       };
       return;
     }
-    this.drawNav(root, this.date === today);
-    drawBlockSummary(root, this.mode, this.date, today, nowMin, this.plugin.data, (day) => this.plugin.getPlan(day));
     if (this.mode === "week") {
       if (this.plugin.data.weeklyTasksEnabled && !this.plugin.data.hideWeeklyNoteTasks) this.drawWeeklyNoteTasks(root);
       if (this.plugin.data.weekLayout === "list") {
@@ -5222,6 +5311,11 @@ var TaskTimeView = class extends import_obsidian13.ItemView {
     }
     const isToday = this.date === today;
     const plan = this.plugin.getPlan(this.date);
+    if (this.plugin.data.timeBlocksEnabled && this.plugin.data.daySlicesEnabled && this.date >= today) {
+      drawDaySlices(root, this.plugin.data, plan, isToday ? nowMin : null, this.slicesOpen, (open) => {
+        this.slicesOpen = open;
+      });
+    }
     const split = root.createDiv({ cls: "tasktime-split" });
     const upper = split.createDiv({ cls: "tasktime-clock-pane" });
     if (this.plugin.data.dayLayout !== "vertical") this.drawAllDay(upper, this.date);

@@ -19,6 +19,8 @@ export interface TaskTimeData {
   schemaVersion: number;
   gridInterval: GridInterval;
   timeBlocksEnabled: boolean;
+  daySlicesEnabled: boolean;
+  daySliceSchedule: string;
   blockDuration: BlockDuration;
   gridLightVisibility: number;
   gridDarkVisibility: number;
