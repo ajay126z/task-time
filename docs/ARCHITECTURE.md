@@ -62,6 +62,12 @@ When adding or moving a task, `application/task-service.ts` selects the destinat
 
 The UI modules delegate task persistence to the task service. The public plugin methods remain stable delegates, so dialogs, views and integrations continue to use the same operations. One service instance owns the queue and caches for the plugin lifetime; extracting render components does not create additional queues or copies of task state.
 
+## Time block calculation
+
+When enabled, PlannerCalendarBindings passes the full timed day plan and local minute to timeBlocks in `src/domain/time-blocks.ts`. Future dates use a null minute. Past dates skip the calculation. The calculator divides 1,440 wall-clock minutes into equal blocks starting at midnight and marks each remaining block intersecting a timed interval once. End times are exclusive.
+
+The dial receives only the calculated counts and duration for this summary. The view keeps the summary choice in memory across redraws. Only `timeBlocksEnabled` and `blockDuration` are persisted for this feature. Calculations never write to notes or depend on calendar grid settings.
+
 ## Reads and projections
 
 1. A view selects a day, week or month and requests the corresponding note dates.

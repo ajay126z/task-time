@@ -113,3 +113,20 @@ it("defaults day hours off and retains the saved range and timer across toggles"
   expect(f.plugin.persist).toHaveBeenCalledTimes(2);
   expect(f.tab.update).toHaveBeenCalledTimes(2);
 });
+
+it("persists time blocks independently of grid settings and hides duration when disabled", async () => {
+  const f = fixture({ gridInterval: 30 });
+  const hasDuration = () => f.definitions().some(row => row.name === "Block duration");
+  expect(hasDuration()).toBe(false);
+  await f.render("Enable time blocks").change(true);
+  expect(hasDuration()).toBe(true);
+  for (const duration of [15, 30, 60, 10, 15]) {
+    await f.render("Block duration").change(String(duration));
+    expect(configuration(f.plugin.data)).toMatchObject({ timeBlocksEnabled: true, blockDuration: duration, gridInterval: 30 });
+  }
+  await f.render("Grid line interval").change("60");
+  await f.render("Enable time blocks").change(false);
+  expect(hasDuration()).toBe(false);
+  expect(configuration(f.plugin.data)).toMatchObject({ timeBlocksEnabled: false, blockDuration: 15, gridInterval: 60 });
+  expect(f.plugin.persist).toHaveBeenCalledTimes(8);
+});

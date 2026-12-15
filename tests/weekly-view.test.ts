@@ -826,3 +826,31 @@ it("uses the shared date row for Month navigation, date jumps and returning to t
     expect(picker().value).toBe("2026-12-14");
   } finally { vi.useRealTimers(); }
 });
+
+it("refreshes whole-day block availability across dates, ring changes and hidden hours", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 11, 9, 14, 0));
+  vi.stubGlobal("document", { activeElement: null });
+  try {
+    const data = configuration({ dayHoursEnabled: true, hideOutsideHours: true, blockDuration: 10, gridInterval: 30 });
+    const plugin = { data, getAllDay: () => [], getPlan: () => [{ id: "late", name: "Late", start: 1200, duration: 60 }] };
+    const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+    const options = () => vi.mocked(drawDial).mock.lastCall![1];
+    Object.assign(view, { contentEl: root, date: "2026-12-09" });
+    view.refresh();
+    expect(options().blocks).toBeUndefined();
+    data.timeBlocksEnabled = true;
+    for (const half of [0, 1]) {
+      Object.assign(view, { half }); view.refresh();
+      expect(options().blocks).toMatchObject({ current: 85, remaining: 60, available: 54 });
+    }
+    vi.setSystemTime(new Date(2026, 11, 9, 14, 11));
+    data.ringHours = 24;
+    view.refresh();
+    expect(options().blocks).toMatchObject({ current: 86, remaining: 58, available: 52 });
+    Object.assign(view, { date: "2026-12-10" }); view.refresh();
+    expect(options().blocks).toMatchObject({ current: null, remaining: 144, available: 138 });
+    Object.assign(view, { date: "2026-12-08" }); view.refresh();
+    expect(options().blocks).toBeUndefined();
+  } finally { vi.useRealTimers(); }
+});

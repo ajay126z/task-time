@@ -1,3 +1,4 @@
+import type { TimeBlocks } from "../../domain/time-blocks";
 import { TOUCH_HOLD_MS } from "./timed-touch";
 import { trackTaskDrag } from "./drag-lifecycle";
 import { fittedClockSize } from "./fit";
@@ -37,6 +38,9 @@ const EDGE_MIN = 15; // grab within this many minutes of an edge to resize
 const DRAG_MIN = 2;
 
 export interface DialOptions {
+  blocks?: TimeBlocks;
+  showPlanned?: boolean;
+  onShowPlanned?(value: boolean): void;
   pastDay?: boolean;
   priorityTags?: Record<TaskPriority, string>;
   onMenu?(point: TaskMenuPoint, task: Activity): void;
@@ -153,7 +157,8 @@ export function visibleEdgeMode(
   return "move";
 }
 
-function dialCenter(el: SVGSVGElement, slots: Slot[], base: number, startBound: number, endBound: number, fmt: DialOptions["clockFormat"]) {
+function dialCenter(el: SVGSVGElement, slots: Slot[], base: number, startBound: number, endBound: number, options: DialOptions) {
+  const { blocks, clockFormat: fmt } = options;
   const center = svg(el, "g", { class: "tasktime-dial-center", "text-anchor": "middle", "dominant-baseline": "central" });
   const caption = svg(center, "text", { x: C, y: C - 27, class: "tasktime-dial-caption" });
   const value = svg(center, "text", { x: C, y: C, class: "tasktime-dial-value" });
@@ -168,11 +173,52 @@ function dialCenter(el: SVGSVGElement, slots: Slot[], base: number, startBound: 
     planned += Math.max(0, end - Math.max(start, covered));
     covered = Math.max(covered, end);
   }
-  return (span?: Span, action?: string) => {
-    caption.textContent = span ? action ?? "New task" : "Planned";
-    value.textContent = span ? formatClock(span.start, fmt) : formatDuration(planned).replace("hr", "h");
-    detail.textContent = span ? `to ${formatClock(span.start + span.duration, fmt)}` : `${count} ${count === 1 ? "task" : "tasks"}`;
+  let plannedMode = options.showPlanned ?? false;
+  let previewing = false;
+  const title = blocks ? svg(center, "title") : undefined;
+  const display = (span?: Span, action?: string) => {
+    previewing = !!span;
+    if (span) {
+      caption.textContent = action ?? "New task";
+      value.textContent = formatClock(span.start, fmt);
+      detail.textContent = `to ${formatClock(span.start + span.duration, fmt)}`;
+    } else if (blocks && !plannedMode) {
+      caption.textContent = blocks.current === null ? `${blocks.total} blocks` : `Block ${blocks.current}/${blocks.total}`;
+      value.textContent = `${blocks.available} free`;
+      detail.textContent = `${blocks.remaining} left · ${blocks.duration}m`;
+    } else {
+      caption.textContent = "Planned";
+      value.textContent = formatDuration(planned).replace("hr", "h");
+      detail.textContent = `${count} ${count === 1 ? "task" : "tasks"}`;
+    }
+    if (title && blocks) {
+      const next = plannedMode ? "Show time blocks" : "Show planned time";
+      const summary = plannedMode || span ? [caption, value, detail].map(node => node.textContent).join(", ")
+        : `${caption.textContent}, ${blocks.available} free out of ${blocks.remaining} remaining ${blocks.duration}-minute blocks for the day`;
+      title.textContent = span ? summary : `${summary}. ${next}`;
+      center.setAttribute("aria-label", title.textContent);
+      center.setAttribute("data-summary", span ? "preview" : plannedMode ? "planned" : "blocks");
+    }
   };
+  if (blocks) {
+    center.setAttribute("role", "button");
+    center.setAttribute("tabindex", "0");
+    svg(center, "circle", { cx: C, cy: C, r: 62, class: "tasktime-summary-hit" });
+    for (const side of [-1, 1]) {
+      svg(center, "circle", { cx: C + side * 5, cy: C + 46, r: 2.5, class: side < 0 ? "tasktime-dot-blocks" : "tasktime-dot-planned" });
+    }
+    const toggle = () => {
+      if (previewing) return;
+      plannedMode = !plannedMode;
+      options.onShowPlanned?.(plannedMode);
+      display();
+    };
+    center.addEventListener("click", toggle);
+    center.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggle(); }
+    });
+  }
+  return display;
 }
 
 export function drawDial(parent: HTMLElement, o: DialOptions): void {
@@ -261,7 +307,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
     while (el.firstChild) el.removeChild(el.firstChild);
     svg(el, "circle", { cx: C, cy: C, r: (R_OUT + R_IN) / 2, class: "tasktime-plate" });
     const startBound = Math.max(from, base), endBound = Math.min(to, base + cycle);
-    showCenter = dialCenter(el, slots, base, startBound, endBound, fmt);
+    showCenter = dialCenter(el, slots, base, startBound, endBound, o);
     const selection = o.selection && o.selection.start < endBound && o.selection.start + o.selection.duration > startBound ? o.selection : undefined;
     if (drag) showCenter(drag.cur, drag.mode === "move" ? "Move" : "Resize");
     else showCenter(selection);

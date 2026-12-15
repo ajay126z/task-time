@@ -75,6 +75,12 @@ On Clock task arcs and timed blocks in Day and Week, a quick tap opens the edito
 
 Day/Week calendar drags stay within the selected week. Month and list date targets can move tasks between dates; explicit all-day targets convert timed tasks. A nested vertical task has a dedicated move grip so its checklist can scroll without starting a task drag. Drop previews follow the pointer and clear on cancellation, invalid targets or release. Hidden all-day sections are not drop targets until shown again.
 
+## Clock center and time blocks
+
+The default Clock center summarizes planned time on the visible ring. Enabling time blocks adds a second summary for today and future dates. Free blocks get the largest text because they answer how much time is still available. The caption gives the block number or daily total. The detail line gives the remaining whole blocks and their duration.
+
+The block count covers midnight to midnight, so changing the visible ring or cropping hours keeps the count stable. Two dots indicate the active summary. The center supports tap, click, Enter and Space. Scheduling and drag previews temporarily take priority over either summary.
+
 ## Fitting, zoom and grid hierarchy
 
 Day hours are opt-in. While disabled, the timer is hidden and the calendar shows the full day without shading. Enabling day hours restores the saved range and visibility preference. Cropped calendars label both boundaries. The final label faces inward so it remains visible without extending the scheduling range.

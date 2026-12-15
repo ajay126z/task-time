@@ -1,4 +1,4 @@
-import { HEADING_LEVELS, normalizeHeadingLevel, normalizeWeekDaysShown, WEEK_DAY_COUNTS } from "../core/config";
+import { BLOCK_DURATIONS, normalizeBlockDuration, HEADING_LEVELS, normalizeHeadingLevel, normalizeWeekDaysShown, WEEK_DAY_COUNTS } from "../core/config";
 import { validHours } from "../domain/hours";
 import { App, Notice, PluginSettingTab } from "obsidian";
 import type { Setting, SettingDefinitionGroup, SettingDefinitionItem } from "obsidian";
@@ -148,6 +148,26 @@ export class TaskTimeSettingTab extends PluginSettingTab {
     row("Show week numbers in Month", "Show week numbers and links that open Week view.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.showMonthWeeks).onChange(async value => { d.showMonthWeeks = value; await this.plugin.persist(); }));
     });
+
+    group("Time blocks");
+    row("Enable time blocks", "Show the current block and whole free blocks in the Day clock. Counts cover the full day, including hidden hours.", setting => {
+      setting.addToggle(toggle => toggle.setValue(d.timeBlocksEnabled).onChange(async value => {
+        d.timeBlocksEnabled = value;
+        await this.plugin.persist();
+        this.update();
+      }));
+    });
+    if (d.timeBlocksEnabled) {
+      row("Block duration", "Count blocks from midnight. This does not change grid lines, snapping or task durations.", setting => {
+        setting.addDropdown(dd => {
+          for (const duration of BLOCK_DURATIONS) dd.addOption(String(duration), `${duration} minutes`);
+          dd.setValue(String(d.blockDuration)).onChange(async value => {
+            d.blockDuration = normalizeBlockDuration(Number(value));
+            await this.plugin.persist();
+          });
+        });
+      });
+    }
 
     group("Calendar grid");
     row("Grid line interval", "Time divisions in Day and Week calendars. Does not change task times or drag snapping.", setting => {

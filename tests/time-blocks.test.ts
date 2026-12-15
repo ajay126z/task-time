@@ -1,0 +1,38 @@
+import { expect, it } from "vitest";
+import { configuration } from "../src/core/config";
+import { timeBlocks } from "../src/domain/time-blocks";
+
+const task = (start: number, duration: number) => ({ id: String(start), name: "Task", start, duration });
+
+it("defaults off with a ten-minute duration independent of the grid", () => {
+  expect(configuration(null)).toMatchObject({ timeBlocksEnabled: false, blockDuration: 10, gridInterval: 30 });
+  expect(configuration({ timeBlocksEnabled: "true", blockDuration: 0, gridInterval: 15 }))
+    .toMatchObject({ timeBlocksEnabled: false, blockDuration: 10, gridInterval: 15 });
+});
+
+it.each([10, 15, 30, 60] as const)("numbers %i-minute blocks from midnight", duration => {
+  const total = 1440 / duration;
+  expect(timeBlocks([], duration, 0)).toEqual({ duration, total, current: 1, remaining: total, available: total });
+  expect(timeBlocks([], duration, duration)).toMatchObject({ current: 2, remaining: total - 1 });
+  expect(timeBlocks([], duration, 1439)).toMatchObject({ current: total, remaining: 0, available: 0 });
+  expect(timeBlocks([], duration, 1440)).toMatchObject({ current: null, remaining: 0, available: 0 });
+});
+
+it("counts only whole free blocks from now, including an exact boundary", () => {
+  const plan = [task(900, 360)];
+  expect(timeBlocks(plan, 10, 840)).toMatchObject({ current: 85, remaining: 60, available: 24 });
+  expect(timeBlocks(plan, 10, 841)).toMatchObject({ current: 85, remaining: 59, available: 23 });
+});
+
+it("handles partial blocks, unsorted overlaps, all-day tasks, and elapsed time without mutating notes", () => {
+  const plan = [task(620, 15), task(599, 23), task(0, 120), { ...task(0, 1440), allDay: true }];
+  const before = JSON.stringify(plan);
+  expect(timeBlocks(plan, 10, 600)).toMatchObject({ remaining: 84, available: 80 });
+  expect(JSON.stringify(plan)).toBe(before);
+});
+
+it("keeps completed timed entries reserved and excludes out-of-day minutes", () => {
+  const plan = [{ ...task(0, 30), done: true }, task(1425, 45), task(1500, 30)];
+  expect(timeBlocks(plan, 30, null)).toMatchObject({ current: null, remaining: 48, available: 46 });
+  expect(timeBlocks([task(0, 1440)], 15, 0).available).toBe(0);
+});

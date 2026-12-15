@@ -1,5 +1,6 @@
 import type { ChildItem } from "../notes/children";
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
+export type BlockDuration = 10 | 15 | 30 | 60;
 export type GridInterval = 10 | 15 | 30 | 60;
 export type TaskPriority = "low" | "medium" | "high";
 /** In-memory projection of a timed Markdown entry; never serialized. */
@@ -17,6 +18,8 @@ export type Slot = Activity & { empty?: boolean };
 export interface TaskTimeData {
   schemaVersion: number;
   gridInterval: GridInterval;
+  timeBlocksEnabled: boolean;
+  blockDuration: BlockDuration;
   gridLightVisibility: number;
   gridDarkVisibility: number;
   showDayTasks: boolean;

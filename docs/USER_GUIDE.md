@@ -52,7 +52,7 @@ Month arrows preserve the day where possible, clamping to the last valid date fo
 
 Choose **AM**, **PM**, or **24h** at the upper right of the clock. TaskTime saves the 12-hour or 24-hour ring preference. Switching between AM and PM only changes the current view. If the visible hours fall entirely in one half of the day, the other half is disabled.
 
-The center shows planned time and the number of timed tasks in the visible portion of the ring. A task crossing noon contributes only its visible minutes to each half. Overlapping minutes count once. The red marker shows the current time when it falls within the displayed ring. The **Now** and **Next** rows below summarize today's current slot and next unfinished task across the day.
+By default, the center shows planned time and the number of timed tasks in the visible portion of the ring. A task crossing noon contributes only its visible minutes to each half. Overlapping minutes count once. The red marker shows the current time when it falls within the displayed ring. The **Now** and **Next** rows below summarize today's current slot and next unfinished task across the day.
 
 On touchscreens, these gestures work on the Clock and on vertical and horizontal timelines in Day and Week. Tap a task to edit it. Drag its middle to move it or either edge to resize it. You can hold before dragging or resizing. Releasing a long press without moving leaves the task unchanged. For more actions, show the task list and tap **⋯** on the task row.
 
@@ -142,6 +142,18 @@ Toggle a child checkbox to update that line in the Daily Note. Parent completion
 Long lists inside vertical blocks scroll without enlarging the scheduled duration. Use zoom or the task list to read items in short blocks. Touch-dragging inside a block's child list scrolls that list; drag the parent title or block edges to move or resize the task.
 
 Use the disclosure button on a checklist or bullet list to collapse its details. This works in vertical blocks, all-day tasks and task lists, including Weekly Tasks. The choice lasts for the current session.
+
+## Time blocks
+
+Turn on **Settings → TaskTime → Time blocks → Enable time blocks** to reveal **Block duration**. The feature starts off disabled. Choose 10 (default), 15, 30 or 60 minutes. Changing this setting leaves grid lines, drag snapping and task times unchanged.
+
+With 10-minute blocks at 14:00, the Clock shows **Block 85/144**. There are **60 left** until midnight. If your only scheduled task runs from 15:00 to 16:00, the center shows **54 free**. At 14:01 the current block has already started, so 59 whole blocks remain and 53 are free.
+
+- **Left** counts whole blocks from the current minute to midnight. A block counts at its starting minute.
+- **Free** excludes any block touched by a timed task, including completed tasks. Overlapping tasks reserve a block only once. All-day tasks take no time.
+- Counts cover the full day even when you switch rings or hide hours. Future dates show the day's total without a current block. Past dates show planned time.
+
+Tap or click the center to switch between time blocks and planned time. You can also focus the center and press Enter or Space.
 
 ## Day hours
 

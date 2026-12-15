@@ -241,3 +241,30 @@ it.each(["tap", "hold", "native menu", "cancel"] as const)("resolves a stationar
     expect(f.listeners.size).toBe(0);
   } finally { vi.unstubAllGlobals(); }
 });
+
+it.each([12, 24] as const)("preserves time blocks and planned summaries through previews on the %i-hour dial", ringHours => {
+  vi.stubGlobal("document", { createElementNS: (_ns: string, tag: string) => new Node(tag) });
+  try {
+    const parent = new Node("div"), onShowPlanned = vi.fn();
+    drawDial(parent as unknown as HTMLElement, {
+      plan: [], clockFormat: "24h", half: 0, nowMin: 0, ringHours, onShowPlanned,
+      blocks: { duration: 10, current: 1, total: 144, remaining: 144, available: 144 },
+      onNew() {}, onOpen() {}, onMove() {}, onHalf() {}, onBusy() {},
+    });
+    const nodes = parent.children[0].children[0].children;
+    const center = nodes.find(n => n.attrs.class === "tasktime-dial-center")!;
+    const labels = () => center.children.filter(n => n.tag === "text").map(n => n.textContent);
+    const gap = nodes.find(n => n.attrs.class === "tasktime-seg is-empty")!;
+    expect(labels()).toEqual(["Block 1/144", "144 free", "144 left · 10m"]);
+    gap.listeners.pointermove({ clientX: 256, clientY: 140 });
+    expect(labels()[0]).toBe("New task");
+    gap.listeners.pointerleave({});
+    expect(labels()[1]).toBe("144 free");
+    center.listeners.click({});
+    expect(labels()).toEqual(["Planned", "0m", "0 tasks"]);
+    expect(onShowPlanned).toHaveBeenCalledWith(true);
+    center.listeners.keydown({ key: "Enter", preventDefault: vi.fn() });
+    expect(labels()[0]).toBe("Block 1/144");
+    expect(onShowPlanned).toHaveBeenCalledWith(false);
+  } finally { vi.unstubAllGlobals(); }
+});
