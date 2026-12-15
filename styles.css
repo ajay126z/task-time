@@ -623,15 +623,29 @@
 .tasktime-month-start { font-size: 10px; color: var(--text-muted); }
 .tasktime-month-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tasktime-month-preview.is-done { text-decoration: line-through; opacity: .6; border-color: var(--text-faint); }
+@container (max-width: 370px) {
+  .tasktime-weekly-enabled { gap: 0; }
+  .tasktime-view .tasktime-weekly-enabled .tasktime-mode-switch button { padding-inline: 4px; font-size: var(--font-ui-smaller); }
+  .tasktime-view .tasktime-weekly-enabled button.tasktime-icon-button, .tasktime-weekly-enabled .tasktime-layout-picker { width: 26px; flex-basis: 26px; }
+}
 @container (max-width: 320px) {
   .tasktime-view .tasktime-mode-switch button { padding-inline: 4px; font-size: var(--font-ui-smaller); }
   .tasktime-tools-row, .tasktime-actions { gap: 0; }
   .tasktime-view .tasktime-actions button.tasktime-icon-button, .tasktime-actions .tasktime-layout-picker { width: 25px; flex-basis: 25px; }
   .tasktime-view button.tasktime-today, .tasktime-jump, .tasktime-toolbar .tasktime-zoom-controls button { font-size: var(--font-ui-smaller); padding-inline: 3px; }
 }
+@container (max-width: 305px) {
+  .tasktime-weekly-enabled .tasktime-action-separator { margin-inline: 1px; }
+  .tasktime-weekly-enabled .tasktime-mode-switch { gap: 0; padding-inline: 0; }
+  .tasktime-view .tasktime-weekly-enabled .tasktime-mode-switch button { padding-inline: 2px; }
+}
 @container (max-width: 275px) {
   .tasktime-view .tasktime-mode-switch button { padding-inline: 3px; }
   .tasktime-view .tasktime-actions button.tasktime-icon-button, .tasktime-actions .tasktime-layout-picker { width: 24px; flex-basis: 24px; }
+}
+@container (max-width: 280px) {
+  .tasktime-view .tasktime-weekly-enabled .tasktime-mode-switch button { padding-inline: 1px; }
+  .tasktime-view .tasktime-weekly-enabled button.tasktime-icon-button, .tasktime-weekly-enabled .tasktime-layout-picker { width: 24px; flex-basis: 24px; }
 }
 @media (pointer: coarse) {
   .tasktime-view button.tasktime-today, .tasktime-jump, .tasktime-view .tasktime-mode-switch button { height: 34px; }

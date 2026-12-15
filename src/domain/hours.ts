@@ -1,6 +1,12 @@
-import type { Activity } from "../core/types";
+import type { Activity, TaskTimeData } from "../core/types";
 export interface DayHours { startHour: number; endHour: number; hideOutsideHours?: boolean }
 export const DEFAULT_HOURS: DayHours = { startHour: 9, endHour: 17 };
+/** Keep the saved range intact while disabling shading, clipping and drag bounds. */
+export function activeDayHours(data: TaskTimeData): DayHours | undefined {
+  if (!data.dayHoursEnabled) return undefined;
+  const { startHour, endHour, hideOutsideHours } = data;
+  return { startHour, endHour, hideOutsideHours };
+}
 export function validHours(hours: DayHours): boolean {
   return Number.isInteger(hours.startHour) && Number.isInteger(hours.endHour)
     && hours.startHour >= 0 && hours.endHour <= 24 && hours.startHour < hours.endHour;

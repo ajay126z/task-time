@@ -21,6 +21,9 @@ export interface TaskTimeData {
   gridDarkVisibility: number;
   showDayTasks: boolean;
   showWeekTasks: boolean;
+  hideDayAllDay: boolean;
+  hideWeekAllDay: boolean;
+  hideWeeklyNoteTasks: boolean;
   continuousMonthAgenda: boolean;
   showMonthWeeks: boolean;
   showDayTimeline: boolean;
@@ -34,6 +37,7 @@ export interface TaskTimeData {
   weekStartsOn: number;
   weekDaysShown: 1 | 2 | 3 | 4 | 5 | 6 | 7 | "workweek";
   shadeWeekends: boolean;
+  dayHoursEnabled: boolean;
   hideOutsideHours: boolean;
   startHour: number;
   endHour: number;

@@ -1,6 +1,6 @@
 import { moment } from "../integrations/moment";
 import { cancelTaskDrags } from "./calendar/drag-lifecycle";
-import { visibleHours } from "../domain/hours";
+import { activeDayHours, visibleHours } from "../domain/hours";
 import { effectivePriorityTags } from "../domain/priority";
 import { clockCornerSpace, fittedVerticalScale, horizontalZoom } from "./calendar/fit";
 import { PlannerCalendarBindings } from "./planner/calendar-bindings";
@@ -41,9 +41,14 @@ export class TaskTimeView extends ItemView {
   private renderedMonthContinuous: boolean | undefined;
   private showCircleTimeline = true;
   private collapsedAllDay = new Set<string>();
-  private readonly hiddenAllDay = { day: false, week: false };
-  private get hideAllDay() { return this.mode !== "month" && this.hiddenAllDay[this.mode]; }
-  private set hideAllDay(value: boolean) { if (this.mode !== "month") this.hiddenAllDay[this.mode] = value; }
+  private get hideAllDay() {
+    if (this.mode === "day") return this.plugin.data.hideDayAllDay;
+    return this.mode === "week" && this.plugin.data.hideWeekAllDay;
+  }
+  private set hideAllDay(value: boolean) {
+    if (this.mode === "day") this.plugin.data.hideDayAllDay = value;
+    else if (this.mode === "week") this.plugin.data.hideWeekAllDay = value;
+  }
   private collapsedChecklists = new Set<string>();
   private childDisclosure(day: string, id: string) {
     const key = `${day}:${id}`;
@@ -242,7 +247,7 @@ export class TaskTimeView extends ItemView {
 
     if (this.mode === "week") {
       this.drawNav(root, this.date === today);
-      if (this.plugin.data.weeklyTasksEnabled) this.drawWeeklyNoteTasks(root);
+      if (this.plugin.data.weeklyTasksEnabled && !this.plugin.data.hideWeeklyNoteTasks) this.drawWeeklyNoteTasks(root);
       if (this.plugin.data.weekLayout === "list") {
         const list = root.createDiv({ cls: "tasktime-task-pane tasktime-week-list-only" });
         this.drawWeekList(list, nowMin, today); list.scrollTop = listScroll;
@@ -276,7 +281,7 @@ export class TaskTimeView extends ItemView {
     const upper = split.createDiv({ cls: "tasktime-clock-pane" });
     if (this.plugin.data.dayLayout !== "vertical") this.drawAllDay(upper, this.date);
     if (this.plugin.data.dayLayout === "circle") {
-      const { from, to } = visibleHours(this.plugin.data);
+      const { from, to } = visibleHours(activeDayHours(this.plugin.data));
       const half = to <= 720 ? 0 : from >= 720 ? 1 : this.half ?? (isToday && nowMin >= 720 ? 1 : 0);
       this.drawClock(upper, plan, half, isToday ? nowMin : null);
       if (isToday && plan.length) this.drawPills(upper, plan, nowMin);
@@ -386,9 +391,10 @@ export class TaskTimeView extends ItemView {
     const left = zoomScroll(host?.scrollLeft ?? 0, timeX,
       layout === "horizontal" ? horizontalZoom(this.zoom) : this.zoom,
       layout === "horizontal" ? horizontalZoom(next) : next);
-    const { from, to } = visibleHours(this.plugin.data);
+    const hours = activeDayHours(this.plugin.data);
+    const { from, to } = visibleHours(hours);
     const verticalScale = (zoom: number) => fittedVerticalScale(to - from, host?.clientHeight ?? 0,
-      zoom, this.plugin.data.hideOutsideHours, WEEK_HOUR_PX / 60);
+      zoom, !!hours?.hideOutsideHours, WEEK_HOUR_PX / 60);
     const top = zoomScroll(host?.scrollTop ?? 0, y,
       layout === "vertical" ? verticalScale(this.zoom) : this.zoom,
       layout === "vertical" ? verticalScale(next) : next);
@@ -409,8 +415,7 @@ export class TaskTimeView extends ItemView {
     if (!scroll || scroll.clientWidth <= 0) return;
     const now = new Date();
     const minute = this.date === dateKey(now) ? now.getHours() * 60 + now.getMinutes() : 9 * 60;
-    const from = this.plugin.data.hideOutsideHours ? this.plugin.data.startHour * 60 : 0;
-    const to = this.plugin.data.hideOutsideHours ? this.plugin.data.endHour * 60 : 1440;
+    const { from, to } = visibleHours(activeDayHours(this.plugin.data));
     const trackWidth = scroll.querySelector<HTMLElement>(".tasktime-tl")?.getBoundingClientRect().width ?? scroll.scrollWidth;
     scroll.scrollLeft = timelineScrollFor((minute - from) * trackWidth / (to - from), scroll.clientWidth, trackWidth);
     this.tlScroll = scroll.scrollLeft; this.centerTimeline = false;
@@ -448,7 +453,7 @@ export class TaskTimeView extends ItemView {
     now.onclick = () => { this.showCircleTimeline = true; this.selectDate(dateKey(new Date())); };
 
     const data = this.plugin.data;
-    const { from, to } = visibleHours(data);
+    const { from, to } = visibleHours(activeDayHours(data));
     const group = controls.createDiv({ cls: "tasktime-half", attr: { role: "group", "aria-label": "Clock ring hours" } });
     for (const label of ["AM", "PM", "24h"] as const) {
       const hours = label === "24h" ? 24 : 12;

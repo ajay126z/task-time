@@ -122,6 +122,21 @@ it.each([[12, 0, 9, 12, "12"], [12, 1, 13, 17, "5"], [24, 0, 20, 24, "24"]] as c
     } finally { vi.unstubAllGlobals(); }
   });
 
+it.each([11, 12, 17])("shows the AM noon label and tick only when the visible range reaches noon (end %i)", endHour => {
+  vi.stubGlobal("document", { createElementNS: (_ns: string, tag: string) => new Node(tag) });
+  try {
+    const parent = new Node("div");
+    drawDial(parent as unknown as HTMLElement, {
+      hours: { startHour: 9, endHour, hideOutsideHours: true }, half: 0, ringHours: 12,
+      plan: [], clockFormat: "12h", nowMin: null, onOpen() {}, onNew() {}, onMove() {}, onHalf() {}, onBusy() {},
+    });
+    const marks = parent.children[0].children[0].children;
+    const labels = marks.filter(n => n.tag === "text").map(n => n.textContent);
+    expect(labels).toEqual(endHour < 12 ? ["9", "10", "11"] : ["12", "9", "10", "11"]);
+    expect(marks.filter(n => n.attrs.class?.endsWith("is-hour"))).toHaveLength(labels.length);
+  } finally { vi.unstubAllGlobals(); }
+});
+
 it("counts only visible scheduled minutes without double-counting overlaps", () => {
   vi.stubGlobal("document", { createElementNS: (_ns: string, tag: string) => new Node(tag) });
   try {

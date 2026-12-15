@@ -163,28 +163,37 @@ export class TaskTimeSettingTab extends PluginSettingTab {
     }
 
     group("Time range");
-    row("Hide hours outside day hours", "Show only the configured hours. Otherwise hours outside the range are shaded grey. Hidden tasks remain in notes and task lists.", setting => {
-      setting.addToggle(toggle => toggle.setValue(d.hideOutsideHours).onChange(async value => { d.hideOutsideHours = value; await this.plugin.persist(); }));
-    });
-    let startHour = d.startHour, endHour = d.endHour;
-    row("Start hour", "Start of the visible day.", setting => {
-      setting.addDropdown(dd => {
-        for (let hour = 0; hour < 24; hour++) dd.addOption(String(hour), `${String(hour).padStart(2, "0")}:00`);
-        dd.setValue(String(startHour)).onChange(value => { startHour = Number(value); });
-      });
-    });
-    row("End hour", "24:00 is midnight at the end of the day.", setting => {
-      setting.addDropdown(dd => {
-        for (let hour = 1; hour <= 24; hour++) dd.addOption(String(hour), `${String(hour).padStart(2, "0")}:00`);
-        dd.setValue(String(endHour)).onChange(value => { endHour = Number(value); });
-      });
-    });
-    row("Save day hours", "Apply the start and end hours together.", setting => {
-      setting.addButton(button => button.setButtonText("Save day hours").onClick(async () => {
-        if (!validHours({ startHour, endHour })) { new Notice("End hour must be later than start hour."); return; }
-        d.startHour = startHour; d.endHour = endHour; await this.plugin.persist(); new Notice("Day hours saved.");
+    row("Enable day hours", "Use a custom time range in Day and Week. Turn off to show all hours without shading and hide the timer.", setting => {
+      setting.addToggle(toggle => toggle.setValue(d.dayHoursEnabled).onChange(async value => {
+        d.dayHoursEnabled = value;
+        await this.plugin.persist();
+        this.update();
       }));
     });
+    if (d.dayHoursEnabled) {
+      row("Hide hours outside day hours", "Show only the configured hours. Otherwise hours outside the range are shaded grey. Hidden tasks remain in notes and task lists.", setting => {
+        setting.addToggle(toggle => toggle.setValue(d.hideOutsideHours).onChange(async value => { d.hideOutsideHours = value; await this.plugin.persist(); }));
+      });
+      let startHour = d.startHour, endHour = d.endHour;
+      row("Start hour", "Start of the visible day.", setting => {
+        setting.addDropdown(dd => {
+          for (let hour = 0; hour < 24; hour++) dd.addOption(String(hour), `${String(hour).padStart(2, "0")}:00`);
+          dd.setValue(String(startHour)).onChange(value => { startHour = Number(value); });
+        });
+      });
+      row("End hour", "24:00 is midnight at the end of the day.", setting => {
+        setting.addDropdown(dd => {
+          for (let hour = 1; hour <= 24; hour++) dd.addOption(String(hour), `${String(hour).padStart(2, "0")}:00`);
+          dd.setValue(String(endHour)).onChange(value => { endHour = Number(value); });
+        });
+      });
+      row("Save day hours", "Apply the start and end hours together.", setting => {
+        setting.addButton(button => button.setButtonText("Save day hours").onClick(async () => {
+          if (!validHours({ startHour, endHour })) { new Notice("End hour must be later than start hour."); return; }
+          d.startHour = startHour; d.endHour = endHour; await this.plugin.persist(); new Notice("Day hours saved.");
+        }));
+      });
+    }
 
     group("Priorities");
     row("Enable priorities", "Show priority controls and labels. Disabling preserves existing tags.", setting => {

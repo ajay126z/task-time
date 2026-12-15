@@ -56,9 +56,10 @@ In **Settings → TaskTime**, configure **Daily notes** and **Weekly notes** ind
 | --- | --- |
 | **‹ Mon ›**, **‹ W51 ›**, **‹ Dec ›** | Step by day, week or month. Click the middle button to return to today. In Day Vertical it also centers the current time. |
 | **2026-12-14** | Pick a date in any view. Dates use `YYYY-MM-DD`. |
-| Timer | Switch between the full day and your configured hours in Day and Week calendars. |
-| Sun | Show or hide all-day tasks independently in Day and Week. |
+| Calendar with a check mark | Show or hide Weekly Tasks when weekly notes are enabled. The choice persists across restarts. |
+| Sun | Show or hide all-day tasks. Day and Week remember separate choices across restarts. |
 | Checklist | Show or hide the task pane. Each view remembers its preference. |
+| Timer | Turn on **Settings → TaskTime → Time range → Enable day hours** to show the timer. It switches between a shaded full day and your configured range. |
 | Document | Open the selected Daily Note or, in Week with Weekly Tasks enabled, the Weekly Note. |
 
 For a shorter week, open **Settings → TaskTime → Week view → Days shown**. Choose **Workweek (Mon–Fri)** or the first one to seven days from your configured week start. Hidden days remain available in Day and Month.
@@ -84,7 +85,7 @@ The **Weekly Tasks** section appears in Week view. Add or edit tasks there, drag
 
 ## Settings and commands
 
-Set your day hours, first weekday and grid spacing in **Settings → TaskTime**. New installations use 30-minute grid lines. You can adjust contrast separately for light and dark themes. Continuous Month agenda and tag-based priorities are off by default.
+Day hours are off by default. All times are visible without shading. Set your day hours, first weekday and grid spacing in **Settings → TaskTime**. New installations use 30-minute grid lines. You can adjust contrast separately for light and dark themes. Continuous Month agenda and tag-based priorities are off by default.
 
 In the task dialog, type `[[` to link a note. Add subtasks or bullets, press Enter for another row, and drag the handles to reorder them.
 

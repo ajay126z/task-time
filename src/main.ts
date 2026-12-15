@@ -1,3 +1,4 @@
+import { activeDayHours, DEFAULT_HOURS } from "./domain/hours";
 import { confirmAction } from "./ui/confirm-action";
 import { Menu, Notice, Plugin } from "obsidian";
 import { registerPlannerCommands } from "./application/commands";
@@ -111,7 +112,7 @@ export default class TaskTimePlugin extends Plugin {
   async moveActivity(date: string, id: string, start: number, duration: number): Promise<boolean> { return this.tasks.moveActivity(date, id, start, duration); }
   async moveActivityToDay(from: string, id: string, to: string, start: number, duration: number): Promise<boolean> { return this.tasks.moveActivityToDay(from, id, to, start, duration); }
   openTaskFromList(date: string) {
-    new ActivityModal(this.app, this, date, undefined, { start: this.data.startHour * 60, duration: 30, allDay: true }).open();
+    new ActivityModal(this.app, this, date, undefined, { start: (activeDayHours(this.data) ?? DEFAULT_HOURS).startHour * 60, duration: 30, allDay: true }).open();
   }
   openActivityModal(date: string, activity?: Activity, preset?: { start: number; duration: number; allDay?: boolean; name?: string }, onSaved?: () => void, onClosed?: () => void) {
     new ActivityModal(this.app, this, date, activity, preset, onSaved, onClosed).open();

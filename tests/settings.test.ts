@@ -29,7 +29,7 @@ function fixture(saved: unknown = null) {
 beforeEach(() => vi.clearAllMocks());
 it("exposes searchable settings without writes or journal queries during indexing", () => {
   const f = fixture({ noteSource: "journals" });
-  expect(f.definitions().map(d => d.name)).toEqual(expect.arrayContaining(["Daily journal", "Start hour", "Grid line interval", "Enable priorities"]));
+  expect(f.definitions().map(d => d.name)).toEqual(expect.arrayContaining(["Daily journal", "Enable day hours", "Grid line interval", "Enable priorities"]));
   expect(f.definitions().some(d => d.name === "High priority")).toBe(false);
   expect(f.plugin.persist).not.toHaveBeenCalled(); expect(dailyJournals).not.toHaveBeenCalled();
 });
@@ -50,7 +50,7 @@ it("keeps priority validation and horizontal-layout fallback", async () => {
   await f.render("Enable horizontal Week view").change(false); expect(f.plugin.data.weekLayout).toBe("vertical");
 });
 it("saves valid hours together and rejects an inverted range", async () => {
-  const f = fixture({ startHour: 8, endHour: 18 });
+  const f = fixture({ dayHoursEnabled: true, startHour: 8, endHour: 18 });
   // A displayed group shares one draft between its rows.
   const defs = f.definitions();
   let start: (v: string) => void = () => {}, end: (v: string) => void = () => {}, save: () => Promise<void> = async () => {};
@@ -96,4 +96,20 @@ it("saves independent daily and weekly section formats", async () => {
     dailyHeadingLevel: 3, dailyHeadingSeparator: true, weeklyHeadingLevel: 1, weeklyHeadingSeparator: false,
   });
   expect(f.plugin.persist).toHaveBeenCalledTimes(5);
+});
+
+it("defaults day hours off and retains the saved range and timer across toggles", async () => {
+  const f = fixture({ startHour: 7, endHour: 20, hideOutsideHours: true });
+  expect(f.plugin.data.dayHoursEnabled).toBe(false);
+  for (const enabled of [false, true, false]) {
+    if (enabled !== f.plugin.data.dayHoursEnabled) await f.render("Enable day hours").change(enabled);
+    for (const name of ["Start hour", "End hour", "Save day hours", "Hide hours outside day hours"]) {
+      expect(f.definitions().some(def => def.name === name)).toBe(enabled);
+    }
+    expect(configuration(f.plugin.data)).toMatchObject({
+      dayHoursEnabled: enabled, startHour: 7, endHour: 20, hideOutsideHours: true,
+    });
+  }
+  expect(f.plugin.persist).toHaveBeenCalledTimes(2);
+  expect(f.tab.update).toHaveBeenCalledTimes(2);
 });

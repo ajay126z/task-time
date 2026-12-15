@@ -25,7 +25,7 @@ On the Clock, the current time doubles as the **Now** action. It sits opposite t
 
 Day, Week, and Month commands reuse a sidebar planner and preserve its selected date. If needed, they create a right sidebar planner. The explicit main-pane command opens a full tab. Go to today preserves the current mode. Disabled Day Timeline and Week Horizontal options also disable their palette commands.
 
-The Day and Week task panes have separate persisted visibility preferences. When shown, a divider adjusts calendar/list proportions. Weekly Tasks have their own shelf, independent of the daily task pane. Checklist disclosure and independent Day and Week all-day visibility last for the current session. The note button sits immediately before Add task and targets the selected daily or weekly note.
+The Day and Week task panes have separate persisted visibility preferences. When shown, a divider adjusts calendar/list proportions. The Weekly Tasks toggle appears immediately before All-day so the shared calendar buttons stay aligned when switching between Day and Week. The Week toolbar saves Weekly Tasks visibility across panes and restarts. The section retains its collapsed state and remains independent of the daily task pane. Day and Week save separate all-day visibility preferences across restarts. Individual checklist and all-day section folds last for the current session. The note button sits immediately before Add task and targets the selected daily or weekly note.
 
 ## Task creation and editing
 
@@ -77,7 +77,7 @@ Day/Week calendar drags stay within the selected week. Month and list date targe
 
 ## Fitting, zoom and grid hierarchy
 
-Cropped calendars label both boundaries. The final label faces inward so it remains visible without extending the scheduling range.
+Day hours are opt-in. While disabled, the timer is hidden and the calendar shows the full day without shading. Enabling day hours restores the saved range and visibility preference. Cropped calendars label both boundaries. The final label faces inward so it remains visible without extending the scheduling range.
 
 Day and Week have independent session zoom levels. Day displays a 0.5 rendering scale as 100%, and Week displays 1 as 100%. Horizontal calendars fill available pane width up to the fit threshold and expand above it. Vertical calendars never shrink below their available height. Cropped-hour vertical views fit that time range at 100%; full-day views retain their normal density until they reach the viewport-height floor. Drawing, placement and zoom anchoring share the same effective scale.
 

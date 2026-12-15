@@ -1,3 +1,4 @@
+import { activeDayHours, visibleHours } from "../../domain/hours";
 import type { Activity } from "../../core/types";
 import { dateKey } from "../../domain/plan";
 import { visibleWeekDays } from "../../domain/weekly";
@@ -28,7 +29,7 @@ export class PlannerCalendarBindings {
       plans,
 
       priorityTags: this.context.priorityTags,
-      hours: { startHour: this.context.plugin.data.startHour, endHour: this.context.plugin.data.endHour, hideOutsideHours: this.context.plugin.data.hideOutsideHours },
+      hours: activeDayHours(this.context.plugin.data),
       clockFormat: this.context.plugin.data.clockFormat,
       todayKey: today,
       nowMin,
@@ -55,9 +56,10 @@ export class PlannerCalendarBindings {
     const body = root.querySelector<HTMLElement>(".tasktime-week-body");
     if (body) {
       const hourPx = Number(body.getAttribute("data-hour-px")) || WEEK_HOUR_PX * this.context.zoom;
-      if (this.context.focusNow) this.context.weekScroll = Math.max(0, (nowMin / 60 - (this.context.plugin.data.hideOutsideHours ? this.context.plugin.data.startHour : 0)) * hourPx - (body.clientHeight || 176) / 2);
+      const minutesFromStart = nowMin - visibleHours(activeDayHours(this.context.plugin.data)).from;
+      if (this.context.focusNow) this.context.weekScroll = Math.max(0, (minutesFromStart / 60) * hourPx - (body.clientHeight || 176) / 2);
       this.context.focusNow = false;
-      body.scrollTop = this.context.weekScroll ?? Math.max(0, (nowMin / 60 - (this.context.plugin.data.hideOutsideHours ? this.context.plugin.data.startHour : 0)) * hourPx - 2 * hourPx);
+      body.scrollTop = this.context.weekScroll ?? Math.max(0, (minutesFromStart / 60) * hourPx - 2 * hourPx);
     }
   }
 
@@ -69,7 +71,7 @@ export class PlannerCalendarBindings {
       zoom: this.context.zoom, selection: this.context.captureSpan,
       plan,
       priorityTags: this.context.priorityTags,
-      hours: { startHour: this.context.plugin.data.startHour, endHour: this.context.plugin.data.endHour, hideOutsideHours: this.context.plugin.data.hideOutsideHours },
+      hours: activeDayHours(this.context.plugin.data),
       clockFormat: this.context.plugin.data.clockFormat,
       half,
       pastDay: this.context.date < dateKey(new Date()),
@@ -105,7 +107,7 @@ export class PlannerCalendarBindings {
       pastDay: this.context.date < dateKey(new Date()),
       plan,
       priorityTags: this.context.priorityTags,
-      hours: { startHour: this.context.plugin.data.startHour, endHour: this.context.plugin.data.endHour, hideOutsideHours: this.context.plugin.data.hideOutsideHours },
+      hours: activeDayHours(this.context.plugin.data),
       clockFormat: this.context.plugin.data.clockFormat,
       nowMin,
       onOpen: (a) => this.context.plugin.openActivityModal(this.context.date, a),

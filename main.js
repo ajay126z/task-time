@@ -113,6 +113,32 @@ __export(main_exports, {
 });
 module.exports = __toCommonJS(main_exports);
 
+// src/domain/hours.ts
+var DEFAULT_HOURS = { startHour: 9, endHour: 17 };
+function activeDayHours(data) {
+  if (!data.dayHoursEnabled) return void 0;
+  const { startHour, endHour, hideOutsideHours } = data;
+  return { startHour, endHour, hideOutsideHours };
+}
+function validHours(hours) {
+  return Number.isInteger(hours.startHour) && Number.isInteger(hours.endHour) && hours.startHour >= 0 && hours.endHour <= 24 && hours.startHour < hours.endHour;
+}
+function outsideHours(hours, from = 0, to = 1440) {
+  if (!hours || !validHours(hours)) return [];
+  return [[0, hours.startHour * 60], [hours.endHour * 60, 1440]].map(([start, end]) => ({ start: Math.max(from, start), end: Math.min(to, end) })).filter(({ start, end }) => end > start).map(({ start, end }) => ({ start, duration: end - start }));
+}
+function visibleHours(hours) {
+  return (hours == null ? void 0 : hours.hideOutsideHours) && validHours(hours) ? { from: hours.startHour * 60, to: hours.endHour * 60 } : { from: 0, to: 1440 };
+}
+function hourBoundedPlan(plan, hours) {
+  const { from, to } = visibleHours(hours);
+  return [
+    ...plan,
+    ...from ? [{ id: "__hours-before", name: "Hidden hours", start: 0, duration: from }] : [],
+    ...to < 1440 ? [{ id: "__hours-after", name: "Hidden hours", start: to, duration: 1440 - to }] : []
+  ];
+}
+
 // src/ui/confirm-action.ts
 var import_obsidian = require("obsidian");
 function confirmAction(app, title, message, action = "Delete") {
@@ -1379,27 +1405,6 @@ ${this.data.weekStartsOn}`;
   }
 };
 
-// src/domain/hours.ts
-var DEFAULT_HOURS = { startHour: 9, endHour: 17 };
-function validHours(hours) {
-  return Number.isInteger(hours.startHour) && Number.isInteger(hours.endHour) && hours.startHour >= 0 && hours.endHour <= 24 && hours.startHour < hours.endHour;
-}
-function outsideHours(hours, from = 0, to = 1440) {
-  if (!hours || !validHours(hours)) return [];
-  return [[0, hours.startHour * 60], [hours.endHour * 60, 1440]].map(([start, end]) => ({ start: Math.max(from, start), end: Math.min(to, end) })).filter(({ start, end }) => end > start).map(({ start, end }) => ({ start, duration: end - start }));
-}
-function visibleHours(hours) {
-  return (hours == null ? void 0 : hours.hideOutsideHours) && validHours(hours) ? { from: hours.startHour * 60, to: hours.endHour * 60 } : { from: 0, to: 1440 };
-}
-function hourBoundedPlan(plan, hours) {
-  const { from, to } = visibleHours(hours);
-  return [
-    ...plan,
-    ...from ? [{ id: "__hours-before", name: "Hidden hours", start: 0, duration: from }] : [],
-    ...to < 1440 ? [{ id: "__hours-after", name: "Hidden hours", start: to, duration: 1440 - to }] : []
-  ];
-}
-
 // src/domain/priority.ts
 var DEFAULT_PRIORITY_TAGS = { high: "#priority/high", medium: "#priority/medium", low: "#priority/low" };
 function priorityFromTags(title, tags) {
@@ -1444,9 +1449,13 @@ function configuration(raw) {
     gridInterval: [10, 15, 30, 60].includes((_a = d.gridInterval) != null ? _a : 0) ? d.gridInterval : DEFAULT_GRID_INTERVAL,
     gridLightVisibility: typeof d.gridLightVisibility === "number" && Number.isFinite(d.gridLightVisibility) ? Math.round(Math.max(0, Math.min(100, d.gridLightVisibility))) : 34,
     gridDarkVisibility: typeof d.gridDarkVisibility === "number" && Number.isFinite(d.gridDarkVisibility) ? Math.round(Math.max(0, Math.min(100, d.gridDarkVisibility))) : 40,
+    dayHoursEnabled: d.dayHoursEnabled === true,
     hideOutsideHours: d.hideOutsideHours === true,
     showDayTasks: d.showDayTasks === true,
     showWeekTasks: d.showWeekTasks === true,
+    hideDayAllDay: d.hideDayAllDay === true,
+    hideWeekAllDay: d.hideWeekAllDay === true,
+    hideWeeklyNoteTasks: d.hideWeeklyNoteTasks === true,
     continuousMonthAgenda: d.continuousMonthAgenda === true,
     showDayTimeline: d.showDayTimeline !== false,
     enableWeekHorizontal: d.enableWeekHorizontal !== false,
@@ -2486,41 +2495,50 @@ var TaskTimeSettingTab = class extends import_obsidian7.PluginSettingTab {
       });
     }
     group("Time range");
-    row("Hide hours outside day hours", "Show only the configured hours. Otherwise hours outside the range are shaded grey. Hidden tasks remain in notes and task lists.", (setting) => {
-      setting.addToggle((toggle) => toggle.setValue(d.hideOutsideHours).onChange(async (value) => {
-        d.hideOutsideHours = value;
+    row("Enable day hours", "Use a custom time range in Day and Week. Turn off to show all hours without shading and hide the timer.", (setting) => {
+      setting.addToggle((toggle) => toggle.setValue(d.dayHoursEnabled).onChange(async (value) => {
+        d.dayHoursEnabled = value;
         await this.plugin.persist();
+        this.update();
       }));
     });
-    let startHour = d.startHour, endHour = d.endHour;
-    row("Start hour", "Start of the visible day.", (setting) => {
-      setting.addDropdown((dd) => {
-        for (let hour = 0; hour < 24; hour++) dd.addOption(String(hour), `${String(hour).padStart(2, "0")}:00`);
-        dd.setValue(String(startHour)).onChange((value) => {
-          startHour = Number(value);
+    if (d.dayHoursEnabled) {
+      row("Hide hours outside day hours", "Show only the configured hours. Otherwise hours outside the range are shaded grey. Hidden tasks remain in notes and task lists.", (setting) => {
+        setting.addToggle((toggle) => toggle.setValue(d.hideOutsideHours).onChange(async (value) => {
+          d.hideOutsideHours = value;
+          await this.plugin.persist();
+        }));
+      });
+      let startHour = d.startHour, endHour = d.endHour;
+      row("Start hour", "Start of the visible day.", (setting) => {
+        setting.addDropdown((dd) => {
+          for (let hour = 0; hour < 24; hour++) dd.addOption(String(hour), `${String(hour).padStart(2, "0")}:00`);
+          dd.setValue(String(startHour)).onChange((value) => {
+            startHour = Number(value);
+          });
         });
       });
-    });
-    row("End hour", "24:00 is midnight at the end of the day.", (setting) => {
-      setting.addDropdown((dd) => {
-        for (let hour = 1; hour <= 24; hour++) dd.addOption(String(hour), `${String(hour).padStart(2, "0")}:00`);
-        dd.setValue(String(endHour)).onChange((value) => {
-          endHour = Number(value);
+      row("End hour", "24:00 is midnight at the end of the day.", (setting) => {
+        setting.addDropdown((dd) => {
+          for (let hour = 1; hour <= 24; hour++) dd.addOption(String(hour), `${String(hour).padStart(2, "0")}:00`);
+          dd.setValue(String(endHour)).onChange((value) => {
+            endHour = Number(value);
+          });
         });
       });
-    });
-    row("Save day hours", "Apply the start and end hours together.", (setting) => {
-      setting.addButton((button) => button.setButtonText("Save day hours").onClick(async () => {
-        if (!validHours({ startHour, endHour })) {
-          new import_obsidian7.Notice("End hour must be later than start hour.");
-          return;
-        }
-        d.startHour = startHour;
-        d.endHour = endHour;
-        await this.plugin.persist();
-        new import_obsidian7.Notice("Day hours saved.");
-      }));
-    });
+      row("Save day hours", "Apply the start and end hours together.", (setting) => {
+        setting.addButton((button) => button.setButtonText("Save day hours").onClick(async () => {
+          if (!validHours({ startHour, endHour })) {
+            new import_obsidian7.Notice("End hour must be later than start hour.");
+            return;
+          }
+          d.startHour = startHour;
+          d.endHour = endHour;
+          await this.plugin.persist();
+          new import_obsidian7.Notice("Day hours saved.");
+        }));
+      });
+    }
     group("Priorities");
     row("Enable priorities", "Show priority controls and labels. Disabling preserves existing tags.", (setting) => {
       setting.addToggle((toggle) => toggle.setValue(d.prioritiesEnabled).onChange(async (value) => {
@@ -3214,8 +3232,9 @@ function drawDial(parent, o) {
       }
     }
     const visibleMark = (offset) => {
-      if (offset === 0 && base < from && base + cycle === to) return true;
-      return base < to && base + offset >= from && base + offset <= to;
+      if (startBound >= endBound) return false;
+      if (offset === 0 && endBound === base + cycle) return true;
+      return base + offset >= startBound && base + offset <= endBound;
     };
     for (let minute = 0; minute < cycle; minute += 10) {
       if (!visibleMark(minute)) continue;
@@ -3983,7 +4002,7 @@ var PlannerCalendarBindings = class {
       days,
       plans,
       priorityTags: this.context.priorityTags,
-      hours: { startHour: this.context.plugin.data.startHour, endHour: this.context.plugin.data.endHour, hideOutsideHours: this.context.plugin.data.hideOutsideHours },
+      hours: activeDayHours(this.context.plugin.data),
       clockFormat: this.context.plugin.data.clockFormat,
       todayKey: today,
       nowMin,
@@ -4016,9 +4035,10 @@ var PlannerCalendarBindings = class {
     const body = root.querySelector(".tasktime-week-body");
     if (body) {
       const hourPx = Number(body.getAttribute("data-hour-px")) || WEEK_HOUR_PX * this.context.zoom;
-      if (this.context.focusNow) this.context.weekScroll = Math.max(0, (nowMin / 60 - (this.context.plugin.data.hideOutsideHours ? this.context.plugin.data.startHour : 0)) * hourPx - (body.clientHeight || 176) / 2);
+      const minutesFromStart = nowMin - visibleHours(activeDayHours(this.context.plugin.data)).from;
+      if (this.context.focusNow) this.context.weekScroll = Math.max(0, minutesFromStart / 60 * hourPx - (body.clientHeight || 176) / 2);
       this.context.focusNow = false;
-      body.scrollTop = (_a = this.context.weekScroll) != null ? _a : Math.max(0, (nowMin / 60 - (this.context.plugin.data.hideOutsideHours ? this.context.plugin.data.startHour : 0)) * hourPx - 2 * hourPx);
+      body.scrollTop = (_a = this.context.weekScroll) != null ? _a : Math.max(0, minutesFromStart / 60 * hourPx - 2 * hourPx);
     }
   }
   renderDial(root, plan, half, nowMin) {
@@ -4030,7 +4050,7 @@ var PlannerCalendarBindings = class {
       selection: this.context.captureSpan,
       plan,
       priorityTags: this.context.priorityTags,
-      hours: { startHour: this.context.plugin.data.startHour, endHour: this.context.plugin.data.endHour, hideOutsideHours: this.context.plugin.data.hideOutsideHours },
+      hours: activeDayHours(this.context.plugin.data),
       clockFormat: this.context.plugin.data.clockFormat,
       half,
       pastDay: this.context.date < dateKey(/* @__PURE__ */ new Date()),
@@ -4067,7 +4087,7 @@ var PlannerCalendarBindings = class {
       pastDay: this.context.date < dateKey(/* @__PURE__ */ new Date()),
       plan,
       priorityTags: this.context.priorityTags,
-      hours: { startHour: this.context.plugin.data.startHour, endHour: this.context.plugin.data.endHour, hideOutsideHours: this.context.plugin.data.hideOutsideHours },
+      hours: activeDayHours(this.context.plugin.data),
       clockFormat: this.context.plugin.data.clockFormat,
       nowMin,
       onOpen: (a) => this.context.plugin.openActivityModal(this.context.date, a),
@@ -4548,6 +4568,7 @@ function renderPlannerToolbar(context, root, isToday) {
     };
   }
   if (context.mode !== "month") {
+    if (context.plugin.data.weeklyTasksEnabled) views.addClass("tasktime-weekly-enabled");
     views.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
     const picker = views.createDiv({ cls: "tasktime-layout-picker" });
     const symbol = picker.createSpan({ cls: "clickable-icon", attr: { "aria-hidden": "true" } });
@@ -4569,7 +4590,32 @@ function renderPlannerToolbar(context, root, isToday) {
   }
   views.createDiv({ cls: "tasktime-spacer" });
   const hasTimeline = context.mode === "day" || context.mode === "week" && context.plugin.data.weekLayout !== "list";
+  if (context.mode === "week" && context.plugin.data.weeklyTasksEnabled) {
+    const data = context.plugin.data;
+    const weekly = iconButton(views, "calendar-check", data.hideWeeklyNoteTasks ? "Show Weekly Tasks" : "Hide Weekly Tasks", () => {
+      data.hideWeeklyNoteTasks = !data.hideWeeklyNoteTasks;
+      context.render();
+      void context.plugin.persist();
+    });
+    weekly.setAttribute("aria-expanded", String(!data.hideWeeklyNoteTasks));
+  }
+  if (context.mode !== "month") {
+    const toggle = iconButton(views, "sun", context.hideAllDay ? "Show all-day tasks" : "Hide all-day tasks", () => {
+      context.hideAllDay = !context.hideAllDay;
+      context.render();
+      void context.plugin.persist();
+    });
+    toggle.setAttribute("aria-expanded", String(!context.hideAllDay));
+  }
   if (hasTimeline) {
+    const tasks = iconButton(views, "list-checks", context.showTasks ? "Hide tasks list" : "Show tasks list", () => {
+      context.showTasks = !context.showTasks;
+      context.render();
+      void context.plugin.persist();
+    });
+    tasks.setAttribute("aria-expanded", String(context.showTasks));
+  }
+  if (hasTimeline && context.plugin.data.dayHoursEnabled) {
     const data = context.plugin.data;
     const action = data.hideOutsideHours ? "Show hours outside day hours" : "Hide hours outside day hours";
     const hours = iconButton(views, "timer", action, () => {
@@ -4581,21 +4627,6 @@ function renderPlannerToolbar(context, root, isToday) {
     hours.addClass("tasktime-hours-toggle");
     hours.setAttribute("aria-label", "Day hours only");
     hours.setAttribute("aria-pressed", String(data.hideOutsideHours));
-  }
-  if (context.mode !== "month") {
-    const toggle = iconButton(views, "sun", context.hideAllDay ? "Show all-day tasks" : "Hide all-day tasks", () => {
-      context.hideAllDay = !context.hideAllDay;
-      context.render();
-    });
-    toggle.setAttribute("aria-expanded", String(!context.hideAllDay));
-  }
-  if (hasTimeline) {
-    const tasks = iconButton(views, "list-checks", context.showTasks ? "Hide tasks list" : "Show tasks list", () => {
-      context.showTasks = !context.showTasks;
-      context.render();
-      void context.plugin.persist();
-    });
-    tasks.setAttribute("aria-expanded", String(context.showTasks));
   }
   if (context.mode !== "month") views.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
   if (context.mode !== "week") {
@@ -4641,7 +4672,6 @@ var TaskTimeView = class extends import_obsidian12.ItemView {
     this.monthListJump = true;
     this.showCircleTimeline = true;
     this.collapsedAllDay = /* @__PURE__ */ new Set();
-    this.hiddenAllDay = { day: false, week: false };
     this.collapsedChecklists = /* @__PURE__ */ new Set();
     this.dialScroll = { left: 0, top: 0 };
     this.date = dateKey(/* @__PURE__ */ new Date());
@@ -4670,10 +4700,12 @@ var TaskTimeView = class extends import_obsidian12.ItemView {
     else if (this.mode === "week") this.weekZoom = value;
   }
   get hideAllDay() {
-    return this.mode !== "month" && this.hiddenAllDay[this.mode];
+    if (this.mode === "day") return this.plugin.data.hideDayAllDay;
+    return this.mode === "week" && this.plugin.data.hideWeekAllDay;
   }
   set hideAllDay(value) {
-    if (this.mode !== "month") this.hiddenAllDay[this.mode] = value;
+    if (this.mode === "day") this.plugin.data.hideDayAllDay = value;
+    else if (this.mode === "week") this.plugin.data.hideWeekAllDay = value;
   }
   childDisclosure(day, id) {
     const key = `${day}:${id}`;
@@ -5002,7 +5034,7 @@ var TaskTimeView = class extends import_obsidian12.ItemView {
     }
     if (this.mode === "week") {
       this.drawNav(root, this.date === today);
-      if (this.plugin.data.weeklyTasksEnabled) this.drawWeeklyNoteTasks(root);
+      if (this.plugin.data.weeklyTasksEnabled && !this.plugin.data.hideWeeklyNoteTasks) this.drawWeeklyNoteTasks(root);
       if (this.plugin.data.weekLayout === "list") {
         const list2 = root.createDiv({ cls: "tasktime-task-pane tasktime-week-list-only" });
         this.drawWeekList(list2, nowMin, today);
@@ -5033,7 +5065,7 @@ var TaskTimeView = class extends import_obsidian12.ItemView {
     const upper = split.createDiv({ cls: "tasktime-clock-pane" });
     if (this.plugin.data.dayLayout !== "vertical") this.drawAllDay(upper, this.date);
     if (this.plugin.data.dayLayout === "circle") {
-      const { from, to } = visibleHours(this.plugin.data);
+      const { from, to } = visibleHours(activeDayHours(this.plugin.data));
       const half = to <= 720 ? 0 : from >= 720 ? 1 : (_g = this.half) != null ? _g : isToday && nowMin >= 720 ? 1 : 0;
       this.drawClock(upper, plan, half, isToday ? nowMin : null);
       if (isToday && plan.length) this.drawPills(upper, plan, nowMin);
@@ -5160,14 +5192,15 @@ var TaskTimeView = class extends import_obsidian12.ItemView {
       layout === "horizontal" ? horizontalZoom(this.zoom) : this.zoom,
       layout === "horizontal" ? horizontalZoom(next) : next
     );
-    const { from, to } = visibleHours(this.plugin.data);
+    const hours = activeDayHours(this.plugin.data);
+    const { from, to } = visibleHours(hours);
     const verticalScale = (zoom) => {
       var _a2;
       return fittedVerticalScale(
         to - from,
         (_a2 = host == null ? void 0 : host.clientHeight) != null ? _a2 : 0,
         zoom,
-        this.plugin.data.hideOutsideHours,
+        !!(hours == null ? void 0 : hours.hideOutsideHours),
         WEEK_HOUR_PX / 60
       );
     };
@@ -5197,8 +5230,7 @@ var TaskTimeView = class extends import_obsidian12.ItemView {
     if (!scroll || scroll.clientWidth <= 0) return;
     const now = /* @__PURE__ */ new Date();
     const minute = this.date === dateKey(now) ? now.getHours() * 60 + now.getMinutes() : 9 * 60;
-    const from = this.plugin.data.hideOutsideHours ? this.plugin.data.startHour * 60 : 0;
-    const to = this.plugin.data.hideOutsideHours ? this.plugin.data.endHour * 60 : 1440;
+    const { from, to } = visibleHours(activeDayHours(this.plugin.data));
     const trackWidth = (_b = (_a = scroll.querySelector(".tasktime-tl")) == null ? void 0 : _a.getBoundingClientRect().width) != null ? _b : scroll.scrollWidth;
     scroll.scrollLeft = timelineScrollFor((minute - from) * trackWidth / (to - from), scroll.clientWidth, trackWidth);
     this.tlScroll = scroll.scrollLeft;
@@ -5246,7 +5278,7 @@ var TaskTimeView = class extends import_obsidian12.ItemView {
       this.selectDate(dateKey(/* @__PURE__ */ new Date()));
     };
     const data = this.plugin.data;
-    const { from, to } = visibleHours(data);
+    const { from, to } = visibleHours(activeDayHours(data));
     const group = controls.createDiv({ cls: "tasktime-half", attr: { role: "group", "aria-label": "Clock ring hours" } });
     for (const label of ["AM", "PM", "24h"]) {
       const hours = label === "24h" ? 24 : 12;
@@ -5448,7 +5480,8 @@ var TaskTimePlugin = class extends import_obsidian13.Plugin {
     return this.tasks.moveActivityToDay(from, id, to, start, duration);
   }
   openTaskFromList(date) {
-    new ActivityModal(this.app, this, date, void 0, { start: this.data.startHour * 60, duration: 30, allDay: true }).open();
+    var _a;
+    new ActivityModal(this.app, this, date, void 0, { start: ((_a = activeDayHours(this.data)) != null ? _a : DEFAULT_HOURS).startHour * 60, duration: 30, allDay: true }).open();
   }
   openActivityModal(date, activity, preset, onSaved, onClosed) {
     new ActivityModal(this.app, this, date, activity, preset, onSaved, onClosed).open();

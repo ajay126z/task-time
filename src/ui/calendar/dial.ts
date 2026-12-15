@@ -492,8 +492,9 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
     }
     // Noon and midnight share a position with the start of the ring.
     const visibleMark = (offset: number) => {
-      if (offset === 0 && base < from && base + cycle === to) return true;
-      return base < to && base + offset >= from && base + offset <= to;
+      if (startBound >= endBound) return false;
+      if (offset === 0 && endBound === base + cycle) return true;
+      return base + offset >= startBound && base + offset <= endBound;
     };
     // Ten-minute ticks are always visible; longer hour and half-hour marks aid scanning.
     for (let minute = 0; minute < cycle; minute += 10) {

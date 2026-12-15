@@ -14,7 +14,7 @@ Day, Week, and Month commands, the ribbon icon, and **Open weekly planner in sid
 
 Use the **Day**, **Week** and **Month** buttons to switch views. The arrows move one day, one week or one month in the selected view. Click the center button (**Mon**, **W51** or **Dec**, for example) to return to today. The date picker beside the arrows shows `YYYY-MM-DD`. Click it to jump to a different date.
 
-Use the layout selector beside the view buttons to switch Day or Week layouts. The timer toggles day hours, the sun toggles all-day tasks and the checklist toggles the task pane. Week’s Tasks list layout keeps only the all-day toggle. The document icon immediately before **Add task** opens the selected Daily Note in Day and Month. In Week it opens the Weekly Note when Weekly Tasks is enabled. Hover over an icon for its label. Set the first weekday in settings.
+Use the layout selector beside the view buttons to switch Day or Week layouts. The timer toggles day hours, the sun toggles all-day tasks and the checklist toggles the task pane. Week’s Tasks list layout keeps the all-day toggle and the optional Weekly Tasks toggle. The document icon immediately before **Add task** opens the selected Daily Note in Day and Month. In Week it opens the Weekly Note when Weekly Tasks is enabled. Hover over an icon for its label. Set the first weekday in settings.
 
 - Day layouts: Clock with a collapsible horizontal timeline, Vertical. Click the **Timeline** header beneath the clock to collapse or expand it; both displays edit the same daily tasks.
 - Week layouts: Vertical, Horizontal, Tasks list.
@@ -42,7 +42,7 @@ Under **Settings → TaskTime → Week view**, choose **Days shown**. The defaul
 
 These preferences apply to both Week calendars and the Week task lists. The week arrows move seven days at a time. If your selected date is hidden, the Week date picker and Add task use the first visible date. The weekly note still covers the entire week. Hidden days remain available in Day and Month.
 
-The **Hide all-day tasks / Show all-day tasks** sun icon works in Clock, Day Vertical, and every Week layout. Day and Week remember their choices separately for the current session. Hiding the section removes its drop target. Show it again to drag timed tasks back to all-day. Horizontal Week also removes the all-day column and refits the time axis. Individual visible all-day headers can still fold their tasks.
+The **Hide all-day tasks / Show all-day tasks** sun icon works in Clock, Day Vertical, and every Week layout. Day and Week remember their choices separately across restarts. Both panes share these preferences. Month always shows all-day tasks. Hiding the section removes its drop target. Show it again to drag timed tasks back to all-day. Horizontal Week also removes the all-day column and refits the time axis. Individual visible all-day headers can still fold their tasks.
 
 Week numbers appear beside each month row; click one to open that week. Week view shows the same number in the navigation bar. Week 1 contains January 4, and boundaries follow your configured week start (ISO numbering when Monday is selected).
 
@@ -145,11 +145,13 @@ Use the disclosure button on a checklist or bullet list to collapse its details.
 
 ## Day hours
 
-In settings, choose **Start hour** and **End hour**, then **Save day hours**. Defaults are 09:00–17:00. Time outside this range is shaded grey across all five layouts, in both sidebar and full-pane views. The end must follow the start; 24:00 means midnight at the end of the day. Use 00:00–24:00 for no shading.
+**Enable day hours** is off by default, including when upgrading from a version without this switch. All times are available without shading or clipping. The timer button is hidden in both the sidebar and main pane. The start, end, save and hide-outside-hours settings appear only when day hours are enabled. Turning day hours off keeps your saved range and timer preference.
+
+To use a time range, turn on **Settings → TaskTime → Time range → Enable day hours**. Choose **Start hour** and **End hour**, then **Save day hours**. The initial range is 09:00–17:00. The end must follow the start. Use 24:00 for midnight at the end of the day.
 
 Use the timer icon beside the all-day and task-list controls in Day or Week to switch between the full day and your configured hours. The icon is highlighted when only day hours are visible. The choice is shared across layouts and saved across restarts. The timer is hidden in the Week task list and Month view.
 
-By default the full day stays visible with grey shading. Enable **Hide hours outside day hours** to shorten horizontal and vertical calendars to the configured range and hide out-of-range sectors and labels on the Clock. The start and end hours both appear as labels. For example, a 09:00–17:00 grid ends at the 17:00 mark. Pointer scheduling stays within the visible hours; the popup can still schedule any time. Tasks outside the range remain in Daily Notes and task lists. Tasks crossing a boundary are clipped visually without changing their times. The setting applies to all Day and Week calendars, including the timeline beneath Clock, and is saved in plugin configuration.
+With day hours enabled, times outside the range are shaded grey unless you hide them. Enable **Hide hours outside day hours** to shorten horizontal and vertical calendars to the configured range and hide out-of-range sectors and labels on the Clock. The start and end hours both appear as labels. For example, a 09:00–17:00 grid ends at the 17:00 mark. Pointer scheduling stays within the visible hours; the popup can still schedule any time. Tasks outside the range remain in Daily Notes and task lists. Tasks crossing a boundary are clipped visually without changing their times. The setting applies to all Day and Week calendars, including the timeline beneath Clock, and is saved in plugin configuration.
 
 ## Zoom
 
@@ -202,6 +204,8 @@ Adding or moving a task to a missing Daily Note asks **Create daily note?**. **C
 Edits are serialized and re-read the source and destination. Changed or ambiguous entries are rejected instead of guessed. A failed cross-note move attempts a conditional rollback; if an external editor changed a note after writing, TaskTime preserves that external edit and asks you to review both notes.
 
 ## Weekly Tasks (optional)
+
+When Weekly Tasks is enabled, the calendar-check icon immediately to the left of the sun in Week hides or shows the entire section in any Week layout. The sidebar and main pane share this choice, and TaskTime remembers it across restarts. The section heading still folds just the task rows. Show the section again to drop tasks there or add a weekly task.
 
 Enable **Settings → Weekly notes → Enable Weekly Tasks**, choose **Periodic Notes / Calendar** or **Journals**, and select a weekly journal when using Journals. Configure **Weekly tasks heading** (default: `Tasks`). The provider’s week boundaries must match TaskTime’s configured week start; a mismatch is reported instead of reading the wrong week.
 

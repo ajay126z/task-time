@@ -118,8 +118,10 @@ The cancellation branch ends the operation before destination reads/writes. Crea
 
 `core/config.ts` normalizes and allowlists saved fields. New options must be added to `core/types.ts` and to this allowlist; never serialize a view or task object.
 
-- Persisted: providers, journals, heading names, levels and separator preferences, week start, visible day count or workweek, weekend shading, enabled features, layout preferences, visible hours, priority settings and grid styling.
-- Transient: selected date, zoom, scroll, draft tasks, selection/drop previews, note projections, checklist disclosure and independent Day and Week all-day visibility.
+The `activeDayHours` helper in `domain/hours.ts` returns no range while day hours are disabled. Calendar rendering, zoom, scrolling and drag bounds use this effective range. The stored start and end hours and visibility preference survive disabling the feature.
+
+- Persisted: providers, journals, heading names, levels and separator preferences, week start, visible day count or workweek, weekend shading, enabled features, layout preferences, Weekly Tasks visibility, separate Day and Week all-day visibility, visible hours, priority settings and grid styling.
+- Transient: selected date, zoom, scroll, draft tasks, selection/drop previews, note projections, checklist disclosure and individual all-day section folds.
 - Markdown: task names, times, checkboxes, tags, links and nested content.
 
 `prioritiesEnabled` defaults to **false**, including when an older settings file has no such field. Explicit opt-in persists. Disabling priorities hides the dialog selector and priority presentation. Stored tag mappings and note text are retained. `effectivePriorityTags()` supplies an empty mapping to renderers while disabled; it does not alter the saved configuration.

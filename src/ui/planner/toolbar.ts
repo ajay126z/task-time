@@ -32,6 +32,9 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
     };
   }
   if (context.mode !== "month") {
+    // Use the same compact sizing in both modes so the extra Week button
+    // takes space from the spacer without shifting the shared controls.
+    if (context.plugin.data.weeklyTasksEnabled) views.addClass("tasktime-weekly-enabled");
     views.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
     const picker = views.createDiv({ cls: "tasktime-layout-picker" });
     const symbol = picker.createSpan({ cls: "clickable-icon", attr: { "aria-hidden": "true" } });
@@ -54,7 +57,32 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
   }
   views.createDiv({ cls: "tasktime-spacer" });
   const hasTimeline = context.mode === "day" || (context.mode === "week" && context.plugin.data.weekLayout !== "list");
+  if (context.mode === "week" && context.plugin.data.weeklyTasksEnabled) {
+    const data = context.plugin.data;
+    const weekly = iconButton(views, "calendar-check", data.hideWeeklyNoteTasks ? "Show Weekly Tasks" : "Hide Weekly Tasks", () => {
+      data.hideWeeklyNoteTasks = !data.hideWeeklyNoteTasks;
+      context.render();
+      void context.plugin.persist();
+    });
+    weekly.setAttribute("aria-expanded", String(!data.hideWeeklyNoteTasks));
+  }
+  if (context.mode !== "month") {
+    const toggle = iconButton(views, "sun", context.hideAllDay ? "Show all-day tasks" : "Hide all-day tasks", () => {
+      context.hideAllDay = !context.hideAllDay;
+      context.render();
+      void context.plugin.persist();
+    });
+    toggle.setAttribute("aria-expanded", String(!context.hideAllDay));
+  }
   if (hasTimeline) {
+    const tasks = iconButton(views, "list-checks", context.showTasks ? "Hide tasks list" : "Show tasks list", () => {
+      context.showTasks = !context.showTasks;
+      context.render();
+      void context.plugin.persist();
+    });
+    tasks.setAttribute("aria-expanded", String(context.showTasks));
+  }
+  if (hasTimeline && context.plugin.data.dayHoursEnabled) {
     const data = context.plugin.data;
     const action = data.hideOutsideHours ? "Show hours outside day hours" : "Hide hours outside day hours";
     const hours = iconButton(views, "timer", action, () => {
@@ -66,21 +94,6 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
     hours.addClass("tasktime-hours-toggle");
     hours.setAttribute("aria-label", "Day hours only");
     hours.setAttribute("aria-pressed", String(data.hideOutsideHours));
-  }
-  if (context.mode !== "month") {
-    const toggle = iconButton(views, "sun", context.hideAllDay ? "Show all-day tasks" : "Hide all-day tasks", () => {
-      context.hideAllDay = !context.hideAllDay;
-      context.render();
-    });
-    toggle.setAttribute("aria-expanded", String(!context.hideAllDay));
-  }
-  if (hasTimeline) {
-    const tasks = iconButton(views, "list-checks", context.showTasks ? "Hide tasks list" : "Show tasks list", () => {
-      context.showTasks = !context.showTasks;
-      context.render();
-      void context.plugin.persist();
-    });
-    tasks.setAttribute("aria-expanded", String(context.showTasks));
   }
   if (context.mode !== "month") views.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
   if (context.mode !== "week") {
