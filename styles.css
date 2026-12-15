@@ -20,15 +20,6 @@
 .tasktime-dial-divider { stroke: var(--background-primary); stroke-width: 1.5; pointer-events: none; }
 .tasktime-dial-suggestion { fill: var(--interactive-accent); fill-opacity: .32; stroke: var(--interactive-accent); stroke-width: 2; pointer-events: none; }
 .tasktime-dial-center, .tasktime-num { fill: var(--text-normal); font-variant-numeric: tabular-nums; pointer-events: none; }
-.tasktime-dial-center[role="button"] { cursor: pointer; pointer-events: auto; }
-.tasktime-summary-hit { fill: transparent; }
-.tasktime-dial-center:focus-visible .tasktime-summary-hit { stroke: var(--interactive-accent); stroke-width: 2; }
-.tasktime-dot-blocks, .tasktime-dot-planned { fill: var(--text-faint); }
-.tasktime-dial-center[data-summary="blocks"] .tasktime-dot-blocks,
-.tasktime-dial-center[data-summary="planned"] .tasktime-dot-planned { fill: var(--text-accent); }
-.tasktime-dial-center[data-summary="preview"] circle { visibility: hidden; }
-.tasktime-dial-center[role="button"] .tasktime-dial-caption,
-.tasktime-dial-center[role="button"] .tasktime-dial-detail { font-size: 14px; }
 .tasktime-dial-caption { font-size: 16px; fill: var(--text-muted); }
 .tasktime-dial-value { font-size: 23px; font-weight: 650; letter-spacing: -.5px; }
 .tasktime-dial-detail { font-size: 16px; fill: var(--text-muted); }

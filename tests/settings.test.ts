@@ -152,12 +152,12 @@ it("saves valid named slices only when requested and keeps the schedule across t
 
 it("persists the optional timer link independently of the timeline and day hours", async () => {
   const f = fixture({ dayHoursEnabled: true, hideOutsideHours: false });
-  const visible = () => f.definitions().some(d => d.name === "Time blocks follow timer");
+  const visible = () => f.definitions().some(d => d.name === "Time blocks follow day hours");
   expect(visible()).toBe(false);
   await f.render("Enable time blocks").change(true);
   expect(visible()).toBe(true);
   expect(f.plugin.data.timeBlocksFollowTimer).toBe(true);
-  await f.render("Time blocks follow timer").change(false);
+  await f.render("Time blocks follow day hours").change(false);
   expect(configuration(f.plugin.data)).toMatchObject({ timeBlocksFollowTimer: false, dayHoursEnabled: true, hideOutsideHours: false });
   expect(f.plugin.persist).toHaveBeenCalledTimes(2);
 });
@@ -175,4 +175,17 @@ it("migrates the shared duration and persists independent view choices across ma
   await f.render("Enable time blocks").change(false);
   await f.render("Enable time blocks").change(true);
   expect(configuration(f.plugin.data).blockDurations).toEqual({ day: 10, week: 60, month: 0 });
+});
+
+it("preserves the opt-in weekday filter when Month blocks are disabled and restored", async () => {
+  const f = fixture({ timeBlocksEnabled: true });
+  const name = "Exclude weekends from Month blocks";
+  expect(f.plugin.data.excludeMonthBlockWeekends).toBe(false);
+  await f.render(name).change(true);
+  await f.render("Month blocks").change("0");
+  expect(f.definitions().some(d => d.name === name)).toBe(false);
+  await f.render("Month blocks").change("60");
+  expect(f.definitions().some(d => d.name === name)).toBe(true);
+  expect(configuration(f.plugin.data).excludeMonthBlockWeekends).toBe(true);
+  expect(f.plugin.persist).toHaveBeenCalledTimes(3);
 });

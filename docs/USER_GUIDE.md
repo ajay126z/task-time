@@ -155,7 +155,7 @@ Turn on **Settings → TaskTime → Time blocks → Enable time blocks** to reve
 
 Upgrading copies your previous shared duration into each view. Turning the master switch off preserves all three choices. Turning Day blocks off preserves your slice schedule. These settings leave grid lines, drag snapping and task times unchanged.
 
-In full-day mode with 10-minute blocks at 14:00, the Clock shows **Block 85/144**. There are **60 left** until midnight. If your only scheduled task runs from 15:00 to 16:00, the center shows **54 free**. At 14:01 the current block has already started, so 59 whole blocks remain and 53 are free.
+In full-day mode with 10-minute blocks at 14:00, the strip shows **Block 85/144**. There are **60 left** until midnight. If your only scheduled task runs from 15:00 to 16:00, the strip shows **54 free**. At 14:01 the current block has already started, so 59 whole blocks remain and 53 are free.
 
 - **Left** counts whole blocks from the current minute to the end of the planning window. A block counts at its starting minute.
 - **Free** excludes any block touched by a timed task, including completed tasks. Overlapping tasks reserve a block only once. All-day tasks take no time.
@@ -166,13 +166,11 @@ Turn on **Enable day hours** to show the timer in Day and Week. By default, the 
 - **Timer off** shows 24 hours and counts from midnight, including shaded hours.
 - **Timer highlighted** shows only the configured hours and counts from the start hour.
 
-To keep calculations fixed while changing the timeline, turn off **Settings → TaskTime → Time blocks → Time blocks follow timer**. The timer still hides or shows outside hours. Calculations use the configured range whenever day hours are enabled. Disabling day hours always restores the full 24 hours.
+To keep calculations fixed while changing the timeline, turn off **Settings → TaskTime → Time blocks → Time blocks follow day hours**. The timer still hides or shows outside hours. With this setting off, calculations always use 24 hours per displayed day. At 60 minutes per block, a seven-day week has 168 blocks and a five-day week has 120. Disabling day hours always restores the full 24 hours.
 
 When calculations use configured hours, Day, Week, Month and day slices count only whole blocks inside your saved hours. Before the start hour, the entire window remains. At and after the end hour, today's counts are zero. Changing the clock ring leaves these counts unchanged. Block 1 begins at the start hour. Daily progress stays at 0% before that hour and reaches 100% at the end hour. Outside that range there is no current block. Week and Month progress count only the configured hours on each included date.
 
 For example, with 09:00–17:00 day hours and 10-minute blocks, the day starts at **Block 1/48**. At 13:00 the display shows **Block 25/48** and **50%** elapsed. At 14:00 there are 18 left. A meeting from 16:30 to 17:30 uses the last three blocks, leaving 15 free if nothing else is scheduled.
-
-Tap or click the center to switch between time blocks and planned time. You can also focus the center and press Enter or Space.
 
 ### Day, Week and Month progress
 
@@ -180,9 +178,13 @@ The bar below navigation shows how much of the displayed period has elapsed. It 
 
 The time strip shows the current block and total, elapsed progress, free blocks, whole blocks left and duration. Narrow panes move availability to a second row. When the displayed period is in the future or the current time falls outside the planning window, the strip shows the total without a current block.
 
-- **Day** uses the same strip in Clock and Vertical. Tap the Clock center to see planned time while keeping the strip visible.
+- **Day** uses the same strip in Clock and Vertical. The Clock center shows planned time and task count, with temporary previews during scheduling.
 - **Week** numbers blocks from the first displayed day. With 60-minute blocks and a full Monday–Sunday week, Thursday at 13:00 is **Block 86/168**. A five-day workweek at the same time shows **Block 86/120**. Hover over the strip for daily availability.
-- **Month** starts numbering on the first of the month and counts every date in the selected calendar month, including weekends. Dates from adjacent months do not affect the totals. Hover over today's date or a future date for its free and remaining blocks.
+- **Month** starts numbering on the first included date and counts every date by default. Dates from adjacent months do not affect the totals. Hover over today's date or a future date for its free and remaining blocks.
+
+Turn on **Settings → TaskTime → Time blocks → Exclude weekends from Month blocks** to skip Saturdays and Sundays. The setting appears when Month blocks has a duration. Weekend dates and tasks remain visible and editable. On weekends the strip shows the total without a current block, progress pauses and weekend dates omit availability tooltips. Day and Week keep their own settings.
+
+December 2026 has 23 weekdays. With hourly blocks, that gives 552 blocks for full days or 184 for 09:00–17:00.
 
 For example, at noon on Wednesday, a Monday–Friday view is 50% elapsed. At 30 minutes per block, 120 whole blocks remain. If you have one hour scheduled each evening from Wednesday through Friday, 114 are free.
 
@@ -214,7 +216,9 @@ Slice names do not reserve time or create tasks. To reserve time, schedule a tim
 
 To use a time range, turn on **Settings → TaskTime → Time range → Enable day hours**. Choose **Start hour** and **End hour**, then **Save day hours**. The initial range is 09:00–17:00. The end must follow the start. Use 24:00 for midnight at the end of the day.
 
-Use the timer icon beside the all-day and task-list controls in Day or Week to switch between the full day and your configured hours. The icon is highlighted when only day hours are visible. The choice is shared across layouts and saved across restarts. The timer is hidden in the Week task list and Month view.
+Use the timer icon beside the all-day and task-list controls in Day or Week to switch between the full day and your configured hours. The icon is highlighted when only day hours are visible. The choice is shared across layouts and saved across restarts. The Week task list has no timer.
+
+In Month, the timer appears beside the note and task buttons when **Enable day hours** and **Time blocks follow day hours** are on and **Month blocks** has a duration. Click it to update the strip and date tooltips. With hourly blocks and all 31 dates included, 09:00–17:00 gives 248 blocks and the full day gives 744. Switching in Month also changes the Day and Week timelines.
 
 With day hours enabled, times outside the range are shaded grey unless you hide them. Enable **Hide hours outside day hours** to shorten horizontal and vertical calendars to the configured range and hide out-of-range sectors and labels on the Clock. The start and end hours both appear as labels. For example, a 09:00–17:00 grid ends at the 17:00 mark. Pointer scheduling stays within the visible hours; the popup can still schedule any time. Tasks outside the range remain in Daily Notes and task lists. Tasks crossing a boundary are clipped visually without changing their times. The setting applies to all Day and Week calendars, including the timeline beneath Clock, and is saved in plugin configuration.
 

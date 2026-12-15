@@ -172,12 +172,18 @@ export class TaskTimeSettingTab extends PluginSettingTab {
               const previous = d.blockDurations[mode];
               d.blockDurations[mode] = value === "0" ? 0 : normalizeBlockDuration(Number(value));
               await this.plugin.persist();
-              if (mode === "day" && Boolean(previous) !== Boolean(d.blockDurations.day)) this.update();
+              if (mode !== "week" && Boolean(previous) !== Boolean(d.blockDurations[mode])) this.update();
             });
           });
         });
       }
-      row("Time blocks follow timer", "Let the Day or Week timer switch block counts and progress between 24 hours and configured day hours. Turn off to always use configured hours when enabled.", setting => {
+      if (d.blockDurations.month) row("Exclude weekends from Month blocks", "Count only Monday through Friday in Month. Weekend dates and tasks stay visible.", setting => {
+        setting.addToggle(toggle => toggle.setValue(d.excludeMonthBlockWeekends).onChange(async value => {
+          d.excludeMonthBlockWeekends = value;
+          await this.plugin.persist();
+        }));
+      });
+      row("Time blocks follow day hours", "Use configured hours when the Day, Week or Month timer is highlighted. Turn off to count all 24 hours even when the timeline is cropped.", setting => {
         setting.addToggle(toggle => toggle.setValue(d.timeBlocksFollowTimer).onChange(async value => {
           d.timeBlocksFollowTimer = value;
           await this.plugin.persist();

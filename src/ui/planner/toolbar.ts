@@ -1,3 +1,4 @@
+import { viewBlockDuration } from "../../core/config";
 import { iconButton } from "./icon-button";
 import { DAY_DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM } from "../calendar/zoom";
 import { setIcon, setTooltip } from "obsidian";
@@ -82,9 +83,12 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
     });
     tasks.setAttribute("aria-expanded", String(context.showTasks));
   }
-  if (hasTimeline && context.plugin.data.dayHoursEnabled) {
-    const data = context.plugin.data;
-    const action = data.hideOutsideHours ? "Show hours outside day hours" : "Hide hours outside day hours";
+  const data = context.plugin.data;
+  const monthTimer = context.mode === "month" && data.timeBlocksFollowTimer && !!viewBlockDuration(data, "month");
+  if (data.dayHoursEnabled && (hasTimeline || monthTimer)) {
+    const action = monthTimer
+      ? (data.hideOutsideHours ? "Count all 24 hours per day" : "Count configured day hours only")
+      : (data.hideOutsideHours ? "Show hours outside day hours" : "Hide hours outside day hours");
     const hours = iconButton(views, "timer", action, () => {
       data.hideOutsideHours = !data.hideOutsideHours;
       context.centerTimeline = true;
@@ -92,10 +96,10 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
       void context.plugin.persist();
     });
     hours.addClass("tasktime-hours-toggle");
-    hours.setAttribute("aria-label", "Day hours only");
+    hours.setAttribute("aria-label", monthTimer ? "Count day hours only" : "Day hours only");
     hours.setAttribute("aria-pressed", String(data.hideOutsideHours));
   }
-  if (context.mode !== "month") views.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
+  if (context.mode !== "month" || (monthTimer && data.dayHoursEnabled)) views.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
   if (context.mode !== "week") {
     iconButton(views, "file-text", "Open selected Daily Note", () => void context.plugin.openDailyNote(context.date));
   } else if (context.plugin.data.weeklyTasksEnabled) {

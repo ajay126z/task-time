@@ -1,6 +1,4 @@
-import { viewBlockDuration } from "../../core/config";
-import { timeBlocks } from "../../domain/time-blocks";
-import { activeDayHours, timeBlockHours, visibleHours } from "../../domain/hours";
+import { activeDayHours, visibleHours } from "../../domain/hours";
 import type { Activity } from "../../core/types";
 import { dateKey } from "../../domain/plan";
 import { visibleWeekDays } from "../../domain/weekly";
@@ -8,7 +6,7 @@ import { drawDial } from "../calendar/dial";
 import { drawTimeline } from "../calendar/timeline";
 import { WEEK_HOUR_PX, drawWeek } from "../calendar/week";
 import type { PlannerContext } from "./context";
-type CalendarContext = Pick<PlannerContext, "date" | "plugin" | "zoom" | "captureSpan" | "priorityTags" | "hideAllDay" | "childDisclosure" | "drawAllDay" | "focusCapture" | "mode" | "selectDate" | "busy" | "dirty" | "render" | "horizontalWeekScroll" | "horizontalWeekTop" | "focusNow" | "weekScroll" | "half" | "contentEl" | "showPlanned" | "dialScroll" | "dayTimelineObserver" | "centerTimeline" | "tlScroll" | "positionTimeline">;
+type CalendarContext = Pick<PlannerContext, "date" | "plugin" | "zoom" | "captureSpan" | "priorityTags" | "hideAllDay" | "childDisclosure" | "drawAllDay" | "focusCapture" | "mode" | "selectDate" | "busy" | "dirty" | "render" | "horizontalWeekScroll" | "horizontalWeekTop" | "focusNow" | "weekScroll" | "half" | "contentEl" | "dialScroll" | "dayTimelineObserver" | "centerTimeline" | "tlScroll" | "positionTimeline">;
 
 /** Adapts view state and plugin actions to the calendar renderers and restores scroll. */
 export class PlannerCalendarBindings {
@@ -66,13 +64,7 @@ export class PlannerCalendarBindings {
   }
 
   renderDial(root: HTMLElement, plan: Activity[], half: 0 | 1, nowMin: number | null) {
-    const context = this.context;
-    const blockDuration = viewBlockDuration(context.plugin.data, "day");
-    const pastDay = this.context.date < dateKey(new Date());
     drawDial(root, {
-      blocks: blockDuration && !pastDay ? timeBlocks(plan, blockDuration, nowMin, timeBlockHours(context.plugin.data)) : undefined,
-      get showPlanned() { return context.showPlanned; },
-      onShowPlanned: value => { context.showPlanned = value; },
       onMenu: (point, task) => this.context.plugin.showTaskMenu(point, this.context.date, task),
       onToAllDay: (id, to) => this.context.plugin.moveTimedToAllDay(this.context.date, id, to),
       onAllDayDrop: (from, id, span) => this.context.plugin.moveAllDay(from, id, this.context.date, span.start, span.duration),
@@ -82,7 +74,7 @@ export class PlannerCalendarBindings {
       hours: activeDayHours(this.context.plugin.data),
       clockFormat: this.context.plugin.data.clockFormat,
       half,
-      pastDay,
+      pastDay: this.context.date < dateKey(new Date()),
       ringHours: this.context.plugin.data.ringHours,
       nowMin,
       onOpen: (a) => this.context.plugin.openActivityModal(this.context.date, a),

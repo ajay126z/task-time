@@ -19,6 +19,7 @@ export interface TaskTimeData {
   schemaVersion: number;
   gridInterval: GridInterval;
   timeBlocksEnabled: boolean;
+  excludeMonthBlockWeekends: boolean;
   timeBlocksFollowTimer: boolean;
   daySlicesEnabled: boolean;
   daySliceSchedule: string;

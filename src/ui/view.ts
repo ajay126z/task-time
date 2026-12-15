@@ -65,7 +65,6 @@ export class TaskTimeView extends ItemView {
     else this.plugin.data.showWeekTasks = value;
   }
   private slicesOpen = false;
-  private showPlanned = false;
   private dialScroll = { left: 0, top: 0 };
   private date = dateKey(new Date());
   private mode: "day" | "week" | "month" = "day";
@@ -115,7 +114,6 @@ export class TaskTimeView extends ItemView {
       get dayTimelineObserver() { return view.dayTimelineObserver; }, set dayTimelineObserver(value) { view.dayTimelineObserver = value; },
       get focusNow() { return view.focusNow; }, set focusNow(value) { view.focusNow = value; },
       get half() { return view.half; }, set half(value) { view.half = value; },
-      get showPlanned() { return view.showPlanned; }, set showPlanned(value) { view.showPlanned = value; },
       get dialScroll() { return view.dialScroll; }, set dialScroll(value) { view.dialScroll = value; },
       get contentEl() { return view.contentEl; },
       get clockRatio() { return view.clockRatio; }, set clockRatio(value) { view.clockRatio = value; },
@@ -207,6 +205,7 @@ export class TaskTimeView extends ItemView {
       const monthCells = drawMonth(upper, {
         hours: timeBlockHours(this.plugin.data),
         blockDuration: viewBlockDuration(this.plugin.data, "month"),
+        excludeBlockWeekends: this.plugin.data.excludeMonthBlockWeekends,
         showWeeks: this.plugin.data.showMonthWeeks, date: this.date, today, weekStartsOn: this.plugin.data.weekStartsOn,
         clockFormat: this.plugin.data.clockFormat, priorityTags: this.priorityTags,
         tasks: day => [...this.plugin.getAllDay(day), ...this.plugin.getPlan(day)], select: day => this.selectDate(day),

@@ -32,6 +32,7 @@ export function configuration(raw: unknown): TaskTimeData {
   return {
     schemaVersion: DATA_VERSION,
     timeBlocksEnabled: d.timeBlocksEnabled === true,
+    excludeMonthBlockWeekends: d.excludeMonthBlockWeekends === true,
     timeBlocksFollowTimer: d.timeBlocksFollowTimer !== false,
     daySlicesEnabled: d.daySlicesEnabled === true,
     daySliceSchedule: typeof d.daySliceSchedule === "string" && parseSlices(d.daySliceSchedule) ? d.daySliceSchedule.trim() : DEFAULT_SLICES,

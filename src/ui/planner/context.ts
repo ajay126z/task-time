@@ -25,7 +25,6 @@ export interface PlannerContext {
   dayTimelineObserver: ResizeObserver | undefined;
   focusNow: boolean;
   half: 0 | 1 | null;
-  showPlanned: boolean;
   dialScroll: { left: number; top: number };
   readonly contentEl: HTMLElement;
   clockRatio: number;

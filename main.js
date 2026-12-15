@@ -121,9 +121,7 @@ function activeDayHours(data) {
   return { startHour, endHour, hideOutsideHours };
 }
 function timeBlockHours(data) {
-  const hours = activeDayHours(data);
-  if (!hours || data.timeBlocksFollowTimer) return hours;
-  return { ...hours, hideOutsideHours: true };
+  return data.timeBlocksFollowTimer ? activeDayHours(data) : void 0;
 }
 function validHours(hours) {
   return Number.isInteger(hours.startHour) && Number.isInteger(hours.endHour) && hours.startHour >= 0 && hours.endHour <= 24 && hours.startHour < hours.endHour;
@@ -1550,6 +1548,7 @@ function configuration(raw) {
   return {
     schemaVersion: DATA_VERSION,
     timeBlocksEnabled: d.timeBlocksEnabled === true,
+    excludeMonthBlockWeekends: d.excludeMonthBlockWeekends === true,
     timeBlocksFollowTimer: d.timeBlocksFollowTimer !== false,
     daySlicesEnabled: d.daySlicesEnabled === true,
     daySliceSchedule: typeof d.daySliceSchedule === "string" && parseSlices(d.daySliceSchedule) ? d.daySliceSchedule.trim() : DEFAULT_SLICES,
@@ -2606,12 +2605,18 @@ var TaskTimeSettingTab = class extends import_obsidian7.PluginSettingTab {
               const previous = d.blockDurations[mode];
               d.blockDurations[mode] = value === "0" ? 0 : normalizeBlockDuration(Number(value));
               await this.plugin.persist();
-              if (mode === "day" && Boolean(previous) !== Boolean(d.blockDurations.day)) this.update();
+              if (mode !== "week" && Boolean(previous) !== Boolean(d.blockDurations[mode])) this.update();
             });
           });
         });
       }
-      row("Time blocks follow timer", "Let the Day or Week timer switch block counts and progress between 24 hours and configured day hours. Turn off to always use configured hours when enabled.", (setting) => {
+      if (d.blockDurations.month) row("Exclude weekends from Month blocks", "Count only Monday through Friday in Month. Weekend dates and tasks stay visible.", (setting) => {
+        setting.addToggle((toggle) => toggle.setValue(d.excludeMonthBlockWeekends).onChange(async (value) => {
+          d.excludeMonthBlockWeekends = value;
+          await this.plugin.persist();
+        }));
+      });
+      row("Time blocks follow day hours", "Use configured hours when the Day, Week or Month timer is highlighted. Turn off to count all 24 hours even when the timeline is cropped.", (setting) => {
         setting.addToggle((toggle) => toggle.setValue(d.timeBlocksFollowTimer).onChange(async (value) => {
           d.timeBlocksFollowTimer = value;
           await this.plugin.persist();
@@ -2839,7 +2844,7 @@ function drawMonth(root, options) {
       "aria-label": `${day}: ${tasks.length} tasks, ${done} complete`,
       "aria-pressed": String(day === options.date)
     } });
-    if (options.blockDuration && day >= options.today) {
+    if (options.blockDuration && day >= options.today && !(options.excludeBlockWeekends && isWeekend(day))) {
       const blocks = timeBlocks(tasks, options.blockDuration, day === options.today ? nowMin : null, options.hours);
       const info = `${blocks.available} free of ${blocks.remaining} remaining ${blocks.duration}-minute blocks`;
       cell.setAttribute("title", info);
@@ -2898,12 +2903,13 @@ var import_obsidian8 = require("obsidian");
 function drawBlockSummary(root, mode, date, today, nowMin, data, getPlan) {
   const duration = viewBlockDuration(data, mode);
   if (!duration) return;
-  const days = mode === "month" ? monthDays(date, data.weekStartsOn).filter((day) => day.slice(0, 7) === date.slice(0, 7)) : mode === "week" ? visibleWeekDays(date, data) : [date];
+  const weekdaysOnly = mode === "month" && data.excludeMonthBlockWeekends;
+  const days = mode === "month" ? monthDays(date, data.weekStartsOn).filter((day) => day.slice(0, 7) === date.slice(0, 7) && (!weekdaysOnly || !isWeekend(day))) : mode === "week" ? visibleWeekDays(date, data) : [date];
   const hours = timeBlockHours(data);
   const { rows, remaining, available, elapsed, minutes, current, total } = periodBlocks(days, today, nowMin, duration, getPlan, hours);
-  if (!rows.length) return;
+  if (!rows.length && !(weekdaysOnly && today.slice(0, 7) === date.slice(0, 7))) return;
   const percent = Math.floor(100 * elapsed / minutes);
-  const label = { day: "Day", week: "Week", month: "Month" }[mode];
+  const label = { day: "Day", week: "Week", month: weekdaysOnly ? "Month \xB7 Weekdays only" : "Month" }[mode];
   const ordinal = current === null ? `${total} blocks` : `Block ${current}/${total}`;
   const group = root.createDiv({ cls: "tasktime-block-summary", attr: {
     role: "group",
@@ -2920,7 +2926,7 @@ function drawBlockSummary(root, mode, date, today, nowMin, data, getPlan) {
   group.createSpan({ cls: "tasktime-block-free", text: `${available} free` });
   group.createSpan({ cls: "tasktime-block-left", text: `${remaining} left \xB7 ${duration}m` });
   const scope = mode === "week" ? "Displayed days" : label;
-  const details = mode === "month" ? ["Hover over a date for daily availability."] : rows.map((row) => `${row.day} \xB7 ${row.available} free of ${row.remaining} left`);
+  const details = mode === "month" ? [weekdaysOnly ? "Hover over a weekday for availability." : "Hover over a date for daily availability."] : rows.map((row) => `${row.day} \xB7 ${row.available} free of ${row.remaining} left`);
   if (hours == null ? void 0 : hours.hideOutsideHours) details.unshift(`Day hours \xB7 ${formatClock(hours.startHour * 60, data.clockFormat)}\u2013${formatClock(hours.endHour * 60, data.clockFormat)}`);
   (0, import_obsidian8.setTooltip)(group, [`${scope} \xB7 ${ordinal} \xB7 ${percent}% elapsed \xB7 ${duration}-minute blocks`, ...details].join("\n"));
 }
@@ -3238,9 +3244,7 @@ function visibleEdgeMode(at, start, end, base, threshold = EDGE_MIN, cycle = HAL
   if (dRight <= threshold) return "right";
   return "move";
 }
-function dialCenter(el, slots, base, startBound, endBound, options) {
-  var _a;
-  const { blocks, clockFormat: fmt } = options;
+function dialCenter(el, slots, base, startBound, endBound, fmt) {
   const center = svg(el, "g", { class: "tasktime-dial-center", "text-anchor": "middle", "dominant-baseline": "central" });
   const caption = svg(center, "text", { x: C, y: C - 27, class: "tasktime-dial-caption" });
   const value = svg(center, "text", { x: C, y: C, class: "tasktime-dial-value" });
@@ -3254,55 +3258,11 @@ function dialCenter(el, slots, base, startBound, endBound, options) {
     planned += Math.max(0, end - Math.max(start, covered));
     covered = Math.max(covered, end);
   }
-  let plannedMode = (_a = options.showPlanned) != null ? _a : false;
-  let previewing = false;
-  const title = blocks ? svg(center, "title") : void 0;
-  const display = (span, action) => {
-    previewing = !!span;
-    if (span) {
-      caption.textContent = action != null ? action : "New task";
-      value.textContent = formatClock(span.start, fmt);
-      detail.textContent = `to ${formatClock(span.start + span.duration, fmt)}`;
-    } else if (blocks && !plannedMode) {
-      caption.textContent = blocks.current === null ? `${blocks.total} blocks` : `Block ${blocks.current}/${blocks.total}`;
-      value.textContent = `${blocks.available} free`;
-      detail.textContent = `${blocks.remaining} left \xB7 ${blocks.duration}m`;
-    } else {
-      caption.textContent = "Planned";
-      value.textContent = formatDuration(planned).replace("hr", "h");
-      detail.textContent = `${count} ${count === 1 ? "task" : "tasks"}`;
-    }
-    if (title && blocks) {
-      const next = plannedMode ? "Show time blocks" : "Show planned time";
-      const summary = plannedMode || span ? [caption, value, detail].map((node) => node.textContent).join(", ") : `${caption.textContent}, ${blocks.available} free out of ${blocks.remaining} remaining ${blocks.duration}-minute blocks for the day`;
-      title.textContent = span ? summary : `${summary}. ${next}`;
-      center.setAttribute("aria-label", title.textContent);
-      center.setAttribute("data-summary", span ? "preview" : plannedMode ? "planned" : "blocks");
-    }
+  return (span, action) => {
+    caption.textContent = span ? action != null ? action : "New task" : "Planned";
+    value.textContent = span ? formatClock(span.start, fmt) : formatDuration(planned).replace("hr", "h");
+    detail.textContent = span ? `to ${formatClock(span.start + span.duration, fmt)}` : `${count} ${count === 1 ? "task" : "tasks"}`;
   };
-  if (blocks) {
-    center.setAttribute("role", "button");
-    center.setAttribute("tabindex", "0");
-    svg(center, "circle", { cx: C, cy: C, r: 62, class: "tasktime-summary-hit" });
-    for (const side of [-1, 1]) {
-      svg(center, "circle", { cx: C + side * 5, cy: C + 46, r: 2.5, class: side < 0 ? "tasktime-dot-blocks" : "tasktime-dot-planned" });
-    }
-    const toggle = () => {
-      var _a2;
-      if (previewing) return;
-      plannedMode = !plannedMode;
-      (_a2 = options.onShowPlanned) == null ? void 0 : _a2.call(options, plannedMode);
-      display();
-    };
-    center.addEventListener("click", toggle);
-    center.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        toggle();
-      }
-    });
-  }
-  return display;
 }
 function drawDial(parent, o) {
   var _a, _b, _c;
@@ -3379,7 +3339,7 @@ function drawDial(parent, o) {
     while (el.firstChild) el.removeChild(el.firstChild);
     svg(el, "circle", { cx: C, cy: C, r: (R_OUT + R_IN) / 2, class: "tasktime-plate" });
     const startBound = Math.max(from, base), endBound = Math.min(to, base + cycle);
-    showCenter = dialCenter(el, slots, base, startBound, endBound, o);
+    showCenter = dialCenter(el, slots, base, startBound, endBound, fmt);
     const selection = o.selection && o.selection.start < endBound && o.selection.start + o.selection.duration > startBound ? o.selection : void 0;
     if (drag) showCenter(drag.cur, drag.mode === "move" ? "Move" : "Resize");
     else showCenter(selection);
@@ -4409,17 +4369,7 @@ var PlannerCalendarBindings = class {
     }
   }
   renderDial(root, plan, half, nowMin) {
-    const context = this.context;
-    const blockDuration = viewBlockDuration(context.plugin.data, "day");
-    const pastDay = this.context.date < dateKey(/* @__PURE__ */ new Date());
     drawDial(root, {
-      blocks: blockDuration && !pastDay ? timeBlocks(plan, blockDuration, nowMin, timeBlockHours(context.plugin.data)) : void 0,
-      get showPlanned() {
-        return context.showPlanned;
-      },
-      onShowPlanned: (value) => {
-        context.showPlanned = value;
-      },
       onMenu: (point, task) => this.context.plugin.showTaskMenu(point, this.context.date, task),
       onToAllDay: (id, to) => this.context.plugin.moveTimedToAllDay(this.context.date, id, to),
       onAllDayDrop: (from, id, span) => this.context.plugin.moveAllDay(from, id, this.context.date, span.start, span.duration),
@@ -4430,7 +4380,7 @@ var PlannerCalendarBindings = class {
       hours: activeDayHours(this.context.plugin.data),
       clockFormat: this.context.plugin.data.clockFormat,
       half,
-      pastDay,
+      pastDay: this.context.date < dateKey(/* @__PURE__ */ new Date()),
       ringHours: this.context.plugin.data.ringHours,
       nowMin,
       onOpen: (a) => this.context.plugin.openActivityModal(this.context.date, a),
@@ -4856,10 +4806,10 @@ function renderPlannerToolbar(context, root, isToday) {
     const picker = views.createDiv({ cls: "tasktime-layout-picker" });
     const symbol = picker.createSpan({ cls: "clickable-icon", attr: { "aria-hidden": "true" } });
     const layout = picker.createEl("select", { attr: { "aria-label": "Schedule layout" } });
-    const data = context.plugin.data;
-    const options = context.mode === "day" ? ["circle", "vertical"] : data.enableWeekHorizontal ? ["vertical", "horizontal", "list"] : ["vertical", "list"];
+    const data2 = context.plugin.data;
+    const options = context.mode === "day" ? ["circle", "vertical"] : data2.enableWeekHorizontal ? ["vertical", "horizontal", "list"] : ["vertical", "list"];
     for (const value of options) layout.createEl("option", { value, text: layouts[value].name });
-    const selected2 = context.mode === "day" ? data.dayLayout : data.weekLayout === "horizontal" && !data.enableWeekHorizontal ? "vertical" : data.weekLayout;
+    const selected2 = context.mode === "day" ? data2.dayLayout : data2.weekLayout === "horizontal" && !data2.enableWeekHorizontal ? "vertical" : data2.weekLayout;
     layout.value = selected2;
     (0, import_obsidian12.setIcon)(symbol, layouts[selected2].icon);
     (0, import_obsidian12.setTooltip)(picker, `Schedule layout \xB7 ${layouts[selected2].name}`);
@@ -4874,13 +4824,13 @@ function renderPlannerToolbar(context, root, isToday) {
   views.createDiv({ cls: "tasktime-spacer" });
   const hasTimeline = context.mode === "day" || context.mode === "week" && context.plugin.data.weekLayout !== "list";
   if (context.mode === "week" && context.plugin.data.weeklyTasksEnabled) {
-    const data = context.plugin.data;
-    const weekly = iconButton(views, "calendar-check", data.hideWeeklyNoteTasks ? "Show Weekly Tasks" : "Hide Weekly Tasks", () => {
-      data.hideWeeklyNoteTasks = !data.hideWeeklyNoteTasks;
+    const data2 = context.plugin.data;
+    const weekly = iconButton(views, "calendar-check", data2.hideWeeklyNoteTasks ? "Show Weekly Tasks" : "Hide Weekly Tasks", () => {
+      data2.hideWeeklyNoteTasks = !data2.hideWeeklyNoteTasks;
       context.render();
       void context.plugin.persist();
     });
-    weekly.setAttribute("aria-expanded", String(!data.hideWeeklyNoteTasks));
+    weekly.setAttribute("aria-expanded", String(!data2.hideWeeklyNoteTasks));
   }
   if (context.mode !== "month") {
     const toggle = iconButton(views, "sun", context.hideAllDay ? "Show all-day tasks" : "Hide all-day tasks", () => {
@@ -4898,9 +4848,10 @@ function renderPlannerToolbar(context, root, isToday) {
     });
     tasks.setAttribute("aria-expanded", String(context.showTasks));
   }
-  if (hasTimeline && context.plugin.data.dayHoursEnabled) {
-    const data = context.plugin.data;
-    const action = data.hideOutsideHours ? "Show hours outside day hours" : "Hide hours outside day hours";
+  const data = context.plugin.data;
+  const monthTimer = context.mode === "month" && data.timeBlocksFollowTimer && !!viewBlockDuration(data, "month");
+  if (data.dayHoursEnabled && (hasTimeline || monthTimer)) {
+    const action = monthTimer ? data.hideOutsideHours ? "Count all 24 hours per day" : "Count configured day hours only" : data.hideOutsideHours ? "Show hours outside day hours" : "Hide hours outside day hours";
     const hours = iconButton(views, "timer", action, () => {
       data.hideOutsideHours = !data.hideOutsideHours;
       context.centerTimeline = true;
@@ -4908,10 +4859,10 @@ function renderPlannerToolbar(context, root, isToday) {
       void context.plugin.persist();
     });
     hours.addClass("tasktime-hours-toggle");
-    hours.setAttribute("aria-label", "Day hours only");
+    hours.setAttribute("aria-label", monthTimer ? "Count day hours only" : "Day hours only");
     hours.setAttribute("aria-pressed", String(data.hideOutsideHours));
   }
-  if (context.mode !== "month") views.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
+  if (context.mode !== "month" || monthTimer && data.dayHoursEnabled) views.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
   if (context.mode !== "week") {
     iconButton(views, "file-text", "Open selected Daily Note", () => void context.plugin.openDailyNote(context.date));
   } else if (context.plugin.data.weeklyTasksEnabled) {
@@ -4957,7 +4908,6 @@ var TaskTimeView = class extends import_obsidian13.ItemView {
     this.collapsedAllDay = /* @__PURE__ */ new Set();
     this.collapsedChecklists = /* @__PURE__ */ new Set();
     this.slicesOpen = false;
-    this.showPlanned = false;
     this.dialScroll = { left: 0, top: 0 };
     this.date = dateKey(/* @__PURE__ */ new Date());
     this.mode = "day";
@@ -5129,12 +5079,6 @@ var TaskTimeView = class extends import_obsidian13.ItemView {
       set half(value) {
         view.half = value;
       },
-      get showPlanned() {
-        return view.showPlanned;
-      },
-      set showPlanned(value) {
-        view.showPlanned = value;
-      },
       get dialScroll() {
         return view.dialScroll;
       },
@@ -5268,6 +5212,7 @@ var TaskTimeView = class extends import_obsidian13.ItemView {
       const monthCells = drawMonth(upper2, {
         hours: timeBlockHours(this.plugin.data),
         blockDuration: viewBlockDuration(this.plugin.data, "month"),
+        excludeBlockWeekends: this.plugin.data.excludeMonthBlockWeekends,
         showWeeks: this.plugin.data.showMonthWeeks,
         date: this.date,
         today,

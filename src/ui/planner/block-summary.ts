@@ -6,21 +6,23 @@ import { daySlices } from "../../domain/day-slices";
 import { setTooltip } from "obsidian";
 import type { Activity, TaskTimeData } from "../../core/types";
 import { periodBlocks } from "../../domain/time-blocks";
-import { visibleWeekDays } from "../../domain/weekly";
+import { isWeekend, visibleWeekDays } from "../../domain/weekly";
 
 export function drawBlockSummary(root: HTMLElement, mode: "day" | "week" | "month", date: string, today: string,
   nowMin: number, data: TaskTimeData, getPlan: (day: string) => readonly Activity[]) {
   const duration = viewBlockDuration(data, mode);
   if (!duration) return;
+  const weekdaysOnly = mode === "month" && data.excludeMonthBlockWeekends;
   const days = mode === "month"
-    ? monthDays(date, data.weekStartsOn).filter(day => day.slice(0, 7) === date.slice(0, 7))
+    ? monthDays(date, data.weekStartsOn).filter(day => day.slice(0, 7) === date.slice(0, 7) && (!weekdaysOnly || !isWeekend(day)))
     : mode === "week" ? visibleWeekDays(date, data) : [date];
   const hours = timeBlockHours(data);
   const { rows, remaining, available, elapsed, minutes, current, total } = periodBlocks(days, today, nowMin, duration, getPlan, hours);
-  if (!rows.length) return;
+  // Keep the completed strip visible if the current month ends on a weekend.
+  if (!rows.length && !(weekdaysOnly && today.slice(0, 7) === date.slice(0, 7))) return;
 
   const percent = Math.floor(100 * elapsed / minutes);
-  const label = { day: "Day", week: "Week", month: "Month" }[mode];
+  const label = { day: "Day", week: "Week", month: weekdaysOnly ? "Month · Weekdays only" : "Month" }[mode];
   const ordinal = current === null ? `${total} blocks` : `Block ${current}/${total}`;
   const group = root.createDiv({ cls: "tasktime-block-summary", attr: {
     role: "group", "aria-label": `${label} · ${ordinal} · ${duration}-minute blocks`,
@@ -33,7 +35,7 @@ export function drawBlockSummary(root: HTMLElement, mode: "day" | "week" | "mont
   group.createSpan({ cls: "tasktime-block-free", text: `${available} free` });
   group.createSpan({ cls: "tasktime-block-left", text: `${remaining} left · ${duration}m` });
   const scope = mode === "week" ? "Displayed days" : label;
-  const details = mode === "month" ? ["Hover over a date for daily availability."] : rows.map(row => `${row.day} · ${row.available} free of ${row.remaining} left`);
+  const details = mode === "month" ? [weekdaysOnly ? "Hover over a weekday for availability." : "Hover over a date for daily availability."] : rows.map(row => `${row.day} · ${row.available} free of ${row.remaining} left`);
   if (hours?.hideOutsideHours) details.unshift(`Day hours · ${formatClock(hours.startHour * 60, data.clockFormat)}–${formatClock(hours.endHour * 60, data.clockFormat)}`);
   setTooltip(group, [`${scope} · ${ordinal} · ${percent}% elapsed · ${duration}-minute blocks`, ...details].join("\n"));
 }

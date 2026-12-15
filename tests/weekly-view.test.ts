@@ -362,7 +362,7 @@ it("orders layout, visibility and note controls before Add task across planner m
   }
 });
 
-it("shows the shared day-hours toggle only in Day and Week calendar layouts", () => {
+it("shows the shared day-hours toggle only in Day and Week calendars when blocks are off", () => {
   vi.stubGlobal("document", { activeElement: null });
   const data = configuration({ dayHoursEnabled: true, startHour: 8, endHour: 16, enableWeekHorizontal: true });
   const plugin = { data, getPlan: () => [], getAllDay: () => [], persist: vi.fn() };
@@ -835,29 +835,27 @@ it("uses day hours for availability and numbering across dates and rings", () =>
     const data = configuration({ dayHoursEnabled: true, hideOutsideHours: true, blockDuration: 10, gridInterval: 30 });
     const plugin = { data, getAllDay: () => [], getPlan: () => [{ id: "late", name: "Late", start: 1200, duration: 60 }] };
     const view = new TaskTimeView({} as never, plugin as never), root = new Node();
-    const options = () => vi.mocked(drawDial).mock.lastCall![1];
+    const strip = () => root.querySelector(".tasktime-block-summary")?.children.map(item => item.textContent);
     Object.assign(view, { contentEl: root, date: "2026-12-09" });
     view.refresh();
-    expect(options().blocks).toBeUndefined();
+    expect(strip()).toBeUndefined();
     data.timeBlocksEnabled = true;
     for (const half of [0, 1]) {
       Object.assign(view, { half }); view.refresh();
-      expect(options().blocks).toMatchObject({ current: 31, total: 48, remaining: 18, available: 18 });
+      expect(strip()).toEqual(["Block 31/48", "", "62%", "18 free", "18 left · 10m"]);
+      expect(vi.mocked(drawDial).mock.lastCall![1]).not.toHaveProperty("blocks");
     }
     vi.setSystemTime(new Date(2026, 11, 9, 14, 11));
     data.ringHours = 24;
     view.refresh();
-    expect(options().blocks).toMatchObject({ current: 32, remaining: 16, available: 16 });
+    expect(strip()).toContain("Block 32/48");
     Object.assign(view, { date: "2026-12-10" }); view.refresh();
-    expect(options().blocks).toMatchObject({ current: null, remaining: 48, available: 48 });
+    expect(strip()).toContain("48 blocks");
     data.hideOutsideHours = false;
     view.refresh();
-    expect(options().blocks).toMatchObject({ total: 144, remaining: 144, available: 138 });
-    data.dayHoursEnabled = false;
-    view.refresh();
-    expect(options().blocks).toMatchObject({ current: null, remaining: 144, available: 138 });
+    expect(strip()).toContain("138 free");
     Object.assign(view, { date: "2026-12-08" }); view.refresh();
-    expect(options().blocks).toBeUndefined();
+    expect(strip()).toBeUndefined();
   } finally { vi.useRealTimers(); }
 });
 
@@ -929,7 +927,7 @@ it("shows configured slices in Day layouts only and identifies the active time r
   } finally { vi.useRealTimers(); }
 });
 
-it("switches block counts, progress and slices from either timer and shares the result across layouts", () => {
+it("switches block counts, progress and slices from each timer and shares the result across layouts", () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 11, 9, 12, 0));
   vi.stubGlobal("document", { activeElement: null });
@@ -946,7 +944,7 @@ it("switches block counts, progress and slices from either timer and shares the 
       view.refresh();
       return root.querySelector(".tasktime-block-summary")?.children.map(child => child.textContent);
     };
-    for (const mode of ["day", "week"]) {
+    for (const mode of ["day", "week", "month"]) {
       expect(summary("day")).toEqual(["Block 25/48", "", "50%", "21 free", "24 left · 30m"]);
       expect(root.querySelectorAll(".tasktime-slice")).toHaveLength(7);
       expect(summary("week")).toEqual(["Block 121/240", "", "50%", "107 free", "120 left · 30m"]);
@@ -965,22 +963,24 @@ it("switches block counts, progress and slices from either timer and shares the 
       root.querySelector(".tasktime-hours-toggle")!.onclick!();
       expect(configuration(data).hideOutsideHours).toBe(false);
     }
-    expect(plugin.persist).toHaveBeenCalledTimes(4);
+    expect(plugin.persist).toHaveBeenCalledTimes(6);
     data.timeBlocksFollowTimer = false;
     for (const mode of ["day", "week"]) {
       summary(mode);
       root.querySelector(".tasktime-hours-toggle")!.onclick!();
-      expect(summary("day")).toEqual(["Block 7/16", "", "37%", "9 free", "10 left · 30m"]);
-      expect(root.querySelectorAll(".tasktime-slice")).toHaveLength(4);
-      expect(summary("week")).toEqual(["Block 39/80", "", "47%", "39 free", "42 left · 30m"]);
-      expect(summary("month")).toEqual(["Block 135/496", "", "27%", "339 free", "362 left · 30m"]);
-      expect(root.querySelector(".is-selected")?.attrs.title).toContain("9 free of 10");
+      expect(summary("day")).toEqual(["Block 25/48", "", "50%", "21 free", "24 left · 30m"]);
+      expect(root.querySelectorAll(".tasktime-slice")).toHaveLength(7);
+      expect(summary("week")).toEqual(["Block 121/240", "", "50%", "107 free", "120 left · 30m"]);
+      expect(summary("month")).toEqual(["Block 409/1488", "", "27%", "967 free", "1080 left · 30m"]);
+      expect(root.querySelector(".is-selected")?.attrs.title).toContain("21 free of 24");
     }
-    expect(data.hideOutsideHours).toBe(false);
     data.dayLayout = "circle";
-    summary("day");
-    expect(vi.mocked(drawDial).mock.lastCall![1].blocks).toMatchObject({ total: 16, current: 7 });
-    expect(vi.mocked(drawDial).mock.lastCall![1].hours?.hideOutsideHours).toBe(false);
+    data.hideOutsideHours = true;
+    data.blockDurations.week = 60;
+    data.weekDaysShown = 7;
+    expect(summary("week")?.[0]).toBe("Block 61/168");
+    expect(summary("day")?.[0]).toBe("Block 25/48");
+    expect(vi.mocked(drawDial).mock.lastCall![1].hours?.hideOutsideHours).toBe(true);
     data.dayLayout = "vertical";
     data.hideOutsideHours = true;
     data.dayHoursEnabled = false;
@@ -1002,13 +1002,13 @@ it("uses each view's duration and removes only that view's block UI when disable
       return root.querySelector(".tasktime-block-summary")?.children.slice(-1)[0]?.textContent;
     };
     render("day");
-    expect(vi.mocked(drawDial).mock.lastCall![1].blocks?.total).toBe(144);
+    expect(root.querySelector(".tasktime-block-ordinal")?.textContent).toBe("Block 73/144");
     expect(render("week")).toBe("108 left · 60m");
     expect(render("month")).toBe("540 left · 60m");
     expect(root.querySelector(".is-selected")?.attrs.title).toContain("60-minute");
     data.blockDurations.day = 0;
     expect(render("day")).toBeUndefined();
-    expect(vi.mocked(drawDial).mock.lastCall![1].blocks).toBeUndefined();
+    expect(vi.mocked(drawDial).mock.lastCall![1]).not.toHaveProperty("blocks");
     expect(root.querySelector(".tasktime-slices")).toBeNull();
     data.blockDurations.week = 0;
     expect(render("week")).toBeUndefined();
@@ -1020,5 +1020,58 @@ it("uses each view's duration and removes only that view's block UI when disable
     data.dayLayout = "vertical";
     expect(render("day")).toBe("48 left · 15m");
     expect(root.querySelector(".tasktime-slices")).toBeTruthy();
+  } finally { vi.useRealTimers(); }
+});
+
+it("offers the Month timer only when it can change Month block calculations", () => {
+  vi.stubGlobal("document", { activeElement: null });
+  const data = configuration({ timeBlocksEnabled: true, dayHoursEnabled: true, hideOutsideHours: false });
+  const plugin = { data, getPlan: () => [], getAllDay: () => [], persist: vi.fn() };
+  const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+  Object.assign(view, { contentEl: root, mode: "month", date: "2028-02-14" });
+  const toggle = () => { view.refresh(); return root.querySelector(".tasktime-hours-toggle"); };
+  expect(toggle()?.attrs).toMatchObject({ "aria-pressed": "false", "aria-label": "Count day hours only" });
+  toggle()!.onclick!();
+  expect(toggle()?.attrs["aria-pressed"]).toBe("true");
+  expect(configuration(data).hideOutsideHours).toBe(true);
+  expect(plugin.persist).toHaveBeenCalledOnce();
+  data.timeBlocksFollowTimer = false;
+  expect(toggle()).toBeNull();
+  data.timeBlocksFollowTimer = true;
+  data.blockDurations.month = 0;
+  expect(toggle()).toBeNull();
+  data.blockDurations.month = 60;
+  data.dayHoursEnabled = false;
+  expect(toggle()).toBeNull();
+});
+
+it("excludes weekends only from Month block calculations and keeps weekend tasks visible", () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("document", { activeElement: null });
+  try {
+    const data = configuration({ timeBlocksEnabled: true, excludeMonthBlockWeekends: true, weekStartsOn: 0,
+      dayHoursEnabled: true, startHour: 9, endHour: 17, hideOutsideHours: true });
+    const plugin = { data, getAllDay: () => [], getPlan: (day: string) => day === "2026-12-12"
+      ? [{ id: "1", name: "Saturday task", start: 840, duration: 60 }] : [] };
+    const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+    const render = (day: number, mode = "month") => {
+      vi.setSystemTime(new Date(2026, 11, day, 12));
+      Object.assign(view, { contentEl: root, mode, date: `2026-12-${day}` });
+      view.refresh();
+      return root.querySelector(".tasktime-block-summary")?.children.map(child => child.textContent);
+    };
+    expect(render(12)).toEqual(["184 blocks", "", "39%", "112 free", "112 left · 60m"]);
+    expect(root.querySelector(".is-selected")?.attrs["aria-label"]).toContain("1 tasks");
+    expect(root.querySelector(".is-selected")?.attrs.title).toBeUndefined();
+    expect(render(13)).toEqual(render(12));
+    expect(render(14)?.[0]).toBe("Block 76/184");
+    expect(root.querySelector(".is-selected")?.attrs.title).toContain("5 free of 5");
+    data.hideOutsideHours = false;
+    expect(render(12)?.[0]).toBe("552 blocks");
+    expect(render(12, "week")?.[0]).toBe("Block 157/168");
+    expect(render(12, "day")?.[0]).toBe("Block 73/144");
+    data.excludeMonthBlockWeekends = false;
+    expect(render(12)?.[0]).toBe("Block 277/744");
+    expect(root.querySelector(".is-selected")?.attrs.title).toContain("11 free of 12");
   } finally { vi.useRealTimers(); }
 });

@@ -4,7 +4,7 @@ import { taskIsPast } from "../task-tooltip";
 import { bindAllDaySource, bindAllDayTarget } from "./all-day-drag";
 import type { Activity, BlockDuration, TaskPriority } from "../../core/types";
 import { addDays, dateKey, formatClock, parseKey } from "../../domain/plan";
-import { weekStart, weekNumber } from "../../domain/weekly";
+import { isWeekend, weekStart, weekNumber } from "../../domain/weekly";
 import { displayTaskName } from "../../domain/priority";
 
 export function monthDays(date: string, firstWeekday: number): string[] {
@@ -21,6 +21,7 @@ export function shiftMonth(date: string, offset: number): string {
 }
 export function drawMonth(root: HTMLElement, options: {
   blockDuration?: BlockDuration;
+  excludeBlockWeekends?: boolean;
   hours?: DayHours;
   showWeeks?: boolean;
   date: string; today: string; weekStartsOn: number; clockFormat: "12h" | "24h";
@@ -54,7 +55,7 @@ export function drawMonth(root: HTMLElement, options: {
       tabindex: day === options.date ? "0" : "-1",
       "aria-label": `${day}: ${tasks.length} tasks, ${done} complete`, "aria-pressed": String(day === options.date),
     } });
-    if (options.blockDuration && day >= options.today) {
+    if (options.blockDuration && day >= options.today && !(options.excludeBlockWeekends && isWeekend(day))) {
       const blocks = timeBlocks(tasks, options.blockDuration, day === options.today ? nowMin : null, options.hours);
       const info = `${blocks.available} free of ${blocks.remaining} remaining ${blocks.duration}-minute blocks`;
       cell.setAttribute("title", info);
