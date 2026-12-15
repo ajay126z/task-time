@@ -66,11 +66,11 @@ For a shorter week, open **Settings → TaskTime → Week view → Days shown**.
 
 ## Optional time blocks
 
-In **Settings → TaskTime → Time blocks**, turn on **Enable time blocks** to see the current block and how many whole blocks are still free in the Day clock. Tap the center to switch between blocks and planned time. Time blocks start off disabled. Choose 10 (default), 15, 30 or 60 minutes independently of the calendar grid.
+In **Settings → TaskTime → Time blocks**, turn on **Enable time blocks** to see the current block and how many whole blocks are still free in the Day clock. Tap the center to switch between blocks and planned time. Time blocks start off disabled. Choose **Off**, 10, 15, 30 or 60 minutes separately for **Day blocks**, **Week blocks** and **Month blocks**. New installations use 10 minutes for Day and 60 minutes for Week and Month. Existing settings retain their previous duration for all three views. The calendar grid is independent.
 
-Day, Week and Month show elapsed time when time blocks are enabled. Week totals include only displayed days. Month totals cover the selected calendar month. Hover over a Week summary or a Month date to see daily availability.
+Day, Week and Month share a time strip showing the current block, elapsed progress and availability. With hourly blocks in a full Monday–Sunday week, Thursday at 13:00 shows **Block 86/168**. Week counts only displayed days. Month starts at the first of the selected month. Hover over the Week strip or a Month date for daily availability.
 
-When **Enable day hours** is on, free and remaining blocks count only within your saved hours. Shading or hiding outside hours gives the same result. Block numbers and elapsed progress still follow the full day.
+By default, use the **timer** in Day or Week to switch Time Blocks across all views. When highlighted, it counts only your configured hours, starting with Block 1 at the start hour. When unhighlighted, it counts 24 hours from midnight. Block numbers, free and remaining counts, progress and day slices switch together. Turn off **Time blocks follow timer** to keep calculations within enabled day hours even when the timeline shows all 24 hours.
 
 Turn on **Enable day slices** to group blocks by named parts of your day. Expand the current slice in Day view to see each time range, block numbers and free blocks.
 

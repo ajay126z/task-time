@@ -1,5 +1,6 @@
+import { viewBlockDuration } from "../../core/config";
 import { timeBlocks } from "../../domain/time-blocks";
-import { activeDayHours, visibleHours } from "../../domain/hours";
+import { activeDayHours, timeBlockHours, visibleHours } from "../../domain/hours";
 import type { Activity } from "../../core/types";
 import { dateKey } from "../../domain/plan";
 import { visibleWeekDays } from "../../domain/weekly";
@@ -66,10 +67,10 @@ export class PlannerCalendarBindings {
 
   renderDial(root: HTMLElement, plan: Activity[], half: 0 | 1, nowMin: number | null) {
     const context = this.context;
-    const { timeBlocksEnabled, blockDuration } = context.plugin.data;
+    const blockDuration = viewBlockDuration(context.plugin.data, "day");
     const pastDay = this.context.date < dateKey(new Date());
     drawDial(root, {
-      blocks: timeBlocksEnabled && !pastDay ? timeBlocks(plan, blockDuration, nowMin, activeDayHours(context.plugin.data)) : undefined,
+      blocks: blockDuration && !pastDay ? timeBlocks(plan, blockDuration, nowMin, timeBlockHours(context.plugin.data)) : undefined,
       get showPlanned() { return context.showPlanned; },
       onShowPlanned: value => { context.showPlanned = value; },
       onMenu: (point, task) => this.context.plugin.showTaskMenu(point, this.context.date, task),

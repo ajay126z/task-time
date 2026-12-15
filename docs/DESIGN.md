@@ -77,13 +77,15 @@ Day/Week calendar drags stay within the selected week. Month and list date targe
 
 ## Clock center and time blocks
 
+Each view has one duration dropdown with an Off choice. The master switch preserves individual choices. Week layouts share a duration, Month date tooltips follow Month, and Day slices follow Day.
+
 The default Clock center summarizes planned time on the visible ring. Enabling time blocks adds a second summary for today and future dates. Free blocks get the largest text because they answer how much time is still available. The caption gives the block number or daily total. The detail line gives the remaining whole blocks and their duration.
 
-Block numbers and elapsed progress follow the full calendar day. Free and remaining counts use the enabled day hours across all views, regardless of ring selection or whether outside hours are shaded or hidden. Two dots indicate the active summary. The center supports tap, click, Enter and Space. Scheduling and drag previews temporarily take priority over either summary.
+Block numbers, elapsed progress and availability share the same planning day. By default, the highlighted timer limits the planning day to the configured hours. Showing the shaded full day restores all 24 hours across Day, Week and Month. Turning off **Time blocks follow timer** keeps the planning day fixed to enabled day hours. Switching AM and PM rings leaves the planning day unchanged. Two dots indicate the active summary. The center supports tap, click, Enter and Space. Scheduling and drag previews temporarily take priority over either summary.
 
-A single row below Day, Week and Month navigation keeps elapsed time separate from task completion. The Clock only needs the progress bar and percentage for today because its center already shows availability. Day vertical and all Week layouts pair progress with whole free and remaining blocks. The bar flexes to accommodate narrow panes. Week shows a breakdown on hover. Month limits the totals to the selected calendar month and adds availability to date tooltips and accessible labels, preserving the existing task completion meters and drag targets. Past periods omit the summary.
+The shared strip below navigation leads with the current block and period total in an accent badge. The bar and percentage track elapsed time. A divider separates free blocks, remaining blocks and duration. At pane widths of 360 px or less, availability moves below the progress row. The Clock center can display planned time while the strip keeps the block counts visible. Week shows a breakdown on hover. Month limits the totals to the selected calendar month and adds availability to date tooltips and accessible labels, preserving the existing task completion meters and drag targets. Past periods omit the summary.
 
-Named day slices are a separate opt-in within Time blocks. A collapsed disclosure highlights the active slice and its availability. Expanding it shows a height-limited list of time ranges, ordinal block numbers and counts. Future dates have no active slice. The schedule is shared by both Day layouts and remains independent of display hours and the grid interval.
+Named day slices are a separate opt-in within Time blocks. A collapsed disclosure highlights the active slice and its availability. Expanding it shows a height-limited list of time ranges, ordinal block numbers and counts. Future dates have no active slice. Both Day layouts show the part of each slice that overlaps the planning day. The saved schedule and grid interval are unchanged.
 
 ## Fitting, zoom and grid hierarchy
 

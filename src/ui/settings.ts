@@ -151,7 +151,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
     });
 
     group("Time blocks");
-    row("Enable time blocks", "Show progress and free blocks in Day, Week and Month. When day hours are enabled, only blocks within those hours count as free or remaining.", setting => {
+    row("Enable time blocks", "Show progress and free blocks in Day, Week and Month.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.timeBlocksEnabled).onChange(async value => {
         d.timeBlocksEnabled = value;
         await this.plugin.persist();
@@ -159,23 +159,38 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       }));
     });
     if (d.timeBlocksEnabled) {
-      row("Block duration", "Count blocks from midnight. This does not change grid lines, snapping or task durations.", setting => {
-        setting.addDropdown(dd => {
-          for (const duration of BLOCK_DURATIONS) dd.addOption(String(duration), `${duration} minutes`);
-          dd.setValue(String(d.blockDuration)).onChange(async value => {
-            d.blockDuration = normalizeBlockDuration(Number(value));
-            await this.plugin.persist();
+      for (const [mode, label, desc] of [
+        ["day", "Day blocks", "Applies to the Clock, vertical timeline and day slices."],
+        ["week", "Week blocks", "Applies to all Week layouts."],
+        ["month", "Month blocks", "Applies to the month summary and date tooltips."],
+      ] as const) {
+        row(label, desc, setting => {
+          setting.addDropdown(dd => {
+            dd.addOption("0", "Off");
+            for (const duration of BLOCK_DURATIONS) dd.addOption(String(duration), `${duration} minutes`);
+            dd.setValue(String(d.blockDurations[mode])).onChange(async value => {
+              const previous = d.blockDurations[mode];
+              d.blockDurations[mode] = value === "0" ? 0 : normalizeBlockDuration(Number(value));
+              await this.plugin.persist();
+              if (mode === "day" && Boolean(previous) !== Boolean(d.blockDurations.day)) this.update();
+            });
           });
         });
+      }
+      row("Time blocks follow timer", "Let the Day or Week timer switch block counts and progress between 24 hours and configured day hours. Turn off to always use configured hours when enabled.", setting => {
+        setting.addToggle(toggle => toggle.setValue(d.timeBlocksFollowTimer).onChange(async value => {
+          d.timeBlocksFollowTimer = value;
+          await this.plugin.persist();
+        }));
       });
-      row("Enable day slices", "Group blocks into named parts of the day in both Day layouts.", setting => {
+      if (d.blockDurations.day) row("Enable day slices", "Group blocks into named parts of the day in both Day layouts.", setting => {
         setting.addToggle(toggle => toggle.setValue(d.daySlicesEnabled).onChange(async value => {
           d.daySlicesEnabled = value;
           await this.plugin.persist();
           this.update();
         }));
       });
-      if (d.daySlicesEnabled) {
+      if (d.blockDurations.day && d.daySlicesEnabled) {
         row("Day slices", "Enter one start time and name per line, starting at 00:00. Each block belongs to the slice where it starts.", setting => {
           let draft = d.daySliceSchedule;
           setting.addTextArea(field => {

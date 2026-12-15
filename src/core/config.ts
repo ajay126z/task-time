@@ -17,15 +17,25 @@ export function normalizeWeekDaysShown(value: unknown): TaskTimeData["weekDaysSh
   if (value === "workweek") return value;
   return WEEK_DAY_COUNTS.find(count => count === value) ?? 7;
 }
+export function viewBlockDuration(data: TaskTimeData, mode: keyof TaskTimeData["blockDurations"]) {
+  return data.timeBlocksEnabled ? data.blockDurations[mode] || undefined : undefined;
+}
+
 /** Explicit allowlist: task data must never pass through saveData. */
 export function configuration(raw: unknown): TaskTimeData {
-  const d = (raw && typeof raw === "object" ? raw : {}) as Partial<TaskTimeData>;
+  const d = (raw && typeof raw === "object" ? raw : {}) as Partial<TaskTimeData> & { blockDuration?: unknown };
+  // Existing users keep their single duration in every view until they change it.
+  const duration = (mode: keyof TaskTimeData["blockDurations"], fallback: BlockDuration) => {
+    const value = d.blockDurations?.[mode];
+    return value === 0 ? 0 : normalizeBlockDuration(value ?? d.blockDuration ?? fallback);
+  };
   return {
     schemaVersion: DATA_VERSION,
     timeBlocksEnabled: d.timeBlocksEnabled === true,
+    timeBlocksFollowTimer: d.timeBlocksFollowTimer !== false,
     daySlicesEnabled: d.daySlicesEnabled === true,
     daySliceSchedule: typeof d.daySliceSchedule === "string" && parseSlices(d.daySliceSchedule) ? d.daySliceSchedule.trim() : DEFAULT_SLICES,
-    blockDuration: normalizeBlockDuration(d.blockDuration),
+    blockDurations: { day: duration("day", 10), week: duration("week", 60), month: duration("month", 60) },
     gridInterval: [10, 15, 30, 60].includes(d.gridInterval ?? 0) ? d.gridInterval! : DEFAULT_GRID_INTERVAL,
     gridLightVisibility: typeof d.gridLightVisibility === "number" && Number.isFinite(d.gridLightVisibility) ? Math.round(Math.max(0, Math.min(100, d.gridLightVisibility))) : 34,
     gridDarkVisibility: typeof d.gridDarkVisibility === "number" && Number.isFinite(d.gridDarkVisibility) ? Math.round(Math.max(0, Math.min(100, d.gridDarkVisibility))) : 40,

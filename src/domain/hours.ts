@@ -7,6 +7,12 @@ export function activeDayHours(data: TaskTimeData): DayHours | undefined {
   const { startHour, endHour, hideOutsideHours } = data;
   return { startHour, endHour, hideOutsideHours };
 }
+/** Resolve the range for block calculations without changing the calendar's display preference. */
+export function timeBlockHours(data: TaskTimeData): DayHours | undefined {
+  const hours = activeDayHours(data);
+  if (!hours || data.timeBlocksFollowTimer) return hours;
+  return { ...hours, hideOutsideHours: true };
+}
 export function validHours(hours: DayHours): boolean {
   return Number.isInteger(hours.startHour) && Number.isInteger(hours.endHour)
     && hours.startHour >= 0 && hours.endHour <= 24 && hours.startHour < hours.endHour;

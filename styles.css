@@ -846,20 +846,31 @@
 .tasktime-view .tasktime-weekend .tasktime-tl-track { background-color: var(--tasktime-weekend-bg); }
 
 .tasktime-block-summary {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 2px 6px;
+  gap: 3px 8px;
   font-size: var(--font-ui-smaller);
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
-.tasktime-block-summary > span { white-space: nowrap; }
-.tasktime-block-free { color: var(--text-normal); font-weight: var(--font-medium); }
+.tasktime-block-ordinal {
+  background: var(--background-modifier-active-hover);
+  color: var(--text-accent);
+  font-weight: var(--font-semibold, 600);
+  border-radius: var(--radius-s);
+  padding: 2px 6px;
+}
+.tasktime-block-free {
+  border-inline-start: 1px solid var(--background-modifier-border);
+  padding-inline-start: 8px;
+  color: var(--text-normal);
+  font-weight: var(--font-medium);
+}
 .tasktime-block-summary progress.tasktime-block-progress {
-  flex: 1 1 24px;
-  min-width: 18px;
-  height: 4px;
+  width: 100%;
+  min-width: 0;
+  height: 5px;
   margin: 0;
   border: none;
   border-radius: 4px;
@@ -867,7 +878,12 @@
   appearance: none;
 }
 .tasktime-block-progress::-webkit-progress-bar { background: var(--background-modifier-border); }
-.tasktime-block-progress::-webkit-progress-value { background: var(--interactive-accent); }
+.tasktime-block-progress::-webkit-progress-value { background: var(--interactive-accent); border-radius: 4px; }
+@container (max-width: 360px) {
+  .tasktime-block-summary { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .tasktime-block-free { grid-column: 1; border: none; padding-inline-start: 6px; }
+  .tasktime-block-left { grid-column: 2 / -1; text-align: end; }
+}
 
 .tasktime-slices { font-size: var(--font-ui-smaller); color: var(--text-muted); }
 .tasktime-slices > summary { cursor: pointer; overflow-wrap: anywhere; color: var(--text-normal); }

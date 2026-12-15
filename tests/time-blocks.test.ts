@@ -5,9 +5,9 @@ import { periodBlocks, timeBlocks } from "../src/domain/time-blocks";
 const task = (start: number, duration: number) => ({ id: String(start), name: "Task", start, duration });
 
 it("defaults off with a ten-minute duration independent of the grid", () => {
-  expect(configuration(null)).toMatchObject({ timeBlocksEnabled: false, blockDuration: 10, gridInterval: 30 });
+  expect(configuration(null)).toMatchObject({ timeBlocksEnabled: false, blockDurations: { day: 10 }, gridInterval: 30 });
   expect(configuration({ timeBlocksEnabled: "true", blockDuration: 0, gridInterval: 15 }))
-    .toMatchObject({ timeBlocksEnabled: false, blockDuration: 10, gridInterval: 15 });
+    .toMatchObject({ timeBlocksEnabled: false, blockDurations: { day: 10 }, gridInterval: 15 });
 });
 
 it.each([10, 15, 30, 60] as const)("numbers %i-minute blocks from midnight", duration => {
@@ -54,7 +54,7 @@ it("measures elapsed minutes across visible dates and skips past plans", () => {
 });
 
 it.each([10, 15, 30, 60] as const)("bounds whole %i-minute blocks to day hours and clips crossing tasks", duration => {
-  const hours = { startHour: 9, endHour: 17 };
+  const hours = { startHour: 9, endHour: 17, hideOutsideHours: true };
   const plan = [task(480, 60), task(530, 15), task(1015, 30), task(1020, 60)];
   const capacity = 480 / duration;
   for (const minute of [null, 0, 539, 540]) {
@@ -65,5 +65,41 @@ it.each([10, 15, 30, 60] as const)("bounds whole %i-minute blocks to day hours a
   for (const minute of [1019, 1020, 1100]) {
     expect(timeBlocks(plan, duration, minute, hours)).toMatchObject({ remaining: 0, available: 0 });
   }
-  expect(timeBlocks(plan, duration, 540, { startHour: 0, endHour: 24 })).toEqual(timeBlocks(plan, duration, 540));
+  expect(timeBlocks(plan, duration, 540, { startHour: 0, endHour: 24, hideOutsideHours: true })).toEqual(timeBlocks(plan, duration, 540));
+});
+
+it.each([10, 15, 30, 60] as const)("numbers %i-minute blocks only within the configured range", duration => {
+  const hours = { startHour: 9, endHour: 17, hideOutsideHours: true };
+  const total = 480 / duration;
+  for (const minute of [null, 539, 1020, 1439]) {
+    expect(timeBlocks([], duration, minute, hours)).toMatchObject({ current: null, total });
+  }
+  expect(timeBlocks([], duration, 540, hours).current).toBe(1);
+  expect(timeBlocks([], duration, 540 + duration, hours).current).toBe(2);
+  expect(timeBlocks([], duration, 1019, hours).current).toBe(total);
+});
+
+it("clamps elapsed planning minutes before opening and after closing across days", () => {
+  const days = ["2026-12-09", "2026-12-10", "2026-12-11"];
+  for (const [minute, elapsed] of [[0, 0], [540, 0], [541, 1], [780, 240], [1020, 480], [1439, 480]]) {
+    const hours = { startHour: 9, endHour: 17, hideOutsideHours: true };
+    expect(periodBlocks(days, days[1], minute, 10, () => [], hours))
+      .toMatchObject({ minutes: 1440, elapsed: 480 + elapsed });
+    expect(periodBlocks([days[1]], days[1], minute, 30, () => [], hours))
+      .toMatchObject({ minutes: 480, elapsed });
+  }
+});
+
+it("numbers blocks across the displayed period and leaves excluded hours and dates without a current block", () => {
+  const days = Array.from({ length: 7 }, (_, i) => `2026-12-${10 + i}`);
+  const summary = (today: string, minute: number) => periodBlocks(days, today, minute, 60, () => []);
+  expect(summary(days[0], 0)).toMatchObject({ current: 1, total: 168 });
+  expect(summary(days[3], 13 * 60)).toMatchObject({ current: 86, total: 168 });
+  expect(summary(days[6], 1439)).toMatchObject({ current: 168, total: 168 });
+  expect(summary("2026-12-09", 720).current).toBeNull();
+  expect(periodBlocks([days[0], days[2]], days[1], 720, 60, () => [])).toMatchObject({ current: null, total: 48 });
+  const hours = { startHour: 9, endHour: 17, hideOutsideHours: true };
+  for (const minute of [539, 1020]) {
+    expect(periodBlocks(days, days[3], minute, 60, () => [], hours)).toMatchObject({ current: null, total: 56 });
+  }
 });

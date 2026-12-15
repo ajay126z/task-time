@@ -1,7 +1,8 @@
+import { viewBlockDuration } from "../core/config";
 import { drawBlockSummary, drawDaySlices } from "./planner/block-summary";
 import { moment } from "../integrations/moment";
 import { cancelTaskDrags } from "./calendar/drag-lifecycle";
-import { activeDayHours, visibleHours } from "../domain/hours";
+import { activeDayHours, timeBlockHours, visibleHours } from "../domain/hours";
 import { effectivePriorityTags } from "../domain/priority";
 import { clockCornerSpace, fittedVerticalScale, horizontalZoom } from "./calendar/fit";
 import { PlannerCalendarBindings } from "./planner/calendar-bindings";
@@ -204,8 +205,8 @@ export class TaskTimeView extends ItemView {
       const split = root.createDiv({ cls: "tasktime-split tasktime-month-split" });
       const upper = split.createDiv({ cls: "tasktime-clock-pane" });
       const monthCells = drawMonth(upper, {
-        hours: activeDayHours(this.plugin.data),
-        blockDuration: this.plugin.data.timeBlocksEnabled ? this.plugin.data.blockDuration : undefined,
+        hours: timeBlockHours(this.plugin.data),
+        blockDuration: viewBlockDuration(this.plugin.data, "month"),
         showWeeks: this.plugin.data.showMonthWeeks, date: this.date, today, weekStartsOn: this.plugin.data.weekStartsOn,
         clockFormat: this.plugin.data.clockFormat, priorityTags: this.priorityTags,
         tasks: day => [...this.plugin.getAllDay(day), ...this.plugin.getPlan(day)], select: day => this.selectDate(day),
@@ -282,7 +283,7 @@ export class TaskTimeView extends ItemView {
 
     const isToday = this.date === today;
     const plan = this.plugin.getPlan(this.date);
-    if (this.plugin.data.timeBlocksEnabled && this.plugin.data.daySlicesEnabled && this.date >= today) {
+    if (this.plugin.data.daySlicesEnabled && this.date >= today) {
       drawDaySlices(root, this.plugin.data, plan, isToday ? nowMin : null, this.slicesOpen, open => { this.slicesOpen = open; });
     }
 

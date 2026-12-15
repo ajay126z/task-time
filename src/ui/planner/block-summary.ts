@@ -1,4 +1,5 @@
-import { activeDayHours } from "../../domain/hours";
+import { viewBlockDuration } from "../../core/config";
+import { timeBlockHours } from "../../domain/hours";
 import { monthDays } from "../calendar/month";
 import { formatClock } from "../../domain/plan";
 import { daySlices } from "../../domain/day-slices";
@@ -9,39 +10,39 @@ import { visibleWeekDays } from "../../domain/weekly";
 
 export function drawBlockSummary(root: HTMLElement, mode: "day" | "week" | "month", date: string, today: string,
   nowMin: number, data: TaskTimeData, getPlan: (day: string) => readonly Activity[]) {
-  if (!data.timeBlocksEnabled) return;
-  const clock = mode === "day" && data.dayLayout === "circle";
-  // The clock already presents counts, so it only needs today's progress.
-  if (clock && date !== today) return;
+  const duration = viewBlockDuration(data, mode);
+  if (!duration) return;
   const days = mode === "month"
     ? monthDays(date, data.weekStartsOn).filter(day => day.slice(0, 7) === date.slice(0, 7))
     : mode === "week" ? visibleWeekDays(date, data) : [date];
-  const { rows, remaining, available, elapsed, minutes } = periodBlocks(days, today, nowMin, data.blockDuration, getPlan, activeDayHours(data));
+  const hours = timeBlockHours(data);
+  const { rows, remaining, available, elapsed, minutes, current, total } = periodBlocks(days, today, nowMin, duration, getPlan, hours);
   if (!rows.length) return;
 
-  const group = root.createDiv({ cls: "tasktime-block-summary" });
   const percent = Math.floor(100 * elapsed / minutes);
   const label = { day: "Day", week: "Week", month: "Month" }[mode];
-  const current = mode === "day" && !clock ? rows[0].current : null;
-  group.createSpan({ text: current ? `Block ${current}/${rows[0].total}` : label });
+  const ordinal = current === null ? `${total} blocks` : `Block ${current}/${total}`;
+  const group = root.createDiv({ cls: "tasktime-block-summary", attr: {
+    role: "group", "aria-label": `${label} · ${ordinal} · ${duration}-minute blocks`,
+  } });
+  group.createSpan({ cls: "tasktime-block-ordinal", text: ordinal });
   group.createEl("progress", { cls: "tasktime-block-progress", attr: {
     max: String(minutes), value: String(elapsed), "aria-label": `${label} elapsed`, "aria-valuetext": `${percent}% elapsed`,
   } });
-  group.createSpan({ text: `${percent}%` });
-  if (!clock) {
-    group.createSpan({ cls: "tasktime-block-free", text: `${available} free` });
-    group.createSpan({ text: `${remaining} left · ${data.blockDuration}m` });
-  }
+  group.createSpan({ cls: "tasktime-block-percent", text: `${percent}%` });
+  group.createSpan({ cls: "tasktime-block-free", text: `${available} free` });
+  group.createSpan({ cls: "tasktime-block-left", text: `${remaining} left · ${duration}m` });
   const scope = mode === "week" ? "Displayed days" : label;
   const details = mode === "month" ? ["Hover over a date for daily availability."] : rows.map(row => `${row.day} · ${row.available} free of ${row.remaining} left`);
-  const hours = activeDayHours(data);
-  if (hours) details.unshift(`Availability · ${formatClock(hours.startHour * 60, data.clockFormat)}–${formatClock(hours.endHour * 60, data.clockFormat)}`);
-  setTooltip(group, [`${scope} · ${percent}% elapsed · ${data.blockDuration}-minute blocks`, ...details].join("\n"));
+  if (hours?.hideOutsideHours) details.unshift(`Day hours · ${formatClock(hours.startHour * 60, data.clockFormat)}–${formatClock(hours.endHour * 60, data.clockFormat)}`);
+  setTooltip(group, [`${scope} · ${ordinal} · ${percent}% elapsed · ${duration}-minute blocks`, ...details].join("\n"));
 }
 
 export function drawDaySlices(root: HTMLElement, data: TaskTimeData, plan: Activity[], minute: number | null,
   expanded: boolean, onToggle: (open: boolean) => void) {
-  const slices = daySlices(data.daySliceSchedule, plan, data.blockDuration, minute, activeDayHours(data));
+  const duration = viewBlockDuration(data, "day");
+  if (!duration) return;
+  const slices = daySlices(data.daySliceSchedule, plan, duration, minute, timeBlockHours(data));
   const active = slices.find(slice => slice.current !== null);
   const panel = root.createEl("details", { cls: "tasktime-slices" });
   panel.open = expanded;

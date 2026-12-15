@@ -117,18 +117,18 @@ it("defaults day hours off and retains the saved range and timer across toggles"
 
 it("persists time blocks independently of grid settings and hides duration when disabled", async () => {
   const f = fixture({ gridInterval: 30 });
-  const hasDuration = () => f.definitions().some(row => row.name === "Block duration");
+  const hasDuration = () => f.definitions().some(row => row.name === "Day blocks");
   expect(hasDuration()).toBe(false);
   await f.render("Enable time blocks").change(true);
   expect(hasDuration()).toBe(true);
   for (const duration of [15, 30, 60, 10, 15]) {
-    await f.render("Block duration").change(String(duration));
-    expect(configuration(f.plugin.data)).toMatchObject({ timeBlocksEnabled: true, blockDuration: duration, gridInterval: 30 });
+    await f.render("Day blocks").change(String(duration));
+    expect(configuration(f.plugin.data)).toMatchObject({ timeBlocksEnabled: true, blockDurations: { day: duration }, gridInterval: 30 });
   }
   await f.render("Grid line interval").change("60");
   await f.render("Enable time blocks").change(false);
   expect(hasDuration()).toBe(false);
-  expect(configuration(f.plugin.data)).toMatchObject({ timeBlocksEnabled: false, blockDuration: 15, gridInterval: 60 });
+  expect(configuration(f.plugin.data)).toMatchObject({ timeBlocksEnabled: false, blockDurations: { day: 15 }, gridInterval: 60 });
   expect(f.plugin.persist).toHaveBeenCalledTimes(8);
 });
 
@@ -148,4 +148,31 @@ it("saves valid named slices only when requested and keeps the schedule across t
   await f.render("Enable time blocks").change(false);
   expect(f.definitions().some(d => d.name === "Enable day slices")).toBe(false);
   expect(configuration(f.plugin.data).daySliceSchedule).toBe(schedule);
+});
+
+it("persists the optional timer link independently of the timeline and day hours", async () => {
+  const f = fixture({ dayHoursEnabled: true, hideOutsideHours: false });
+  const visible = () => f.definitions().some(d => d.name === "Time blocks follow timer");
+  expect(visible()).toBe(false);
+  await f.render("Enable time blocks").change(true);
+  expect(visible()).toBe(true);
+  expect(f.plugin.data.timeBlocksFollowTimer).toBe(true);
+  await f.render("Time blocks follow timer").change(false);
+  expect(configuration(f.plugin.data)).toMatchObject({ timeBlocksFollowTimer: false, dayHoursEnabled: true, hideOutsideHours: false });
+  expect(f.plugin.persist).toHaveBeenCalledTimes(2);
+});
+
+it("migrates the shared duration and persists independent view choices across master toggles", async () => {
+  expect(configuration(null).blockDurations).toEqual({ day: 10, week: 60, month: 60 });
+  const f = fixture({ timeBlocksEnabled: true, blockDuration: 15, daySlicesEnabled: true });
+  expect(f.plugin.data.blockDurations).toEqual({ day: 15, week: 15, month: 15 });
+  await f.render("Week blocks").change("60");
+  await f.render("Month blocks").change("0");
+  await f.render("Day blocks").change("0");
+  expect(f.definitions().some(row => row.name === "Enable day slices" || row.name === "Day slices")).toBe(false);
+  await f.render("Day blocks").change("10");
+  expect(f.definitions().some(row => row.name === "Day slices")).toBe(true);
+  await f.render("Enable time blocks").change(false);
+  await f.render("Enable time blocks").change(true);
+  expect(configuration(f.plugin.data).blockDurations).toEqual({ day: 10, week: 60, month: 0 });
 });

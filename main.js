@@ -120,6 +120,11 @@ function activeDayHours(data) {
   const { startHour, endHour, hideOutsideHours } = data;
   return { startHour, endHour, hideOutsideHours };
 }
+function timeBlockHours(data) {
+  const hours = activeDayHours(data);
+  if (!hours || data.timeBlocksFollowTimer) return hours;
+  return { ...hours, hideOutsideHours: true };
+}
 function validHours(hours) {
   return Number.isInteger(hours.startHour) && Number.isInteger(hours.endHour) && hours.startHour >= 0 && hours.endHour <= 24 && hours.startHour < hours.endHour;
 }
@@ -1407,51 +1412,52 @@ ${this.data.weekStartsOn}`;
 
 // src/domain/time-blocks.ts
 function timeBlocks(plan, duration, nowMin, hours) {
-  return rangeBlocks(plan, duration, nowMin, 0, 1440, hours);
+  const { from, to } = visibleHours(hours);
+  return rangeBlocks(plan, duration, nowMin, from, to, from);
 }
-function rangeBlocks(plan, duration, nowMin, start, end, hours) {
+function rangeBlocks(plan, duration, nowMin, start, end, origin) {
   const offset = Math.ceil(start / duration);
   const limit = Math.ceil(end / duration);
   const total = limit - offset;
   const now = Math.max(0, Math.min(1440, nowMin != null ? nowMin : 0));
-  const window2 = hours && validHours(hours) ? hours : void 0;
-  const from = window2 ? window2.startHour * 60 : 0;
-  const until = window2 ? window2.endHour * 60 : 1440;
-  const firstWhole = Math.max(offset, Math.ceil(Math.max(now, from) / duration));
-  const stopAt = Math.min(limit, Math.floor(until / duration));
-  const remaining = Math.max(0, stopAt - firstWhole);
+  const firstWhole = Math.max(offset, Math.ceil(now / duration));
+  const remaining = Math.max(0, limit - firstWhole);
   const busy = new Uint8Array(remaining);
   for (const task of plan) {
     if (task.allDay || task.duration <= 0) continue;
     const first = Math.max(firstWhole, Math.floor(task.start / duration));
-    const stop = Math.min(stopAt, Math.ceil((task.start + task.duration) / duration));
+    const stop = Math.min(limit, Math.ceil((task.start + task.duration) / duration));
     if (first < stop) busy.fill(1, first - firstWhole, stop - firstWhole);
   }
   return {
     duration,
     total,
     remaining,
-    current: nowMin === null || now < start || now >= end ? null : Math.floor(now / duration) + 1,
+    current: nowMin === null || now < start || now >= end ? null : Math.floor((now - origin) / duration) + 1,
     available: remaining - busy.reduce((count, value) => count + value, 0)
   };
 }
 function periodBlocks(days, today, nowMin, duration, getPlan, hours) {
+  var _a;
+  const { from, to } = visibleHours(hours);
+  const dayMinutes = to - from;
   let elapsed = 0, remaining = 0, available = 0;
   const rows = [];
   for (const day of days) {
     if (day < today) {
-      elapsed += 1440;
+      elapsed += dayMinutes;
       continue;
     }
     const minute = day === today ? nowMin : null;
-    elapsed += minute != null ? minute : 0;
+    if (minute !== null) elapsed += Math.max(0, Math.min(minute, to) - from);
     const blocks = timeBlocks(getPlan(day), duration, minute, hours);
     remaining += blocks.remaining;
     available += blocks.available;
     rows.push({ day, ...blocks });
   }
-  const minutes = days.length * 1440;
-  return { rows, remaining, available, elapsed, minutes };
+  const minutes = days.length * dayMinutes;
+  const current = ((_a = rows[0]) == null ? void 0 : _a.current) != null ? Math.floor(elapsed / duration) + 1 : null;
+  return { rows, remaining, available, elapsed, minutes, current, total: minutes / duration };
 }
 
 // src/domain/day-slices.ts
@@ -1477,12 +1483,15 @@ function parseSlices(value) {
 function daySlices(value, plan, duration, nowMin, hours) {
   var _a;
   const slices = (_a = parseSlices(value)) != null ? _a : [];
-  return slices.map(({ start, name }, i) => {
+  const { from, to } = visibleHours(hours);
+  return slices.flatMap((slice, i) => {
     var _a2, _b;
-    const end = (_b = (_a2 = slices[i + 1]) == null ? void 0 : _a2.start) != null ? _b : 1440;
-    const blocks = rangeBlocks(plan, duration, nowMin, start, end, hours);
-    const first = Math.ceil(start / duration) + 1;
-    return { name, start, end, first, last: first + blocks.total - 1, ...blocks };
+    const start = Math.max(from, slice.start);
+    const end = Math.min(to, (_b = (_a2 = slices[i + 1]) == null ? void 0 : _a2.start) != null ? _b : 1440);
+    if (end <= start) return [];
+    const blocks = rangeBlocks(plan, duration, nowMin, start, end, from);
+    const first = Math.ceil((start - from) / duration) + 1;
+    return [{ name: slice.name, start, end, first, last: first + blocks.total - 1, ...blocks }];
   });
 }
 
@@ -1527,15 +1536,24 @@ function normalizeWeekDaysShown(value) {
   if (value === "workweek") return value;
   return (_a = WEEK_DAY_COUNTS.find((count) => count === value)) != null ? _a : 7;
 }
+function viewBlockDuration(data, mode) {
+  return data.timeBlocksEnabled ? data.blockDurations[mode] || void 0 : void 0;
+}
 function configuration(raw) {
   var _a;
   const d = raw && typeof raw === "object" ? raw : {};
+  const duration = (mode, fallback) => {
+    var _a2, _b;
+    const value = (_a2 = d.blockDurations) == null ? void 0 : _a2[mode];
+    return value === 0 ? 0 : normalizeBlockDuration((_b = value != null ? value : d.blockDuration) != null ? _b : fallback);
+  };
   return {
     schemaVersion: DATA_VERSION,
     timeBlocksEnabled: d.timeBlocksEnabled === true,
+    timeBlocksFollowTimer: d.timeBlocksFollowTimer !== false,
     daySlicesEnabled: d.daySlicesEnabled === true,
     daySliceSchedule: typeof d.daySliceSchedule === "string" && parseSlices(d.daySliceSchedule) ? d.daySliceSchedule.trim() : DEFAULT_SLICES,
-    blockDuration: normalizeBlockDuration(d.blockDuration),
+    blockDurations: { day: duration("day", 10), week: duration("week", 60), month: duration("month", 60) },
     gridInterval: [10, 15, 30, 60].includes((_a = d.gridInterval) != null ? _a : 0) ? d.gridInterval : DEFAULT_GRID_INTERVAL,
     gridLightVisibility: typeof d.gridLightVisibility === "number" && Number.isFinite(d.gridLightVisibility) ? Math.round(Math.max(0, Math.min(100, d.gridLightVisibility))) : 34,
     gridDarkVisibility: typeof d.gridDarkVisibility === "number" && Number.isFinite(d.gridDarkVisibility) ? Math.round(Math.max(0, Math.min(100, d.gridDarkVisibility))) : 40,
@@ -2567,7 +2585,7 @@ var TaskTimeSettingTab = class extends import_obsidian7.PluginSettingTab {
       }));
     });
     group("Time blocks");
-    row("Enable time blocks", "Show progress and free blocks in Day, Week and Month. When day hours are enabled, only blocks within those hours count as free or remaining.", (setting) => {
+    row("Enable time blocks", "Show progress and free blocks in Day, Week and Month.", (setting) => {
       setting.addToggle((toggle) => toggle.setValue(d.timeBlocksEnabled).onChange(async (value) => {
         d.timeBlocksEnabled = value;
         await this.plugin.persist();
@@ -2575,23 +2593,38 @@ var TaskTimeSettingTab = class extends import_obsidian7.PluginSettingTab {
       }));
     });
     if (d.timeBlocksEnabled) {
-      row("Block duration", "Count blocks from midnight. This does not change grid lines, snapping or task durations.", (setting) => {
-        setting.addDropdown((dd) => {
-          for (const duration of BLOCK_DURATIONS) dd.addOption(String(duration), `${duration} minutes`);
-          dd.setValue(String(d.blockDuration)).onChange(async (value) => {
-            d.blockDuration = normalizeBlockDuration(Number(value));
-            await this.plugin.persist();
+      for (const [mode, label, desc] of [
+        ["day", "Day blocks", "Applies to the Clock, vertical timeline and day slices."],
+        ["week", "Week blocks", "Applies to all Week layouts."],
+        ["month", "Month blocks", "Applies to the month summary and date tooltips."]
+      ]) {
+        row(label, desc, (setting) => {
+          setting.addDropdown((dd) => {
+            dd.addOption("0", "Off");
+            for (const duration of BLOCK_DURATIONS) dd.addOption(String(duration), `${duration} minutes`);
+            dd.setValue(String(d.blockDurations[mode])).onChange(async (value) => {
+              const previous = d.blockDurations[mode];
+              d.blockDurations[mode] = value === "0" ? 0 : normalizeBlockDuration(Number(value));
+              await this.plugin.persist();
+              if (mode === "day" && Boolean(previous) !== Boolean(d.blockDurations.day)) this.update();
+            });
           });
         });
+      }
+      row("Time blocks follow timer", "Let the Day or Week timer switch block counts and progress between 24 hours and configured day hours. Turn off to always use configured hours when enabled.", (setting) => {
+        setting.addToggle((toggle) => toggle.setValue(d.timeBlocksFollowTimer).onChange(async (value) => {
+          d.timeBlocksFollowTimer = value;
+          await this.plugin.persist();
+        }));
       });
-      row("Enable day slices", "Group blocks into named parts of the day in both Day layouts.", (setting) => {
+      if (d.blockDurations.day) row("Enable day slices", "Group blocks into named parts of the day in both Day layouts.", (setting) => {
         setting.addToggle((toggle) => toggle.setValue(d.daySlicesEnabled).onChange(async (value) => {
           d.daySlicesEnabled = value;
           await this.plugin.persist();
           this.update();
         }));
       });
-      if (d.daySlicesEnabled) {
+      if (d.blockDurations.day && d.daySlicesEnabled) {
         row("Day slices", "Enter one start time and name per line, starting at 00:00. Each block belongs to the slice where it starts.", (setting) => {
           let draft = d.daySliceSchedule;
           setting.addTextArea((field) => {
@@ -2863,36 +2896,38 @@ function drawMonth(root, options) {
 // src/ui/planner/block-summary.ts
 var import_obsidian8 = require("obsidian");
 function drawBlockSummary(root, mode, date, today, nowMin, data, getPlan) {
-  if (!data.timeBlocksEnabled) return;
-  const clock = mode === "day" && data.dayLayout === "circle";
-  if (clock && date !== today) return;
+  const duration = viewBlockDuration(data, mode);
+  if (!duration) return;
   const days = mode === "month" ? monthDays(date, data.weekStartsOn).filter((day) => day.slice(0, 7) === date.slice(0, 7)) : mode === "week" ? visibleWeekDays(date, data) : [date];
-  const { rows, remaining, available, elapsed, minutes } = periodBlocks(days, today, nowMin, data.blockDuration, getPlan, activeDayHours(data));
+  const hours = timeBlockHours(data);
+  const { rows, remaining, available, elapsed, minutes, current, total } = periodBlocks(days, today, nowMin, duration, getPlan, hours);
   if (!rows.length) return;
-  const group = root.createDiv({ cls: "tasktime-block-summary" });
   const percent = Math.floor(100 * elapsed / minutes);
   const label = { day: "Day", week: "Week", month: "Month" }[mode];
-  const current = mode === "day" && !clock ? rows[0].current : null;
-  group.createSpan({ text: current ? `Block ${current}/${rows[0].total}` : label });
+  const ordinal = current === null ? `${total} blocks` : `Block ${current}/${total}`;
+  const group = root.createDiv({ cls: "tasktime-block-summary", attr: {
+    role: "group",
+    "aria-label": `${label} \xB7 ${ordinal} \xB7 ${duration}-minute blocks`
+  } });
+  group.createSpan({ cls: "tasktime-block-ordinal", text: ordinal });
   group.createEl("progress", { cls: "tasktime-block-progress", attr: {
     max: String(minutes),
     value: String(elapsed),
     "aria-label": `${label} elapsed`,
     "aria-valuetext": `${percent}% elapsed`
   } });
-  group.createSpan({ text: `${percent}%` });
-  if (!clock) {
-    group.createSpan({ cls: "tasktime-block-free", text: `${available} free` });
-    group.createSpan({ text: `${remaining} left \xB7 ${data.blockDuration}m` });
-  }
+  group.createSpan({ cls: "tasktime-block-percent", text: `${percent}%` });
+  group.createSpan({ cls: "tasktime-block-free", text: `${available} free` });
+  group.createSpan({ cls: "tasktime-block-left", text: `${remaining} left \xB7 ${duration}m` });
   const scope = mode === "week" ? "Displayed days" : label;
   const details = mode === "month" ? ["Hover over a date for daily availability."] : rows.map((row) => `${row.day} \xB7 ${row.available} free of ${row.remaining} left`);
-  const hours = activeDayHours(data);
-  if (hours) details.unshift(`Availability \xB7 ${formatClock(hours.startHour * 60, data.clockFormat)}\u2013${formatClock(hours.endHour * 60, data.clockFormat)}`);
-  (0, import_obsidian8.setTooltip)(group, [`${scope} \xB7 ${percent}% elapsed \xB7 ${data.blockDuration}-minute blocks`, ...details].join("\n"));
+  if (hours == null ? void 0 : hours.hideOutsideHours) details.unshift(`Day hours \xB7 ${formatClock(hours.startHour * 60, data.clockFormat)}\u2013${formatClock(hours.endHour * 60, data.clockFormat)}`);
+  (0, import_obsidian8.setTooltip)(group, [`${scope} \xB7 ${ordinal} \xB7 ${percent}% elapsed \xB7 ${duration}-minute blocks`, ...details].join("\n"));
 }
 function drawDaySlices(root, data, plan, minute, expanded, onToggle) {
-  const slices = daySlices(data.daySliceSchedule, plan, data.blockDuration, minute, activeDayHours(data));
+  const duration = viewBlockDuration(data, "day");
+  if (!duration) return;
+  const slices = daySlices(data.daySliceSchedule, plan, duration, minute, timeBlockHours(data));
   const active2 = slices.find((slice) => slice.current !== null);
   const panel = root.createEl("details", { cls: "tasktime-slices" });
   panel.open = expanded;
@@ -4375,10 +4410,10 @@ var PlannerCalendarBindings = class {
   }
   renderDial(root, plan, half, nowMin) {
     const context = this.context;
-    const { timeBlocksEnabled, blockDuration } = context.plugin.data;
+    const blockDuration = viewBlockDuration(context.plugin.data, "day");
     const pastDay = this.context.date < dateKey(/* @__PURE__ */ new Date());
     drawDial(root, {
-      blocks: timeBlocksEnabled && !pastDay ? timeBlocks(plan, blockDuration, nowMin, activeDayHours(context.plugin.data)) : void 0,
+      blocks: blockDuration && !pastDay ? timeBlocks(plan, blockDuration, nowMin, timeBlockHours(context.plugin.data)) : void 0,
       get showPlanned() {
         return context.showPlanned;
       },
@@ -5231,8 +5266,8 @@ var TaskTimeView = class extends import_obsidian13.ItemView {
       const split2 = root.createDiv({ cls: "tasktime-split tasktime-month-split" });
       const upper2 = split2.createDiv({ cls: "tasktime-clock-pane" });
       const monthCells = drawMonth(upper2, {
-        hours: activeDayHours(this.plugin.data),
-        blockDuration: this.plugin.data.timeBlocksEnabled ? this.plugin.data.blockDuration : void 0,
+        hours: timeBlockHours(this.plugin.data),
+        blockDuration: viewBlockDuration(this.plugin.data, "month"),
         showWeeks: this.plugin.data.showMonthWeeks,
         date: this.date,
         today,
@@ -5318,7 +5353,7 @@ var TaskTimeView = class extends import_obsidian13.ItemView {
     }
     const isToday = this.date === today;
     const plan = this.plugin.getPlan(this.date);
-    if (this.plugin.data.timeBlocksEnabled && this.plugin.data.daySlicesEnabled && this.date >= today) {
+    if (this.plugin.data.daySlicesEnabled && this.date >= today) {
       drawDaySlices(root, this.plugin.data, plan, isToday ? nowMin : null, this.slicesOpen, (open) => {
         this.slicesOpen = open;
       });
