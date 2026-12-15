@@ -155,6 +155,18 @@ With 10-minute blocks at 14:00, the Clock shows **Block 85/144**. There are **60
 
 Tap or click the center to switch between time blocks and planned time. You can also focus the center and press Enter or Space.
 
+### Day and Week progress
+
+The bar below navigation shows how much of the displayed period has elapsed. It advances with local time. Checking off a task does not advance the bar.
+
+- **Day clock** shows today's progress above the clock. Block counts stay in the clock center.
+- **Day vertical** shows the current block, elapsed percentage, free blocks, whole blocks left and block duration.
+- **Week vertical, horizontal and list** share one summary. Hover over it to see each remaining day's availability. The counts follow your week start and displayed days. A workweek excludes Saturday and Sunday, even when they fall between displayed weekdays.
+
+For example, at noon on Wednesday, a Monday–Friday view is 50% elapsed. At 30 minutes per block, 120 whole blocks remain. If you have one hour scheduled each evening from Wednesday through Friday, 114 are free.
+
+Future periods start at 0%. The summary disappears when all displayed days have passed. Month stays unchanged.
+
 ## Day hours
 
 **Enable day hours** is off by default, including when upgrading from a version without this switch. All times are available without shading or clipping. The timer button is hidden in both the sidebar and main pane. The start, end, save and hide-outside-hours settings appear only when day hours are enabled. Turning day hours off keeps your saved range and timer preference.

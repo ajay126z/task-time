@@ -150,7 +150,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
     });
 
     group("Time blocks");
-    row("Enable time blocks", "Show the current block and whole free blocks in the Day clock. Counts cover the full day, including hidden hours.", setting => {
+    row("Enable time blocks", "Show progress and free blocks in Day and Week. Counts include hidden hours on displayed days.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.timeBlocksEnabled).onChange(async value => {
         d.timeBlocksEnabled = value;
         await this.plugin.persist();

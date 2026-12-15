@@ -854,3 +854,38 @@ it("refreshes whole-day block availability across dates, ring changes and hidden
     expect(options().blocks).toBeUndefined();
   } finally { vi.useRealTimers(); }
 });
+
+it("shows elapsed time and whole free blocks only for the selected Day or displayed Week", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 11, 9, 12, 0));
+  vi.stubGlobal("document", { activeElement: null });
+  try {
+    const data = configuration({ weekStartsOn: 1, weekDaysShown: "workweek", blockDuration: 30, gridInterval: 10 });
+    const plugin = { data, getAllDay: () => [], getPlan: () => [{ id: "late", name: "Late", start: 1200, duration: 60 }] };
+    const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+    Object.assign(view, { contentEl: root, date: "2026-12-09" });
+    const summary = () => {
+      view.refresh();
+      return root.querySelector(".tasktime-block-summary")?.children.map(child => child.textContent);
+    };
+    expect(summary()).toBeUndefined();
+    data.timeBlocksEnabled = true;
+    expect(summary()).toEqual(["Day", "", "50%"]);
+    data.dayLayout = "vertical";
+    expect(summary()).toEqual(["Block 25/48", "", "50%", "22 free", "24 left · 30m"]);
+    Object.assign(view, { mode: "week" });
+    for (const layout of ["vertical", "horizontal", "list"] as const) {
+      data.weekLayout = layout;
+      expect(summary()).toEqual(["Week", "", "50%", "114 free", "120 left · 30m"]);
+      expect(root.querySelector(".tasktime-block-progress")?.attrs).toMatchObject({ max: "7200", value: "3600" });
+    }
+    data.weekDaysShown = 3;
+    expect(summary()).toEqual(["Week", "", "83%", "22 free", "24 left · 30m"]);
+    Object.assign(view, { date: "2026-12-16" });
+    expect(summary()).toEqual(["Week", "", "0%", "138 free", "144 left · 30m"]);
+    Object.assign(view, { date: "2026-12-02" });
+    expect(summary()).toBeUndefined();
+    Object.assign(view, { date: "2026-12-09", mode: "month" });
+    expect(summary()).toBeUndefined();
+  } finally { vi.useRealTimers(); }
+});

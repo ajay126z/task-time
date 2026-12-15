@@ -166,7 +166,7 @@ function confirmAction(app, title, message, action = "Delete") {
 }
 
 // src/main.ts
-var import_obsidian13 = require("obsidian");
+var import_obsidian14 = require("obsidian");
 
 // src/domain/colors.ts
 var COLORS = {
@@ -2484,7 +2484,7 @@ var TaskTimeSettingTab = class extends import_obsidian7.PluginSettingTab {
       }));
     });
     group("Time blocks");
-    row("Enable time blocks", "Show the current block and whole free blocks in the Day clock. Counts cover the full day, including hidden hours.", (setting) => {
+    row("Enable time blocks", "Show progress and free blocks in Day and Week. Counts include hidden hours on displayed days.", (setting) => {
       setting.addToggle((toggle) => toggle.setValue(d.timeBlocksEnabled).onChange(async (value) => {
         d.timeBlocksEnabled = value;
         await this.plugin.persist();
@@ -2587,6 +2587,78 @@ var TaskTimeSettingTab = class extends import_obsidian7.PluginSettingTab {
     return groups;
   }
 };
+
+// src/ui/planner/block-summary.ts
+var import_obsidian8 = require("obsidian");
+
+// src/domain/time-blocks.ts
+function timeBlocks(plan, duration, nowMin) {
+  const total = 1440 / duration;
+  const now = Math.max(0, Math.min(1440, nowMin != null ? nowMin : 0));
+  const firstWhole = Math.ceil(now / duration);
+  const remaining = total - firstWhole;
+  const busy = new Uint8Array(total);
+  for (const task of plan) {
+    if (task.allDay || task.duration <= 0) continue;
+    const first = Math.max(firstWhole, Math.floor(task.start / duration));
+    const end = Math.min(total, Math.ceil((task.start + task.duration) / duration));
+    if (first < end) busy.fill(1, first, end);
+  }
+  return {
+    duration,
+    total,
+    remaining,
+    current: nowMin === null || now >= 1440 ? null : Math.floor(now / duration) + 1,
+    available: remaining - busy.reduce((count, value) => count + value, 0)
+  };
+}
+function periodBlocks(days, today, nowMin, duration, getPlan) {
+  let elapsed = 0, remaining = 0, available = 0;
+  const rows = [];
+  for (const day of days) {
+    if (day < today) {
+      elapsed += 1440;
+      continue;
+    }
+    const minute = day === today ? nowMin : null;
+    elapsed += minute != null ? minute : 0;
+    const blocks = timeBlocks(getPlan(day), duration, minute);
+    remaining += blocks.remaining;
+    available += blocks.available;
+    rows.push({ day, ...blocks });
+  }
+  const minutes = days.length * 1440;
+  return { rows, remaining, available, elapsed, minutes };
+}
+
+// src/ui/planner/block-summary.ts
+function drawBlockSummary(root, mode, date, today, nowMin, data, getPlan) {
+  if (!data.timeBlocksEnabled) return;
+  const clock = mode === "day" && data.dayLayout === "circle";
+  if (clock && date !== today) return;
+  const days = mode === "week" ? visibleWeekDays(date, data) : [date];
+  const { rows, remaining, available, elapsed, minutes } = periodBlocks(days, today, nowMin, data.blockDuration, getPlan);
+  if (!rows.length) return;
+  const group = root.createDiv({ cls: "tasktime-block-summary" });
+  const percent = Math.floor(100 * elapsed / minutes);
+  const label = mode === "day" ? "Day" : "Week";
+  const current = mode === "day" && !clock ? rows[0].current : null;
+  group.createSpan({ text: current ? `Block ${current}/${rows[0].total}` : label });
+  group.createEl("progress", { cls: "tasktime-block-progress", attr: {
+    max: String(minutes),
+    value: String(elapsed),
+    "aria-label": `${label} elapsed`,
+    "aria-valuetext": `${percent}% elapsed`
+  } });
+  group.createSpan({ text: `${percent}%` });
+  if (!clock) {
+    group.createSpan({ cls: "tasktime-block-free", text: `${available} free` });
+    group.createSpan({ text: `${remaining} left \xB7 ${data.blockDuration}m` });
+  }
+  const scope = mode === "week" ? "Displayed days" : "Day";
+  const details = rows.map((row) => `${row.day} \xB7 ${row.available} free of ${row.remaining} left`);
+  (0, import_obsidian8.setTooltip)(group, [`${scope} \xB7 ${percent}% elapsed \xB7 ${data.blockDuration}-minute blocks`, ...details].join("\n"));
+}
 
 // src/ui/calendar/drag-lifecycle.ts
 var gestures = /* @__PURE__ */ new Set();
@@ -2775,28 +2847,6 @@ function clockCornerSpace(width, diameter, controlHeight) {
   if (!diameter || diameter > width) return 0;
   const depth = Math.min(controlHeight, diameter / 2);
   return width / 2 - Math.sqrt(depth * (diameter - depth));
-}
-
-// src/domain/time-blocks.ts
-function timeBlocks(plan, duration, nowMin) {
-  const total = 1440 / duration;
-  const now = Math.max(0, Math.min(1440, nowMin != null ? nowMin : 0));
-  const firstWhole = Math.ceil(now / duration);
-  const remaining = total - firstWhole;
-  const busy = new Uint8Array(total);
-  for (const task of plan) {
-    if (task.allDay || task.duration <= 0) continue;
-    const first = Math.max(firstWhole, Math.floor(task.start / duration));
-    const end = Math.min(total, Math.ceil((task.start + task.duration) / duration));
-    if (first < end) busy.fill(1, first, end);
-  }
-  return {
-    duration,
-    total,
-    remaining,
-    current: nowMin === null || now >= 1440 ? null : Math.floor(now / duration) + 1,
-    available: remaining - busy.reduce((count, value) => count + value, 0)
-  };
 }
 
 // src/ui/task-actions.ts
@@ -4270,17 +4320,17 @@ function resizePlannerPanes(context, split, upper, divider, lower, weekly) {
 }
 
 // src/ui/planner/icon-button.ts
-var import_obsidian8 = require("obsidian");
+var import_obsidian9 = require("obsidian");
 function iconButton(nav, icon, label, onClick) {
   const b = nav.createEl("button", { cls: "clickable-icon tasktime-icon-button", attr: { type: "button", "aria-label": label } });
-  (0, import_obsidian8.setIcon)(b, icon);
+  (0, import_obsidian9.setIcon)(b, icon);
   b.onclick = onClick;
-  (0, import_obsidian8.setTooltip)(b, label);
+  (0, import_obsidian9.setTooltip)(b, label);
   return b;
 }
 
 // src/ui/planner/task-lists.ts
-var import_obsidian9 = require("obsidian");
+var import_obsidian10 = require("obsidian");
 var PlannerTaskLists = class {
   constructor(context) {
     this.context = context;
@@ -4328,7 +4378,7 @@ var PlannerTaskLists = class {
     for (const task of items) {
       const row = host.createDiv({ cls: "tasktime-all-day-task" });
       const handle = row.createEl("button", { cls: "clickable-icon tasktime-all-day-grip", attr: { "aria-label": `Drag ${task.name} to a day or time`, title: "Drag to another day or onto a time slot" } });
-      (0, import_obsidian9.setIcon)(handle, "grip-vertical");
+      (0, import_obsidian10.setIcon)(handle, "grip-vertical");
       bindAllDaySource(handle, { date: day, id: task.id, name: task.name }, (busy) => {
         this.context.busy = busy;
         if (!busy && this.context.dirty) this.context.render();
@@ -4391,7 +4441,7 @@ var PlannerTaskLists = class {
         }
       };
       const handle = row.createEl("button", { cls: "clickable-icon tasktime-all-day-grip", attr: { "aria-label": `Plan ${task.name} on a day` } });
-      (0, import_obsidian9.setIcon)(handle, "grip-vertical");
+      (0, import_obsidian10.setIcon)(handle, "grip-vertical");
       handle.onclick = (event) => event.stopPropagation();
       bindAllDaySource(handle, { date: weeklyKey(start), id: task.id, name: task.name }, (busy) => {
         this.context.busy = busy;
@@ -4438,7 +4488,7 @@ var PlannerTaskLists = class {
   taskActions(row, controls, date, task) {
     bindTaskContext(row, (point) => this.context.plugin.showTaskMenu(point, date, task));
     const more = controls.createEl("button", { cls: "clickable-icon tasktime-task-more", attr: { "aria-label": `Actions for ${task.name}`, title: "Task actions" } });
-    (0, import_obsidian9.setIcon)(more, "ellipsis");
+    (0, import_obsidian10.setIcon)(more, "ellipsis");
     more.onclick = (event) => {
       event.stopPropagation();
       const rect = more.getBoundingClientRect();
@@ -4484,7 +4534,7 @@ var PlannerTaskLists = class {
       const label = li.createSpan({ cls: "tasktime-item-label" });
       {
         const handle = label.createEl("button", { cls: "clickable-icon tasktime-month-task-grip", attr: { "aria-label": `Drag ${a.name} to another day` } });
-        (0, import_obsidian9.setIcon)(handle, "grip-vertical");
+        (0, import_obsidian10.setIcon)(handle, "grip-vertical");
         handle.onclick = (event) => event.stopPropagation();
         bindAllDaySource(handle, { date, id: a.id, name: a.name, preserveTime: true }, (busy) => {
           this.context.busy = busy;
@@ -4512,7 +4562,7 @@ var PlannerTaskLists = class {
 };
 
 // src/ui/planner/period-nav.ts
-var import_obsidian10 = require("obsidian");
+var import_obsidian11 = require("obsidian");
 
 // src/ui/calendar/month.ts
 function monthDays(date, firstWeekday) {
@@ -4632,12 +4682,12 @@ function renderPeriodNav(context, tools, date, isToday) {
     }
     context.selectDate(dateKey(/* @__PURE__ */ new Date()));
   };
-  (0, import_obsidian10.setTooltip)(center, label);
+  (0, import_obsidian11.setTooltip)(center, label);
   iconButton(nav, "chevron-right", `Next ${mode}`, () => move(1));
   nav.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
   const jump = nav.createDiv({ cls: "tasktime-jump" });
   jump.createSpan({ cls: "tasktime-date-label", attr: { "aria-hidden": "true" } });
-  (0, import_obsidian10.setTooltip)(jump, "Jump to date");
+  (0, import_obsidian11.setTooltip)(jump, "Jump to date");
   const picker = jump.createEl("input", { cls: "tasktime-date-picker", attr: { type: "date", "aria-label": "Jump to date" } });
   picker.onchange = () => {
     if (/^\d{4}-\d{2}-\d{2}$/.test(picker.value) && dateKey(parseKey(picker.value)) === picker.value) context.selectDate(picker.value);
@@ -4646,7 +4696,7 @@ function renderPeriodNav(context, tools, date, isToday) {
 }
 
 // src/ui/planner/toolbar.ts
-var import_obsidian11 = require("obsidian");
+var import_obsidian12 = require("obsidian");
 var layouts = {
   circle: { name: "Clock", icon: "clock" },
   vertical: { name: "Vertical", icon: "columns-3" },
@@ -4682,8 +4732,8 @@ function renderPlannerToolbar(context, root, isToday) {
     for (const value of options) layout.createEl("option", { value, text: layouts[value].name });
     const selected2 = context.mode === "day" ? data.dayLayout : data.weekLayout === "horizontal" && !data.enableWeekHorizontal ? "vertical" : data.weekLayout;
     layout.value = selected2;
-    (0, import_obsidian11.setIcon)(symbol, layouts[selected2].icon);
-    (0, import_obsidian11.setTooltip)(picker, `Schedule layout \xB7 ${layouts[selected2].name}`);
+    (0, import_obsidian12.setIcon)(symbol, layouts[selected2].icon);
+    (0, import_obsidian12.setTooltip)(picker, `Schedule layout \xB7 ${layouts[selected2].name}`);
     layout.onchange = () => {
       if (context.mode === "day") context.plugin.data.dayLayout = layout.value;
       else context.plugin.data.weekLayout = layout.value;
@@ -4755,7 +4805,7 @@ function renderPlannerToolbar(context, root, isToday) {
 }
 
 // src/ui/view.ts
-var import_obsidian12 = require("obsidian");
+var import_obsidian13 = require("obsidian");
 
 // src/ui/calendar/timeline-position.ts
 function timelineScrollFor(minute, viewportWidth, trackWidth = 1440) {
@@ -4764,7 +4814,7 @@ function timelineScrollFor(minute, viewportWidth, trackWidth = 1440) {
 
 // src/ui/view.ts
 var VIEW_TYPE = "tasktime-view";
-var TaskTimeView = class extends import_obsidian12.ItemView {
+var TaskTimeView = class extends import_obsidian13.ItemView {
   constructor(leaf, plugin) {
     super(leaf);
     this.plugin = plugin;
@@ -5143,8 +5193,9 @@ var TaskTimeView = class extends import_obsidian12.ItemView {
       };
       return;
     }
+    this.drawNav(root, this.date === today);
+    drawBlockSummary(root, this.mode, this.date, today, nowMin, this.plugin.data, (day) => this.plugin.getPlan(day));
     if (this.mode === "week") {
-      this.drawNav(root, this.date === today);
       if (this.plugin.data.weeklyTasksEnabled && !this.plugin.data.hideWeeklyNoteTasks) this.drawWeeklyNoteTasks(root);
       if (this.plugin.data.weekLayout === "list") {
         const list2 = root.createDiv({ cls: "tasktime-task-pane tasktime-week-list-only" });
@@ -5171,7 +5222,6 @@ var TaskTimeView = class extends import_obsidian12.ItemView {
     }
     const isToday = this.date === today;
     const plan = this.plugin.getPlan(this.date);
-    this.drawNav(root, isToday);
     const split = root.createDiv({ cls: "tasktime-split" });
     const upper = split.createDiv({ cls: "tasktime-clock-pane" });
     if (this.plugin.data.dayLayout !== "vertical") this.drawAllDay(upper, this.date);
@@ -5383,7 +5433,7 @@ var TaskTimeView = class extends import_obsidian12.ItemView {
       text: time != null ? time : "Now",
       attr: { "aria-label": time ? `${time} \xB7 Jump to now` : "Jump to now" }
     });
-    (0, import_obsidian12.setTooltip)(now, "Jump to now");
+    (0, import_obsidian13.setTooltip)(now, "Jump to now");
     now.onclick = () => {
       this.showCircleTimeline = true;
       this.selectDate(dateKey(/* @__PURE__ */ new Date()));
@@ -5438,7 +5488,7 @@ var TaskTimeView = class extends import_obsidian12.ItemView {
 };
 
 // src/main.ts
-var TaskTimePlugin = class extends import_obsidian13.Plugin {
+var TaskTimePlugin = class extends import_obsidian14.Plugin {
   constructor() {
     super(...arguments);
     this.tasks = new TaskService({
@@ -5459,7 +5509,7 @@ var TaskTimePlugin = class extends import_obsidian13.Plugin {
         path = `TaskTime legacy recovery ${++index}.md`;
       }
       if (!await this.app.vault.adapter.exists(path)) await this.app.vault.create(path, archive);
-      new import_obsidian13.Notice(`TaskTime: previous task data was preserved in ${path}. The planner now reads Daily Notes only.`, 12e3);
+      new import_obsidian14.Notice(`TaskTime: previous task data was preserved in ${path}. The planner now reads Daily Notes only.`, 12e3);
     }
     await this.saveData(configuration(this.data));
     this.app.workspace.onLayoutReady(() => {
@@ -5521,7 +5571,7 @@ var TaskTimePlugin = class extends import_obsidian13.Plugin {
     return this.tasks.syncAll();
   }
   report(error) {
-    new import_obsidian13.Notice(`TaskTime: ${error instanceof Error ? error.message : String(error)}`, 1e4);
+    new import_obsidian14.Notice(`TaskTime: ${error instanceof Error ? error.message : String(error)}`, 1e4);
   }
   async addActivity(date, input, nested) {
     return this.tasks.addActivity(date, input, nested);
@@ -5560,7 +5610,7 @@ var TaskTimePlugin = class extends import_obsidian13.Plugin {
     return this.tasks.markWeeklyDone(start, id, done, childLine);
   }
   showWeeklyTaskMenu(point, start, task) {
-    const menu = new import_obsidian13.Menu();
+    const menu = new import_obsidian14.Menu();
     for (const day of visibleWeekDays(start, this.data)) menu.addItem((item) => item.setTitle(`Move to ${day} (all-day)`).setIcon("calendar").onClick(() => {
       void this.transferWeekly(start, true, task.id, day);
     }));
@@ -5570,7 +5620,7 @@ var TaskTimePlugin = class extends import_obsidian13.Plugin {
     try {
       const file = await weeklyNote(start, { app: this.app, ...this.data });
       if (file) await this.app.workspace.openLinkText(file.path, "", false);
-      else new import_obsidian13.Notice("No weekly note yet. Move a task here to create it.");
+      else new import_obsidian14.Notice("No weekly note yet. Move a task here to create it.");
     } catch (error) {
       this.report(error);
     }
@@ -5603,14 +5653,14 @@ var TaskTimePlugin = class extends import_obsidian13.Plugin {
       const source = date ? isWeeklyKey(date) ? await weeklyNote(endpointDate(date), { app: this.app, ...this.data }) : await findDailyNote(date, this.context()) : null;
       await this.app.workspace.openLinkText(target, (_a = source == null ? void 0 : source.path) != null ? _a : "", newLeaf);
     } catch (e) {
-      new import_obsidian13.Notice("Could not open this note link.");
+      new import_obsidian14.Notice("Could not open this note link.");
     }
   }
   async openDailyNote(date) {
     try {
       const file = await findDailyNote(date, this.context());
       if (!file) {
-        new import_obsidian13.Notice("There is no Daily Note for this date yet. Add a task to create it.");
+        new import_obsidian14.Notice("There is no Daily Note for this date yet. Add a task to create it.");
         return;
       }
       await this.app.workspace.openLinkText(file.path, "", false);
@@ -5619,7 +5669,7 @@ var TaskTimePlugin = class extends import_obsidian13.Plugin {
     }
   }
   showTaskMenu(point, date, task) {
-    const menu = new import_obsidian13.Menu();
+    const menu = new import_obsidian14.Menu();
     menu.addItem((item) => item.setTitle("Edit task\u2026").setIcon("pencil").onClick(() => this.openActivityModal(date, task)));
     if (task.allDay) menu.addItem((item) => item.setTitle("Schedule\u2026").setIcon("clock").onClick(() => this.scheduleAllDay(date, task)));
     else menu.addItem((item) => item.setTitle("Move to all-day").setIcon("calendar").onClick(() => {

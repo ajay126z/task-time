@@ -68,6 +68,8 @@ When enabled, PlannerCalendarBindings passes the full timed day plan and local m
 
 The dial receives only the calculated counts and duration for this summary. The view keeps the summary choice in memory across redraws. Only `timeBlocksEnabled` and `blockDuration` are persisted for this feature. Calculations never write to notes or depend on calendar grid settings.
 
+The planner's `block-summary.ts` calls `periodBlocks` with the selected Day or the dates from `visibleWeekDays`. Elapsed minutes include every past displayed date and today's local minute when today is visible. Only present and future dates need cached timed plans. The summary reuses the planner's minute refresh and stores no totals.
+
 ## Reads and projections
 
 1. A view selects a day, week or month and requests the corresponding note dates.

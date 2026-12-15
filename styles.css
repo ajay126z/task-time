@@ -844,3 +844,27 @@
 .tasktime-view .tasktime-week-horizontal .tasktime-weekend .tasktime-week-horizontal-label,
 .tasktime-view .tasktime-weekend .tasktime-week-horizontal-allday,
 .tasktime-view .tasktime-weekend .tasktime-tl-track { background-color: var(--tasktime-weekend-bg); }
+
+.tasktime-block-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.tasktime-block-summary > span { white-space: nowrap; }
+.tasktime-block-free { color: var(--text-normal); font-weight: var(--font-medium); }
+.tasktime-block-summary progress.tasktime-block-progress {
+  flex: 1 1 24px;
+  min-width: 18px;
+  height: 4px;
+  margin: 0;
+  border: none;
+  border-radius: 4px;
+  overflow: hidden;
+  appearance: none;
+}
+.tasktime-block-progress::-webkit-progress-bar { background: var(--background-modifier-border); }
+.tasktime-block-progress::-webkit-progress-value { background: var(--interactive-accent); }

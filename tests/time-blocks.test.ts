@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { configuration } from "../src/core/config";
-import { timeBlocks } from "../src/domain/time-blocks";
+import { periodBlocks, timeBlocks } from "../src/domain/time-blocks";
 
 const task = (start: number, duration: number) => ({ id: String(start), name: "Task", start, duration });
 
@@ -35,4 +35,20 @@ it("keeps completed timed entries reserved and excludes out-of-day minutes", () 
   const plan = [{ ...task(0, 30), done: true }, task(1425, 45), task(1500, 30)];
   expect(timeBlocks(plan, 30, null)).toMatchObject({ current: null, remaining: 48, available: 46 });
   expect(timeBlocks([task(0, 1440)], 15, 0).available).toBe(0);
+});
+
+it("measures elapsed minutes across visible dates and skips past plans", () => {
+  const days = ["2026-12-11", "2026-12-14", "2026-12-15"];
+  const read: string[] = [];
+  const summary = periodBlocks(days, days[1], 721, 30, day => {
+    read.push(day);
+    return [task(780, 60), task(790, 15)];
+  });
+  expect(read).toEqual(days.slice(1));
+  expect(summary).toMatchObject({ minutes: 4320, elapsed: 2161, remaining: 71, available: 67 });
+  expect(summary.rows.map(row => row.current)).toEqual([25, null]);
+  expect(periodBlocks(days, "2026-12-12", 900, 60, () => []))
+    .toMatchObject({ elapsed: 1440, remaining: 48, available: 48 });
+  expect(periodBlocks(days, "2026-12-16", 0, 10, () => []))
+    .toMatchObject({ elapsed: 4320, rows: [], remaining: 0, available: 0 });
 });

@@ -29,3 +29,24 @@ export function timeBlocks(plan: readonly Activity[], duration: BlockDuration, n
     available: remaining - busy.reduce((count, value) => count + value, 0),
   };
 }
+
+/** Progress measures wall time across the displayed days, independent of task completion. */
+export function periodBlocks(days: readonly string[], today: string, nowMin: number, duration: BlockDuration,
+  getPlan: (day: string) => readonly Activity[]) {
+  let elapsed = 0, remaining = 0, available = 0;
+  const rows = [];
+  for (const day of days) {
+    if (day < today) {
+      elapsed += 1440;
+      continue;
+    }
+    const minute = day === today ? nowMin : null;
+    elapsed += minute ?? 0;
+    const blocks = timeBlocks(getPlan(day), duration, minute);
+    remaining += blocks.remaining;
+    available += blocks.available;
+    rows.push({ day, ...blocks });
+  }
+  const minutes = days.length * 1440;
+  return { rows, remaining, available, elapsed, minutes };
+}

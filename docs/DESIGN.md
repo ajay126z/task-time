@@ -81,6 +81,8 @@ The default Clock center summarizes planned time on the visible ring. Enabling t
 
 The block count covers midnight to midnight, so changing the visible ring or cropping hours keeps the count stable. Two dots indicate the active summary. The center supports tap, click, Enter and Space. Scheduling and drag previews temporarily take priority over either summary.
 
+A single row below Day and Week navigation keeps elapsed time separate from task completion. The Clock only needs the progress bar and percentage for today because its center already shows availability. Day vertical and all Week layouts pair progress with whole free and remaining blocks. The bar flexes to accommodate narrow panes. A tooltip gives a daily breakdown without adding rows to the calendar. Past periods omit the summary.
+
 ## Fitting, zoom and grid hierarchy
 
 Day hours are opt-in. While disabled, the timer is hidden and the calendar shows the full day without shading. Enabling day hours restores the saved range and visibility preference. Cropped calendars label both boundaries. The final label faces inward so it remains visible without extending the scheduling range.

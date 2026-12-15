@@ -68,6 +68,8 @@ For a shorter week, open **Settings → TaskTime → Week view → Days shown**.
 
 In **Settings → TaskTime → Time blocks**, turn on **Enable time blocks** to see the current block and how many whole blocks are still free in the Day clock. Tap the center to switch between blocks and planned time. Time blocks start off disabled. Choose 10 (default), 15, 30 or 60 minutes independently of the calendar grid.
 
+Day and Week show a compact elapsed-time bar when time blocks are enabled. Day vertical and all Week layouts also show free and remaining blocks. Week totals include only displayed days. Hover over the bar for a daily breakdown.
+
 ## Moving and editing tasks
 
 Click a task to edit it. Drag calendar blocks to change their time or day, and drag their edges to change duration. Task lists also provide drag handles and action menus.
