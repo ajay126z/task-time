@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { bindPlannerZoom, clampZoom, zoomScroll } from "../src/ui/calendar/zoom";
+import { bindPlannerZoom, clampZoom, loadZoom, saveZoom, zoomScroll } from "../src/ui/calendar/zoom";
 class Pointer extends Event {
   pointerId: number; pointerType: string; clientX: number; clientY: number;
   constructor(type: string, init: { pointerId?: number; pointerType?: string; clientX?: number; clientY?: number } = {}) {
@@ -78,4 +78,19 @@ it("pans a checklist inside a vertical block without moving the calendar", () =>
   expect(f.root.scrollTop).toBe(200);
   expect(f.change).not.toHaveBeenCalled();
   f.dispose();
+});
+
+it("validates stored zoom and keeps controls usable when local storage fails", () => {
+  const app = { loadLocalStorage: vi.fn(), saveLocalStorage: vi.fn() };
+  const host = app as never;
+  app.loadLocalStorage.mockReturnValue("bad");
+  expect(loadZoom(host, "day")).toBe(0.5);
+  app.loadLocalStorage.mockReturnValue(NaN);
+  expect(loadZoom(host, "week")).toBe(1);
+  app.loadLocalStorage.mockReturnValue(9);
+  expect(loadZoom(host, "day")).toBe(4);
+  app.loadLocalStorage.mockImplementation(() => { throw new Error("Unavailable"); });
+  app.saveLocalStorage.mockImplementation(() => { throw new Error("Unavailable"); });
+  expect(loadZoom(host, "week")).toBe(1);
+  expect(() => saveZoom(host, "day", 0.75)).not.toThrow();
 });

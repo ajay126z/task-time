@@ -70,6 +70,8 @@ In **Settings → TaskTime → Time blocks**, turn on **Enable time blocks** to 
 
 Day, Week and Month share a time strip showing the current block, elapsed progress and availability. With hourly blocks in a full Monday–Sunday week, Thursday at 13:00 shows **Block 86/168**. Week counts only displayed days. Month counts all dates by default. Enable **Exclude weekends from Month blocks** to count Monday through Friday while keeping weekend tasks visible. Hover over the Week strip or a Month date for daily availability.
 
+Choose **Settings → TaskTime → Toolbar → Desktop view options** to use **Individual buttons** or the **Dropdown menu** in every desktop pane. **Automatic** uses the eye menu in panes up to 400 px wide and buttons in wider panes. Mobile always uses the eye menu. Day, Week and Month remember their visibility separately, including after a restart.
+
 By default, use the **timer** in Day, Week or Month to switch Time Blocks across all views. When highlighted, it counts only your configured hours, starting with Block 1 at the start hour. When unhighlighted, it counts 24 hours from midnight. Block numbers, free and remaining counts, progress and day slices switch together. The Month timer appears when day hours, Month blocks and **Time blocks follow day hours** are enabled. Turn off **Time blocks follow day hours** to count all 24 hours per displayed day even when the timeline is cropped.
 
 Turn on **Enable day slices** to group blocks by named parts of your day. Expand the current slice in Day view to see each time range, block numbers and free blocks.
@@ -103,7 +105,7 @@ Search for **TaskTime** in the command palette to open a specific Day or Week la
 
 ## Your notes remain the source of truth
 
-TaskTime reads and writes tasks directly in Markdown. `data.json` stores plugin configuration only. Task IDs, caches, selected dates, zoom, and interaction state are held in memory. Removing TaskTime leaves tasks in your Daily and Weekly Notes intact.
+TaskTime reads and writes tasks directly in Markdown. `data.json` stores plugin configuration only. TaskTime remembers Day and Week zoom separately for each vault on this device. Click the zoom percentage to reset it to 100%. Task IDs, caches, selected dates and interaction state stay in memory. Removing TaskTime leaves tasks in your Daily and Weekly Notes intact.
 
 Moves preserve tags, links, and nested content. Before writing, TaskTime checks that the original entry still matches. Conflicting edits are reported instead of overwritten. Missing notes are never created just by browsing a calendar.
 

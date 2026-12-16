@@ -1,6 +1,22 @@
 import * as taskDrag from "../src/ui/calendar/all-day-drag";
 import { afterEach, expect, it, vi } from "vitest";
+const menuItems = vi.hoisted(() => [] as { title: string; checked: boolean; click: () => void }[]);
 vi.mock("obsidian", () => ({
+  Menu: class {
+    constructor() { menuItems.length = 0; }
+    addItem(build: (item: unknown) => void) {
+      const entry = { title: "", checked: false, click: () => {} };
+      build({
+        setTitle(title: string) { entry.title = title; return this; },
+        setIcon() { return this; },
+        setChecked(value: boolean) { entry.checked = value; return this; },
+        onClick(callback: () => void) { entry.click = callback; return this; },
+      });
+      menuItems.push(entry);
+    }
+    onHide() {}
+    showAtPosition() {}
+  },
   ItemView: class {}, Modal: class {}, Notice: vi.fn(), setIcon: vi.fn(), setTooltip: vi.fn(),
   moment: (value: Date) => ({ format: () => value.toISOString().slice(0, 10) }),
 }));
@@ -355,10 +371,11 @@ it("orders layout, visibility and note controls before Add task across planner m
       expect(nav.children.slice(firstToggle, firstToggle + 3).map(n => n.attrs["aria-label"])).toEqual([
         "Hide all-day tasks", "Show tasks list", "Day hours only",
       ]);
-      expect(nav.children[firstToggle + 3]).toBe(separators[1]);
-      expect(nav.children[firstToggle + 4].attrs["aria-label"]).toBe(labels[4]);
+      expect(nav.children[firstToggle + 3].attrs["aria-label"]).toBe("View options");
+      expect(nav.children[firstToggle + 4]).toBe(separators[1]);
+      expect(nav.children[firstToggle + 5].attrs["aria-label"]).toBe(labels[4]);
     } else expect(nav.querySelector(".tasktime-action-separator")).toBeNull();
-    expect(nav.all().filter(n => n.tag === "select" || n.tag === "button").map(n => n.attrs["aria-label"]).filter(Boolean)).toEqual(labels);
+    expect(nav.all().filter(n => n.tag === "select" || (n.tag === "button" && !n.classList.contains("tasktime-visibility-menu"))).map(n => n.attrs["aria-label"]).filter(Boolean)).toEqual(labels);
   }
 });
 
@@ -570,7 +587,7 @@ it.each([false, true])("keeps shared Day and Week actions in order with day hour
     const nav = root.querySelector(".tasktime-weekly-enabled")!;
     const afterSpacer = nav.children.slice(nav.children.indexOf(nav.querySelector(".tasktime-spacer")!) + 1);
     const actions = afterSpacer.slice(0, afterSpacer.indexOf(nav.querySelectorAll(".tasktime-action-separator")[1]));
-    expect(actions.map(n => n.attrs["aria-label"])).toEqual(mode === "week" ? ["Hide Weekly Tasks", ...shared] : shared);
+    expect(actions.filter(n => n.classList.contains("tasktime-visibility-shortcut")).map(n => n.attrs["aria-label"])).toEqual(mode === "week" ? ["Hide Weekly Tasks", ...shared] : shared);
   }
 });
 
@@ -1074,4 +1091,140 @@ it("excludes weekends only from Month block calculations and keeps weekend tasks
     expect(render(12)?.[0]).toBe("Block 277/744");
     expect(root.querySelector(".is-selected")?.attrs.title).toContain("11 free of 12");
   } finally { vi.useRealTimers(); }
+});
+
+it("remembers block visibility separately without changing durations or the shared timer", () => {
+  vi.stubGlobal("document", { activeElement: null });
+  const data = configuration({ timeBlocksEnabled: true, daySlicesEnabled: true, dayHoursEnabled: true,
+    hideOutsideHours: true, enableWeekHorizontal: true, blockDurations: { day: 15, week: 30, month: 60 } });
+  const plugin = { data, getPlan: () => [], getAllDay: () => [], persist: vi.fn() };
+  const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+  const render = (mode: string) => {
+    Object.assign(view, { contentEl: root, mode, date: "2099-12-09" });
+    view.refresh();
+  };
+  const toggle = () => root.querySelector(".tasktime-blocks-toggle")!;
+  const strip = () => root.querySelector(".tasktime-block-summary");
+  render("day");
+  expect(toggle().attrs["aria-label"]).toBe("Hide time blocks");
+  toggle().onclick!();
+  expect(strip()).toBeNull();
+  expect(root.querySelector(".tasktime-slices")).toBeNull();
+  expect(root.querySelector(".tasktime-hours-toggle")).toBeTruthy();
+  data.dayLayout = "vertical";
+  render("day");
+  expect(toggle().attrs["aria-expanded"]).toBe("false");
+  render("week");
+  expect(strip()).toBeTruthy();
+  toggle().onclick!();
+  for (const layout of ["vertical", "horizontal", "list"] as const) {
+    data.weekLayout = layout;
+    render("week");
+    expect(strip()).toBeNull();
+    expect(toggle().attrs["aria-label"]).toBe("Show time blocks");
+  }
+  render("month");
+  expect(strip()).toBeTruthy();
+  expect(root.querySelector(".is-selected")?.attrs.title).toContain("60-minute");
+  toggle().onclick!();
+  expect(strip()).toBeNull();
+  expect(root.querySelector(".is-selected")?.attrs.title).toBeUndefined();
+  expect(root.querySelector(".tasktime-hours-toggle")).toBeNull();
+  expect(configuration(data).hideTimeBlocks).toEqual({ day: true, week: true, month: true });
+  plugin.data = configuration(data);
+  render("month");
+  toggle().onclick!();
+  expect(strip()).toBeTruthy();
+  expect(root.querySelector(".tasktime-hours-toggle")).toBeTruthy();
+  expect(plugin.data.hideTimeBlocks).toEqual({ day: true, week: true, month: false });
+  expect(plugin.data.blockDurations).toEqual({ day: 15, week: 30, month: 60 });
+  expect(plugin.data.hideOutsideHours).toBe(true);
+  expect(plugin.persist).toHaveBeenCalledTimes(4);
+  plugin.data.blockDurations.month = 0;
+  render("month");
+  expect(toggle()).toBeNull();
+  plugin.data.timeBlocksEnabled = false;
+  render("day");
+  expect(toggle()).toBeNull();
+});
+
+it("offers checked visibility actions for the active layout and saves changes from the menu", () => {
+  vi.stubGlobal("document", { activeElement: null });
+  const data = configuration({ dayHoursEnabled: true, weeklyTasksEnabled: true, timeBlocksEnabled: true, hideOutsideHours: false });
+  const plugin = { data, getPlan: () => [], getAllDay: () => [], getWeeklyTasks: () => [], getWeeklyError: () => undefined, persist: vi.fn() };
+  const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+  const open = (mode: string) => {
+    Object.assign(view, { contentEl: root, mode, date: "2099-12-09" });
+    view.refresh();
+    const button = root.querySelector(".tasktime-visibility-menu")!;
+    expect(button.attrs["aria-haspopup"]).toBe("menu");
+    button.onclick!();
+    return Object.fromEntries(menuItems.map(item => [item.title, item.checked]));
+  };
+  expect(open("day")).toEqual({ "All-day tasks": true, "Tasks list": false, "Day hours only": false, "Time blocks": true });
+  menuItems.find(i => i.title === "Tasks list")!.click();
+  expect(open("day")["Tasks list"]).toBe(true);
+  expect(open("week")["Weekly Tasks"]).toBe(true);
+  menuItems.find(i => i.title === "Weekly Tasks")!.click();
+  data.weekLayout = "list";
+  expect(open("week")).toEqual({ "Weekly Tasks": false, "All-day tasks": true, "Time blocks": true });
+  expect(open("month")).toEqual({ "Count day hours only": false, "Time blocks": true });
+  menuItems.find(i => i.title === "Time blocks")!.click();
+  expect(open("month")).toEqual({ "Time blocks": false });
+  expect(open("day")["Time blocks"]).toBe(true);
+  expect(plugin.persist).toHaveBeenCalledTimes(3);
+  data.timeBlocksEnabled = false;
+  Object.assign(view, { mode: "month" }); view.refresh();
+  expect(root.querySelector(".tasktime-visibility-menu")).toBeNull();
+});
+
+it("applies desktop view options to all three modes without changing visibility", () => {
+  vi.stubGlobal("document", { activeElement: null });
+  const data = configuration({ timeBlocksEnabled: true, hideTimeBlocks: { day: true } });
+  const plugin = { data, getPlan: () => [], getAllDay: () => [] };
+  const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+  for (const choice of ["menu", "buttons", "auto"] as const) {
+    data.desktopViewOptions = choice;
+    for (const mode of ["day", "week", "month"]) {
+      Object.assign(view, { contentEl: root, mode, date: "2099-12-09" });
+      view.refresh();
+      expect(root.querySelector(".tasktime-actions")?.attrs["data-view-options"]).toBe(choice);
+      expect(root.querySelector(".tasktime-blocks-toggle")?.attrs["aria-expanded"]).toBe(String(mode !== "day"));
+    }
+  }
+});
+
+it("restores independent Day and Week zoom after a restart and saves resets without syncing notes", () => {
+  vi.stubGlobal("document", { activeElement: null });
+  const storage = new Map<string, unknown>();
+  const root = new Node();
+  const persist = vi.fn();
+  const open = () => {
+    const app = {
+      loadLocalStorage: (key: string) => storage.get(key),
+      saveLocalStorage: (key: string, value: unknown) => storage.set(key, value),
+    };
+    const plugin = { app, data: configuration(null), getPlan: () => [], getAllDay: () => [], persist };
+    return new TaskTimeView({} as never, plugin as never);
+  };
+  let view = open();
+  const display = (mode: string) => {
+    Object.assign(view, { mode, contentEl: root, date: "2026-12-09" });
+    view.refresh();
+    return root.all().find(n => n.attrs["aria-label"] === "Reset zoom to 100%")!.textContent;
+  };
+  const click = (name: string) => root.all().find(n => n.attrs["aria-label"] === name)!.onclick!();
+  expect(display("day")).toBe("100%");
+  click("Zoom in");
+  expect(display("week")).toBe("100%");
+  click("Zoom out");
+  view = open();
+  expect(display("week")).toBe("80%");
+  expect(display("day")).toBe("125%");
+  click("Reset zoom to 100%");
+  view = open();
+  expect(display("day")).toBe("100%");
+  expect(display("week")).toBe("80%");
+  expect(storage.size).toBe(2);
+  expect(persist).not.toHaveBeenCalled();
 });

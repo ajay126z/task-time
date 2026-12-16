@@ -21,7 +21,7 @@ import { drawMonth, monthDays } from "./calendar/month";
 import { timelineScrollFor } from "./calendar/timeline-position";
 import { WEEK_HOUR_PX } from "./calendar/week";
 import type { ZoomPoint } from "./calendar/zoom";
-import { DAY_DEFAULT_ZOOM, bindPlannerZoom, clampZoom, zoomScroll } from "./calendar/zoom";
+import { bindPlannerZoom, clampZoom, loadZoom, saveZoom, zoomScroll } from "./calendar/zoom";
 
 import { weekDays } from "../domain/weekly";
 
@@ -30,8 +30,8 @@ export type PlannerTarget = "day-clock" | "day-timeline" | "day-vertical" | "wee
 
 export class TaskTimeView extends ItemView {
   private disposed = false;
-  private dayZoom = DAY_DEFAULT_ZOOM;
-  private weekZoom = 1;
+  private dayZoom: number;
+  private weekZoom: number;
   private get zoom() { return this.mode === "day" ? this.dayZoom : this.weekZoom; }
   private set zoom(value: number) {
     if (this.mode === "day") this.dayZoom = value;
@@ -86,6 +86,8 @@ export class TaskTimeView extends ItemView {
 
   constructor(leaf: WorkspaceLeaf, private plugin: TaskTimePlugin) {
     super(leaf);
+    this.dayZoom = loadZoom(plugin.app, "day");
+    this.weekZoom = loadZoom(plugin.app, "week");
   }
 
   private get renderContext(): PlannerContext {
@@ -407,7 +409,9 @@ export class TaskTimeView extends ItemView {
     const top = zoomScroll(host?.scrollTop ?? 0, y,
       layout === "vertical" ? verticalScale(this.zoom) : this.zoom,
       layout === "vertical" ? verticalScale(next) : next);
-    this.zoom = next; this.centerTimeline = false;
+    this.zoom = next;
+    saveZoom(this.plugin.app, this.mode, next);
+    this.centerTimeline = false;
     this.render();
     this.contentEl.querySelectorAll<HTMLElement>(selector).forEach((el) => {
       if (layout !== "vertical") el.scrollLeft = left;

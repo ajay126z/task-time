@@ -1,0 +1,78 @@
+import { Menu } from "obsidian";
+import { viewBlockDuration } from "../../core/config";
+import type { PlannerContext } from "./context";
+import { iconButton } from "./icon-button";
+
+type VisibilityContext = Pick<PlannerContext, "mode" | "plugin" | "centerTimeline" | "render" | "hideAllDay" | "showTasks">;
+
+interface Option {
+  title: string;
+  icon: string;
+  checked: boolean;
+  toggle: () => void;
+}
+
+/** Menu items and wide-pane shortcuts share the same state and actions. */
+export function renderVisibilityControls(parent: HTMLElement, context: VisibilityContext, hasTimeline: boolean) {
+  const { mode, plugin } = context;
+  const data = plugin.data;
+  parent.setAttribute("data-view-options", data.desktopViewOptions);
+  const options: Option[] = [];
+  function add(title: string, icon: string, checked: boolean, change: () => void, tooltip?: string) {
+    const toggle = () => {
+      change();
+      context.render();
+      void plugin.persist();
+    };
+    options.push({ title, icon, checked, toggle });
+    const label = title === "Weekly Tasks" ? title : title.toLowerCase();
+    const button = iconButton(parent, icon, tooltip ?? `${checked ? "Hide" : "Show"} ${label}`, toggle);
+    button.addClass("tasktime-visibility-shortcut");
+    if (!tooltip) button.setAttribute("aria-expanded", String(checked));
+    return button;
+  }
+
+  if (mode === "week" && data.weeklyTasksEnabled) {
+    add("Weekly Tasks", "calendar-check", !data.hideWeeklyNoteTasks, () => { data.hideWeeklyNoteTasks = !data.hideWeeklyNoteTasks; });
+  }
+  if (mode !== "month") {
+    add("All-day tasks", "sun", !context.hideAllDay, () => { context.hideAllDay = !context.hideAllDay; });
+  }
+  if (hasTimeline) {
+    add("Tasks list", "list-checks", context.showTasks, () => { context.showTasks = !context.showTasks; });
+  }
+  const monthTimer = mode === "month" && data.timeBlocksFollowTimer && !!viewBlockDuration(data, mode);
+  if (data.dayHoursEnabled && (hasTimeline || monthTimer)) {
+    const title = monthTimer ? "Count day hours only" : "Day hours only";
+    const tooltip = monthTimer
+      ? (data.hideOutsideHours ? "Count all 24 hours per day" : "Count configured day hours only")
+      : (data.hideOutsideHours ? "Show hours outside day hours" : "Hide hours outside day hours");
+    const hours = add(title, "timer", data.hideOutsideHours, () => {
+      data.hideOutsideHours = !data.hideOutsideHours;
+      context.centerTimeline = true;
+    }, tooltip);
+    hours.addClass("tasktime-hours-toggle");
+    hours.setAttribute("aria-label", title);
+    hours.setAttribute("aria-pressed", String(data.hideOutsideHours));
+  }
+  if (data.timeBlocksEnabled && data.blockDurations[mode]) {
+    add("Time blocks", "blocks", !data.hideTimeBlocks[mode], () => {
+      data.hideTimeBlocks[mode] = !data.hideTimeBlocks[mode];
+    }).addClass("tasktime-blocks-toggle");
+  }
+  if (!options.length) return;
+  const trigger = iconButton(parent, "eye", "View options", () => {
+    const menu = new Menu();
+    for (const option of options) {
+      menu.addItem(item => item.setTitle(option.title).setIcon(option.icon).setChecked(option.checked).onClick(option.toggle));
+    }
+    const bounds = trigger.getBoundingClientRect();
+    trigger.setAttribute("aria-expanded", "true");
+    menu.onHide(() => trigger.setAttribute("aria-expanded", "false"));
+    menu.showAtPosition({ x: bounds.left, y: bounds.bottom, width: bounds.width, overlap: true }, trigger.ownerDocument);
+  });
+  trigger.addClass("tasktime-visibility-menu");
+  trigger.setAttribute("aria-haspopup", "menu");
+  trigger.setAttribute("aria-expanded", "false");
+  parent.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
+}

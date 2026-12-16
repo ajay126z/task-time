@@ -1,6 +1,6 @@
 # TaskTime architecture
 
-TaskTime is an Obsidian plugin that projects tasks from Daily Notes and optional Weekly Notes into calendars. Markdown is the task store. `data.json` contains configuration only; task IDs, caches, selection, zoom and drag state are transient.
+TaskTime is an Obsidian plugin that projects tasks from Daily Notes and optional Weekly Notes into calendars. Markdown is the task store. `data.json` contains configuration only; task IDs, caches, selection and drag state are transient. Zoom preferences use vault-specific local storage.
 
 ## Module map
 
@@ -68,6 +68,8 @@ The planner strip uses periodBlocks and timeBlocks in `src/domain/time-blocks.ts
 
 `configuration` copies a legacy `blockDuration` into missing view settings and allowlists only day, week and month in `blockDurations`. A zero value disables that view. `viewBlockDuration` resolves the master switch and the view choice before rendering.
 
+The visibility controls in `ui/planner/visibility.ts` share callbacks between desktop buttons and the native Obsidian menu. The saved `desktopViewOptions` value selects individual buttons, a menu or automatic sizing. CSS uses the pane width in automatic mode and always shows the menu on mobile. The toolbar checks the master switch and configured duration to keep the visibility button accessible while hidden. The allowlisted `hideTimeBlocks` flags for Day, Week and Month suppress the effective duration in `viewBlockDuration` without changing saved durations.
+
 The dial calculates planned time for the visible ring independently of the time strip. The configuration allowlist stores `timeBlocksEnabled`, `timeBlocksFollowTimer`, `blockDurations`, `daySlicesEnabled` and the validated `daySliceSchedule` text. Calculations never write to notes or depend on calendar grid settings.
 
 The planner's `block-summary.ts` calls `periodBlocks` with the selected Day, the dates from `visibleWeekDays` or the in-month dates from `monthDays`. When `excludeMonthBlockWeekends` is enabled, the Month summary filters dates through `isWeekend` before aggregation. Month cells use the same predicate for availability only. The agenda and note reads still include every date. Each displayed date contributes one planning window to the denominator. Past dates contribute that full duration to elapsed time. Today contributes minutes since the window start, clamped between zero and the window duration. The period total equals the included minutes divided by the view's duration. When today has an active block, the current number is one plus elapsed minutes divided by duration and rounded down. Excluded dates and times outside the planning window have no current number. Only present and future dates need cached timed plans. The summary reuses the planner's minute refresh and stores no totals.
@@ -133,7 +135,8 @@ The cancellation branch ends the operation before destination reads/writes. Crea
 The `activeDayHours` helper in `domain/hours.ts` returns no range while day hours are disabled. Calendar rendering, zoom, scrolling and drag bounds use this effective range. The stored start and end hours and visibility preference survive disabling the feature.
 
 - Persisted: providers, journals, heading names, levels and separator preferences, week start, visible day count or workweek, weekend shading, enabled features, layout preferences, Weekly Tasks visibility, separate Day and Week all-day visibility, visible hours, priority settings and grid styling.
-- Transient: selected date, zoom, scroll, draft tasks, selection/drop previews, note projections, checklist disclosure and individual all-day section folds.
+- Day and Week scales use Obsidian’s vault-local storage keys `tasktime:zoom:day` and `tasktime:zoom:week`. New views validate and clamp stored scales. Zoom changes save only the active scale without triggering a settings write or note refresh. If local storage is unavailable, zoom still works for the open pane.
+- Transient: selected date, scroll, draft tasks, selection/drop previews, note projections, checklist disclosure and individual all-day section folds.
 - Markdown: task names, times, checkboxes, tags, links and nested content.
 
 `prioritiesEnabled` defaults to **false**, including when an older settings file has no such field. Explicit opt-in persists. Disabling priorities hides the dialog selector and priority presentation. Stored tag mappings and note text are retained. `effectivePriorityTags()` supplies an empty mapping to renderers while disabled; it does not alter the saved configuration.

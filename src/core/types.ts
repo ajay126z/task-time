@@ -17,8 +17,10 @@ export type Slot = Activity & { empty?: boolean };
 /** The only values written to data.json. */
 export interface TaskTimeData {
   schemaVersion: number;
+  desktopViewOptions: "auto" | "buttons" | "menu";
   gridInterval: GridInterval;
   timeBlocksEnabled: boolean;
+  hideTimeBlocks: Record<"day" | "week" | "month", boolean>;
   excludeMonthBlockWeekends: boolean;
   timeBlocksFollowTimer: boolean;
   daySlicesEnabled: boolean;

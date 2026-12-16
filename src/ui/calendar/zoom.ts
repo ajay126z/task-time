@@ -1,9 +1,32 @@
+import type { App } from "obsidian";
+
 export const MIN_ZOOM = 0.5;
 export const DAY_DEFAULT_ZOOM = 0.5;
 export const MAX_ZOOM = 4;
 export function clampZoom(value: number): number {
   return Number.isFinite(value) ? Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, value)) : 1;
 }
+type ZoomMode = "day" | "week";
+
+// Each device can use its own scale without writing plugin settings during a pinch.
+export function loadZoom(app: App | undefined, mode: ZoomMode): number {
+  const fallback = mode === "day" ? DAY_DEFAULT_ZOOM : 1;
+  try {
+    const saved: unknown = app?.loadLocalStorage(`tasktime:zoom:${mode}`);
+    return typeof saved === "number" && Number.isFinite(saved) && saved > 0 ? clampZoom(saved) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveZoom(app: App | undefined, mode: ZoomMode, value: number): void {
+  try {
+    app?.saveLocalStorage(`tasktime:zoom:${mode}`, value);
+  } catch {
+    // Keep zoom usable in this pane when local storage is unavailable.
+  }
+}
+
 export function zoomScroll(scroll: number, anchor: number, before: number, after: number): number {
   return Math.max(0, (scroll + anchor) * after / before - anchor);
 }

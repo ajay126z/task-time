@@ -1,4 +1,4 @@
-import { viewBlockDuration } from "../../core/config";
+import { renderVisibilityControls } from "./visibility";
 import { iconButton } from "./icon-button";
 import { DAY_DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM } from "../calendar/zoom";
 import { setIcon, setTooltip } from "obsidian";
@@ -58,48 +58,7 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
   }
   views.createDiv({ cls: "tasktime-spacer" });
   const hasTimeline = context.mode === "day" || (context.mode === "week" && context.plugin.data.weekLayout !== "list");
-  if (context.mode === "week" && context.plugin.data.weeklyTasksEnabled) {
-    const data = context.plugin.data;
-    const weekly = iconButton(views, "calendar-check", data.hideWeeklyNoteTasks ? "Show Weekly Tasks" : "Hide Weekly Tasks", () => {
-      data.hideWeeklyNoteTasks = !data.hideWeeklyNoteTasks;
-      context.render();
-      void context.plugin.persist();
-    });
-    weekly.setAttribute("aria-expanded", String(!data.hideWeeklyNoteTasks));
-  }
-  if (context.mode !== "month") {
-    const toggle = iconButton(views, "sun", context.hideAllDay ? "Show all-day tasks" : "Hide all-day tasks", () => {
-      context.hideAllDay = !context.hideAllDay;
-      context.render();
-      void context.plugin.persist();
-    });
-    toggle.setAttribute("aria-expanded", String(!context.hideAllDay));
-  }
-  if (hasTimeline) {
-    const tasks = iconButton(views, "list-checks", context.showTasks ? "Hide tasks list" : "Show tasks list", () => {
-      context.showTasks = !context.showTasks;
-      context.render();
-      void context.plugin.persist();
-    });
-    tasks.setAttribute("aria-expanded", String(context.showTasks));
-  }
-  const data = context.plugin.data;
-  const monthTimer = context.mode === "month" && data.timeBlocksFollowTimer && !!viewBlockDuration(data, "month");
-  if (data.dayHoursEnabled && (hasTimeline || monthTimer)) {
-    const action = monthTimer
-      ? (data.hideOutsideHours ? "Count all 24 hours per day" : "Count configured day hours only")
-      : (data.hideOutsideHours ? "Show hours outside day hours" : "Hide hours outside day hours");
-    const hours = iconButton(views, "timer", action, () => {
-      data.hideOutsideHours = !data.hideOutsideHours;
-      context.centerTimeline = true;
-      context.render();
-      void context.plugin.persist();
-    });
-    hours.addClass("tasktime-hours-toggle");
-    hours.setAttribute("aria-label", monthTimer ? "Count day hours only" : "Day hours only");
-    hours.setAttribute("aria-pressed", String(data.hideOutsideHours));
-  }
-  if (context.mode !== "month" || (monthTimer && data.dayHoursEnabled)) views.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
+  renderVisibilityControls(views, context, hasTimeline);
   if (context.mode !== "week") {
     iconButton(views, "file-text", "Open selected Daily Note", () => void context.plugin.openDailyNote(context.date));
   } else if (context.plugin.data.weeklyTasksEnabled) {

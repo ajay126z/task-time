@@ -18,7 +18,8 @@ export function normalizeWeekDaysShown(value: unknown): TaskTimeData["weekDaysSh
   return WEEK_DAY_COUNTS.find(count => count === value) ?? 7;
 }
 export function viewBlockDuration(data: TaskTimeData, mode: keyof TaskTimeData["blockDurations"]) {
-  return data.timeBlocksEnabled ? data.blockDurations[mode] || undefined : undefined;
+  if (!data.timeBlocksEnabled || data.hideTimeBlocks[mode]) return undefined;
+  return data.blockDurations[mode] || undefined;
 }
 
 /** Explicit allowlist: task data must never pass through saveData. */
@@ -31,7 +32,13 @@ export function configuration(raw: unknown): TaskTimeData {
   };
   return {
     schemaVersion: DATA_VERSION,
+    desktopViewOptions: d.desktopViewOptions === "buttons" || d.desktopViewOptions === "menu" ? d.desktopViewOptions : "auto",
     timeBlocksEnabled: d.timeBlocksEnabled === true,
+    hideTimeBlocks: {
+      day: d.hideTimeBlocks?.day === true,
+      week: d.hideTimeBlocks?.week === true,
+      month: d.hideTimeBlocks?.month === true,
+    },
     excludeMonthBlockWeekends: d.excludeMonthBlockWeekends === true,
     timeBlocksFollowTimer: d.timeBlocksFollowTimer !== false,
     daySlicesEnabled: d.daySlicesEnabled === true,

@@ -189,3 +189,14 @@ it("preserves the opt-in weekday filter when Month blocks are disabled and resto
   expect(configuration(f.plugin.data).excludeMonthBlockWeekends).toBe(true);
   expect(f.plugin.persist).toHaveBeenCalledTimes(3);
 });
+
+it("saves the desktop toolbar choice and defaults to automatic for old or invalid settings", async () => {
+  const f = fixture();
+  expect(f.plugin.data.desktopViewOptions).toBe("auto");
+  expect(configuration({ desktopViewOptions: "unknown" }).desktopViewOptions).toBe("auto");
+  for (const choice of ["menu", "buttons", "auto"]) {
+    await f.render("Desktop view options").change(choice);
+    expect(configuration(f.plugin.data).desktopViewOptions).toBe(choice);
+  }
+  expect(f.plugin.persist).toHaveBeenCalledTimes(3);
+});

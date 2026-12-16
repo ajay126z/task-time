@@ -92,6 +92,15 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       headingOptions("weekly");
     }
 
+    group("Toolbar");
+    row("Desktop view options", "Automatic uses the dropdown in panes up to 400 px wide and individual buttons in wider panes. Mobile always uses the dropdown.", setting => {
+      setting.addDropdown(dd => dd.addOption("auto", "Automatic").addOption("buttons", "Individual buttons")
+        .addOption("menu", "Dropdown menu").setValue(d.desktopViewOptions).onChange(async value => {
+          d.desktopViewOptions = value === "buttons" || value === "menu" ? value : "auto";
+          await this.plugin.persist();
+        }));
+    });
+
     group("Day view");
     row("Show horizontal timeline in Day", "Show the collapsible timeline beneath the Clock view.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.showDayTimeline).onChange(async value => { d.showDayTimeline = value; await this.plugin.persist(); }));
