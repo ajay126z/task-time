@@ -62,7 +62,7 @@ In **Settings → TaskTime**, configure **Daily notes** and **Weekly notes** ind
 | Timer | Turn on **Settings → TaskTime → Time range → Enable day hours** to show the timer. It switches between a shaded full day and your configured range. |
 | Document | Open the selected Daily Note or, in Week with Weekly Tasks enabled, the Weekly Note. |
 
-For a shorter week, open **Settings → TaskTime → Week view → Days shown**. Choose **Workweek (Mon–Fri)** or the first one to seven days from your configured week start. Hidden days remain available in Day and Month.
+In **Settings → TaskTime → Week view**, set **Days shown on desktop** and **Days shown on mobile** independently. The defaults are seven days on desktop and three on mobile. Choose one to seven consecutive days. The arrows move by that many days, so a three-day view advances from Monday–Wednesday to Thursday–Saturday, then Sunday–Tuesday. **Workweek (Mon–Fri)** moves by one calendar week.
 
 ## Optional time blocks
 

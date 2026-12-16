@@ -4,14 +4,14 @@ import { setIcon } from "obsidian";
 import type { Activity } from "../../core/types";
 import { currentSlot, dateKey, formatClock, formatDuration, parseKey, slotColor } from "../../domain/plan";
 import { displayTaskName, priorityFromTags } from "../../domain/priority";
-import { isWeekend, visibleWeekDays, weekNumber, weekStart, weeklyKey } from "../../domain/weekly";
+import { isWeekend, weekNumber, weekStart, weeklyKey } from "../../domain/weekly";
 import type TaskTimePlugin from "../../main";
 import { bindAllDaySource, bindAllDayTarget } from "../calendar/all-day-drag";
 import { drawChildItems } from "../children-view";
 import { bindTaskContext } from "../task-actions";
 import { renderTaskTitle } from "../task-links";
 import type { PlannerContext } from "./context";
-type TaskListContext = Pick<PlannerContext, "plugin" | "date" | "mode" | "selectDate" | "hideAllDay" | "collapsedAllDay" | "render" | "busy" | "dirty" | "priorityTags" | "childDisclosure" | "weeklyTasksCollapsed">;
+type TaskListContext = Pick<PlannerContext, "displayedDays" | "plugin" | "date" | "mode" | "selectDate" | "hideAllDay" | "collapsedAllDay" | "render" | "busy" | "dirty" | "priorityTags" | "childDisclosure" | "weeklyTasksCollapsed">;
 
 /** Daily, weekly-note, and grouped task presentation; mutations stay in the plugin API. */
 export class PlannerTaskLists {
@@ -79,7 +79,7 @@ export class PlannerTaskLists {
   }
 
   drawWeeklyNoteTasks(root: HTMLElement) {
-    const start = weekStart(this.context.date, this.context.plugin.data.weekStartsOn);
+    const start = weekStart(this.context.displayedDays[0], this.context.plugin.data.weekStartsOn);
     const tasks = this.context.plugin.getWeeklyTasks(start);
     const shelf = root.createDiv({ cls: "tasktime-weekly-note-tasks" });
     bindAllDayTarget(shelf, () => ({ date: weeklyKey(start), label: "Weekly Tasks", convertToAllDay: true }),
@@ -117,7 +117,7 @@ export class PlannerTaskLists {
       const title = row.createSpan({ cls: task.done ? "tasktime-weekly-title is-done" : "tasktime-weekly-title" });
       renderTaskTitle(title, task.name, (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, weeklyKey(start)));
       const plan = row.createEl("button", { text: "Plan…", attr: { "aria-label": `Choose a day for ${task.name}` } });
-      plan.onclick = event => { event?.stopPropagation(); const r = plan.getBoundingClientRect(); this.context.plugin.showWeeklyTaskMenu({ x: r.left, y: r.bottom }, start, task); };
+      plan.onclick = event => { event?.stopPropagation(); const r = plan.getBoundingClientRect(); this.context.plugin.showWeeklyTaskMenu({ x: r.left, y: r.bottom }, start, task, this.context.displayedDays); };
       drawChildItems(row, task.children, (line, done) => this.context.plugin.markWeeklyDone(start, task.id, done, line),
         (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, weeklyKey(start)), this.context.childDisclosure(`weekly:${start}`, task.id));
     }
@@ -125,8 +125,8 @@ export class PlannerTaskLists {
 
   drawWeekList(root: HTMLElement, nowMin: number, today: string) {
     const section = root.createDiv({ cls: "tasktime-week-task-list" });
-    section.createEl("h3", { text: `Week ${weekNumber(this.context.date, this.context.plugin.data.weekStartsOn).week} tasks` });
-    for (const day of visibleWeekDays(this.context.date, this.context.plugin.data)) {
+    section.createEl("h3", { text: `Week ${weekNumber(this.context.displayedDays[0], this.context.plugin.data.weekStartsOn).week} tasks` });
+    for (const day of this.context.displayedDays) {
       const group = section.createDiv({ cls: "tasktime-week-task-day" });
       if (this.context.plugin.data.shadeWeekends && isWeekend(day)) group.addClass("tasktime-weekend");
       this.drawTaskListHeader(group, day, moment(parseKey(day)).format("ddd, D MMM"));

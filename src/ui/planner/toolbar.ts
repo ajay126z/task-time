@@ -2,10 +2,10 @@ import { renderVisibilityControls } from "./visibility";
 import { iconButton } from "./icon-button";
 import { DAY_DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM } from "../calendar/zoom";
 import { setIcon, setTooltip } from "obsidian";
-import { visibleWeekDays, weekStart } from "../../domain/weekly";
+import { weekStart } from "../../domain/weekly";
 import { renderPeriodNav } from "./period-nav";
 import type { PlannerContext } from "./context";
-type ToolbarContext = Pick<PlannerContext, "mode" | "monthListJump" | "captureSpan" | "centerTimeline" | "syncVisible" | "render" | "hideAllDay" | "plugin" | "showTasks" | "date" | "weekScroll" | "focusNow" | "zoom" | "setZoom" | "selectDate">;
+type ToolbarContext = Pick<PlannerContext, "displayedDays" | "mode" | "monthListJump" | "captureSpan" | "centerTimeline" | "syncVisible" | "render" | "hideAllDay" | "plugin" | "showTasks" | "date" | "weekScroll" | "focusNow" | "zoom" | "setZoom" | "selectDate">;
 
 const layouts = {
   circle: { name: "Clock", icon: "clock" },
@@ -16,7 +16,7 @@ const layouts = {
 
 export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement, isToday: boolean) {
   const toolbar = root.createDiv({ cls: "tasktime-toolbar" });
-  const days = context.mode === "week" ? visibleWeekDays(context.date, context.plugin.data) : [context.date];
+  const days = context.mode === "week" ? context.displayedDays : [context.date];
   const selectedDate = days.includes(context.date) ? context.date : days[0];
   const views = toolbar.createDiv({ cls: "tasktime-nav tasktime-actions" });
   const tabs = views.createDiv({ cls: "tasktime-mode-switch", attr: { "aria-label": "Planner view", role: "group" } });
@@ -62,7 +62,7 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
   if (context.mode !== "week") {
     iconButton(views, "file-text", "Open selected Daily Note", () => void context.plugin.openDailyNote(context.date));
   } else if (context.plugin.data.weeklyTasksEnabled) {
-    iconButton(views, "file-text", "Open weekly note", () => void context.plugin.openWeeklyNote(weekStart(context.date, context.plugin.data.weekStartsOn)));
+    iconButton(views, "file-text", "Open weekly note", () => void context.plugin.openWeeklyNote(weekStart(days[0], context.plugin.data.weekStartsOn)));
   }
   iconButton(views, "plus", "Add task", () => context.plugin.openTaskFromList(context.mode === "week" ? selectedDate : context.date)).addClass("tasktime-add");
 

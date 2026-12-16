@@ -13,9 +13,9 @@ export function normalizeHeadingLevel(level: unknown): HeadingLevel {
   return HEADING_LEVELS.find(value => value === level) ?? 2;
 }
 export const WEEK_DAY_COUNTS = [7, 6, 5, 4, 3, 2, 1] as const;
-export function normalizeWeekDaysShown(value: unknown): TaskTimeData["weekDaysShown"] {
+export function normalizeWeekDaysShown(value: unknown, fallback: 3 | 7 = 7): TaskTimeData["weekDaysShown"] {
   if (value === "workweek") return value;
-  return WEEK_DAY_COUNTS.find(count => count === value) ?? 7;
+  return WEEK_DAY_COUNTS.find(count => count === value) ?? fallback;
 }
 export function viewBlockDuration(data: TaskTimeData, mode: keyof TaskTimeData["blockDurations"]) {
   if (!data.timeBlocksEnabled || data.hideTimeBlocks[mode]) return undefined;
@@ -66,6 +66,7 @@ export function configuration(raw: unknown): TaskTimeData {
     weeklyTaskHeading: typeof d.weeklyTaskHeading === "string" && d.weeklyTaskHeading.replace(/^#+\s*/, "").trim() ? d.weeklyTaskHeading.replace(/^#+\s*/, "").trim() : "Tasks",
     ...(validHours(d as TaskTimeData) ? { startHour: d.startHour!, endHour: d.endHour! } : DEFAULT_HOURS),
     weekDaysShown: normalizeWeekDaysShown(d.weekDaysShown),
+    mobileWeekDaysShown: normalizeWeekDaysShown(d.mobileWeekDaysShown, 3),
     shadeWeekends: d.shadeWeekends === true,
     weekStartsOn: Number.isInteger(d.weekStartsOn) && d.weekStartsOn! >= 0 && d.weekStartsOn! <= 6 ? d.weekStartsOn! : 1,
     dayLayout: d.dayLayout === "vertical" ? d.dayLayout : "circle",

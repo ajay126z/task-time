@@ -1,3 +1,4 @@
+import { weekStep } from "./week-display";
 import { setTooltip } from "obsidian";
 import { addDays, dateKey, parseKey } from "../../domain/plan";
 import { weekNumber } from "../../domain/weekly";
@@ -5,7 +6,7 @@ import { shiftMonth } from "../calendar/month";
 import type { PlannerContext } from "./context";
 import { iconButton } from "./icon-button";
 
-type NavContext = Pick<PlannerContext, "date" | "mode" | "plugin" | "selectDate" | "focusNow" | "weekScroll">;
+type NavContext = Pick<PlannerContext, "displayedDays" | "date" | "mode" | "plugin" | "selectDate" | "focusNow" | "weekScroll">;
 const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: "short" });
 const monthFormat = new Intl.DateTimeFormat(undefined, { month: "short" });
 
@@ -23,9 +24,13 @@ export function updatePeriodNav(root: HTMLElement, date: string, mode: NavContex
 export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: string, isToday: boolean) {
   const nav = tools.createDiv({ cls: "tasktime-date-nav", attr: { role: "group", "aria-label": "Date navigation" } });
   const { mode } = context;
+  const count = mode === "week" ? weekStep(context.plugin.data) : 1;
+  const shortWeek = mode === "week" && count < 7;
+  const anchor = shortWeek ? context.displayedDays[0] : date;
+  const period = shortWeek ? (count === 1 ? "day" : `${count} days`) : mode;
   const move = (step: number) => context.selectDate(mode === "month" ? shiftMonth(context.date, step)
-    : addDays(context.date, mode === "week" ? step * 7 : step));
-  iconButton(nav, "chevron-left", `Previous ${mode}`, () => move(-1));
+    : addDays(shortWeek ? anchor : context.date, step * count));
+  iconButton(nav, "chevron-left", `Previous ${period}`, () => move(-1));
   const label = isToday && mode === "day" ? "Return to the current time" : "Return to today";
   const center = nav.createEl("button", { cls: "tasktime-today", attr: { "aria-label": label } });
   center.onclick = () => {
@@ -36,7 +41,7 @@ export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: s
     context.selectDate(dateKey(new Date()));
   };
   setTooltip(center, label);
-  iconButton(nav, "chevron-right", `Next ${mode}`, () => move(1));
+  iconButton(nav, "chevron-right", `Next ${period}`, () => move(1));
   nav.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
   const jump = nav.createDiv({ cls: "tasktime-jump" });
   jump.createSpan({ cls: "tasktime-date-label", attr: { "aria-hidden": "true" } });
@@ -45,5 +50,5 @@ export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: s
   picker.onchange = () => {
     if (/^\d{4}-\d{2}-\d{2}$/.test(picker.value) && dateKey(parseKey(picker.value)) === picker.value) context.selectDate(picker.value);
   };
-  updatePeriodNav(nav, date, mode, context.plugin.data.weekStartsOn);
+  updatePeriodNav(nav, anchor, mode, context.plugin.data.weekStartsOn);
 }

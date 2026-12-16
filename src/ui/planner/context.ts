@@ -8,6 +8,7 @@ export interface PlannerContext {
   readonly priorityTags: Record<TaskPriority, string>;
   mode: "day" | "week" | "month";
   date: string;
+  readonly displayedDays: string[];
   zoom: number;
   showTasks: boolean;
   hideAllDay: boolean;

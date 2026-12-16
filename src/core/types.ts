@@ -45,6 +45,7 @@ export interface TaskTimeData {
   weeklyHeadingSeparator: boolean;
   weekStartsOn: number;
   weekDaysShown: 1 | 2 | 3 | 4 | 5 | 6 | 7 | "workweek";
+  mobileWeekDaysShown: TaskTimeData["weekDaysShown"];
   shadeWeekends: boolean;
   dayHoursEnabled: boolean;
   hideOutsideHours: boolean;

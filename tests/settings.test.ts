@@ -76,7 +76,7 @@ it("saves Week display preferences without changing the configured week boundary
   const f = fixture({ weekStartsOn: 0 });
   expect(f.plugin.data).toMatchObject({ weekDaysShown: 7, shadeWeekends: false });
   for (const count of [1, 2, 3, 4, 5, 6, 7, "workweek"]) {
-    await f.render("Days shown").change(String(count));
+    await f.render("Days shown on desktop").change(String(count));
     expect(configuration(f.plugin.data).weekDaysShown).toBe(count);
   }
   await f.render("Shade weekends").change(true);
@@ -199,4 +199,16 @@ it("saves the desktop toolbar choice and defaults to automatic for old or invali
     expect(configuration(f.plugin.data).desktopViewOptions).toBe(choice);
   }
   expect(f.plugin.persist).toHaveBeenCalledTimes(3);
+});
+
+it("preserves desktop Week settings and saves the mobile display independently", async () => {
+  const f = fixture({ weekDaysShown: 4 });
+  expect(f.plugin.data.mobileWeekDaysShown).toBe(3);
+  expect(configuration({ mobileWeekDaysShown: 8 }).mobileWeekDaysShown).toBe(3);
+  for (const value of [1, 2, 3, 4, 5, 6, 7, "workweek"]) {
+    await f.render("Days shown on mobile").change(String(value));
+    expect(configuration(f.plugin.data)).toMatchObject({ weekDaysShown: 4, mobileWeekDaysShown: value });
+  }
+  await f.render("Days shown on desktop").change("7");
+  expect(configuration(f.plugin.data)).toMatchObject({ weekDaysShown: 7, mobileWeekDaysShown: "workweek" });
 });

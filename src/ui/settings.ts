@@ -127,18 +127,20 @@ export class TaskTimeSettingTab extends PluginSettingTab {
         });
       });
     });
-    row("Days shown", "Show the first days from your week start, or choose Workweek to hide Saturday and Sunday.", setting => {
-      setting.addDropdown(dd => {
-        for (const count of WEEK_DAY_COUNTS) {
-          dd.addOption(String(count), count === 1 ? "1 day" : `${count} days`);
-          if (count === 7) dd.addOption("workweek", "Workweek (Mon–Fri)");
-        }
-        dd.setValue(String(d.weekDaysShown)).onChange(async value => {
-          d.weekDaysShown = normalizeWeekDaysShown(value === "workweek" ? value : Number(value));
-          await this.plugin.persist();
+    for (const [key, label] of [["weekDaysShown", "Days shown on desktop"], ["mobileWeekDaysShown", "Days shown on mobile"]] as const) {
+      row(label, "Show consecutive days from your week start, or choose Workweek to hide Saturday and Sunday.", setting => {
+        setting.addDropdown(dd => {
+          for (const count of WEEK_DAY_COUNTS) {
+            dd.addOption(String(count), count === 1 ? "1 day" : `${count} days`);
+            if (count === 7) dd.addOption("workweek", "Workweek (Mon–Fri)");
+          }
+          dd.setValue(String(d[key])).onChange(async value => {
+            d[key] = normalizeWeekDaysShown(value === "workweek" ? value : Number(value), key === "mobileWeekDaysShown" ? 3 : 7);
+            await this.plugin.persist();
+          });
         });
       });
-    });
+    }
     row("Shade weekends", "Give visible Saturdays and Sundays a gray background in Week calendars and task lists.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.shadeWeekends).onChange(async value => {
         d.shadeWeekends = value;

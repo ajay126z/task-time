@@ -1,3 +1,4 @@
+import { displayedWeekDays, weekStep } from "./planner/week-display";
 import { viewBlockDuration } from "../core/config";
 import { drawBlockSummary, drawDaySlices } from "./planner/block-summary";
 import { moment } from "../integrations/moment";
@@ -67,6 +68,10 @@ export class TaskTimeView extends ItemView {
   private slicesOpen = false;
   private dialScroll = { left: 0, top: 0 };
   private date = dateKey(new Date());
+  private weekPageStart?: string;
+  private get displayedDays() {
+    return displayedWeekDays(this.date, this.plugin.data, this.weekPageStart);
+  }
   private mode: "day" | "week" | "month" = "day";
   private half: 0 | 1 | null = null; // null = follow the current time (today) or AM (other days)
   private lastMinute = -1;
@@ -96,6 +101,7 @@ export class TaskTimeView extends ItemView {
     const view = this;
     return {
       get plugin() { return view.plugin; },
+      get displayedDays() { return view.displayedDays; },
       get priorityTags() { return view.priorityTags; },
       get mode() { return view.mode; }, set mode(value) { view.mode = value; },
       get date() { return view.date; }, set date(value) { view.date = value; },
@@ -195,8 +201,9 @@ export class TaskTimeView extends ItemView {
     const nowMin = now.getHours() * 60 + now.getMinutes();
     this.lastMinute = nowMin;
     const today = dateKey(now);
+    if (this.mode !== "week" || weekStep(this.plugin.data) === 7) this.weekPageStart = undefined;
     this.drawNav(root, this.date === today);
-    drawBlockSummary(root, this.mode, this.date, today, nowMin, this.plugin.data, day => this.plugin.getPlan(day));
+    drawBlockSummary(root, this.mode, this.date, today, nowMin, this.plugin.data, day => this.plugin.getPlan(day), this.mode === "week" ? this.displayedDays : [this.date]);
 
     if (this.mode === "month") {
       const continuous = this.plugin.data.continuousMonthAgenda;
@@ -333,6 +340,7 @@ export class TaskTimeView extends ItemView {
     const sameMonth = this.mode === "month" && date.slice(0, 7) === this.date.slice(0, 7);
     this.captureSpan = undefined;
     this.date = date;
+    this.weekPageStart = this.mode === "week" && weekStep(this.plugin.data) < 7 ? date : undefined;
     this.half = null;
     this.tlScroll = null;
     this.centerTimeline = true;
@@ -345,7 +353,9 @@ export class TaskTimeView extends ItemView {
     if (this.mode === "month") { void this.plugin.syncDays(monthDays(this.date, this.plugin.data.weekStartsOn)); return; }
     if (this.mode === "week") {
       // Keep hidden days ready if the user expands the week without navigating.
-      void this.plugin.syncDays(weekDays(this.date, this.plugin.data.weekStartsOn));
+      const visible = this.displayedDays;
+      const week = weekDays(visible[0], this.plugin.data.weekStartsOn);
+      void this.plugin.syncDays([...new Set([...week, ...visible])]);
       return;
     }
     void this.plugin.syncDay(this.date);

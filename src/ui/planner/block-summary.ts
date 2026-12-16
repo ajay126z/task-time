@@ -6,16 +6,16 @@ import { daySlices } from "../../domain/day-slices";
 import { setTooltip } from "obsidian";
 import type { Activity, TaskTimeData } from "../../core/types";
 import { periodBlocks } from "../../domain/time-blocks";
-import { isWeekend, visibleWeekDays } from "../../domain/weekly";
+import { isWeekend } from "../../domain/weekly";
 
 export function drawBlockSummary(root: HTMLElement, mode: "day" | "week" | "month", date: string, today: string,
-  nowMin: number, data: TaskTimeData, getPlan: (day: string) => readonly Activity[]) {
+  nowMin: number, data: TaskTimeData, getPlan: (day: string) => readonly Activity[], displayedDays: string[]) {
   const duration = viewBlockDuration(data, mode);
   if (!duration) return;
   const weekdaysOnly = mode === "month" && data.excludeMonthBlockWeekends;
   const days = mode === "month"
     ? monthDays(date, data.weekStartsOn).filter(day => day.slice(0, 7) === date.slice(0, 7) && (!weekdaysOnly || !isWeekend(day)))
-    : mode === "week" ? visibleWeekDays(date, data) : [date];
+    : displayedDays;
   const hours = timeBlockHours(data);
   const { rows, remaining, available, elapsed, minutes, current, total } = periodBlocks(days, today, nowMin, duration, getPlan, hours);
   // Keep the completed strip visible if the current month ends on a weekend.

@@ -1,7 +1,9 @@
 import * as taskDrag from "../src/ui/calendar/all-day-drag";
 import { afterEach, expect, it, vi } from "vitest";
 const menuItems = vi.hoisted(() => [] as { title: string; checked: boolean; click: () => void }[]);
+const platform = vi.hoisted(() => ({ isMobile: false }));
 vi.mock("obsidian", () => ({
+  Platform: platform,
   Menu: class {
     constructor() { menuItems.length = 0; }
     addItem(build: (item: unknown) => void) {
@@ -608,7 +610,7 @@ it("shows Weekly Tasks independently of the hidden daily task pane", () => {
   nav.children.at(-2)!.onclick!();
   expect(plugin.openWeeklyNote).toHaveBeenCalledWith("2026-12-07");
   root.all().find(n => n.textContent === "Plan…")!.onclick!();
-  expect(plugin.showWeeklyTaskMenu).toHaveBeenCalledWith(expect.anything(), "2026-12-07", task);
+  expect(plugin.showWeeklyTaskMenu).toHaveBeenCalledWith(expect.anything(), "2026-12-07", task, expect.any(Array));
   const button = (label: string) => root.all().find(n => n.attrs["aria-label"] === label);
   for (const layout of ["vertical", "horizontal", "list"] as const) {
     plugin.data.weekLayout = layout;
@@ -758,8 +760,8 @@ it("uses the same visible dates in every Week layout and defaults Add task to a 
   view.refresh();
   expect(root.querySelectorAll(".tasktime-week-task-day")).toHaveLength(3);
   expect(root.querySelectorAll(".tasktime-weekend")).toHaveLength(1);
-  root.all().find(n => n.attrs["aria-label"] === "Next week")!.onclick!();
-  expect(root.querySelector(".tasktime-date-picker")!.value).toBe("2026-12-13");
+  root.all().find(n => n.attrs["aria-label"] === "Next 3 days")!.onclick!();
+  expect(root.querySelector(".tasktime-date-picker")!.value).toBe("2026-12-09");
   expect(plugin.syncDays.mock.calls[0][0]).toHaveLength(7);
 });
 
@@ -1227,4 +1229,62 @@ it("restores independent Day and Week zoom after a restart and saves resets with
   expect(display("week")).toBe("80%");
   expect(storage.size).toBe(2);
   expect(persist).not.toHaveBeenCalled();
+});
+
+it("uses the device Week length across calendars, lists, Add task and Time Blocks", () => {
+  vi.stubGlobal("document", { activeElement: null });
+  const data = configuration({ weekStartsOn: 1, showWeekTasks: true, enableWeekHorizontal: true, timeBlocksEnabled: true });
+  const plugin = { data, getPlan: () => [], getAllDay: () => [], openTaskFromList: vi.fn() };
+  const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+  Object.assign(view, { contentEl: root, date: "2099-12-11", mode: "week" });
+  try {
+    for (const mobile of [true, false]) {
+      platform.isMobile = mobile;
+      const count = mobile ? 3 : 7;
+      for (const layout of ["vertical", "horizontal", "list"] as const) {
+        data.weekLayout = layout;
+        view.refresh();
+        if (layout !== "list") expect(vi.mocked(drawWeek).mock.lastCall![1].days).toHaveLength(count);
+        expect(root.querySelectorAll(".tasktime-week-task-day")).toHaveLength(count);
+        expect(root.querySelector(".tasktime-block-ordinal")?.textContent).toBe(`${count * 24} blocks`);
+        root.querySelector(".tasktime-add")!.onclick!();
+        expect(plugin.openTaskFromList).toHaveBeenLastCalledWith(mobile ? "2099-12-07" : "2099-12-11");
+      }
+    }
+  } finally { platform.isMobile = false; }
+});
+
+it.each(["vertical", "horizontal", "list"] as const)("pages three days without gaps across weeks and years in %s", layout => {
+  vi.stubGlobal("document", { activeElement: null });
+  const data = configuration({ weekStartsOn: 1, weekDaysShown: 3, showWeekTasks: true, weekLayout: layout,
+    enableWeekHorizontal: true, weeklyTasksEnabled: true });
+  const plugin = { data, getPlan: () => [], getAllDay: () => [], syncDays: vi.fn(), getWeeklyTasks: vi.fn(() => []),
+    getWeeklyError: () => undefined, openActivityModal: vi.fn() };
+  const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+  Object.assign(view, { contentEl: root, mode: "week", date: "2026-12-30" });
+  view.refresh();
+  const click = (label: string) => root.all().find(node => node.attrs["aria-label"] === label)!.onclick!();
+  const picker = () => root.querySelector(".tasktime-date-picker")!;
+  const check = (days: string[]) => {
+    expect(picker().value).toBe(days[0]);
+    expect(root.querySelectorAll(".tasktime-task-list-add").map(n => n.attrs["aria-label"])).toEqual(days.map(day => "Add task for " + day));
+    if (layout !== "list") expect(vi.mocked(drawWeek).mock.lastCall![1].days).toEqual(days);
+  };
+  check(["2026-12-28", "2026-12-29", "2026-12-30"]);
+  click("Next 3 days");
+  check(["2026-12-31", "2027-01-01", "2027-01-02"]);
+  click("Next 3 days");
+  const crossing = ["2027-01-03", "2027-01-04", "2027-01-05"];
+  check(crossing);
+  expect(plugin.syncDays).toHaveBeenLastCalledWith(expect.arrayContaining(crossing));
+  expect(plugin.getWeeklyTasks).toHaveBeenLastCalledWith("2026-12-28");
+  view.focusCapture("2027-01-04", 600);
+  check(crossing);
+  click("Next 3 days");
+  check(["2027-01-06", "2027-01-07", "2027-01-08"]);
+  click("Previous 3 days");
+  check(crossing);
+  picker().value = "2027-01-30";
+  picker().onchange!();
+  check(["2027-01-30", "2027-01-31", "2027-02-01"]);
 });

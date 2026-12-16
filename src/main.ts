@@ -5,7 +5,7 @@ import { registerPlannerCommands } from "./application/commands";
 import { TaskService } from "./application/task-service";
 import { configuration, legacyArchive } from "./core/config";
 import type { Activity, TaskTimeData } from "./core/types";
-import { endpointDate, isWeeklyKey, visibleWeekDays, weekStart } from "./domain/weekly";
+import { endpointDate, isWeeklyKey, weekStart } from "./domain/weekly";
 import { findDailyNote, invalidateDailyNotes } from "./integrations/daily";
 import { weeklyNote } from "./integrations/weekly-notes";
 import { ActivityModal } from "./ui/modal";
@@ -91,9 +91,9 @@ export default class TaskTimePlugin extends Plugin {
   }
   async transferWeekly(start: string, fromWeekly: boolean, id: string, day: string, time?: { start: number; duration: number }): Promise<boolean> { return this.tasks.transferWeekly(start, fromWeekly, id, day, time); }
   async markWeeklyDone(start: string, id: string, done: boolean, childLine?: number) { return this.tasks.markWeeklyDone(start, id, done, childLine); }
-  showWeeklyTaskMenu(point: TaskMenuPoint, start: string, task: Activity) {
+  showWeeklyTaskMenu(point: TaskMenuPoint, start: string, task: Activity, days: string[]) {
     const menu = new Menu();
-    for (const day of visibleWeekDays(start, this.data)) menu.addItem(item => item.setTitle(`Move to ${day} (all-day)`).setIcon("calendar").onClick(() => {
+    for (const day of days.filter(date => weekStart(date, this.data.weekStartsOn) === start)) menu.addItem(item => item.setTitle(`Move to ${day} (all-day)`).setIcon("calendar").onClick(() => {
       void this.transferWeekly(start, true, task.id, day);
     }));
     menu.showAtPosition(point);
