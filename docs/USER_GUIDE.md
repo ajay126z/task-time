@@ -12,7 +12,7 @@ Day, Week, and Month commands, the ribbon icon, and **Open weekly planner in sid
 
 ## Planning
 
-Use the **Day**, **Week** and **Month** buttons to switch views. The arrows move one day, one week or one month in the selected view. Click the center button (**Mon**, **W51** or **Dec**, for example) to return to today. The date picker beside the arrows shows `YYYY-MM-DD`. Click it to jump to a different date.
+Use the **Day**, **Week** and **Month** buttons to switch views. The arrows move one day in Day and one month in Month. In Week they move by the number of days shown, except that Workweek moves by a full week. Click the center button (**Mon**, **W51** or **Dec**, for example) to return to today. The date picker beside the arrows shows `YYYY-MM-DD`. Click it to jump to a different date.
 
 In **Settings → TaskTime → Toolbar → Desktop view options**, choose how Day, Week and Month display their visibility controls. **Automatic** (default) uses a menu in panes up to 400 px wide and individual buttons in wider panes. Choose **Dropdown menu** or **Individual buttons** to keep one style at every desktop width. Mobile always uses the menu. Switching styles preserves your visibility preferences.
 

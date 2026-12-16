@@ -3,9 +3,9 @@
 ## Release identity
 
 - Plugin name: **TaskTime**; plugin ID and installed folder: `tasktime`.
-- The release candidate is **0.7.23**. Use the tag `0.7.23` without a `v` prefix.
-- Minimum Obsidian version: **1.13.4**. The plugin uses searchable settings definitions and current destructive-button controls. This is the public release supporting the required 1.13 APIs; runtime testing on that exact app version remains outstanding.
-- `isDesktopOnly: false`: the production bundle requires only Obsidian; it contains no external Node.js/Electron dependencies. Real-device mobile validation is still required.
+- The release version is **0.7.23**. Use the tag `0.7.23` without a `v` prefix.
+- Minimum Obsidian version: **1.13.4**. The plugin uses searchable settings definitions and current destructive-button controls.
+- `isDesktopOnly: false`: the production bundle requires only Obsidian; it contains no external Node.js/Electron dependencies.
 - MIT project license in `LICENSE`; retained adapted code and dependency notices in `THIRD_PARTY_LICENSES.md`. Both are embedded in `main.js`, including when the community installer downloads only the three standard files.
 
 ## Prepare assets
@@ -49,7 +49,9 @@ After staging, run these commands from the repository root in a shell with `zip`
 
 The local **0.7.23** release passed lint, both TypeScript checks, 387 tests in 34 files, and the production build and license checks. A clean Node 24 install from the lockfile reproduced all five staged files byte for byte. The manual ZIP and its SHA-256 checksum passed verification. npm reported the ESLint 9.39.5 deprecation and install-script notices for esbuild and fsevents. The [original source review](SOURCE_REVIEW.md) records checks specific to 0.7.18.
 
-Complete these checks in Obsidian before public release:
+The maintainer confirmed testing 0.7.23 on Obsidian desktop and mobile.
+
+## Checklist for future releases
 
 - Install the exact release assets in a clean vault; enable, disable, reload, and reopen the planner.
 - Exercise Day, Week, and Month in the main pane and sidebar; check the supported minimum app version.

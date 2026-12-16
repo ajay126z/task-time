@@ -40,7 +40,7 @@ New regression coverage includes command routing/ID uniqueness, deletion confirm
 
 ## Remaining external validation
 
-The code and release package are prepared for submission review. These checks do not constitute approval by Obsidian or a full penetration test. A live Obsidian session, testing on the exact minimum version, and mobile-device smoke testing were not performed in this review. Complete the hands-on checks in [Publishing](PUBLISHING.md) before public release, and address any feedback from the directory scanner.
+The code and release package are prepared for submission review. These checks do not constitute approval by Obsidian or a full penetration test. For current release validation, see the [publishing guide](PUBLISHING.md).
 
 ## Review references
 
