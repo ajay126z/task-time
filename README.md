@@ -2,7 +2,7 @@
 
 Plan your day, week, and month using tasks stored in your Daily Notes and Weekly Notes. TaskTime brings your Markdown checkboxes into a visual calendar, with a clock view, timelines, and task lists.
 
-[Release notes for 0.7.22](docs/releases/0.7.22.md) · Obsidian 1.13.4 or later · Ajay Zapadiya
+[Release notes for 0.7.23](docs/releases/0.7.23.md) · Obsidian 1.13.4 or later · Ajay Zapadiya
 
 ## Choose a view
 

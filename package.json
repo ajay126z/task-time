@@ -1,6 +1,6 @@
 {
   "name": "tasktime",
-  "version": "0.7.22",
+  "version": "0.7.23",
   "description": "Plan tasks from daily and weekly notes in day, week, and month calendars.",
   "main": "main.js",
   "scripts": {
