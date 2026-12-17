@@ -10,6 +10,18 @@ Use the command palette: **TaskTime: Open weekly planner in main pane** opens a 
 
 Day, Week, and Month commands, the ribbon icon, and **Open weekly planner in sidebar** use the sidebar. Both locations can stay open together and edit the same Daily Notes.
 
+## Timed task format
+
+Choose **Settings → TaskTime → Daily notes → Timed task format**. **Checkbox** writes `- [ ] 09:00 - 10:00 Review`. **Plain bullet** writes `- 09:00 - 10:00 Review`. Both use your selected clock format.
+
+**Mixed** is the default unless you already chose a format. It shows tasks and events together. A teal diamond marks events on the clock, timelines, and lists. In a narrow Month calendar, the diamond marks dates that include events. Choose a time slot, then choose **Task (checkbox)** or **Event (plain bullet)** under **Type**. Task is the default. If you start with the **+** button, turn off **All-day** to see the choice. Moves and resizes preserve the entry type. Scheduling a checkbox from All-day or Weekly Tasks keeps it as a task.
+
+In Mixed mode, right-click a timed entry and choose **Convert to event** or **Convert to task**. You can also use **⋯** in the task list, or open the entry, change **Type**, and select **Save**. The menu asks for confirmation before converting a completed task. Changing only the type adds or removes the parent checkbox. The original time range, tags, links, and nested items stay intact. Saving a completed task as an event clears its completion status. An event becomes an unchecked task unless you turn on **Completed** before saving.
+
+**Checkbox** and **Plain bullet** each show only their own timed entries. Switching modes leaves your notes untouched. To prevent double booking, existing time ranges in either format still block overlapping saves. All-day and untimed Weekly Tasks remain checkboxes. Uncheck a completed task before scheduling it as a plain bullet. Moving a plain bullet back to All-day or Weekly Tasks gives it an unchecked box so it remains visible there.
+
+Plain bullets reserve time and support nested checklists. They have no completion controls and do not affect completion totals. You can still check off their subtasks individually.
+
 ## Planning
 
 Use the **Day**, **Week** and **Month** buttons to switch views. The arrows move one day in Day and one month in Month. In Week they move by the number of days shown, except that Workweek moves by a full week. Click the center button (**Mon**, **W51** or **Dec**, for example) to return to today. The date picker beside the arrows shows `YYYY-MM-DD`. Click it to jump to a different date.

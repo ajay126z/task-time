@@ -134,6 +134,10 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
     bar.classList.add("tasktime-task-background");
     bar.classList.add("tasktime-task-foreground");
     bar.classList.toggle("is-done", !!a.done);
+    if (a.plainBullet) {
+      bar.classList.add("is-event");
+      bar.setAttribute("aria-label", `Event · ${a.name} · ${range(a.start, a.duration)}`);
+    }
     bar.setAttribute("tabindex", "0");
     const gesture = bindTimelineTask(bar, point => o.onMenu?.(point, a));
     renderTaskTitle(bar.createSpan({ cls: "tasktime-bar-name" }), displayTaskName(a.name, o.priorityTags), o.onLink);

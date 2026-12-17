@@ -78,6 +78,7 @@ export function configuration(raw: unknown): TaskTimeData {
     noteSource: d.noteSource === "journals" ? "journals" : "daily",
     journalName: typeof d.journalName === "string" ? d.journalName : "",
     ringHours: d.ringHours === 24 ? 24 : 12,
+    timedTaskFormat: d.timedTaskFormat === "checkbox" || d.timedTaskFormat === "bullet" ? d.timedTaskFormat : "mixed",
     clockFormat: d.clockFormat === "12h" ? "12h" : "24h",
     dailyHeadingLevel: normalizeHeadingLevel(d.dailyHeadingLevel),
     dailyHeadingSeparator: d.dailyHeadingSeparator === true,

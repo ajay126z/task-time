@@ -6,6 +6,8 @@ TaskTime provides a compact calendar over tasks that remain readable and editabl
 
 ## Note formatting
 
+A timed bullet is a scheduled event without a completion state. Its checkbox children remain actionable. The planner uses the Markdown marker to decide whether to show completion controls. Mixed mode is the default. A teal diamond identifies events even when the user cannot distinguish the accent colors. In compact Month cells the diamond indicates that the date includes an event. Mixed mode displays both types and offers a Type selector when creating or editing timed entries. Choosing Event hides the Completed toggle and warns if the saved task was complete. Switching back before saving restores the draft checkbox state. The context menu offers the opposite type directly and asks for confirmation before removing a completed checkbox. Single-format modes and untimed entries omit both conversion controls. Switching formats leaves existing notes untouched.
+
 Daily and weekly task sections have separate heading controls. Defaults preserve the existing H2 layout. Formatting applies only when a write creates a missing section, so a template’s heading hierarchy takes precedence. The optional horizontal rule separates a new task section from previous content.
 
 ## Views and navigation

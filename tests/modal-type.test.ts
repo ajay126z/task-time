@@ -1,0 +1,74 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { configuration } from "../src/core/config";
+import { ActivityModal } from "../src/ui/modal";
+
+const rows = vi.hoisted(() => new Map<string, {
+  visible: boolean; desc: string; value: unknown; change(value: string): void;
+}>());
+vi.mock("obsidian", () => ({
+  Modal: class { close() {} },
+  Notice: vi.fn(),
+  Setting: class {
+    visible = true;
+    desc = "";
+    value: unknown;
+    change = (_value: string) => {};
+    inputEl = {};
+    settingEl = { style: {}, toggle: (visible: boolean) => { this.visible = visible; } };
+    setName(name: string) { rows.set(name, this); return this; }
+    setDesc(desc: string) { this.desc = desc; return this; }
+    setValue(value: unknown) { this.value = value; return this; }
+    onChange(fn: typeof this.change) { this.change = fn; return this; }
+    addText(build: (control: this) => void) { build(this); return this; }
+    addButton = this.addText;
+    addToggle = this.addText;
+    addDropdown = this.addText;
+    setPlaceholder() { return this; }
+    addOption() { return this; }
+    setButtonText() { return this; }
+    setCta() { return this; }
+    setDestructive() { return this; }
+    onClick() { return this; }
+  },
+}));
+vi.mock("../src/ui/note-link-suggest", () => ({ NoteLinkSuggest: class {} }));
+vi.mock("../src/ui/nested-editor", () => ({ NestedEditor: class {} }));
+vi.mock("../src/ui/confirm-action", () => ({ confirmAction: vi.fn() }));
+
+afterEach(() => { rows.clear(); vi.unstubAllGlobals(); });
+function openEditor(plainBullet: boolean, timedTaskFormat = "mixed", allDay = false) {
+  vi.stubGlobal("window", { setTimeout: vi.fn() });
+  const plugin = { data: configuration({ timedTaskFormat }), saveActivityEdit: vi.fn(async () => true), getPlan: () => [] };
+  const entry = { id: "1", name: "[[Plan]] #work", start: 540, duration: 30, allDay, plainBullet, done: !plainBullet };
+  const dialog = new ActivityModal({} as never, plugin as never, "2026-12-09", entry);
+  Object.assign(dialog, { contentEl: { empty() {}, createEl: () => ({}), createDiv: () => ({}), addEventListener() {} } });
+  dialog.onOpen();
+  return { plugin, save: () => (dialog as unknown as { save(): Promise<void> }).save() };
+}
+
+it("can switch a completed task to an event and warns about losing completion", async () => {
+  const { plugin, save } = openEditor(false);
+  expect(rows.get("Type")!.value).toBe("task");
+  rows.get("Type")!.change("event");
+  expect(rows.get("Completed")!.visible).toBe(false);
+  expect(rows.get("Type")!.desc).toContain("removes the completed checkbox");
+  expect(plugin.saveActivityEdit).not.toHaveBeenCalled();
+  await save();
+  expect(plugin.saveActivityEdit).toHaveBeenCalledWith("2026-12-09", "2026-12-09",
+    expect.objectContaining({ plainBullet: true, done: false, start: 540, duration: 30, name: "[[Plan]] #work" }));
+});
+it("converts an event to an unchecked task and reveals completion", async () => {
+  const { plugin, save } = openEditor(true);
+  expect(rows.get("Type")!.value).toBe("event");
+  expect(rows.get("Completed")!.visible).toBe(false);
+  rows.get("Type")!.change("task");
+  expect(rows.get("Completed")!.visible).toBe(true);
+  await save();
+  expect(plugin.saveActivityEdit).toHaveBeenCalledWith("2026-12-09", "2026-12-09",
+    expect.objectContaining({ plainBullet: false, done: false }));
+});
+it.each([["checkbox", false], ["bullet", false], ["mixed", true]] as const)(
+  "omits the type selector for %s with allDay=%s", (format, allDay) => {
+    openEditor(format === "bullet", format, allDay);
+    expect(rows.has("Type")).toBe(false);
+  });

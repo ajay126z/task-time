@@ -1080,7 +1080,7 @@ it("excludes weekends only from Month block calculations and keeps weekend tasks
       return root.querySelector(".tasktime-block-summary")?.children.map(child => child.textContent);
     };
     expect(render(12)).toEqual(["184 blocks", "", "39%", "112 free", "112 left · 60m"]);
-    expect(root.querySelector(".is-selected")?.attrs["aria-label"]).toContain("1 tasks");
+    expect(root.querySelector(".is-selected")?.attrs["aria-label"]).toContain("1 task, 0 complete");
     expect(root.querySelector(".is-selected")?.attrs.title).toBeUndefined();
     expect(render(13)).toEqual(render(12));
     expect(render(14)?.[0]).toBe("Block 76/184");
@@ -1287,4 +1287,65 @@ it.each(["vertical", "horizontal", "list"] as const)("pages three days without g
   picker().value = "2027-01-30";
   picker().onchange!();
   check(["2027-01-30", "2027-01-31", "2027-02-01"]);
+});
+
+it("shows completion only for all-day checkboxes in timed bullet mode", () => {
+  vi.stubGlobal("document", { activeElement: null });
+  const data = configuration({ dayLayout: "circle", showDayTasks: true });
+  const event = { id: "event", name: "Meeting", start: 540, duration: 30, plainBullet: true };
+  data.timedTaskFormat = "bullet";
+  const task = { id: "task", name: "Review", start: 0, duration: 0, allDay: true, done: true };
+  const plugin = { data, getPlan: () => [event], getAllDay: () => [task] };
+  const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+  Object.assign(view, { contentEl: root, mode: "day", date: "2026-12-09" });
+  view.refresh();
+  expect(root.querySelector(".tasktime-item")!.querySelector(".tasktime-completion")).toBeNull();
+  expect(root.querySelector(".tasktime-event-marker")!.attrs["aria-label"]).toBe("Event");
+  expect(root.querySelector(".tasktime-task-count")!.textContent).toBe("1/1 done");
+});
+
+it("marks events on month dates, previews and the agenda without counting them as tasks", () => {
+  vi.stubGlobal("document", { activeElement: null });
+  const date = "2026-12-31";
+  const event = { id: "e", name: "Meeting", start: 540, duration: 30, plainBullet: true };
+  const task = { id: "t", name: "Review", start: 600, duration: 30, done: true };
+  const plugin = { data: configuration({ showMonthTasks: true }), getAllDay: () => [], syncDays: vi.fn(), syncDay: vi.fn(),
+    getPlan: (day: string) => day === date ? [event, task] : [] };
+  const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+  Object.assign(view, { contentEl: root, mode: "month", date }); view.refresh();
+  const cell = root.querySelector(".is-selected")!;
+  expect(cell.attrs["aria-label"]).toContain("1 event");
+  expect(cell.querySelector(".tasktime-month-events")).not.toBeNull();
+  expect(cell.querySelectorAll(".tasktime-month-preview").map(n => n.classList.contains("is-event"))).toEqual([true, false]);
+  expect(cell.querySelector(".tasktime-month-count")!.textContent).toBe("1/1");
+  expect(root.querySelectorAll(".tasktime-event-marker")).toHaveLength(1);
+});
+
+it("opens the Month preview menu for the clicked day without selecting it", () => {
+  vi.stubGlobal("document", { activeElement: null });
+  const event = { id: "e", name: "Meeting", start: 540, duration: 30, plainBullet: true };
+  const plugin = { data: configuration(null), getAllDay: () => [], syncDays: vi.fn(), syncDay: vi.fn(),
+    showTaskMenu: vi.fn(), getPlan: (day: string) => day === "2026-12-12" ? [event] : [] };
+  const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+  Object.assign(view, { contentEl: root, mode: "month", date: "2026-12-09" }); view.refresh();
+  const menu = root.querySelector(".tasktime-month-preview")!.listeners.get("contextmenu")!;
+  const click = { clientX: 13, clientY: 24, preventDefault() {}, stopPropagation() {} };
+  menu({ ...click, pointerType: "touch" });
+  expect(plugin.showTaskMenu).not.toHaveBeenCalled();
+  menu({ ...click, pointerType: "mouse" });
+  expect(plugin.showTaskMenu).toHaveBeenCalledWith({ x: 13, y: 24 }, "2026-12-12", event);
+  expect(root.querySelector(".tasktime-date-picker")!.value).toBe("2026-12-09");
+});
+
+it("opens the weekly note menu on right-click of a timed weekly row", () => {
+  vi.stubGlobal("document", { activeElement: null });
+  const task = { id: "w", name: "Review", start: 600, duration: 30 };
+  const plugin = { data: configuration({ weeklyTasksEnabled: true }), getPlan: () => [], getAllDay: () => [],
+    getWeeklyTasks: () => [task], getWeeklyError: () => undefined, showWeeklyTaskMenu: vi.fn() };
+  const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+  Object.assign(view, { contentEl: root, date: "2026-12-09", mode: "week" }); view.refresh();
+  root.querySelector(".tasktime-weekly-note-task")!.listeners.get("contextmenu")!({
+    clientX: 30, clientY: 12, preventDefault() {}, stopPropagation() {},
+  });
+  expect(plugin.showWeeklyTaskMenu).toHaveBeenCalledWith({ x: 30, y: 12 }, "2026-12-07", task, expect.any(Array));
 });

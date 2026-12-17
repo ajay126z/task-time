@@ -1,6 +1,6 @@
 import { readChildItems } from "./children";
-import type { Activity, HeadingLevel } from "../core/types";
-import { fencedLines, parseNoteBlock, sectionLines, serializeNoteBlock, splitEol } from "./note";
+import type { Activity, HeadingLevel, TimedTaskFormat } from "../core/types";
+import { fencedLines, formatNoteRange, parseNoteBlock, sectionLines, serializeNoteBlock, splitEol } from "./note";
 import type { ClockFormat } from "./note";
 
 export interface NoteEntry extends Activity {
@@ -59,9 +59,9 @@ export function replaceEntry(text: string, entry: NoteEntry, replacement: string
   lines.splice(entry.line, entry.end - entry.line, ...(replacement ?? []));
   return lines.join(eol);
 }
-export function editedLines(entry: NoteEntry, change: Activity, fmt: ClockFormat): string[] {
+export function editedLines(entry: NoteEntry, change: Activity, fmt: ClockFormat, format: TimedTaskFormat = entry.plainBullet ? "bullet" : "checkbox"): string[] {
   // A move or resize does not reinterpret child checklists, Tasks fields or prose.
-  let line = change.allDay ? `- [${change.done ? "x" : " "}] ${change.name}` : serializeNoteBlock(change, fmt);
+  let line = change.allDay ? `- [${change.done ? "x" : " "}] ${change.name}` : serializeNoteBlock(change, fmt, format);
   if (change.allDay && !entry.allDay && change.name === entry.name) {
     // Remove only the scheduling range; preserve tags, list style, status and metadata verbatim.
     line = entry.raw[0].replace(/\d{1,2}:\d{2}\s*(?:[AaPp][Mm])?\s*(?:-|–|—|\bto\b)\s*\d{1,2}:\d{2}(?:\s*[AaPp][Mm])?\s*/, "");
@@ -71,11 +71,14 @@ export function editedLines(entry: NoteEntry, change: Activity, fmt: ClockFormat
     // Preserve leading tags, list style, block references and metadata positions.
     line = entry.raw[0];
     if (change.start !== entry.start || change.duration !== entry.duration) {
-      const range = serializeNoteBlock({ ...change, name: "_" }, fmt).slice(6, -2);
+      const range = formatNoteRange(change, fmt);
       line = line.replace(/\d{1,2}:\d{2}\s*(?:[AaPp][Mm])?\s*(?:-|–|—|\bto\b)\s*\d{1,2}:\d{2}(?:\s*[AaPp][Mm])?/, () => range);
     }
-    if (!!change.done !== !!entry.done) {
-      line = line.replace(/^((?:[-*+]|\d+[.)])\s+)(?:\[[ xX]\]\s+)?/, `$1[${change.done ? "x" : " "}] `);
+    const convert = !change.allDay && !!entry.plainBullet !== (format === "bullet");
+    if (convert || !!change.done !== !!entry.done) {
+      // Replace only the status marker, retaining the original list prefix and range.
+      const marker = !change.allDay && format === "bullet" ? "" : `[${change.done ? "x" : " "}] `;
+      line = line.replace(/^((?:[-*+]|\d+[.)])\s+)(?:\[[ xX]\]\s+)?/, `$1${marker}`);
     }
   }
   return [line, ...entry.raw.slice(1)];

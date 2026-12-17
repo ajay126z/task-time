@@ -1,5 +1,6 @@
 import type { Activity, TaskPriority } from "../core/types";
 import { DEFAULT_PRIORITY_TAGS, displayTaskName, priorityFromTags } from "../domain/priority";
+import { completionLabel } from "../domain/task-details";
 let activeClose: (() => void) | undefined;
 let nextId = 0;
 /** A read-only popup that never intercepts task dragging or note links. */
@@ -14,9 +15,10 @@ export function bindTaskTooltip(host: Element, task: Activity, time: string, tag
     popup.id = `tasktime-task-tooltip-${++nextId}`; popup.setAttribute("role", "tooltip");
     const add = (cls: string, text: string) => { return popup.createDiv({ cls, text }); };
     add("tasktime-tooltip-name", displayTaskName(task.name, tags));
-    add("tasktime-tooltip-time", time);
+    add("tasktime-tooltip-time", task.plainBullet ? `Event · ${time}` : time);
     const priority = priorityFromTags(task.name, tags);
-    add("tasktime-tooltip-meta", `${priority ? `${priority[0].toUpperCase()}${priority.slice(1)} priority · ` : ""}${task.done ? "Completed" : "Not completed"}`);
+    const meta = [priority && `${priority[0].toUpperCase()}${priority.slice(1)} priority`, completionLabel(task)].filter(Boolean).join(" · ");
+    if (meta) add("tasktime-tooltip-meta", meta);
     for (const item of (task.children ?? []).slice(0, 10)) {
       const row = add("tasktime-tooltip-child", `${item.checked === undefined ? "•" : item.checked ? "☑" : "☐"} ${item.text}`);
       row.style.paddingInlineStart = `${item.depth * 12}px`;

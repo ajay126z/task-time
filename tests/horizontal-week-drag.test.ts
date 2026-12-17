@@ -448,3 +448,14 @@ it.each([
     expect(axis.querySelectorAll(".is-last")).toHaveLength(1);
   }
 });
+
+it.each(["horizontal", "vertical"] as const)("marks only event blocks in the %s timeline", layout => {
+  const root = new Node(new Doc());
+  drawWeek(root as unknown as HTMLElement, {
+    layout, days: ["2026-12-05"], plans: { "2026-12-05": [source, { ...source, id: "e", start: 600, plainBullet: true }] },
+    clockFormat: "24h", todayKey: "2026-12-05", nowMin: null,
+    onMove() {}, onOpen() {}, onBusy() {}, onNew() {}, onOpenDay() {},
+  });
+  const blocks = root.querySelectorAll(layout === "horizontal" ? ".tasktime-bar" : ".tasktime-week-block");
+  expect(blocks.map(block => block.classList.contains("is-event"))).toEqual([false, true]);
+});

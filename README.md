@@ -30,6 +30,17 @@ You can also write tasks directly in today’s Daily Note. Try this example with
 
 The first two tasks appear on the timeline. Groceries appears in **All-day** because TaskTime picks up top-level untimed checkboxes anywhere in the note. The two subtasks stay with the proposal when you move it.
 
+## Choose how timed entries look
+
+Under **Settings → TaskTime → Daily notes → Timed task format**, choose **Mixed** (default), **Checkbox**, or **Plain bullet**. Mixed lets you schedule tasks and events together.
+
+```markdown
+- [ ] 09:00 - 10:00 Send the proposal
+- 10:00 - 10:30 Team meeting
+```
+
+In **Mixed** mode, select a free slot and choose **Task** or **Event** under **Type**. A teal diamond marks events on the clock, timelines, calendar, and lists. You can check off the proposal. The meeting reserves time without affecting completion counts. Right-click a timed entry and choose **Convert to event** or **Convert to task**. You can also change **Type** in the edit dialog. The time, tags, links, and nested items stay in place. Switching modes leaves your notes untouched. All-day tasks remain checkboxes.
+
 ## Choose your view
 
 | View | How to use it |

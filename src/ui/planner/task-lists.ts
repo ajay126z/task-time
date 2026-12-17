@@ -1,7 +1,8 @@
+import { completionCounts } from "../../domain/task-details";
 import { iconButton } from "./icon-button";
 import { moment } from "../../integrations/moment";
 import { setIcon } from "obsidian";
-import type { Activity } from "../../core/types";
+import type { Activity, Slot } from "../../core/types";
 import { currentSlot, dateKey, formatClock, formatDuration, parseKey, slotColor } from "../../domain/plan";
 import { displayTaskName, priorityFromTags } from "../../domain/priority";
 import { isWeekend, weekNumber, weekStart, weeklyKey } from "../../domain/weekly";
@@ -16,21 +17,28 @@ type TaskListContext = Pick<PlannerContext, "displayedDays" | "plugin" | "date" 
 /** Daily, weekly-note, and grouped task presentation; mutations stay in the plugin API. */
 export class PlannerTaskLists {
   constructor(private context: TaskListContext) { }
+  private eventMarker(row: HTMLElement) {
+    row.addClass("is-event");
+    row.createSpan({ cls: "tasktime-event-marker", attr: { role: "img", "aria-label": "Event", title: "Event" } });
+  }
+
   drawPills(root: HTMLElement, plan: ReturnType<TaskTimePlugin["getPlan"]>, nowMin: number) {
     const { current } = currentSlot(plan, nowMin);
     const next = plan.find(task => task.start > nowMin && !task.done);
     if (!current && !next) return;
     const box = root.createDiv({ cls: "tasktime-pills" });
-    const row = (label: string, name: string, time: string) => {
+    const row = (label: string, entry: Slot, time: string) => {
       const card = box.createDiv({ cls: "tasktime-card" });
+      if (!entry.empty) bindTaskContext(card, point => this.context.plugin.showTaskMenu(point, this.context.date, entry));
       card.createSpan({ cls: "tasktime-card-label", text: label });
       const title = card.createSpan({ cls: "tasktime-pill-name" });
-      renderTaskTitle(title, displayTaskName(name, this.context.priorityTags),
+      if (entry.plainBullet) card.addClass("is-event");
+      renderTaskTitle(title, displayTaskName(entry.name, this.context.priorityTags),
         (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, this.context.date));
       card.createSpan({ cls: "tasktime-left", text: time });
     };
-    if (current) row("Now", current.name, `${formatDuration(current.start + current.duration - nowMin)} left`);
-    if (next) row("Next", next.name, formatClock(next.start, this.context.plugin.data.clockFormat));
+    if (current) row("Now", current, `${formatDuration(current.start + current.duration - nowMin)} left`);
+    if (next) row("Next", next, formatClock(next.start, this.context.plugin.data.clockFormat));
   }
 
   drawAllDay(root: HTMLElement, day: string) {
@@ -98,6 +106,7 @@ export class PlannerTaskLists {
     body.createDiv({ cls: "tasktime-hint", text: error ?? (tasks.length ? "Drag to a day or time slot. Drop daily tasks here to return them to the week." : "No weekly tasks yet. Add a task or drop a daily task here.") });
     for (const task of tasks) {
       const row = body.createDiv({ cls: "tasktime-weekly-note-task", attr: { tabindex: "0", "aria-label": `Edit ${task.name}` } });
+      bindTaskContext(row, point => this.context.plugin.showWeeklyTaskMenu(point, start, task, this.context.displayedDays));
       row.onclick = () => this.context.plugin.openWeeklyTaskDialog(start, task);
       row.onkeydown = event => {
         if (event.target === row && (event.key === "Enter" || event.key === " ")) {
@@ -110,10 +119,13 @@ export class PlannerTaskLists {
       bindAllDaySource(handle, { date: weeklyKey(start), id: task.id, name: task.name }, busy => {
         this.context.busy = busy; if (!busy && this.context.dirty) this.context.render();
       });
-      const check = row.createEl("input", { attr: { type: "checkbox", "aria-label": task.name } });
-      check.checked = !!task.done;
-      check.onclick = event => event.stopPropagation();
-      check.onchange = () => void this.context.plugin.markWeeklyDone(start, task.id, check.checked);
+      if (task.plainBullet) this.eventMarker(row);
+      else {
+        const check = row.createEl("input", { attr: { type: "checkbox", "aria-label": task.name } });
+        check.checked = !!task.done;
+        check.onclick = event => event.stopPropagation();
+        check.onchange = () => void this.context.plugin.markWeeklyDone(start, task.id, check.checked);
+      }
       const title = row.createSpan({ cls: task.done ? "tasktime-weekly-title is-done" : "tasktime-weekly-title" });
       renderTaskTitle(title, task.name, (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, weeklyKey(start)));
       const plan = row.createEl("button", { text: "Plan…", attr: { "aria-label": `Choose a day for ${task.name}` } });
@@ -157,7 +169,8 @@ export class PlannerTaskLists {
     const header = root.createDiv({ cls: "tasktime-task-list-header" });
     header.createEl("h4", { text: title });
     const tasks = [...this.context.plugin.getPlan(date), ...(this.context.hideAllDay ? [] : this.context.plugin.getAllDay(date))];
-    header.createSpan({ cls: "tasktime-task-count", text: `${tasks.filter((task) => task.done).length}/${tasks.length} done` });
+    const { done, total } = completionCounts(tasks);
+    if (total || !tasks.length) header.createSpan({ cls: "tasktime-task-count", text: `${done}/${total} done` });
     if (this.context.mode === "month") iconButton(header, "calendar", `Open day ${date}`, () => {
       this.context.mode = "day";
       this.context.selectDate(date);
@@ -180,15 +193,18 @@ export class PlannerTaskLists {
       const li = list.createEl("li", { cls: active ? "tasktime-item is-active" : "tasktime-item" });
       if (a.done) li.addClass("is-done");
       if (date < dateKey(new Date()) || (nowMin !== null && a.start + a.duration <= nowMin)) li.addClass("is-past");
-      const check = li.createEl("input", {
-        cls: "tasktime-completion",
-        attr: { type: "checkbox", "aria-label": `${a.done ? "Mark unfinished" : "Mark done"}: ${a.name}` },
-      });
-      check.checked = !!a.done;
-      check.onclick = (event) => event.stopPropagation();
-      check.onchange = () => void this.context.plugin.markBlockDone(date, a.id, check.checked);
-      const dot = li.createSpan({ cls: "tasktime-dot" });
-      dot.style.background = slotColor(a) ?? "var(--text-faint)";
+      if (a.plainBullet) this.eventMarker(li);
+      else {
+        const check = li.createEl("input", {
+          cls: "tasktime-completion",
+          attr: { type: "checkbox", "aria-label": `${a.done ? "Mark unfinished" : "Mark done"}: ${a.name}` },
+        });
+        check.checked = !!a.done;
+        check.onclick = (event) => event.stopPropagation();
+        check.onchange = () => void this.context.plugin.markBlockDone(date, a.id, check.checked);
+        const dot = li.createSpan({ cls: "tasktime-dot" });
+        dot.style.background = slotColor(a) ?? "var(--text-faint)";
+      }
       const label = li.createSpan({ cls: "tasktime-item-label" });
       {
         const handle = label.createEl("button", { cls: "clickable-icon tasktime-month-task-grip", attr: { "aria-label": `Drag ${a.name} to another day` } });

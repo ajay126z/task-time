@@ -158,20 +158,24 @@ function dialCenter(el: SVGSVGElement, slots: Slot[], base: number, startBound: 
   const caption = svg(center, "text", { x: C, y: C - 27, class: "tasktime-dial-caption" });
   const value = svg(center, "text", { x: C, y: C, class: "tasktime-dial-value" });
   const detail = svg(center, "text", { x: C, y: C + 27, class: "tasktime-dial-detail" });
-  let count = 0, planned = 0, covered = startBound;
+  let tasks = 0, events = 0, planned = 0, covered = startBound;
   // Filled slots are ordered and rebased to the displayed ring. Count overlaps once.
   for (const task of slots) {
     if (task.empty) continue;
     const start = Math.max(base + task.start, startBound), end = Math.min(base + task.start + task.duration, endBound);
     if (end <= start) continue;
-    count++;
+    if (task.plainBullet) events++; else tasks++;
     planned += Math.max(0, end - Math.max(start, covered));
     covered = Math.max(covered, end);
   }
+  const summary = [
+    tasks || !events ? `${tasks} ${tasks === 1 ? "task" : "tasks"}` : "",
+    events ? `${events} ${events === 1 ? "event" : "events"}` : "",
+  ].filter(Boolean).join(" · ");
   return (span?: Span, action?: string) => {
     caption.textContent = span ? action ?? "New task" : "Planned";
     value.textContent = span ? formatClock(span.start, fmt) : formatDuration(planned).replace("hr", "h");
-    detail.textContent = span ? `to ${formatClock(span.start + span.duration, fmt)}` : `${count} ${count === 1 ? "task" : "tasks"}`;
+    detail.textContent = span ? `to ${formatClock(span.start + span.duration, fmt)}` : summary;
   };
 }
 
@@ -328,7 +332,16 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
       const shown = active ? active.cur : { start: original.start, duration: original.duration };
       const label = range(shown.start, shown.duration);
 
-      path.setAttribute("aria-label", `${original.name} ${label}`);
+      path.setAttribute("aria-label", `${original.plainBullet ? "Event · " : ""}${original.name} ${label}`);
+      if (original.plainBullet) {
+        path.classList.toggle("is-event", true);
+        const [x, y] = pt((R_IN + R_OUT) / 2, slot.start + slot.duration / 2, cycle);
+        const r = Math.min(4, 0.4 * slot.duration * Math.PI * (R_IN + R_OUT) / cycle);
+        svg(el, "polygon", {
+          points: `${x},${y - r} ${x + r},${y} ${x},${y + r} ${x - r},${y}`,
+          class: "tasktime-dial-event", "aria-hidden": "true",
+        });
+      }
       bindTaskTooltip(path, original, label, o.priorityTags);
       path.classList.toggle("is-past", taskIsPast(original, !!o.pastDay, o.nowMin));
       if (original.done) path.classList.add("is-done");

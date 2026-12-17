@@ -2,6 +2,10 @@
 
 TaskTime is an Obsidian plugin that projects tasks from Daily Notes and optional Weekly Notes into calendars. Markdown is the task store. `data.json` contains configuration only; task IDs, caches, selection and drag state are transient. Zoom preferences use vault-specific local storage.
 
+## Timed entry formats
+
+The configuration allowlist persists `timedTaskFormat`, defaulting to `mixed`. The note parser derives `plainBullet` from the parent line and omits `done` for plain bullets. The task service filters timed entries in single-format modes. Mixed mode accepts both markers and resolves the write format from the explicit dialog choice, falling back to the existing entry. Context menu conversions use the same guarded daily and weekly edit methods as the dialog. For a type-only edit, `editedLines` changes only the parent checkbox in the guarded source line and preserves all child lines. New entries default to checkbox tasks. Overlap checks still inspect the full source. Changing the format invalidates cached entries and outstanding writes. Lists and Month use `completionCounts` to exclude bullets while calendar occupancy uses all timed entries.
+
 ## Module map
 
 | Location | Responsibility |

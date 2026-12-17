@@ -908,3 +908,48 @@
 .tasktime-slice > small { grid-column: 1 / -1; font-size: var(--font-smallest); }
 .tasktime-slice[aria-current="time"] { background: var(--background-modifier-active-hover); color: var(--text-normal); }
 .tasktime-slice[aria-current="time"] > span:first-child { color: var(--text-accent); font-weight: var(--font-medium); }
+
+/* Events share a diamond marker across the calendar, even in narrow panes. */
+.tasktime-view { --tasktime-event: #087c74; }
+.theme-dark .tasktime-view { --tasktime-event: #50cfbf; }
+.tasktime-seg.is-event { fill: var(--tasktime-event); stroke: var(--tasktime-event); }
+.tasktime-seg.is-event.is-current { stroke: var(--text-normal); }
+.tasktime-seg.is-event:focus-visible { stroke: var(--text-normal); }
+.tasktime-dial-event { fill: var(--background-primary); pointer-events: none; }
+.tasktime-bar.is-event, .tasktime-week-block.is-event, .tasktime-month-preview.is-event {
+  border-inline-start-color: var(--tasktime-event);
+  background-color: color-mix(in srgb, var(--tasktime-event) 13%, var(--background-primary));
+}
+.tasktime-week-block.is-event.is-past, .tasktime-bar.is-event.is-past {
+  border-inline-start-color: color-mix(in srgb, var(--tasktime-event) 55%, var(--background-primary));
+}
+.tasktime-event-marker, .tasktime-month-events,
+.tasktime-card.is-event .tasktime-pill-name::before,
+.tasktime-bar.is-event::before, .tasktime-week-block.is-event::before, .tasktime-month-preview.is-event::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  flex: none;
+  transform: rotate(45deg);
+  background: var(--tasktime-event);
+  border-radius: 1px;
+  pointer-events: none;
+}
+.tasktime-item > .tasktime-event-marker, .tasktime-weekly-note-task > .tasktime-event-marker {
+  width: 9px; height: 9px; justify-self: center; margin-top: 4px;
+}
+.tasktime-item > .tasktime-event-marker { grid-column: 1; grid-row: 1; }
+.tasktime-card.is-event .tasktime-pill-name::before, .tasktime-bar.is-event::before { margin-inline-end: 6px; }
+.tasktime-week-block.is-event { padding-inline-start: 13px; }
+.tasktime-week-block.is-event.has-children { padding-inline-start: 27px; }
+.tasktime-week-block.is-event::before { position: absolute; inset-inline-start: 3px; top: 4px; }
+.tasktime-week-block.is-event.has-children::before { inset-inline-start: 17px; }
+.tasktime-month-events { display: none; }
+.tasktime-month-day.has-hidden-events .tasktime-month-events { display: block; }
+@container (max-width: 540px) {
+  .tasktime-month-day.has-events { position: relative; }
+  .tasktime-month-day.has-events .tasktime-month-events {
+    display: block; position: absolute; top: 5px; inset-inline-end: 4px; width: 5px; height: 5px;
+  }
+}

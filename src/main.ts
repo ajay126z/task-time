@@ -93,6 +93,7 @@ export default class TaskTimePlugin extends Plugin {
   async markWeeklyDone(start: string, id: string, done: boolean, childLine?: number) { return this.tasks.markWeeklyDone(start, id, done, childLine); }
   showWeeklyTaskMenu(point: TaskMenuPoint, start: string, task: Activity, days: string[]) {
     const menu = new Menu();
+    this.addTypeConversion(menu, start, task, true);
     for (const day of days.filter(date => weekStart(date, this.data.weekStartsOn) === start)) menu.addItem(item => item.setTitle(`Move to ${day} (all-day)`).setIcon("calendar").onClick(() => {
       void this.transferWeekly(start, true, task.id, day);
     }));
@@ -130,24 +131,41 @@ export default class TaskTimePlugin extends Plugin {
       await this.app.workspace.openLinkText(file.path, "", false);
     } catch (error) { this.report(error); }
   }
+  private addTypeConversion(menu: Menu, date: string, task: Activity, weekly = false) {
+    if (this.data.timedTaskFormat !== "mixed" || task.allDay) return;
+    menu.addItem(item => item.setTitle(task.plainBullet ? "Convert to task" : "Convert to event")
+      .setIcon(task.plainBullet ? "square-check" : "diamond")
+      .onClick(() => { void this.convertType(date, task, weekly); }));
+  }
+
+  private async convertType(date: string, task: Activity, weekly: boolean) {
+    if (task.done && !await confirmAction(this.app, "Convert completed task to event?",
+      `“${task.name}” will lose its completed checkbox. Subtasks keep their own checkboxes.`, "Convert to event")) return;
+    if (this.data.timedTaskFormat !== "mixed") return;
+    const updated = { ...task, plainBullet: !task.plainBullet, done: false };
+    if (weekly) await this.saveWeeklyTask(date, updated);
+    else await this.saveActivityEdit(date, date, updated);
+  }
+
   showTaskMenu(point: TaskMenuPoint, date: string, task: Activity) {
     const menu = new Menu();
-    menu.addItem((item) => item.setTitle("Edit task…").setIcon("pencil").onClick(() => this.openActivityModal(date, task)));
+    menu.addItem((item) => item.setTitle(task.plainBullet ? "Edit event…" : "Edit task…").setIcon("pencil").onClick(() => this.openActivityModal(date, task)));
+    this.addTypeConversion(menu, date, task);
     if (task.allDay) menu.addItem((item) => item.setTitle("Schedule…").setIcon("clock").onClick(() => this.scheduleAllDay(date, task)));
     else menu.addItem((item) => item.setTitle("Move to all-day").setIcon("calendar").onClick(() => { void this.moveTimedToAllDay(date, task.id, date); }));
-    menu.addItem((item) => item.setTitle(task.done ? "Mark unfinished" : "Mark complete").setIcon("check").onClick(() => { void this.markBlockDone(date, task.id, !task.done); }));
+    if (!task.plainBullet) menu.addItem((item) => item.setTitle(task.done ? "Mark unfinished" : "Mark complete").setIcon("check").onClick(() => { void this.markBlockDone(date, task.id, !task.done); }));
     menu.addItem((item) => item.setTitle("Open Daily Note").setIcon("file-text").onClick(() => { void this.openDailyNote(date); }));
     if (this.data.weeklyTasksEnabled) menu.addItem(item => item.setTitle("Move to weekly note").setIcon("calendar-range").onClick(() => {
       void this.transferWeekly(weekStart(date, this.data.weekStartsOn), false, task.id, date);
     }));
     menu.addSeparator();
-    menu.addItem((item) => item.setTitle("Delete task…").setIcon("trash").onClick(() => {
+    menu.addItem((item) => item.setTitle(task.plainBullet ? "Delete event…" : "Delete task…").setIcon("trash").onClick(() => {
       void this.confirmDeleteTask(date, task);
     }));
     menu.showAtPosition(point);
   }
   private async confirmDeleteTask(date: string, task: Activity) {
-    if (await confirmAction(this.app, "Delete task?", `Delete “${task.name}” and its child items from the daily note?`)) {
+    if (await confirmAction(this.app, task.plainBullet ? "Delete event?" : "Delete task?", `Delete “${task.name}” and its child items from the daily note?`)) {
       await this.deleteActivity(date, task.id);
     }
   }

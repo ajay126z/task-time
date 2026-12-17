@@ -218,6 +218,7 @@ export class TaskTimeView extends ItemView {
         showWeeks: this.plugin.data.showMonthWeeks, date: this.date, today, weekStartsOn: this.plugin.data.weekStartsOn,
         clockFormat: this.plugin.data.clockFormat, priorityTags: this.priorityTags,
         tasks: day => [...this.plugin.getAllDay(day), ...this.plugin.getPlan(day)], select: day => this.selectDate(day),
+        onMenu: (point, day, task) => this.plugin.showTaskMenu(point, day, task),
         openWeek: day => { this.mode = "week"; this.selectDate(day); },
         move: (from, id, to) => this.plugin.moveTaskToDate(from, id, to),
         busy: busy => { this.busy = busy; if (!busy && this.dirty) this.render(); } });

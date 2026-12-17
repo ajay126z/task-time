@@ -22,6 +22,7 @@ import TaskTimePlugin from "../src/main";
 import { TaskTimeView } from "../src/ui/view";
 import { configuration } from "../src/core/config";
 import { findDailyNote, createNoteFor } from "../src/integrations/daily";
+import { confirmAction } from "../src/ui/confirm-action";
 import { confirmDailyNoteCreation } from "../src/ui/confirm-note";
 const sunday = "2026-12-06", saturday = "2026-12-05";
 const original = "# Daily\n## TaskTime\n- [ ] 09:00 - 10:00 Work #priority/high 📅 2026-12-06\n  - [ ] Child\nAfterword\n";
@@ -305,6 +306,7 @@ it("preserves the timed source when conversion note creation is canceled", async
 });
 it("adds a checkbox when a plain timed bullet becomes an all-day task", async () => {
   const { plugin, notes } = fixture(); notes.set(sunday, "## TaskTime\n- 09:00 - 10:00 Work #tag\n");
+  plugin.data.timedTaskFormat = "bullet";
   await plugin.syncDay(sunday);
   expect(await plugin.moveTimedToAllDay(sunday, plugin.getPlan(sunday)[0].id, sunday)).toBe(true);
   expect(notes.get(sunday)).toBe("## TaskTime\n- [ ] Work #tag\n");
@@ -638,4 +640,199 @@ it("uses the destination heading preferences when moving tasks and adding weekly
   notes.set(`week:${weeklyStart}`, "# Weekly\n");
   expect(await plugin.addWeeklyTask(weeklyStart, "Prepare")).toBe(true);
   expect(notes.get(`week:${weeklyStart}`)).toBe("# Weekly\n\n# Tasks\n- [ ] Prepare\n");
+});
+
+it("shows only the selected timed format and keeps bullets stateless", async () => {
+  const { plugin, notes } = fixture();
+  plugin.data.timedTaskFormat = "bullet";
+  expect(await plugin.addActivity(sunday, { name: "Read", start: 600, duration: 30 }, "- [ ] Chapter")).toBe(true);
+  expect(notes.get(sunday)).toContain("- 10:00 - 10:30 Read\n  - [ ] Chapter");
+  expect(plugin.getPlan(sunday)).toHaveLength(1);
+  const read = () => plugin.getPlan(sunday).find(task => task.name === "Read")!;
+  expect(read().plainBullet).toBe(true);
+  expect(read().done).toBeUndefined();
+  expect(await plugin.markBlockDone(sunday, read().id, true)).toBe(false);
+  expect(await plugin.markChildDone(sunday, read().id, 1, true)).toBe(true);
+  expect(notes.get(sunday)).toContain("- 10:00 - 10:30 Read\n  - [x] Chapter");
+  const bullet = read();
+  const before = notes.get(sunday);
+  plugin.data.timedTaskFormat = "checkbox";
+  await plugin.syncAll();
+  expect(plugin.getPlan(sunday)).toHaveLength(1);
+  expect(plugin.getPlan(sunday)[0].name).toContain("Work");
+  expect(await plugin.saveActivityEdit(sunday, sunday, bullet)).toBe(false);
+  expect(notes.get(sunday)).toBe(before);
+  plugin.data.timedTaskFormat = "bullet";
+  await plugin.syncAll();
+  expect(await plugin.saveActivityEdit(sunday, sunday, { ...read(), name: "Study" })).toBe(true);
+  expect(notes.get(sunday)).toContain("- 10:00 - 10:30 Study\n  - [x] Chapter");
+});
+
+it("schedules all-day tasks as bullets and restores their checkbox when unscheduled", async () => {
+  const { plugin, notes } = fixture();
+  plugin.data.timedTaskFormat = "bullet";
+  notes.set(sunday, "- [ ] Errand #home\n  - Details\n");
+  await plugin.syncDay(sunday);
+  expect(await plugin.moveAllDay(sunday, plugin.getAllDay(sunday)[0].id, sunday, 600, 30)).toBe(true);
+  expect(notes.get(sunday)).toContain("- 10:00 - 10:30 Errand #home\n  - Details");
+  expect(await plugin.moveActivity(sunday, plugin.getPlan(sunday)[0].id, 630, 45)).toBe(true);
+  expect(notes.get(sunday)).toContain("- 10:30 - 11:15 Errand #home");
+  expect(await plugin.moveTimedToAllDay(sunday, plugin.getPlan(sunday)[0].id, sunday)).toBe(true);
+  expect(notes.get(sunday)).toContain("- [ ] Errand #home\n  - Details");
+});
+
+it("uses the timed format when scheduling a weekly checkbox", async () => {
+  const { plugin, notes } = await weeklyFixture();
+  plugin.data.timedTaskFormat = "bullet";
+  const task = plugin.getWeeklyTasks(weeklyStart)[0];
+  expect(await plugin.moveAllDay(`weekly:${weeklyStart}`, task.id, "2026-12-09", 600, 45)).toBe(true);
+  expect(notes.get("2026-12-09")).toContain("- 10:00 - 10:45 Plan launch 📅 2026-12-09 #priority/high\n  - [ ] Brief team");
+});
+
+it("protects hidden time ranges and completed checkboxes in bullet mode", async () => {
+  const { plugin, notes, process } = fixture();
+  plugin.data.timedTaskFormat = "bullet";
+  notes.set(sunday, original + "- [x] Finished\n");
+  await plugin.syncDay(sunday);
+  expect(plugin.getPlan(sunday)).toEqual([]);
+  expect(await plugin.addActivity(sunday, { name: "Overlap", start: 540, duration: 30 })).toBe(false);
+  expect(await plugin.moveAllDay(sunday, plugin.getAllDay(sunday)[0].id, sunday, 600, 30)).toBe(false);
+  expect(process).not.toHaveBeenCalled();
+});
+
+it("plans tasks and events together in mixed mode without changing their markers", async () => {
+  const { plugin, notes } = fixture();
+  expect(plugin.data.timedTaskFormat).toBe("mixed");
+  expect(await plugin.addActivity(sunday, { name: "Call", start: 600, duration: 30, plainBullet: true }, "- [ ] Agenda")).toBe(true);
+  expect(await plugin.addActivity(sunday, { name: "Write", start: 630, duration: 30 })).toBe(true);
+  await plugin.syncDay(sunday);
+  expect(plugin.getPlan(sunday)).toMatchObject([{ done: false }, { name: "Call", plainBullet: true }, { name: "Write", done: false }]);
+  expect(notes.get(sunday)).toContain("- 10:00 - 10:30 Call\n  - [ ] Agenda");
+  expect(notes.get(sunday)).toContain("- [ ] 10:30 - 11:00 Write");
+  const event = plugin.getPlan(sunday)[1];
+  expect(await plugin.markBlockDone(sunday, event.id)).toBe(false);
+  expect(await plugin.addActivity(sunday, { name: "Conflict", start: 610, duration: 15 })).toBe(false);
+  expect(await plugin.saveActivityEdit(sunday, saturday, { ...event, name: "Meeting", start: 660 })).toBe(true);
+  expect(notes.get(saturday)).toContain("- 11:00 - 11:30 Meeting\n  - [ ] Agenda");
+  expect(await plugin.markBlockDone(sunday, plugin.getPlan(sunday)[1].id)).toBe(true);
+  expect(notes.get(sunday)).toContain("- [x] 10:30 - 11:00 Write");
+});
+
+it("retains all-day and weekly checkboxes when scheduling in mixed mode", async () => {
+  const { plugin, notes } = await weeklyFixture();
+  plugin.data.timedTaskFormat = "mixed";
+  const day = "2026-12-09";
+  expect(await plugin.addActivity(day, { name: "Errand", allDay: true, start: 0, duration: 0 })).toBe(true);
+  expect(await plugin.moveAllDay(day, plugin.getAllDay(day)[0].id, day, 600, 30)).toBe(true);
+  const task = plugin.getWeeklyTasks(weeklyStart)[0];
+  expect(await plugin.moveAllDay(`weekly:${weeklyStart}`, task.id, day, 660, 30)).toBe(true);
+  expect(notes.get(day)).toContain("- [ ] 10:00 - 10:30 Errand");
+  expect(notes.get(day)).toContain("- [ ] 11:00 - 11:30 Plan launch");
+});
+
+it("round-trips a timed task and event by changing only the parent checkbox", async () => {
+  const { plugin, notes } = fixture();
+  const text = "## TaskTime\r\n* [ ] #team 9:05 AM – 10:20 AM [[Roadmap|Planning]] #priority/high 📅 2026-12-06 ^plan\r\n  - [x] [[Brief]]\r\n    - Nested detail\r\n  - [ ] Follow up\r\n## Notes\r\nLeave this alone.\r\n";
+  notes.set(sunday, text);
+  await plugin.syncDay(sunday);
+  const task = plugin.getPlan(sunday)[0];
+  expect(await plugin.saveActivityEdit(sunday, sunday, { ...task, plainBullet: true })).toBe(true);
+  expect(notes.get(sunday)).toBe(text.replace("* [ ] ", "* "));
+  const event = plugin.getPlan(sunday)[0];
+  expect(event).toMatchObject({ plainBullet: true, start: 545, duration: 75, children: task.children });
+  expect(event.done).toBeUndefined();
+  expect(await plugin.saveActivityEdit(sunday, sunday, { ...event, plainBullet: false })).toBe(true);
+  expect(notes.get(sunday)).toBe(text);
+  expect(plugin.getPlan(sunday)[0].done).toBe(false);
+});
+
+it("applies a type change alongside a reschedule, title and subtask edit", async () => {
+  const { plugin, notes } = fixture();
+  await plugin.syncDay(sunday);
+  const task = plugin.getPlan(sunday)[0];
+  expect(await plugin.saveActivityEdit(sunday, saturday, { ...task, plainBullet: true,
+    start: 600, name: "Review [[Plan]] #team" }, "- [x] Read")).toBe(true);
+  expect(notes.get(saturday)).toContain("- 10:00 - 11:00 Review [[Plan]] #team\n  - [x] Read");
+  expect(plugin.getPlan(sunday)).toHaveLength(0);
+});
+
+it("converts a timed weekly event to a checkbox without editing its children", async () => {
+  const { plugin, notes } = await weeklyFixture();
+  const key = `week:${weeklyStart}`;
+  const text = "## Tasks\n- 15:00 - 16:00 [[Planning]] #work\n  - [ ] Child\n";
+  notes.set(key, text);
+  await plugin.syncDays([weeklyStart]);
+  const event = plugin.getWeeklyTasks(weeklyStart)[0];
+  expect(await plugin.saveWeeklyTask(weeklyStart, { ...event, plainBullet: false })).toBe(true);
+  expect(notes.get(key)).toBe(text.replace("- 15:", "- [ ] 15:"));
+});
+
+it("rejects a conversion if someone changed a nested item while the dialog was open", async () => {
+  const { plugin, notes, process } = fixture();
+  await plugin.syncDay(sunday);
+  const task = plugin.getPlan(sunday)[0];
+  notes.set(sunday, original.replace("Child", "Changed"));
+  expect(await plugin.saveActivityEdit(sunday, sunday, { ...task, plainBullet: true })).toBe(false);
+  expect(process).not.toHaveBeenCalled();
+});
+
+it("converts both ways directly from a daily menu and preserves the original Markdown", async () => {
+  const { plugin, notes } = fixture();
+  await plugin.syncDay(sunday);
+  menuState.actions.clear();
+  plugin.showTaskMenu({ x: 0, y: 0 }, sunday, plugin.getPlan(sunday)[0]);
+  expect(menuState.actions.has("Convert to task")).toBe(false);
+  menuState.actions.get("Convert to event")!();
+  await plugin.syncDay(sunday);
+  expect(notes.get(sunday)).toBe(original.replace("- [ ] 09:", "- 09:"));
+  expect(confirmAction).not.toHaveBeenCalled();
+  menuState.actions.clear();
+  plugin.showTaskMenu({ x: 0, y: 0 }, sunday, plugin.getPlan(sunday)[0]);
+  expect(menuState.actions.has("Convert to event")).toBe(false);
+  menuState.actions.get("Convert to task")!();
+  await plugin.syncDay(sunday);
+  expect(notes.get(sunday)).toBe(original);
+});
+
+it("asks before clearing a completed task and honors cancel", async () => {
+  const { plugin, notes, process } = fixture();
+  notes.set(sunday, original.replace("[ ]", "[x]"));
+  await plugin.syncDay(sunday);
+  menuState.actions.clear();
+  plugin.showTaskMenu({ x: 0, y: 0 }, sunday, plugin.getPlan(sunday)[0]);
+  vi.mocked(confirmAction).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  const convert = menuState.actions.get("Convert to event")!;
+  convert();
+  await Promise.resolve();
+  expect(confirmAction).toHaveBeenCalledOnce();
+  expect(process).not.toHaveBeenCalled();
+  convert();
+  await Promise.resolve();
+  await plugin.syncDay(sunday);
+  expect(notes.get(sunday)).toBe(original.replace("- [ ] 09:", "- 09:"));
+});
+
+it("omits conversions for all-day entries and single-format modes", () => {
+  const { plugin } = fixture();
+  for (const format of ["checkbox", "bullet", "mixed"] as const) {
+    plugin.data.timedTaskFormat = format;
+    menuState.actions.clear();
+    plugin.showTaskMenu({ x: 0, y: 0 }, sunday, { id: "1", name: "Test", start: 540, duration: 30,
+      plainBullet: format === "bullet", allDay: format === "mixed" });
+    expect([...menuState.actions.keys()].some(label => label.startsWith("Convert to"))).toBe(false);
+  }
+});
+
+it("routes a weekly event conversion to its weekly note only", async () => {
+  const { plugin, notes } = await weeklyFixture();
+  const key = `week:${weeklyStart}`;
+  const text = "## Tasks\n- 15:00 - 16:00 [[Meeting]] #work\n  - [x] Prepare\n";
+  notes.set(key, text);
+  await plugin.syncDays([weeklyStart]);
+  menuState.actions.clear();
+  plugin.showWeeklyTaskMenu({ x: 0, y: 0 }, weeklyStart, plugin.getWeeklyTasks(weeklyStart)[0], [weeklyStart]);
+  menuState.actions.get("Convert to task")!();
+  await plugin.syncDays([weeklyStart]);
+  expect(notes.get(key)).toBe(text.replace("- 15:", "- [ ] 15:"));
+  expect(notes.get(weeklyStart)).toBe(original);
 });

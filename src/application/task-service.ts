@@ -34,7 +34,10 @@ export class TaskService {
   getWeeklyTasks(start: string): Activity[] { return this.data.weeklyTasksEnabled ? this.weeklyPlans.get(start) ?? [] : []; }
   getWeeklyError(start: string) { return this.weeklyErrors.get(start); }
   resetNoteCache() { this.weeklyPlans.clear(); this.weeklyErrors.clear(); this.revision++; for (const day of this.plans.keys()) this.plans.set(day, []); this.host.onChange(); }
-  private signature() { return `${this.revision}\n${this.data.noteSource}\n${this.data.journalName}\n${this.data.noteHeading}\n${this.data.weeklyTasksEnabled}\n${this.data.weeklyNoteSource}\n${this.data.weeklyJournalName}\n${this.data.weeklyTaskHeading}\n${this.data.weekStartsOn}`; }
+  private acceptsEntry(entry: Activity) {
+    return entry.allDay || this.data.timedTaskFormat === "mixed" || !!entry.plainBullet === (this.data.timedTaskFormat === "bullet");
+  }
+  private signature() { return `${this.revision}\n${this.data.timedTaskFormat}\n${this.data.noteSource}\n${this.data.journalName}\n${this.data.noteHeading}\n${this.data.weeklyTasksEnabled}\n${this.data.weeklyNoteSource}\n${this.data.weeklyJournalName}\n${this.data.weeklyTaskHeading}\n${this.data.weekStartsOn}`; }
   private enqueue<T>(work: () => Promise<T>): Promise<T> {
     const next = this.queue.then(work);
     this.queue = next.catch(() => { });
@@ -49,7 +52,7 @@ export class TaskService {
         const file = await weeklyNote(start, { app: this.app, ...this.data });
         const entries = file ? readWeeklyEntries(await this.app.vault.read(file), this.data.weeklyTaskHeading) : [];
         if (signature !== this.signature()) return;
-        this.weeklyPlans.set(start, entries); this.weeklyErrors.delete(start);
+        this.weeklyPlans.set(start, entries.filter(entry => this.acceptsEntry(entry))); this.weeklyErrors.delete(start);
       } catch (error) {
         this.weeklyPlans.set(start, []); this.weeklyErrors.set(start, error instanceof Error ? error.message : String(error));
       }
@@ -59,7 +62,7 @@ export class TaskService {
     const file = await findDailyNote(date, this.context());
     const text = file ? await this.app.vault.read(file) : "";
     if (signature !== this.signature()) return;
-    this.plans.set(date, readAllEntries(text, this.data.noteHeading).sort((a, b) => a.start - b.start));
+    this.plans.set(date, readAllEntries(text, this.data.noteHeading).filter(entry => this.acceptsEntry(entry)).sort((a, b) => a.start - b.start));
   }
   async syncDay(date: string) {
     return this.enqueue(async () => {
@@ -109,6 +112,15 @@ export class TaskService {
       try {
         const guard = () => { if (signature !== this.signature()) throw new Error("Daily-note settings changed. Please retry."); };
         guard();
+        if (original && !this.acceptsEntry(original)) throw new Error("Timed task format changed. Refresh before editing.");
+        const { clockFormat, timedTaskFormat } = this.data;
+        const asEvent = change?.plainBullet ?? original?.plainBullet;
+        const format = timedTaskFormat === "mixed"
+          ? asEvent ? "bullet" : "checkbox"
+          : timedTaskFormat;
+        if (change?.done && !change.allDay && format === "bullet") {
+          throw new Error("Uncheck the task before scheduling it as a plain bullet.");
+        }
         if (from && !original) throw new Error("The task changed. Refresh before editing it.");
         if (change && (!change.name.trim() || !validActivityInput(endpointDate(to), change.allDay ? 0 : change.start, change.allDay ? 10 : change.duration))) throw new Error("Choose a name and valid time within one day (at least 10 minutes).");
         if (from && !allowAnyDate && !weekDays(from, this.data.weekStartsOn).includes(to)) throw new Error("Choose a day within the selected week.");
@@ -120,7 +132,7 @@ export class TaskService {
         if (from !== to && sourceFile?.path === targetFile.path) throw new Error("Weekly and daily notes must be separate files.");
         const weekly = isWeeklyKey(to);
         const heading = weekly ? this.data.weeklyTaskHeading : this.data.noteHeading;
-        const format = weekly
+        const headingFormat = weekly
           ? { level: this.data.weeklyHeadingLevel, separator: this.data.weeklyHeadingSeparator }
           : { level: this.data.dailyHeadingLevel, separator: this.data.dailyHeadingSeparator };
         const sourceHeading = from && isWeeklyKey(from) ? this.data.weeklyTaskHeading : this.data.noteHeading;
@@ -129,8 +141,18 @@ export class TaskService {
         const targetText = sourceFile?.path === targetFile.path ? sourceText : await this.app.vault.read(targetFile);
         guard();
         const scheduling = change && !change.allDay && (!entry || from !== to || entry.allDay || change.start !== entry.start || change.duration !== entry.duration);
-        if (scheduling && change && findOverlap(readEntries(targetText, heading), change.start, change.duration, from === to ? entry?.id : undefined)) throw new Error("That time is occupied. Choose another time.");
-        const raw = change ? entry ? child ? toggleChild(entry.raw, child.line, child.done) : editedLines(entry, change, this.data.clockFormat) : [change.allDay ? `- [${change.done ? "x" : " "}] ${change.name.replace(/\s+/g, " ").trim()}` : serializeNoteBlock(change, this.data.clockFormat)] : null;
+        if (scheduling && change) {
+          const conflict = findOverlap(readEntries(targetText, heading), change.start, change.duration, from === to ? entry?.id : undefined);
+          if (conflict && !this.acceptsEntry(conflict)) {
+            throw new Error("That time is occupied by an entry hidden by your timed task format. Check the daily note.");
+          }
+          if (conflict) throw new Error("That time is occupied. Choose another time.");
+        }
+        const raw = !change ? null
+          : entry && child ? toggleChild(entry.raw, child.line, child.done)
+          : entry ? editedLines(entry, change, clockFormat, format)
+          : change.allDay ? [`- [${change.done ? "x" : " "}] ${change.name.replace(/\s+/g, " ").trim()}`]
+          : [serializeNoteBlock(change, clockFormat, format)];
         if (raw && nested !== undefined) raw.splice(1, raw.length - 1, ...nestedLines(nested));
         const write = async (file: TFile, before: string, after: string) => {
           guard();
@@ -147,12 +169,12 @@ export class TaskService {
           const relocate = entry.allDay && change && !change.allDay
             && (!section || entry.line <= section.start || entry.line >= section.end);
           const after = relocate
-            ? appendEntry(replaceEntry(sourceText, entry, null), heading, raw!, format)
+            ? appendEntry(replaceEntry(sourceText, entry, null), heading, raw!, headingFormat)
             : replaceEntry(sourceText, entry, raw);
           await write(targetFile, sourceText, after);
         } else {
           // Destination first: if its write fails the original task remains untouched.
-          await write(targetFile, targetText, appendEntry(targetText, heading, raw!, format));
+          await write(targetFile, targetText, appendEntry(targetText, heading, raw!, headingFormat));
           if (entry && sourceFile) await write(sourceFile, sourceText, replaceEntry(sourceText, entry, null));
         }
         guard();
@@ -187,7 +209,7 @@ export class TaskService {
   }
   async markBlockDone(date: string, id: string, done = true): Promise<boolean> {
     const a = this.plans.get(date)?.find((entry) => entry.id === id);
-    return a ? this.mutate(date, date, a, { ...a, done }) : false;
+    return a && !a.plainBullet ? this.mutate(date, date, a, { ...a, done }) : false;
   }
   async markChildDone(date: string, id: string, line: number, done: boolean): Promise<boolean> {
     const entry = this.plans.get(date)?.find((item) => item.id === id);

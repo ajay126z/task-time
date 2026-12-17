@@ -1,4 +1,5 @@
 import type { ChildItem } from "../notes/children";
+export type TimedTaskFormat = "checkbox" | "bullet";
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 export type BlockDuration = 10 | 15 | 30 | 60;
 export type GridInterval = 10 | 15 | 30 | 60;
@@ -10,6 +11,7 @@ export interface Activity {
   start: number;
   duration: number;
   done?: boolean;
+  plainBullet?: boolean;
   allDay?: boolean;
   children?: ChildItem[];
 }
@@ -59,6 +61,7 @@ export interface TaskTimeData {
   journalName: string;
   ringHours: 12 | 24;
   clockFormat: "24h" | "12h";
+  timedTaskFormat: TimedTaskFormat | "mixed";
   noteHeading: string;
   dailyHeadingLevel: HeadingLevel;
   dailyHeadingSeparator: boolean;

@@ -1,4 +1,4 @@
-import type { Activity } from "../core/types";
+import type { Activity, TimedTaskFormat } from "../core/types";
 import { formatClock, toTime } from "../domain/plan";
 export const DEFAULT_NOTE_HEADING = "TaskTime";
 
@@ -47,20 +47,27 @@ export function parseNoteBlock(line: string): NoteBlock | null {
   const name = rest.trim();
   if (!name) return null;
 
-  return { name, start, duration: end - start, done };
+  const timing = { name, start, duration: end - start };
+  return item[1] === undefined ? { ...timing, plainBullet: true } : { ...timing, done };
 }
 
-export function serializeNoteBlock(block: NoteBlock, fmt: ClockFormat): string {
-  const name = block.name
-    .replace(/\s+/g, " ")
-    .trim() || "Activity";
+export function formatNoteRange(block: NoteBlock, fmt: ClockFormat): string {
   const start = fmt === "12h" ? formatClock(block.start, "12h") : toTime(block.start);
   const endMin = block.start + block.duration;
   // 24:00 is unambiguous in both clock formats; 12h would give "12:00 AM".
   const end = endMin === 1440
     ? "24:00"
     : fmt === "12h" ? formatClock(endMin, "12h") : toTime(endMin);
-  return `- [${block.done ? "x" : " "}] ${start} - ${end} ${name}`;
+  return `${start} - ${end}`;
+}
+
+function timedMarker(done: boolean, format: TimedTaskFormat): string {
+  return done ? "[x] " : format === "bullet" ? "" : "[ ] ";
+}
+
+export function serializeNoteBlock(block: NoteBlock, fmt: ClockFormat, format: TimedTaskFormat = "checkbox"): string {
+  const name = block.name.replace(/\s+/g, " ").trim() || "Activity";
+  return `- ${timedMarker(!!block.done, format)}${formatNoteRange(block, fmt)} ${name}`;
 }
 
 function headingLevel(line: string): number {

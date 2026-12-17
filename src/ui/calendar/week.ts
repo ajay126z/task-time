@@ -196,7 +196,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
     block.style.height = `${Math.max((duration / 60) * hourPx, 12)}px`;
   };
   const titleFor = (a: Activity, start: number, duration: number) =>
-    `${a.name}\n${formatClock(start, fmt)}–${formatClock(start + duration, fmt)}`;
+    `${a.plainBullet ? "Event · " : ""}${a.name}\n${formatClock(start, fmt)}–${formatClock(start + duration, fmt)}`;
   // Top and bottom strips resize; the middle moves. Computed from the live
   // rectangle because dragged blocks change height with their duration.
   const edgeModeAt = (block: HTMLElement, clientY: number): "move" | "top" | "bottom" => {
@@ -262,6 +262,10 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
       block.setAttribute("tabindex", "0");
       const gesture = bindTimelineTask(block, point => o.onMenu?.(point, day, a));
       block.title = titleFor(a, a.start, a.duration);
+      if (a.plainBullet) {
+        block.classList.add("is-event");
+        block.setAttribute("aria-label", block.title);
+      }
       if (a.duration >= 30) {
         renderTaskTitle(block.createDiv({ cls: "tasktime-week-block-name" }), displayTaskName(a.name, o.priorityTags), o.onLink ? (target, newLeaf) => o.onLink!(day, target, newLeaf) : undefined);
         if (a.duration >= 50) {

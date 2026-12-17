@@ -212,3 +212,22 @@ it("preserves desktop Week settings and saves the mobile display independently",
   await f.render("Days shown on desktop").change("7");
   expect(configuration(f.plugin.data)).toMatchObject({ weekDaysShown: 7, mobileWeekDaysShown: "workweek" });
 });
+
+it("defaults to Mixed and persists the timed task format without changing notes", async () => {
+  const f = fixture();
+  expect(f.plugin.data.timedTaskFormat).toBe("mixed");
+  expect(configuration({ timedTaskFormat: "other" }).timedTaskFormat).toBe("mixed");
+  expect(configuration({ timedTaskFormat: "checkbox" }).timedTaskFormat).toBe("checkbox");
+  await f.render("Timed task format").change("bullet");
+  expect(configuration(f.plugin.data).timedTaskFormat).toBe("bullet");
+  expect(f.plugin.persist).toHaveBeenCalledOnce();
+  expect(f.plugin.resetNoteCache).toHaveBeenCalledOnce();
+});
+
+it("remembers Mixed mode and refreshes the planner", async () => {
+  const f = fixture();
+  await f.render("Timed task format").change("mixed");
+  expect(configuration(f.plugin.data).timedTaskFormat).toBe("mixed");
+  expect(f.plugin.resetNoteCache).toHaveBeenCalledOnce();
+  expect(f.plugin.persist).toHaveBeenCalledOnce();
+});

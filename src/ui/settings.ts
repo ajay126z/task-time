@@ -74,6 +74,14 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       }));
     });
     headingOptions("daily");
+    row("Timed task format", "Mixed shows checkbox tasks and events together. A diamond marks each event. Events have no completion status. Switching leaves notes unchanged.", setting => {
+      setting.addDropdown(dd => dd.addOption("mixed", "Mixed (tasks and events)")
+        .addOption("checkbox", "Checkbox (- [ ])").addOption("bullet", "Plain bullet (-)")
+        .setValue(d.timedTaskFormat).onChange(async value => {
+          d.timedTaskFormat = value === "checkbox" || value === "bullet" ? value : "mixed";
+          await reload();
+        }));
+    });
     row("Sync now", "Reload the daily notes currently known to the planner.", setting => { setting.addButton(button => button.setButtonText("Sync").onClick(() => void this.plugin.syncAll())); });
 
     group("Weekly notes");
