@@ -99,7 +99,7 @@ export function drawMonth(root: HTMLElement, options: {
       preview.createSpan({ cls: "tasktime-month-name", text: name });
       preview.classList.toggle("is-past", taskIsPast(task, day < options.today, day === options.today ? nowMin : null));
       if (task.repeat) preview.title = name + " · " + time + " · " + task.repeat.description;
-      if (markRepeat(preview, task)) continue;
+      markRepeat(preview, task);
       bindTaskContext(preview, point => options.onMenu(point, day, task),
         event => !("pointerType" in event && event.pointerType === "touch"));
       bindAllDaySource(preview, { date: day, id: task.id, name: task.name, preserveTime: !task.allDay }, busy => options.busy(busy));

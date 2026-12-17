@@ -959,17 +959,16 @@
 .is-repeat > .tasktime-week-block-name::before,
 .is-repeat > .tasktime-month-name::before,
 .is-repeat > .tasktime-pill-name::after,
-.tasktime-all-day-task.is-repeat:not(.is-projected) > .tasktime-all-day-title::before { content: "↻ "; }
+.tasktime-all-day-task.is-repeat > .tasktime-all-day-title::before { content: "↻ "; }
 .tasktime-bar.is-projected.has-repeat-conflict,
 .tasktime-week-block.is-projected.has-repeat-conflict { z-index: 0; }
 .tasktime-repeat-label { color: var(--text-muted); white-space: nowrap; }
 .has-repeat-conflict .tasktime-repeat-label { color: var(--text-warning); }
-.tasktime-bar.is-projected, .tasktime-week-block.is-projected,
-.tasktime-month-preview.is-projected, .tasktime-item.is-projected,
-.tasktime-all-day-task.is-projected, .tasktime-seg.is-projected {
-  cursor: default;
-  touch-action: auto;
-}
+.tasktime-repeat-days { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.tasktime-repeat-days button { padding-inline: 7px; }
+.tasktime-repeat-days button[aria-pressed="true"] { background: var(--interactive-accent); color: var(--text-on-accent); }
+.tasktime-repeat-options input[type="number"] { width: 5em; }
+.tasktime-repeat-options .setting-item-control { flex-wrap: wrap; }
 .tasktime-bar.is-projected, .tasktime-week-block.is-projected,
 .tasktime-month-preview.is-projected, .tasktime-item.is-projected,
 .tasktime-all-day-task.is-projected { border-inline-start: 2px dashed currentColor; }

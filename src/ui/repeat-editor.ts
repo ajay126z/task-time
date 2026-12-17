@@ -1,0 +1,93 @@
+import { Setting } from "obsidian";
+import { parseKey } from "../domain/plan";
+import { dayCodes, previewDates, seriesBlock, type Pattern } from "../notes/repeat-pattern";
+
+export class RepeatEditor {
+  private preset = "";
+  private frequency: Pattern["frequency"] = "weekly";
+  private interval = 1;
+  private selected = new Set<string>();
+  private end = "";
+  private until = "";
+  private count = 10;
+  private controls: HTMLElement;
+  private summary: HTMLElement;
+  private endDate?: HTMLInputElement;
+
+  constructor(root: HTMLElement, private date: () => string, private first: number) {
+    new Setting(root).setName("Repeat").addDropdown(dd => dd
+      .addOption("", "Does not repeat").addOption("daily", "Daily").addOption("weekdays", "Weekdays")
+      .addOption("weekly", "Weekly").addOption("monthly", "Monthly").addOption("custom", "Custom")
+      .onChange(value => { this.preset = value; this.render(); }));
+    this.controls = root.createDiv({ cls: "tasktime-repeat-options" });
+    this.summary = root.createDiv({ cls: "tasktime-hint" });
+    this.refresh();
+  }
+
+  pattern() {
+    if (!this.preset) return;
+    const custom = this.preset === "custom";
+    const frequency = custom ? this.frequency : this.preset === "daily" || this.preset === "monthly" ? this.preset : "weekly";
+    const start = dayCodes[parseKey(this.date()).getDay()];
+    const days = this.preset === "weekdays" ? dayCodes.slice(1, 6) : custom ? [...this.selected] : [start];
+    if (frequency === "weekly" && (!start || !days.includes(start))) throw new Error("Choose a start date on a selected weekday.");
+    const pattern = { frequency, interval: custom ? this.interval : 1, days: frequency === "weekly" ? days : [],
+      weekStart: dayCodes[this.first], until: this.end === "until" ? this.until : undefined,
+      count: this.end === "count" ? this.count : undefined };
+    return seriesBlock(pattern, { id: "preview", date: this.date() }, ["- [ ] Preview"]).rule;
+  }
+
+  refresh() {
+    if (this.endDate) this.endDate.min = this.date();
+    this.summary.toggle(!!this.preset);
+    try {
+      const rule = this.pattern();
+      if (!rule) return;
+      this.summary.setText("First dates · " + previewDates(rule).join(" · ") + ". Only the first entry is saved now.");
+    } catch (error) { this.summary.setText(error instanceof Error ? error.message : String(error)); }
+  }
+
+  private render() {
+    const root = this.controls;
+    root.empty();
+    this.endDate = undefined;
+    if (this.preset === "custom") {
+      new Setting(root).setName("Every").addText(t => {
+        t.inputEl.type = "number";
+        t.inputEl.min = "1";
+        t.setValue(String(this.interval)).onChange(v => { this.interval = Number(v); this.refresh(); });
+      }).addDropdown(dd => dd.addOption("daily", "Days").addOption("weekly", "Weeks").addOption("monthly", "Months")
+        .setValue(this.frequency).onChange(v => { this.frequency = v as Pattern["frequency"]; this.render(); }));
+      if (this.frequency === "weekly") {
+        const start = dayCodes[parseKey(this.date()).getDay()];
+        if (start && !this.selected.size) this.selected.add(start);
+        const row = root.createDiv({ cls: "tasktime-repeat-days" });
+        for (let i = 0; i < 7; i++) {
+          const day = dayCodes[(this.first + i) % 7];
+          const button = row.createEl("button", { text: day, attr: { type: "button", "aria-pressed": String(this.selected.has(day)) } });
+          button.onclick = () => {
+            if (this.selected.has(day)) this.selected.delete(day); else this.selected.add(day);
+            button.setAttribute("aria-pressed", String(this.selected.has(day)));
+            this.refresh();
+          };
+        }
+      }
+    }
+    if (this.preset) {
+      const ends = new Setting(root).setName("Ends").addDropdown(dd => dd.addOption("", "Never")
+        .addOption("until", "On date").addOption("count", "After occurrences")
+        .setValue(this.end).onChange(v => { this.end = v; this.render(); }));
+      if (this.end) ends.addText(t => {
+        const until = this.end === "until";
+        if (until) this.endDate = t.inputEl;
+        t.inputEl.type = until ? "date" : "number";
+        t.inputEl.min = until ? this.date() : "1";
+        t.setValue(until ? this.until : String(this.count)).onChange(v => {
+          if (until) this.until = v; else this.count = Number(v);
+          this.refresh();
+        });
+      });
+    }
+    this.refresh();
+  }
+}

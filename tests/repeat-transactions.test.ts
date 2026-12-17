@@ -279,8 +279,7 @@ it.each(["daily", "journals"] as const)("browses a month and overlapping short w
   expect(month).toHaveLength(21);
   expect(new Set(month.map(item => item.id)).size).toBe(21);
   expect(month[0]).toMatchObject({ plainBullet: true, name: task.name, start: 540, repeat: { projected: true } });
-  expect(await f.service.markChildDone(next, month[0].id, 1, true)).toBe(false);
-  expect(await f.service.moveActivity(next, month[0].id, 600, 30)).toBe(false);
+  expect(await f.service.markBlockDone(next, month[0].id)).toBe(false);
   expect(f.files).toEqual(before);
   expect(f.process).not.toHaveBeenCalled();
   expect(daily.confirm).not.toHaveBeenCalled();
@@ -297,12 +296,12 @@ it("keeps an independently unchecked checklist, suppresses a moved original acro
   const [saved, planned] = service.getAllDay(next);
   expect(saved.repeat?.projected).toBe(false);
   expect(planned.repeat?.projected).toBe(true);
-  expect(await service.markBlockDone(next, planned.id)).toBe(false);
+  expect(await service.markBlockDone(next, planned.id)).toBe(true);
   expect(await service.markChildDone(next, saved.id, 1, true)).toBe(true);
   expect(service.getAllDay(next).map(a => a.children?.[0].checked)).toEqual([true, false]);
   f.data.repeatsEnabled = false;
   await service.syncAll();
-  expect(service.getAllDay(next)).toHaveLength(1);
+  expect(service.getAllDay(next)).toHaveLength(2);
   expect(service.getAllDay(next)[0].repeat).toBeUndefined();
 });
 
@@ -327,4 +326,143 @@ it("clears stale projections on malformed rules and keeps ordinary tasks", async
   f.files.set(path, template.replace("daily", "invalid"));
   await f.service.syncAll();
   expect(f.service.getAllDay(next).map(a => a.name)).toEqual(["Other"]);
+});
+
+const dailyPattern = { frequency: "daily" as const, interval: 1, days: [], weekStart: "MO", count: 3 };
+const meeting = { id: "", name: "[[Team]] #work", start: 540, duration: 30, plainBullet: true };
+
+it("creates a series with one saved event and moves and resizes just the next occurrence", async () => {
+  const f = fixture();
+  f.files.set(path, "# Existing text\r\n");
+  expect(await f.service.startSeries(start, meeting, dailyPattern, "- [x] Notes")).toBe(true);
+  const [rule] = parseRepeatRules(f.files.get(path)!);
+  expect(rule.saved.get(start)).toBe(start);
+  expect(f.files.get(start)).toContain("- [x] Notes");
+  expect(f.files.get(next)).toBe("# Destination\n");
+  const third = "2027-01-02";
+  f.files.set(third, "");
+  await f.service.syncDays([next, third]);
+  const [event] = f.service.getPlan(next);
+  expect(event.children?.[0].checked).toBe(false);
+  expect(await f.service.moveActivityToDay(next, event.id, third, 660, 45)).toBe(true);
+  expect(f.service.getPlan(next)).toEqual([]);
+  const moved = f.service.getPlan(third)[1];
+  expect(moved).toMatchObject({ name: meeting.name, plainBullet: true, start: 660, duration: 45, repeat: { projected: false } });
+  expect(await f.service.moveActivity(third, moved.id, 660, 60)).toBe(true);
+  const again = f.restart();
+  await again.syncDays([start, next, third, "2027-01-03"]);
+  expect(again.getPlan(third).map(a => a.duration)).toEqual([30, 60]);
+  expect(again.getPlan(next)).toHaveLength(0);
+  expect(again.getPlan("2027-01-03")).toHaveLength(0);
+  expect(f.files.get(third)).toContain("date=" + next);
+  expect((await f.check()).issues).toEqual([]);
+});
+
+it("turns an existing task into the first saved occurrence in place", async () => {
+  const f = fixture();
+  f.files.set(path, "");
+  f.files.set(start, "Keep\n- [x] Review ^ref\n  - [x] Notes\n");
+  await f.service.syncDay(start);
+  expect(await f.service.startSeries(start, f.service.getAllDay(start)[0], dailyPattern)).toBe(true);
+  expect(f.service.getAllDay(start)).toHaveLength(1);
+  expect(f.files.get(start)).toContain(" --> ^ref");
+  expect(f.files.get(path)).not.toContain("^ref");
+  await f.service.syncDay(next);
+  const [planned] = f.service.getAllDay(next);
+  expect(planned).toMatchObject({ done: false, children: [{ checked: false }] });
+  expect(await f.service.markChildDone(next, planned.id, 1, true)).toBe(true);
+  expect(f.files.get(next)).toContain("  - [x] Notes");
+  expect(f.files.get(next)).not.toContain("^ref");
+});
+
+it("skips without a Daily Note, undoes once, and stops future previews while retaining saved history", async () => {
+  const f = fixture();
+  await f.save();
+  f.files.delete(next);
+  await f.service.syncDay(next);
+  const [planned] = f.service.getAllDay(next);
+  expect(await f.service.updateSchedule(planned, "skip")).toBe(true);
+  expect(f.service.getAllDay(next)).toEqual([]);
+  expect(await f.service.updateSchedule(planned, "undo")).toBe(true);
+  expect(await f.service.updateSchedule(planned, "undo")).toBe(false);
+  expect(f.service.getAllDay(next)).toHaveLength(1);
+  expect(await f.service.updateSchedule(planned, "stop")).toBe(true);
+  expect(f.service.getAllDay(next)).toEqual([]);
+  expect(f.service.getAllDay(start)).toHaveLength(1);
+  expect(daily.confirm).not.toHaveBeenCalled();
+  expect(f.files.has(next)).toBe(false);
+});
+
+it("rejects a stale projected task even if the series still matches the original date", async () => {
+  const f = fixture();
+  await f.service.syncDay(next);
+  const [planned] = f.service.getAllDay(next);
+  f.files.set(path, template.replace("Walk", "Cycle"));
+  expect(await f.service.saveActivityEdit(next, next, planned)).toBe(false);
+  expect(await f.service.updateSchedule(planned, "skip")).toBe(false);
+  expect(f.process).not.toHaveBeenCalled();
+});
+
+it("cancels creation for a new series and a projected completion without any writes", async () => {
+  const f = fixture();
+  f.files.delete(next);
+  await f.service.syncDay(next);
+  expect(await f.service.startSeries(next, meeting, dailyPattern)).toBe(false);
+  expect(await f.service.markBlockDone(next, f.service.getAllDay(next)[0].id)).toBe(false);
+  expect(daily.confirm).toHaveBeenCalledTimes(2);
+  expect(f.process).not.toHaveBeenCalled();
+  expect(f.files.get(path)).toBe(template);
+});
+
+it.each([1, 2, 3])("rolls back first occurrence creation on failure at write %i", async before => {
+  const f = fixture();
+  f.fault.before = before;
+  const snapshot = new Map(f.files);
+  expect(await f.service.startSeries(start, meeting, dailyPattern)).toBe(false);
+  expect(f.files).toEqual(snapshot);
+});
+it.each([1, 2])("recovers interrupted creation only if the first entry exists at step %i", async after => {
+  const f = fixture();
+  f.fault.after = after;
+  expect(await f.service.startSeries(start, meeting, dailyPattern)).toBe(false);
+  const again = f.restart();
+  await again.syncDay(next);
+  expect(again.getPlan(next)).toHaveLength(0);
+  expect(await again.startSeries(start, meeting, dailyPattern)).toBe(false);
+  await again.recoverRepeat(yes);
+  expect(again.getPlan(next)).toHaveLength(after === 1 ? 0 : 1);
+  expect((await f.check()).issues).toEqual([]);
+});
+
+it("recognizes a verified first-save commit after a lost final acknowledgement", async () => {
+  const f = fixture();
+  f.fault.after = 3;
+  expect(await f.service.startSeries(start, { ...task, id: "" }, dailyPattern)).toBe(true);
+  expect(f.files.get(path)).not.toContain("pending:");
+  expect((await f.check()).issues).toEqual([]);
+});
+
+it("saves a planned event without changing future titles, times or checklist state", async () => {
+  const f = fixture();
+  f.files.set(path, template.replace("- [ ] Walk", "- 09:00 - 09:30 Walk"));
+  await f.service.syncDays([start, next]);
+  const [event] = f.service.getPlan(start);
+  expect(await f.service.saveActivityEdit(start, start, event)).toBe(true);
+  const [saved] = f.service.getPlan(start);
+  expect(saved.repeat?.projected).toBe(false);
+  expect(await f.service.saveActivityEdit(start, start, { ...saved, name: "Changed", duration: 60 }, "- [x] Ready")).toBe(true);
+  expect(f.service.getPlan(next)[0]).toMatchObject({ name: task.name, duration: 30, children: [{ checked: false }] });
+  expect(f.service.getPlan(start)[0]).toMatchObject({ name: "Changed", duration: 60, children: [{ checked: true }] });
+  expect(f.files.get(next)).toBe("# Destination\n");
+});
+
+it("serializes two simultaneous attempts to complete one planned task", async () => {
+  const f = fixture();
+  await f.service.syncDay(next);
+  const [planned] = f.service.getAllDay(next);
+  const finish = () => f.service.markBlockDone(next, planned.id);
+  expect(await Promise.all([finish(), finish()])).toEqual([true, false]);
+  expect(f.service.getAllDay(next)).toHaveLength(1);
+  expect(f.service.getAllDay(next)[0].done).toBe(true);
+  expect((await f.check()).issues).toEqual([]);
 });

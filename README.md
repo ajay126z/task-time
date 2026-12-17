@@ -62,11 +62,13 @@ Use the eye icon to show or hide sections on mobile and in narrow desktop panes.
 
 Moving a task between dates transfers it between Daily Notes with its links, tags, and nested items. TaskTime asks before creating a missing note. Browsing dates alone never creates notes.
 
-## Set up repeat rules (preview)
+## Repeat tasks and events
 
-Under **Settings → TaskTime → Repeating tasks and events**, enable the preview to choose an existing Markdown note or create `TaskTime Repeats.md` in a folder you choose. **Check** validates the rules and linked copies without writing to your Daily Notes. If a linked save is interrupted, use **Review recovery** to inspect the surviving copy before updating the rules note. The preview is off by default. When enabled, Day, Week and Month show planned repeats with a dashed edge. You can see what time is free without creating future Daily Notes. Edit the rule in Markdown to change the preview.
+Under **Settings → TaskTime → Repeating tasks and events**, enable repeats to choose an existing Markdown note or create `TaskTime Repeats.md` in a folder you choose. **Check** validates the rules and linked copies without writing to your Daily Notes. If a linked save is interrupted, use **Review recovery** to inspect the surviving copy before updating the rules note. Repeats are off by default.
 
-See [repeat rule examples](docs/USER_GUIDE.md#repeating-tasks-and-events-preview).
+In a daily task or event dialog, choose **Repeat** and a schedule. TaskTime saves the first entry and shows future dates with a dashed edge. Browsing never creates future notes. Complete, move, resize or edit one occurrence to save it independently. Use **Skip this occurrence** to leave a date out without creating its note.
+
+See [repeat rule examples](docs/USER_GUIDE.md#repeating-tasks-and-events).
 
 ## See how much time is free
 

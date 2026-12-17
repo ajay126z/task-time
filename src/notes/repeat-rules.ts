@@ -13,6 +13,7 @@ export interface RepeatRule {
   interval: number;
   days: string[];
   weekStart: string;
+  stop?: string;
   until?: string;
   count?: number;
   template: NoteEntry;
@@ -21,7 +22,7 @@ export interface RepeatRule {
 }
 
 const weekdays = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
-const fields = new Set(["id", "start", "frequency", "interval", "days", "week-start", "until", "count", "saved", "skipped", "pending"]);
+const fields = new Set(["id", "start", "frequency", "interval", "days", "week-start", "until", "count", "stop", "saved", "skipped", "pending"]);
 const list = (value?: string) => value ? value.split(",").map(item => item.trim()) : [];
 
 function positive(value: string) {
@@ -42,6 +43,8 @@ function parseRule(lines: string[], fieldStart: number): RepeatRule {
   if (!ruleId.test(id)) throw new Error("Supply a unique ID using letters, digits, underscores or hyphens.");
   if (!isRepeatDate(start)) throw new Error("Invalid start date. Use YYYY-MM-DD.");
   if (frequency !== "daily" && frequency !== "weekly" && frequency !== "monthly") throw new Error("Choose daily, weekly or monthly.");
+  const stop = values.get("stop");
+  if (stop && (!isRepeatDate(stop) || stop < start)) throw new Error("Invalid stop date.");
   const until = values.get("until");
   if (until && (!isRepeatDate(until) || until < start || values.has("count"))) throw new Error("Use either a valid end date on or after the start or an occurrence count.");
   const count = values.has("count") ? positive(values.get("count")!) : undefined;
@@ -74,7 +77,7 @@ function parseRule(lines: string[], fieldStart: number): RepeatRule {
     throw new Error("Provide one unchecked task or timed event with optional indented items.");
   }
   if (/🔁|<!--\s*tasktime:repeat=/.test(body)) throw new Error("Remove existing recurrence markers from this template.");
-  const rule: RepeatRule = { id, fieldStart, start, frequency, interval, days, weekStart, count, until, saved, skipped, template };
+  const rule: RepeatRule = { id, fieldStart, start, stop, frequency, interval, days, weekStart, count, until, saved, skipped, template };
   if (values.has("pending")) {
     const parts = values.get("pending")!.split(" ");
     const [date, target, scope] = parts;
@@ -125,7 +128,7 @@ export const REPEAT_NOTE_TEMPLATE = [
   "Place one tasktime-repeat block here per series. Use a different ID for each series.", "",
   "## Example", "",
   "Copy the inner block, including its three backticks, into Repeating entries. Edit the dates and title.",
-  "Use an unchecked checkbox for a task or a plain timed bullet for an event. Active rules appear as read-only calendar previews without creating Daily Notes.", "",
+  "Use an unchecked checkbox for a task or a plain timed bullet for an event. Browsing active rules does not create Daily Notes.", "",
   "````markdown", "```tasktime-repeat",
   "id: team-meeting", "start: 2026-12-14", "frequency: weekly", "interval: 1", "week-start: MO", "days: MO,WE,FR", "",
   "- 09:00 - 09:30 Team meeting", "  - Review agenda", "```", "````", "",

@@ -2,7 +2,8 @@ import type { TFile, Vault } from "obsidian";
 import type { TaskTimeData } from "../core/types";
 import { readAllEntries } from "../notes/note-store";
 import { occurrenceKey, repeatLink, type RepeatLink } from "../notes/repeat-link";
-import { finishReservation, linkedRule, reserve } from "../notes/repeat-record";
+import { seriesBlock, type Pattern } from "../notes/repeat-pattern";
+import { changeSchedule, finishReservation, linkedRule, reserve } from "../notes/repeat-record";
 import { parseRepeatRules } from "../notes/repeat-rules";
 
 export function ruleFile(vault: Vault, data: TaskTimeData) {
@@ -41,6 +42,18 @@ export async function prepareRepeat(vault: Vault, data: TaskTimeData, link: Repe
   return { file, before, pending, after };
 }
 
+export async function prepareSeries(vault: Vault, data: TaskTimeData, link: RepeatLink, pattern: Pattern,
+  raw: string[], target: TFile, targetText: string) {
+  const file = ruleFile(vault, data);
+  if (file.path === target.path || countCopies(targetText, data.noteHeading, link)) throw new Error("Choose a separate rules note.");
+  const before = await vault.read(file);
+  const eol = before.includes("\r\n") ? "\r\n" : "\n";
+  const { block } = seriesBlock(pattern, link, raw);
+  const appended = before + (before ? eol + eol : "") + block.replaceAll("\n", eol) + eol;
+  const pending = reserve(appended, link, null, link.date, "new:" + transactionScope(data, null, target));
+  return { file, before, pending, after: finishReservation(pending, link, true) };
+}
+
 export interface RecoveryPlan {
   before: string;
   after: string;
@@ -59,7 +72,7 @@ export async function planRecovery(vault: Vault, data: TaskTimeData, lookup: (da
   const from = linkedRule(before, link).saved.get(date);
   const source = from ? await lookup(from) : null;
   const destination = target === "skip" ? null : await lookup(target);
-  if ((from && !source) || (target !== "skip" && !destination) || scope !== transactionScope(data, source, destination)) {
+  if ((from && !source) || (target !== "skip" && !destination) || scope.replace(/^new:/, "") !== transactionScope(data, source, destination)) {
     throw new Error("Provider, heading or note path changed. Restore the original settings and notes before recovery.");
   }
   const snapshots = new Map<string, string>();
@@ -74,6 +87,8 @@ export async function planRecovery(vault: Vault, data: TaskTimeData, lookup: (da
   if (from && !oldCopy && destination && !newCopy) throw new Error("Neither note contains " + occurrenceKey(link) + ". Restore a copy before recovery.");
   const commit = target === "skip" ? !oldCopy : newCopy;
   const action = commit ? target === "skip" ? "Record as skipped" : "Record the copy on " + target : "Cancel the unfinished change";
-  return { before, after: finishReservation(before, link, commit), snapshots,
-    summary: occurrenceKey(link) + " · " + action + ". Only the repeat rules note will change." };
+  const creating = scope.startsWith("new:") && !commit;
+  const resolved = finishReservation(before, link, commit);
+  return { before, after: creating ? changeSchedule(resolved, link, "stop") : resolved, snapshots,
+    summary: occurrenceKey(link) + " · " + (creating ? "Disable the unfinished series" : action) + ". Only the repeat rules note will change." };
 }

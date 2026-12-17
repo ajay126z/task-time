@@ -345,10 +345,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
       if (active) path.classList.add("is-dragging");
 
 
-      if (markRepeat(path, original)) {
-        path.setAttribute("role", "img");
-        continue;
-      }
+      markRepeat(path, original);
       path.addEventListener("keydown", e => {
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); o.onOpen(original); }
       });

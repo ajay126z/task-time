@@ -9,7 +9,7 @@ type Row = (name: string, desc: string, render: (setting: Setting) => void) => v
 
 export function repeatSettings(plugin: TaskTimePlugin, row: Row, update: () => void) {
   const data = plugin.data;
-  row("Enable repeating tasks and events", "Preview Markdown rules in Day, Week and Month without creating Daily Notes. Planned repeats are read-only.", setting => {
+  row("Enable repeating tasks and events", "Preview Markdown rules in Day, Week and Month without creating Daily Notes. Only saving or changing an occurrence writes it to a Daily Note.", setting => {
     setting.addToggle(toggle => toggle.setValue(data.repeatsEnabled).onChange(async enabled => {
       data.repeatsEnabled = enabled;
       await plugin.persist();

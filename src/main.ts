@@ -1,3 +1,4 @@
+import type { Pattern } from "./notes/repeat-pattern";
 import { activeDayHours, DEFAULT_HOURS } from "./domain/hours";
 import { confirmAction } from "./ui/confirm-action";
 import { Menu, Notice, Plugin } from "obsidian";
@@ -173,25 +174,47 @@ export default class TaskTimePlugin extends Plugin {
     else await this.saveActivityEdit(date, date, updated);
   }
 
+  startSeries(date: string, item: Activity, pattern: Pattern, nested?: string) {
+    return this.tasks.startSeries(date, item, pattern, nested);
+  }
+  async skipOccurrence(task: Activity) {
+    if (!await this.tasks.updateSchedule(task, "skip")) return false;
+    const message = createFragment();
+    message.createSpan({ text: "Occurrence skipped. " });
+    const undo = message.createEl("button", { text: "Undo skip" });
+    const notice = new Notice(message, 12000);
+    undo.onclick = () => { notice.hide(); void this.tasks.updateSchedule(task, "undo"); };
+    return true;
+  }
+  private async stopSeries(task: Activity) {
+    if (await confirmAction(this.app, "Stop repeating?", "Remove planned occurrences from " + task.repeat?.link?.date +
+      " onward? All saved Daily Note entries will stay in place.", "Stop repeating")) await this.tasks.updateSchedule(task, "stop");
+  }
+
   showTaskMenu(point: TaskMenuPoint, date: string, task: Activity) {
     const menu = new Menu();
     menu.addItem((item) => item.setTitle(task.plainBullet ? "Edit event…" : "Edit task…").setIcon("pencil").onClick(() => this.openActivityModal(date, task)));
+    if (task.repeat?.projected) {
+      menu.addItem(item => item.setTitle("Add to Daily Note").setIcon("file-plus").onClick(() => { void this.saveActivityEdit(date, date, task); }));
+      menu.addItem(item => item.setTitle("Skip this occurrence").setIcon("skip-forward").onClick(() => { void this.skipOccurrence(task); }));
+    }
+    if (task.repeat) menu.addItem(item => item.setTitle("Stop repeating…").setIcon("circle-stop").onClick(() => { void this.stopSeries(task); }));
     this.addTypeConversion(menu, date, task);
     if (task.allDay) menu.addItem((item) => item.setTitle("Schedule…").setIcon("clock").onClick(() => this.scheduleAllDay(date, task)));
     else menu.addItem((item) => item.setTitle("Move to all-day").setIcon("calendar").onClick(() => { void this.moveTimedToAllDay(date, task.id, date); }));
     if (!task.plainBullet) menu.addItem((item) => item.setTitle(task.done ? "Mark unfinished" : "Mark complete").setIcon("check").onClick(() => { void this.markBlockDone(date, task.id, !task.done); }));
     menu.addItem((item) => item.setTitle("Open Daily Note").setIcon("file-text").onClick(() => { void this.openDailyNote(date); }));
-    if (this.data.weeklyTasksEnabled) menu.addItem(item => item.setTitle("Move to weekly note").setIcon("calendar-range").onClick(() => {
+    if (this.data.weeklyTasksEnabled && !task.repeat) menu.addItem(item => item.setTitle("Move to weekly note").setIcon("calendar-range").onClick(() => {
       void this.transferWeekly(weekStart(date, this.data.weekStartsOn), false, task.id, date);
     }));
-    menu.addSeparator();
-    menu.addItem((item) => item.setTitle(task.plainBullet ? "Delete event…" : "Delete task…").setIcon("trash").onClick(() => {
+    if (!task.repeat?.projected) menu.addSeparator();
+    if (!task.repeat?.projected) menu.addItem((item) => item.setTitle(task.repeat ? "Delete this occurrence…" : task.plainBullet ? "Delete event…" : "Delete task…").setIcon("trash").onClick(() => {
       void this.confirmDeleteTask(date, task);
     }));
     menu.showAtPosition(point);
   }
   private async confirmDeleteTask(date: string, task: Activity) {
-    if (await confirmAction(this.app, task.plainBullet ? "Delete event?" : "Delete task?", `Delete “${task.name}” and its child items from the daily note?`)) {
+    if (await confirmAction(this.app, task.plainBullet ? "Delete event?" : "Delete task?", `Delete “${task.name}” and its child items from the daily note?${task.repeat ? " Its original date will be skipped." : ""}`)) {
       await this.deleteActivity(date, task.id);
     }
   }

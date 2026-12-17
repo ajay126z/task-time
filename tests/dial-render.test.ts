@@ -282,7 +282,7 @@ it("marks both visible halves of a noon event with a diamond", () => {
   } finally { vi.unstubAllGlobals(); }
 });
 
-it("keeps preview arcs focusable without edit or menu handlers", () => {
+it("opens occurrence editing and menus from preview arcs", () => {
   vi.stubGlobal("document", { createElementNS: (_ns: string, tag: string) => new Node(tag) });
   try {
     const parent = new Node("div");
@@ -293,8 +293,8 @@ it("keeps preview arcs focusable without edit or menu handlers", () => {
     });
     const arc = parent.children[0].children[0].children.find(n => n.attrs.class?.includes("is-projected"))!;
     expect(arc.attrs["aria-description"]).toBe("Daily");
-    expect(arc.listeners.keydown).toBeUndefined();
-    expect(arc.listeners.contextmenu).toBeUndefined();
+    expect(arc.listeners.keydown).toBeDefined();
+    expect(arc.listeners.contextmenu).toBeDefined();
     expect(arc.listeners.focus).toBeDefined();
   } finally { vi.unstubAllGlobals(); }
 });

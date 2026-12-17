@@ -460,7 +460,7 @@ it.each(["horizontal", "vertical"] as const)("marks only event blocks in the %s 
   expect(blocks.map(block => block.classList.contains("is-event"))).toEqual([false, true]);
 });
 
-it.each(["horizontal", "vertical"] as const)("omits drag and resize controls on %s previews", layout => {
+it.each(["horizontal", "vertical"] as const)("enables drag and resize controls on %s previews", layout => {
   const root = new Node(new Doc());
   const task = { ...source, repeat: { projected: true, description: "Daily" } };
   drawWeek(root as unknown as HTMLElement, {
@@ -468,6 +468,7 @@ it.each(["horizontal", "vertical"] as const)("omits drag and resize controls on 
     todayKey: "2026-12-06", nowMin: null, onNew() {}, onOpen() {}, onMove() {}, onOpenDay() {}, onBusy() {},
   });
   const block = root.querySelector(".is-projected")!;
-  expect(block.querySelectorAll(".tasktime-bar-h")).toHaveLength(0);
+  expect(block.listeners.get("pointerdown")?.size).toBeGreaterThan(0);
+  expect(block.querySelectorAll(".tasktime-bar-h")).toHaveLength(layout === "horizontal" ? 2 : 0);
   expect(block.querySelectorAll(".tasktime-block-grip")).toHaveLength(0);
 });

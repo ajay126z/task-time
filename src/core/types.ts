@@ -14,7 +14,7 @@ export interface Activity {
   plainBullet?: boolean;
   allDay?: boolean;
   children?: ChildItem[];
-  repeat?: { projected: boolean; description: string; conflict?: boolean };
+  repeat?: { link?: { id: string; date: string }; version?: string; nested?: string; projected: boolean; description: string; conflict?: boolean };
 }
 export type Slot = Activity & { empty?: boolean };
 /** The only values written to data.json. */

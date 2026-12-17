@@ -169,7 +169,7 @@ function confirmAction(app, title, message, action = "Delete") {
 }
 
 // src/main.ts
-var import_obsidian17 = require("obsidian");
+var import_obsidian18 = require("obsidian");
 
 // src/domain/colors.ts
 var COLORS = {
@@ -628,7 +628,7 @@ function appendEntry(text, heading, raw, format = { level: 2, separator: false }
 
 // src/notes/repeat-rules.ts
 var weekdays = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
-var fields = /* @__PURE__ */ new Set(["id", "start", "frequency", "interval", "days", "week-start", "until", "count", "saved", "skipped", "pending"]);
+var fields = /* @__PURE__ */ new Set(["id", "start", "frequency", "interval", "days", "week-start", "until", "count", "stop", "saved", "skipped", "pending"]);
 var list = (value) => value ? value.split(",").map((item) => item.trim()) : [];
 function positive(value) {
   if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value))) throw new Error("Use a positive integer for interval or count.");
@@ -648,6 +648,8 @@ function parseRule(lines, fieldStart) {
   if (!ruleId.test(id)) throw new Error("Supply a unique ID using letters, digits, underscores or hyphens.");
   if (!isRepeatDate(start)) throw new Error("Invalid start date. Use YYYY-MM-DD.");
   if (frequency !== "daily" && frequency !== "weekly" && frequency !== "monthly") throw new Error("Choose daily, weekly or monthly.");
+  const stop = values.get("stop");
+  if (stop && (!isRepeatDate(stop) || stop < start)) throw new Error("Invalid stop date.");
   const until = values.get("until");
   if (until && (!isRepeatDate(until) || until < start || values.has("count"))) throw new Error("Use either a valid end date on or after the start or an occurrence count.");
   const count = values.has("count") ? positive(values.get("count")) : void 0;
@@ -677,7 +679,7 @@ function parseRule(lines, fieldStart) {
     throw new Error("Provide one unchecked task or timed event with optional indented items.");
   }
   if (/🔁|<!--\s*tasktime:repeat=/.test(body)) throw new Error("Remove existing recurrence markers from this template.");
-  const rule = { id, fieldStart, start, frequency, interval, days, weekStart: weekStart2, count, until, saved, skipped, template };
+  const rule = { id, fieldStart, start, stop, frequency, interval, days, weekStart: weekStart2, count, until, saved, skipped, template };
   if (values.has("pending")) {
     const parts = values.get("pending").split(" ");
     const [date, target, scope] = parts;
@@ -729,7 +731,7 @@ var REPEAT_NOTE_TEMPLATE = [
   "## Example",
   "",
   "Copy the inner block, including its three backticks, into Repeating entries. Edit the dates and title.",
-  "Use an unchecked checkbox for a task or a plain timed bullet for an event. Active rules appear as read-only calendar previews without creating Daily Notes.",
+  "Use an unchecked checkbox for a task or a plain timed bullet for an event. Browsing active rules does not create Daily Notes.",
   "",
   "````markdown",
   "```tasktime-repeat",
@@ -1239,6 +1241,45 @@ function validOccurrence(rule, date) {
   return week / rule.interval * rule.days.length + before(last) - before(first) < limit;
 }
 
+// src/notes/repeat-pattern.ts
+var dayCodes = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+function seriesBlock(pattern, link, raw) {
+  const fields2 = ["id: " + link.id, "start: " + link.date, "frequency: " + pattern.frequency, "interval: " + pattern.interval];
+  if (pattern.frequency === "weekly") {
+    if (!pattern.days.length) throw new Error("Select at least one weekday.");
+    fields2.push("week-start: " + pattern.weekStart, "days: " + pattern.days.join(","));
+  }
+  if (pattern.until !== void 0) fields2.push("until: " + pattern.until);
+  if (pattern.count !== void 0) fields2.push("count: " + pattern.count);
+  const template = raw.map((line) => line.replace(/\s+\^[\w-]+\s*$/, "").replace(/^(\s*(?:[-*+]|\d+[.)])\s+)\[[xX]\]/, "$1[ ]"));
+  const block = ["```tasktime-repeat", ...fields2, "", ...template, "```"].join("\n");
+  const rules = parseRepeatRules(block);
+  if (rules.length !== 1 || rules[0].template.raw.join("\n") !== template.join("\n")) throw new Error("Invalid repeat template.");
+  return { block, rule: rules[0] };
+}
+function previewDates(rule) {
+  var _a;
+  const dates = [];
+  const start = parseKey(rule.start);
+  const offset = (start.getDay() - dayCodes.indexOf(rule.weekStart) + 7) % 7;
+  for (let n = 0; n < 36 && dates.length < Math.min(3, (_a = rule.count) != null ? _a : 3); n++) {
+    const step = rule.interval * n;
+    if (step > 366e4) break;
+    if (rule.frequency === "monthly") {
+      const d = new Date(start.getFullYear(), start.getMonth() + step, start.getDate());
+      if (d.getFullYear() > 9999 || !Number.isFinite(d.getTime())) break;
+      if (validOccurrence(rule, dateKey(d))) dates.push(dateKey(d));
+    } else {
+      const width = rule.frequency === "weekly" ? 7 : 1;
+      for (let i = 0; i < width && dates.length < 3; i++) {
+        const date = addDays(rule.start, step * width + i - (width === 7 ? offset : 0));
+        if (validOccurrence(rule, date)) dates.push(date);
+      }
+    }
+  }
+  return dates;
+}
+
 // src/notes/repeat-record.ts
 function linkedRule(text, link) {
   const rule = parseRepeatRules(text).find((item) => item.id === link.id);
@@ -1258,12 +1299,24 @@ function reserve(text, link, source, target, scope) {
   var _a;
   const rule = linkedRule(text, link);
   if (rule.pending) throw new Error("An interrupted save needs review. Open Repeat settings.");
+  if (!source && rule.stop && link.date >= rule.stop) throw new Error("This series has stopped.");
   if (rule.skipped.has(link.date) || ((_a = rule.saved.get(link.date)) != null ? _a : null) !== source) {
     throw new Error("Occurrence already saved, moved, skipped or unregistered. Check repeat rules.");
   }
   if (source === target) return text;
   if (target !== "skip" && !isRepeatDate(target)) throw new Error("Invalid destination.");
   return field(text, rule, "pending", [link.date, target, scope].join(" "));
+}
+function changeSchedule(text, link, action) {
+  const rule = linkedRule(text, link);
+  if (rule.pending || rule.stop && link.date >= rule.stop) throw new Error("This series is pending recovery or already stopped.");
+  if (action === "stop") return field(text, rule, "stop", link.date);
+  if (rule.saved.has(link.date) || rule.skipped.has(link.date) !== (action === "undo")) {
+    throw new Error("This occurrence changed. Refresh the calendar.");
+  }
+  if (action === "skip") rule.skipped.add(link.date);
+  else rule.skipped.delete(link.date);
+  return field(text, rule, "skipped", [...rule.skipped].join(","));
 }
 function finishReservation(text, link, commit) {
   var _a;
@@ -1318,6 +1371,16 @@ async function prepareRepeat(vault, data, link, from, to, source, target, source
   const after = before === pending ? before : finishReservation(pending, link, true);
   return { file, before, pending, after };
 }
+async function prepareSeries(vault, data, link, pattern, raw, target, targetText) {
+  const file = ruleFile(vault, data);
+  if (file.path === target.path || countCopies(targetText, data.noteHeading, link)) throw new Error("Choose a separate rules note.");
+  const before = await vault.read(file);
+  const eol = before.includes("\r\n") ? "\r\n" : "\n";
+  const { block } = seriesBlock(pattern, link, raw);
+  const appended = before + (before ? eol + eol : "") + block.replaceAll("\n", eol) + eol;
+  const pending = reserve(appended, link, null, link.date, "new:" + transactionScope(data, null, target));
+  return { file, before, pending, after: finishReservation(pending, link, true) };
+}
 async function planRecovery(vault, data, lookup) {
   const file = ruleFile(vault, data);
   const before = await vault.read(file);
@@ -1328,7 +1391,7 @@ async function planRecovery(vault, data, lookup) {
   const from = linkedRule(before, link).saved.get(date);
   const source = from ? await lookup(from) : null;
   const destination = target === "skip" ? null : await lookup(target);
-  if (from && !source || target !== "skip" && !destination || scope !== transactionScope(data, source, destination)) {
+  if (from && !source || target !== "skip" && !destination || scope.replace(/^new:/, "") !== transactionScope(data, source, destination)) {
     throw new Error("Provider, heading or note path changed. Restore the original settings and notes before recovery.");
   }
   const snapshots = /* @__PURE__ */ new Map();
@@ -1343,24 +1406,50 @@ async function planRecovery(vault, data, lookup) {
   if (from && !oldCopy && destination && !newCopy) throw new Error("Neither note contains " + occurrenceKey(link) + ". Restore a copy before recovery.");
   const commit = target === "skip" ? !oldCopy : newCopy;
   const action = commit ? target === "skip" ? "Record as skipped" : "Record the copy on " + target : "Cancel the unfinished change";
+  const creating = scope.startsWith("new:") && !commit;
+  const resolved = finishReservation(before, link, commit);
   return {
     before,
-    after: finishReservation(before, link, commit),
+    after: creating ? changeSchedule(resolved, link, "stop") : resolved,
     snapshots,
-    summary: occurrenceKey(link) + " \xB7 " + action + ". Only the repeat rules note will change."
+    summary: occurrenceKey(link) + " \xB7 " + (creating ? "Disable the unfinished series" : action) + ". Only the repeat rules note will change."
   };
 }
 
 // src/application/recurrence-service.ts
-function describe(rule, projected) {
+function ruleVersion(rule, path) {
+  return JSON.stringify([
+    path,
+    rule.start,
+    rule.frequency,
+    rule.interval,
+    rule.days,
+    rule.weekStart,
+    rule.until,
+    rule.count,
+    rule.stop,
+    rule.template.raw
+  ]);
+}
+function describe(rule, projected, date, path) {
   const unit = { daily: "day", weekly: "week", monthly: "month" }[rule.frequency];
   const cadence = rule.interval === 1 ? "Every " + unit : `Every ${rule.interval} ${unit}s`;
   const days = rule.days.length ? " \xB7 " + rule.days.join(", ") : "";
   const state = projected ? "Planned \xB7 not in Daily Note yet" : "Saved in Daily Note";
-  return { projected, description: cadence + days + " \xB7 " + state };
+  const template = rule.template.raw.map((line, i) => {
+    var _a;
+    return ((_a = rule.template.children) == null ? void 0 : _a.some((c) => c.line === i && c.checked)) ? line.replace(/\[[xX]\]/, "[ ]") : line;
+  });
+  return {
+    projected,
+    link: { id: rule.id, date },
+    version: ruleVersion(rule, path),
+    nested: projected ? nestedDraft(template) : void 0,
+    description: cadence + days + " \xB7 " + state
+  };
 }
-function mergeDay(date, entries, rules) {
-  var _a;
+function mergeDay(date, entries, rules, path = "") {
+  var _a, _b;
   if (!rules.length) return entries;
   const seen = /* @__PURE__ */ new Set();
   const items = entries.map((entry) => {
@@ -1368,11 +1457,11 @@ function mergeDay(date, entries, rules) {
     if (!link) return entry;
     seen.add(occurrenceKey(link));
     const rule = rules.find((r) => r.id === link.id);
-    return rule ? { ...entry, repeat: describe(rule, false) } : entry;
+    return rule ? { ...entry, repeat: describe(rule, false, link.date, path) } : entry;
   });
   for (const rule of rules) {
     const key = occurrenceKey({ id: rule.id, date });
-    if (seen.has(key) || rule.saved.has(date) || rule.skipped.has(date) || ((_a = rule.pending) == null ? void 0 : _a.date) === date || !validOccurrence(rule, date)) continue;
+    if (((_a = rule.pending) == null ? void 0 : _a.scope.startsWith("new:")) || rule.stop && date >= rule.stop || seen.has(key) || rule.saved.has(date) || rule.skipped.has(date) || ((_b = rule.pending) == null ? void 0 : _b.date) === date || !validOccurrence(rule, date)) continue;
     const { name, start, duration, allDay, plainBullet, children } = rule.template;
     items.push({
       id: "repeat:" + key,
@@ -1382,7 +1471,7 @@ function mergeDay(date, entries, rules) {
       allDay,
       plainBullet,
       done: plainBullet ? void 0 : false,
-      repeat: describe(rule, true),
+      repeat: describe(rule, true, date, path),
       children: children == null ? void 0 : children.map((item) => item.checked === void 0 ? { ...item } : { ...item, checked: false })
     });
   }
@@ -1421,7 +1510,7 @@ var RepeatPreview = class {
     if (!data.repeatsEnabled || this.path !== data.repeatNotePath || !this.rules.length) return entries;
     const cached = this.days.get(date);
     if (cached) return cached;
-    const items = mergeDay(date, entries, this.rules);
+    const items = mergeDay(date, entries, this.rules, this.path);
     this.days.set(date, items);
     return items;
   }
@@ -1638,7 +1727,44 @@ ${this.data.weekStartsOn}`;
       return "Repeat record recovered. Run Check to verify remaining entries.";
     });
   }
-  async mutate(from, to, original, change, child, allowAnyDate = false, nested, newLink) {
+  startSeries(date, item, pattern, nested) {
+    var _a;
+    const original = (_a = this.plans.get(date)) == null ? void 0 : _a.find((entry) => entry.id === item.id);
+    if (item.repeat || item.id && (!original || repeatLink(original.raw[0]))) {
+      this.report("This entry changed or already belongs to a series. Refresh before editing.");
+      return Promise.resolve(false);
+    }
+    const link = { id: crypto.randomUUID(), date };
+    return this.mutate(original ? date : null, date, original, item, void 0, true, nested, link, pattern);
+  }
+  updateSchedule(item, action) {
+    const signature = this.signature();
+    return this.enqueue(async () => {
+      try {
+        const info = item.repeat, link = info == null ? void 0 : info.link;
+        if (!info || !link || action !== "stop" && !info.projected) throw new Error("Choose a planned occurrence.");
+        const vault = this.app.vault, file = ruleFile(vault, this.data);
+        const before = await vault.read(file);
+        if (ruleVersion(linkedRule(before, link), this.data.repeatNotePath) !== info.version) throw new Error("The series changed. Refresh and retry.");
+        const after = changeSchedule(before, link, action);
+        if (action !== "stop") {
+          const daily = await findDailyNote(link.date, this.context());
+          if (daily && countCopies(await vault.read(daily), this.data.noteHeading, link)) throw new Error("A saved copy already exists. Check repeat rules.");
+        }
+        await vault.process(file, (latest) => {
+          if (signature !== this.signature() || latest !== before) throw new Error("Repeat settings or rules changed. Please retry.");
+          return after;
+        });
+        await this.refreshPreview();
+        this.host.onChange();
+        return true;
+      } catch (error) {
+        this.report(error);
+        return false;
+      }
+    });
+  }
+  async mutate(from, to, original, change, child, allowAnyDate = false, nested, newLink, pattern) {
     const signature = this.signature();
     return this.enqueue(async () => {
       var _a, _b, _c;
@@ -1649,14 +1775,43 @@ ${this.data.weekStartsOn}`;
           if (signature !== this.signature()) throw new Error("Daily-note settings changed. Please retry.");
         };
         guard();
-        if ((_a = change == null ? void 0 : change.repeat) == null ? void 0 : _a.projected) throw new Error("Planned repeats are read-only.");
+        const preview = ((_a = change == null ? void 0 : change.repeat) == null ? void 0 : _a.projected) ? change.repeat : void 0;
+        let expectedRules;
+        if (preview && change) {
+          const ref = preview.link;
+          if (!ref || ref.date !== from || change.id !== "repeat:" + occurrenceKey(ref) || original || !this.displayDay(ref.date).some((a) => {
+            var _a2;
+            return a.id === change.id && ((_a2 = a.repeat) == null ? void 0 : _a2.version) === preview.version;
+          })) {
+            throw new Error("This occurrence changed. Refresh the calendar.");
+          }
+          if (!allowAnyDate && !weekDays(ref.date, this.data.weekStartsOn).includes(to)) throw new Error("Choose a date in this week.");
+          newLink = ref;
+          from = null;
+          nested != null ? nested : nested = preview.nested;
+          if (child) nested = nestedDraft(toggleChild(["", ...nestedLines(nested != null ? nested : "")], child.line, child.done));
+        }
+        if (pattern && newLink) {
+          expectedRules = await this.app.vault.read(ruleFile(this.app.vault, this.data));
+          guard();
+          if (parseRepeatRules(expectedRules).some((rule) => {
+            var _a2;
+            return (_a2 = rule.pending) == null ? void 0 : _a2.scope.startsWith("new:");
+          })) {
+            throw new Error("Review recovery in TaskTime settings before creating another series.");
+          }
+          seriesBlock(pattern, newLink, ["- [ ] Preview"]);
+          if (change == null ? void 0 : change.name.includes("\u{1F501}")) throw new Error("Remove the Tasks recurrence marker first.");
+        }
         const link = newLink != null ? newLink : original && repeatLink(original.raw[0]);
         if (link && !this.data.repeatsEnabled && (newLink || !change || from !== to)) {
           throw new Error("Enable repeats before saving, moving or deleting a linked occurrence.");
         }
-        if (link && this.data.repeatsEnabled && from !== to) {
+        if (link && !pattern && this.data.repeatsEnabled && from !== to) {
           const rules = ruleFile(this.app.vault, this.data);
-          const rule = linkedRule(await this.app.vault.read(rules), link);
+          expectedRules = await this.app.vault.read(rules);
+          const rule = linkedRule(expectedRules, link);
+          if (preview && ruleVersion(rule, this.data.repeatNotePath) !== preview.version) throw new Error("The series changed. Refresh and retry.");
           if (rule.pending || rule.skipped.has(link.date) || ((_b = rule.saved.get(link.date)) != null ? _b : null) !== from) {
             throw new Error("Repeat record unavailable or already saved. Check repeat rules.");
           }
@@ -1704,7 +1859,10 @@ ${this.data.weekStartsOn}`;
           guard();
         }
         const targetFile = change ? from === to ? sourceFile : await this.destination(to, signature) : sourceFile;
-        if (!targetFile) return false;
+        if (!targetFile) {
+          this.host.onChange();
+          return false;
+        }
         guard();
         if (from !== to && (sourceFile == null ? void 0 : sourceFile.path) === targetFile.path) throw new Error("Weekly and daily notes must be separate files.");
         const weekly = isWeeklyKey(to);
@@ -1726,8 +1884,9 @@ ${this.data.weekStartsOn}`;
         }
         const raw = !change ? null : entry && child ? toggleChild(entry.raw, child.line, child.done) : entry ? editedLines(entry, change, clockFormat, format) : change.allDay ? [`- [${change.done ? "x" : " "}] ${change.name.replace(/\s+/g, " ").trim()}`] : [serializeNoteBlock(change, clockFormat, format)];
         if (raw && nested !== void 0) raw.splice(1, raw.length - 1, ...nestedLines(nested));
+        const repeat = pattern && link && raw ? await prepareSeries(this.app.vault, this.data, link, pattern, raw, targetFile, targetText) : link && this.data.repeatsEnabled ? await prepareRepeat(this.app.vault, this.data, link, from, change ? to : "skip", sourceFile, targetFile, sourceText, targetText) : void 0;
+        if (expectedRules !== void 0 && (repeat == null ? void 0 : repeat.before) !== expectedRules) throw new Error("Repeat rules changed. Please retry.");
         if (newLink && raw) raw[0] = withRepeatLink(raw[0], newLink);
-        const repeat = link && this.data.repeatsEnabled ? await prepareRepeat(this.app.vault, this.data, link, from, change ? to : "skip", sourceFile, targetFile, sourceText, targetText) : void 0;
         const write = async (file, before, after) => {
           guard();
           if (before === after) return;
@@ -1743,7 +1902,12 @@ ${this.data.weekStartsOn}`;
           } catch (error) {
             if (repeat && attempted) {
               uncertainWrite = true;
-              uncertainWrite = await this.app.vault.read(file) !== before;
+              const current = await this.app.vault.read(file);
+              if (pattern && file === repeat.file && after === repeat.after && current === after) {
+                uncertainWrite = false;
+                return;
+              }
+              uncertainWrite = current !== before;
             }
             throw error;
           }
@@ -1809,18 +1973,30 @@ ${this.data.weekStartsOn}`;
     var _a;
     return this.mutate(date, date, (_a = this.plans.get(date)) == null ? void 0 : _a.find((a) => a.id === id), null);
   }
+  occurrence(date, id) {
+    return this.displayDay(date).find((item) => {
+      var _a;
+      return item.id === id && ((_a = item.repeat) == null ? void 0 : _a.projected);
+    });
+  }
   async markBlockDone(date, id, done = true) {
     var _a;
+    const planned = this.occurrence(date, id);
+    if (planned && !planned.plainBullet) return this.mutate(date, date, void 0, { ...planned, done });
     const a = (_a = this.plans.get(date)) == null ? void 0 : _a.find((entry) => entry.id === id);
     return a && !a.plainBullet ? this.mutate(date, date, a, { ...a, done }) : false;
   }
   async markChildDone(date, id, line, done) {
     var _a;
+    const planned = this.occurrence(date, id);
+    if (planned) return this.mutate(date, date, void 0, planned, { line, done });
     const entry = (_a = this.plans.get(date)) == null ? void 0 : _a.find((item) => item.id === id);
     return entry ? this.mutate(date, date, entry, entry, { line, done }) : false;
   }
   async moveTaskToDate(from, id, to) {
     var _a;
+    const planned = this.occurrence(from, id);
+    if (planned) return this.mutate(from, to, void 0, planned, void 0, true);
     const entry = (_a = this.plans.get(from)) == null ? void 0 : _a.find((item) => item.id === id);
     if (!entry) {
       new import_obsidian5.Notice("This task changed. Refresh before moving it.");
@@ -1873,6 +2049,8 @@ ${this.data.weekStartsOn}`;
   }
   async moveAllDay(from, id, to, start, duration = 30) {
     var _a;
+    const planned = this.occurrence(from, id);
+    if (planned) return this.mutate(from, to, void 0, { ...planned, allDay: start === void 0, start: start != null ? start : 0, duration: start === void 0 ? 0 : duration });
     if (isWeeklyKey(from)) return this.transferWeekly(endpointDate(from), true, id, to, start === void 0 ? void 0 : { start, duration });
     if (isWeeklyKey(to)) return this.transferWeekly(endpointDate(to), false, id, from);
     const entry = (_a = this.plans.get(from)) == null ? void 0 : _a.find((item) => item.id === id && item.allDay);
@@ -1884,6 +2062,8 @@ ${this.data.weekStartsOn}`;
   }
   async moveTimedToAllDay(from, id, to, allowAnyDate = false) {
     var _a;
+    const planned = this.occurrence(from, id);
+    if (planned) return this.mutate(from, to, void 0, { ...planned, allDay: true, start: 0, duration: 0 }, void 0, allowAnyDate);
     if (isWeeklyKey(to)) return this.transferWeekly(endpointDate(to), false, id, from);
     const entry = (_a = this.plans.get(from)) == null ? void 0 : _a.find((item) => item.id === id && !item.allDay);
     if (!entry) {
@@ -1897,6 +2077,8 @@ ${this.data.weekStartsOn}`;
   }
   async moveActivityToDay(from, id, to, start, duration) {
     var _a;
+    const planned = this.occurrence(from, id);
+    if (planned) return this.mutate(from, to, void 0, { ...planned, start, duration });
     const a = (_a = this.plans.get(from)) == null ? void 0 : _a.find((entry) => entry.id === id);
     return a ? this.mutate(from, to, a, { ...a, start, duration }) : false;
   }
@@ -2142,6 +2324,108 @@ function legacyArchive(raw) {
   }
   return lines.join("\n");
 }
+
+// src/ui/repeat-editor.ts
+var import_obsidian6 = require("obsidian");
+var RepeatEditor = class {
+  constructor(root, date, first) {
+    this.date = date;
+    this.first = first;
+    this.preset = "";
+    this.frequency = "weekly";
+    this.interval = 1;
+    this.selected = /* @__PURE__ */ new Set();
+    this.end = "";
+    this.until = "";
+    this.count = 10;
+    new import_obsidian6.Setting(root).setName("Repeat").addDropdown((dd) => dd.addOption("", "Does not repeat").addOption("daily", "Daily").addOption("weekdays", "Weekdays").addOption("weekly", "Weekly").addOption("monthly", "Monthly").addOption("custom", "Custom").onChange((value) => {
+      this.preset = value;
+      this.render();
+    }));
+    this.controls = root.createDiv({ cls: "tasktime-repeat-options" });
+    this.summary = root.createDiv({ cls: "tasktime-hint" });
+    this.refresh();
+  }
+  pattern() {
+    if (!this.preset) return;
+    const custom = this.preset === "custom";
+    const frequency = custom ? this.frequency : this.preset === "daily" || this.preset === "monthly" ? this.preset : "weekly";
+    const start = dayCodes[parseKey(this.date()).getDay()];
+    const days = this.preset === "weekdays" ? dayCodes.slice(1, 6) : custom ? [...this.selected] : [start];
+    if (frequency === "weekly" && (!start || !days.includes(start))) throw new Error("Choose a start date on a selected weekday.");
+    const pattern = {
+      frequency,
+      interval: custom ? this.interval : 1,
+      days: frequency === "weekly" ? days : [],
+      weekStart: dayCodes[this.first],
+      until: this.end === "until" ? this.until : void 0,
+      count: this.end === "count" ? this.count : void 0
+    };
+    return seriesBlock(pattern, { id: "preview", date: this.date() }, ["- [ ] Preview"]).rule;
+  }
+  refresh() {
+    if (this.endDate) this.endDate.min = this.date();
+    this.summary.toggle(!!this.preset);
+    try {
+      const rule = this.pattern();
+      if (!rule) return;
+      this.summary.setText("First dates \xB7 " + previewDates(rule).join(" \xB7 ") + ". Only the first entry is saved now.");
+    } catch (error) {
+      this.summary.setText(error instanceof Error ? error.message : String(error));
+    }
+  }
+  render() {
+    const root = this.controls;
+    root.empty();
+    this.endDate = void 0;
+    if (this.preset === "custom") {
+      new import_obsidian6.Setting(root).setName("Every").addText((t) => {
+        t.inputEl.type = "number";
+        t.inputEl.min = "1";
+        t.setValue(String(this.interval)).onChange((v) => {
+          this.interval = Number(v);
+          this.refresh();
+        });
+      }).addDropdown((dd) => dd.addOption("daily", "Days").addOption("weekly", "Weeks").addOption("monthly", "Months").setValue(this.frequency).onChange((v) => {
+        this.frequency = v;
+        this.render();
+      }));
+      if (this.frequency === "weekly") {
+        const start = dayCodes[parseKey(this.date()).getDay()];
+        if (start && !this.selected.size) this.selected.add(start);
+        const row = root.createDiv({ cls: "tasktime-repeat-days" });
+        for (let i = 0; i < 7; i++) {
+          const day = dayCodes[(this.first + i) % 7];
+          const button = row.createEl("button", { text: day, attr: { type: "button", "aria-pressed": String(this.selected.has(day)) } });
+          button.onclick = () => {
+            if (this.selected.has(day)) this.selected.delete(day);
+            else this.selected.add(day);
+            button.setAttribute("aria-pressed", String(this.selected.has(day)));
+            this.refresh();
+          };
+        }
+      }
+    }
+    if (this.preset) {
+      const ends = new import_obsidian6.Setting(root).setName("Ends").addDropdown((dd) => dd.addOption("", "Never").addOption("until", "On date").addOption("count", "After occurrences").setValue(this.end).onChange((v) => {
+        this.end = v;
+        this.render();
+      }));
+      if (this.end) ends.addText((t) => {
+        const until = this.end === "until";
+        if (until) this.endDate = t.inputEl;
+        t.inputEl.type = until ? "date" : "number";
+        t.inputEl.min = until ? this.date() : "1";
+        t.setValue(until ? this.until : String(this.count)).onChange((v) => {
+          if (until) this.until = v;
+          else this.count = Number(v);
+          this.refresh();
+        });
+      });
+    }
+    this.refresh();
+  }
+};
 
 // src/ui/note-link-suggest.ts
 function linkQuery(value, caret) {
@@ -2771,10 +3055,10 @@ var NestedEditor = class {
 };
 
 // src/ui/modal.ts
-var import_obsidian6 = require("obsidian");
-var ActivityModal = class extends import_obsidian6.Modal {
+var import_obsidian7 = require("obsidian");
+var ActivityModal = class extends import_obsidian7.Modal {
   constructor(app, plugin, date, existing, preset, onSaved, onClosed, weekly = false) {
-    var _a, _b, _c, _d, _e, _f, _g, _h;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
     super(app);
     this.plugin = plugin;
     this.date = date;
@@ -2783,18 +3067,18 @@ var ActivityModal = class extends import_obsidian6.Modal {
     this.onClosed = onClosed;
     this.weekly = weekly;
     this.saving = false;
-    this.nested = this.originalNested = nestedDraft((_a = existing == null ? void 0 : existing.raw) != null ? _a : []);
-    this.name = (_c = (_b = existing == null ? void 0 : existing.name) != null ? _b : preset == null ? void 0 : preset.name) != null ? _c : "";
-    this.allDay = existing ? !!existing.allDay : (_d = preset == null ? void 0 : preset.allDay) != null ? _d : false;
+    this.nested = this.originalNested = (_c = (_a = existing == null ? void 0 : existing.repeat) == null ? void 0 : _a.nested) != null ? _c : nestedDraft((_b = existing == null ? void 0 : existing.raw) != null ? _b : []);
+    this.name = (_e = (_d = existing == null ? void 0 : existing.name) != null ? _d : preset == null ? void 0 : preset.name) != null ? _e : "";
+    this.allDay = existing ? !!existing.allDay : (_f = preset == null ? void 0 : preset.allDay) != null ? _f : false;
     this.done = !!(existing == null ? void 0 : existing.done);
     this.event = existing ? !!existing.plainBullet : !weekly && plugin.data.timedTaskFormat === "bullet";
-    const start = (_f = (_e = existing == null ? void 0 : existing.start) != null ? _e : preset == null ? void 0 : preset.start) != null ? _f : 9 * 60;
-    this.duration = String((_h = (_g = existing == null ? void 0 : existing.duration) != null ? _g : preset == null ? void 0 : preset.duration) != null ? _h : 30);
+    const start = (_h = (_g = existing == null ? void 0 : existing.start) != null ? _g : preset == null ? void 0 : preset.start) != null ? _h : 9 * 60;
+    this.duration = String((_j = (_i = existing == null ? void 0 : existing.duration) != null ? _i : preset == null ? void 0 : preset.duration) != null ? _j : 30);
     this.selectedDate = date;
     this.start = toTime(start);
   }
   onOpen() {
-    var _a, _b;
+    var _a, _b, _c;
     const { contentEl } = this;
     (_a = this.noteSuggest) == null ? void 0 : _a.destroy();
     (_b = this.nestedEditor) == null ? void 0 : _b.destroy();
@@ -2814,7 +3098,7 @@ var ActivityModal = class extends import_obsidian6.Modal {
       submit.setButtonText(this.existing ? "Save" : `Add ${kind}`);
     };
     let nameInput = null;
-    new import_obsidian6.Setting(contentEl).setName("Name").addText((t) => {
+    new import_obsidian7.Setting(contentEl).setName("Name").addText((t) => {
       nameInput = t;
       t.setPlaceholder("Deep work").setValue(this.name).onChange((v) => this.name = v);
       this.noteSuggest = new NoteLinkSuggest(this.app, t.inputEl, (value) => {
@@ -2822,7 +3106,7 @@ var ActivityModal = class extends import_obsidian6.Modal {
       });
       window.setTimeout(() => t.inputEl.focus(), 0);
     });
-    if (this.plugin.data.prioritiesEnabled) new import_obsidian6.Setting(contentEl).setName("Priority").setDesc("Stored as a tag in the note.").addDropdown((dd) => {
+    if (this.plugin.data.prioritiesEnabled) new import_obsidian7.Setting(contentEl).setName("Priority").setDesc("Stored as a tag in the note.").addDropdown((dd) => {
       var _a2;
       dd.addOption("", "None").addOption("high", "High").addOption("medium", "Medium").addOption("low", "Low");
       dd.setValue((_a2 = priorityFromTags(this.name, this.plugin.data.priorityTags)) != null ? _a2 : "").onChange((value) => {
@@ -2832,25 +3116,27 @@ var ActivityModal = class extends import_obsidian6.Modal {
     });
     if (this.weekly) contentEl.createEl("p", { cls: "tasktime-hint", text: `Week of ${this.date} \xB7 ${this.plugin.data.weeklyTaskHeading}. Save to the weekly note; schedule on a day later.` });
     if (!this.weekly) {
-      new import_obsidian6.Setting(contentEl).setName("Date").setDesc("Choose any date for this task.").addText((t) => {
+      new import_obsidian7.Setting(contentEl).setName("Date").setDesc("Choose any date for this task.").addText((t) => {
         t.inputEl.type = "date";
         t.setValue(this.selectedDate).onChange((value) => {
+          var _a2;
           this.selectedDate = value;
+          (_a2 = this.repeats) == null ? void 0 : _a2.refresh();
         });
       });
       if (!this.existing) {
-        new import_obsidian6.Setting(contentEl).setName("All-day").setDesc("Create an untimed checkbox in this Daily Note. Turn off to choose a time.").addToggle((toggle) => toggle.setValue(this.allDay).onChange((value) => {
+        new import_obsidian7.Setting(contentEl).setName("All-day").setDesc("Create an untimed checkbox in this Daily Note. Turn off to choose a time.").addToggle((toggle) => toggle.setValue(this.allDay).onChange((value) => {
           this.allDay = value;
           updateType();
           startSetting.settingEl.style.display = value ? "none" : "";
           durationSetting.settingEl.style.display = value ? "none" : "";
         }));
       }
-      const startSetting = new import_obsidian6.Setting(contentEl).setName("Start").addText((t) => {
+      const startSetting = new import_obsidian7.Setting(contentEl).setName("Start").addText((t) => {
         t.inputEl.type = "time";
         t.setValue(this.start).onChange((v) => this.start = v);
       });
-      const durationSetting = new import_obsidian6.Setting(contentEl).setName("Duration (minutes)").setDesc("At least 10 minutes; the block must end by midnight.").addText((t) => {
+      const durationSetting = new import_obsidian7.Setting(contentEl).setName("Duration (minutes)").setDesc("At least 10 minutes; the block must end by midnight.").addText((t) => {
         t.inputEl.type = "number";
         t.inputEl.min = "10";
         t.inputEl.max = "1440";
@@ -2860,24 +3146,34 @@ var ActivityModal = class extends import_obsidian6.Modal {
       startSetting.settingEl.style.display = this.allDay ? "none" : "";
       durationSetting.settingEl.style.display = this.allDay ? "none" : "";
     }
+    if (!this.weekly && this.plugin.data.repeatsEnabled) {
+      if ((_c = this.existing) == null ? void 0 : _c.repeat) {
+        contentEl.createEl("p", { cls: "tasktime-hint", text: "\u21BB " + this.existing.repeat.description + ". Changes apply only to this occurrence." });
+      } else if (this.plugin.data.repeatNotePath) {
+        this.repeats = new RepeatEditor(contentEl, () => this.selectedDate, this.plugin.data.weekStartsOn);
+      } else contentEl.createEl("p", { cls: "tasktime-hint", text: "To repeat, choose or create a rules note in TaskTime settings." });
+    }
     const canChooseType = this.existing ? !this.allDay : !this.weekly;
     if (canChooseType && this.plugin.data.timedTaskFormat === "mixed") {
-      typeSetting = new import_obsidian6.Setting(contentEl).setName("Type").addDropdown((dd) => dd.addOption("task", "Task (checkbox)").addOption("event", "Event (plain bullet)").setValue(this.event ? "event" : "task").onChange((value) => {
+      typeSetting = new import_obsidian7.Setting(contentEl).setName("Type").addDropdown((dd) => dd.addOption("task", "Task (checkbox)").addOption("event", "Event (plain bullet)").setValue(this.event ? "event" : "task").onChange((value) => {
         this.event = value === "event";
         updateType();
       }));
     }
     if (this.existing && (!this.existing.plainBullet || typeSetting)) {
-      completedSetting = new import_obsidian6.Setting(contentEl).setName("Completed").setDesc("Turn off to mark unfinished.").addToggle((toggle) => toggle.setValue(this.done).onChange((done) => {
+      completedSetting = new import_obsidian7.Setting(contentEl).setName("Completed").setDesc("Turn off to mark unfinished.").addToggle((toggle) => toggle.setValue(this.done).onChange((done) => {
         this.done = done;
       }));
     }
-    new import_obsidian6.Setting(contentEl).setName("Subtasks and bullet lists").setDesc("Edit items below. Drag the grip to reorder; use arrows to move or nest items. Changes are applied when you save the task.");
+    new import_obsidian7.Setting(contentEl).setName("Subtasks and bullet lists").setDesc("Edit items below. Drag the grip to reorder; use arrows to move or nest items. Changes are applied when you save the task.");
     this.nestedEditor = new NestedEditor(this.app, contentEl.createDiv({ cls: "tasktime-nested-editor" }), this.nested, (value) => {
       this.nested = value;
     });
-    const row = new import_obsidian6.Setting(contentEl);
-    if (this.existing) row.addButton((b) => b.setButtonText("Delete").setDestructive().onClick(() => void this.remove()));
+    const row = new import_obsidian7.Setting(contentEl);
+    if (this.existing) row.addButton((b) => {
+      var _a2, _b2, _c2;
+      return b.setButtonText(((_b2 = (_a2 = this.existing) == null ? void 0 : _a2.repeat) == null ? void 0 : _b2.projected) ? "Skip" : ((_c2 = this.existing) == null ? void 0 : _c2.repeat) ? "Delete occurrence" : "Delete").setDestructive().onClick(() => void this.remove());
+    });
     row.addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()));
     row.addButton((b) => {
       submit = b.setCta().onClick(() => void this.save());
@@ -2897,52 +3193,68 @@ var ActivityModal = class extends import_obsidian6.Modal {
   build() {
     var _a, _b;
     if (!validActivityInput(this.selectedDate, 0, 10)) {
-      new import_obsidian6.Notice("Choose a valid date.");
+      new import_obsidian7.Notice("Choose a valid date.");
       return null;
     }
     const name = this.name.trim();
     if (!name) {
-      new import_obsidian6.Notice("Give the activity a name.");
+      new import_obsidian7.Notice("Give the activity a name.");
       return null;
     }
     if (this.allDay) return { name, start: 0, duration: 0, allDay: true };
     const start = toMinutes(this.start);
     const duration = Number(this.duration);
     if (!validActivityInput(this.selectedDate, start, duration)) {
-      new import_obsidian6.Notice("Choose a valid date, start time and duration of at least 10 minutes, ending by midnight.");
+      new import_obsidian7.Notice("Choose a valid date, start time and duration of at least 10 minutes, ending by midnight.");
       return null;
     }
     const sameSlot = this.selectedDate === this.date && ((_a = this.existing) == null ? void 0 : _a.start) === start && this.existing.duration === duration;
     if (!this.weekly && !sameSlot) {
       const clash = findOverlap(this.plugin.getPlan(this.selectedDate), start, duration, this.selectedDate === this.date ? (_b = this.existing) == null ? void 0 : _b.id : void 0);
       if (clash) {
-        new import_obsidian6.Notice(`Overlaps with \u201C${clash.name}\u201D. Choose another time.`);
+        new import_obsidian7.Notice(`Overlaps with \u201C${clash.name}\u201D. Choose another time.`);
         return null;
       }
     }
     return { name, start, duration, allDay: false, ...this.event || this.existing ? { plainBullet: this.event } : {} };
   }
   async save() {
-    var _a;
+    var _a, _b;
     if (this.saving) return;
     const built = this.build();
     if (!built) return;
+    let pattern;
+    try {
+      pattern = (_a = this.repeats) == null ? void 0 : _a.pattern();
+    } catch (error) {
+      new import_obsidian7.Notice(error instanceof Error ? error.message : String(error));
+      return;
+    }
+    if (pattern && this.existing && this.date !== this.selectedDate) {
+      new import_obsidian7.Notice("Move this entry to its new date before making it repeat.");
+      return;
+    }
     this.saving = true;
     const nested = this.nested === this.originalNested ? [] : [this.nested];
     const edited = this.existing ? { ...this.existing, ...built, done: !built.plainBullet && this.done } : void 0;
-    const ok = this.weekly ? edited ? await this.plugin.saveWeeklyTask(this.date, edited, ...nested) : await this.plugin.addWeeklyTask(this.date, built.name, ...nested) : edited ? await this.plugin.saveActivityEdit(this.date, this.selectedDate, edited, ...nested) : await this.plugin.addActivity(this.selectedDate, built, ...nested);
+    const ok = pattern ? await this.plugin.startSeries(this.selectedDate, edited != null ? edited : { ...built, id: "" }, pattern, ...nested) : this.weekly ? edited ? await this.plugin.saveWeeklyTask(this.date, edited, ...nested) : await this.plugin.addWeeklyTask(this.date, built.name, ...nested) : edited ? await this.plugin.saveActivityEdit(this.date, this.selectedDate, edited, ...nested) : await this.plugin.addActivity(this.selectedDate, built, ...nested);
     this.saving = false;
     if (ok) {
       this.close();
-      (_a = this.onSaved) == null ? void 0 : _a.call(this);
+      (_b = this.onSaved) == null ? void 0 : _b.call(this);
     }
   }
   async remove() {
+    var _a;
     if (this.saving || !this.existing) return;
     this.saving = true;
     try {
+      if ((_a = this.existing.repeat) == null ? void 0 : _a.projected) {
+        if (await this.plugin.skipOccurrence(this.existing)) this.close();
+        return;
+      }
       const kind = this.existing.plainBullet ? "event" : "task";
-      if (!await confirmAction(this.app, `Delete ${kind}?`, `Delete this ${kind} and its nested items from its ${this.weekly ? "weekly" : "daily"} note?`)) return;
+      if (!await confirmAction(this.app, `Delete ${kind}?`, `Delete this ${kind} and its nested items from its ${this.weekly ? "weekly" : "daily"} note?${this.existing.repeat ? " Its original date will be skipped." : ""}`)) return;
       const ok = this.weekly ? await this.plugin.deleteWeeklyTask(this.date, this.existing.id) : await this.plugin.deleteActivity(this.date, this.existing.id);
       if (ok) this.close();
     } finally {
@@ -2959,7 +3271,7 @@ var ActivityModal = class extends import_obsidian6.Modal {
 };
 
 // src/ui/repeat-settings.ts
-var import_obsidian7 = require("obsidian");
+var import_obsidian8 = require("obsidian");
 
 // src/application/repeat-storage.ts
 async function createRepeatNote(vault, input, confirm) {
@@ -3027,7 +3339,7 @@ async function checkRepeatNote(vault, file, heading, lookup) {
 // src/ui/repeat-settings.ts
 function repeatSettings(plugin, row, update) {
   const data = plugin.data;
-  row("Enable repeating tasks and events", "Preview Markdown rules in Day, Week and Month without creating Daily Notes. Planned repeats are read-only.", (setting) => {
+  row("Enable repeating tasks and events", "Preview Markdown rules in Day, Week and Month without creating Daily Notes. Only saving or changing an occurrence writes it to a Daily Note.", (setting) => {
     setting.addToggle((toggle) => toggle.setValue(data.repeatsEnabled).onChange(async (enabled) => {
       data.repeatsEnabled = enabled;
       await plugin.persist();
@@ -3042,7 +3354,7 @@ function repeatSettings(plugin, row, update) {
     try {
       if (current()) await action();
     } catch (error) {
-      new import_obsidian7.Notice("TaskTime: " + (error instanceof Error ? error.message : String(error)), 9e3);
+      new import_obsidian8.Notice("TaskTime: " + (error instanceof Error ? error.message : String(error)), 9e3);
     }
   };
   const select = async (file) => {
@@ -3059,7 +3371,7 @@ function repeatSettings(plugin, row, update) {
   };
   row("Repeat rules note", selected2 || "Choose an existing Markdown note or create one below.", (setting) => {
     setting.addButton((button) => button.setButtonText("Choose note").onClick(() => {
-      class NotePicker extends import_obsidian7.FuzzySuggestModal {
+      class NotePicker extends import_obsidian8.FuzzySuggestModal {
         getItems() {
           return app.vault.getMarkdownFiles();
         }
@@ -3088,14 +3400,14 @@ function repeatSettings(plugin, row, update) {
       if (!current()) return;
       const message = result.issues.length ? result.issues.length + (result.issues.length === 1 ? " issue. " : " issues. ") + result.issues.slice(0, 3).join(" \xB7 ") : result.rules ? "Valid rules: " + result.rules + ". Verified copies: " + result.saved + "." : "No rules found. Add a tasktime-repeat block to this note.";
       setting.setDesc(message);
-      new import_obsidian7.Notice(message, 9e3);
+      new import_obsidian8.Notice(message, 9e3);
     })));
   });
   if (selected2) row("Review recovery", "Inspect an interrupted save. Confirm a rules-only repair when the surviving copy is unambiguous.", (setting) => {
     setting.addButton((button) => button.setButtonText("Review").onClick(() => run(async () => {
       const message = await plugin.recoverRepeat();
       setting.setDesc(message);
-      new import_obsidian7.Notice(message);
+      new import_obsidian8.Notice(message);
     })));
   });
   row("Create repeat rules note", "Enter a vault-relative path. Missing folders will be created after confirmation.", (setting) => {
@@ -3111,8 +3423,8 @@ function repeatSettings(plugin, row, update) {
 }
 
 // src/ui/settings.ts
-var import_obsidian8 = require("obsidian");
-var TaskTimeSettingTab = class extends import_obsidian8.PluginSettingTab {
+var import_obsidian9 = require("obsidian");
+var TaskTimeSettingTab = class extends import_obsidian9.PluginSettingTab {
   constructor(app, plugin) {
     super(app, plugin);
     this.plugin = plugin;
@@ -3261,7 +3573,7 @@ var TaskTimeSettingTab = class extends import_obsidian8.PluginSettingTab {
         }
         dd.setValue(String(d.weekStartsOn)).onChange((value) => {
           d.weekStartsOn = Number(value);
-          void this.plugin.persist().catch((error) => new import_obsidian8.Notice(error instanceof Error ? error.message : String(error)));
+          void this.plugin.persist().catch((error) => new import_obsidian9.Notice(error instanceof Error ? error.message : String(error)));
         });
       });
     });
@@ -3363,7 +3675,7 @@ var TaskTimeSettingTab = class extends import_obsidian8.PluginSettingTab {
           });
           setting.addButton((button) => button.setButtonText("Save slices").onClick(() => {
             if (!parseSlices(draft)) {
-              new import_obsidian8.Notice("Start at 00:00 and use increasing times with names, one per line, such as 07:00 Morning.");
+              new import_obsidian9.Notice("Start at 00:00 and use increasing times with names, one per line, such as 07:00 Morning.");
               return;
             }
             d.daySliceSchedule = draft.trim();
@@ -3425,13 +3737,13 @@ var TaskTimeSettingTab = class extends import_obsidian8.PluginSettingTab {
       row("Save day hours", "Apply the start and end hours together.", (setting) => {
         setting.addButton((button) => button.setButtonText("Save day hours").onClick(async () => {
           if (!validHours({ startHour, endHour })) {
-            new import_obsidian8.Notice("End hour must be later than start hour.");
+            new import_obsidian9.Notice("End hour must be later than start hour.");
             return;
           }
           d.startHour = startHour;
           d.endHour = endHour;
           await this.plugin.persist();
-          new import_obsidian8.Notice("Day hours saved.");
+          new import_obsidian9.Notice("Day hours saved.");
         }));
       });
     }
@@ -3459,9 +3771,9 @@ var TaskTimeSettingTab = class extends import_obsidian8.PluginSettingTab {
 };
 
 // src/ui/planner/week-display.ts
-var import_obsidian9 = require("obsidian");
+var import_obsidian10 = require("obsidian");
 function deviceDayCount(data) {
-  return import_obsidian9.Platform.isMobile ? data.mobileWeekDaysShown : data.weekDaysShown;
+  return import_obsidian10.Platform.isMobile ? data.mobileWeekDaysShown : data.weekDaysShown;
 }
 function weekStep(data) {
   const count = deviceDayCount(data);
@@ -3486,12 +3798,11 @@ function completionLabel(task) {
 
 // src/ui/task-tooltip.ts
 function markRepeat(host, task) {
-  if (!task.repeat) return false;
+  if (!task.repeat) return;
   host.classList.toggle("is-repeat", true);
   host.classList.toggle("is-projected", task.repeat.projected);
   host.classList.toggle("has-repeat-conflict", !!task.repeat.conflict);
   host.setAttribute("aria-description", task.repeat.description);
-  return task.repeat.projected;
 }
 var activeClose;
 var nextId = 0;
@@ -3499,7 +3810,7 @@ function bindTaskTooltip(host, task, time, tags = DEFAULT_PRIORITY_TAGS) {
   let close;
   const hide = () => close == null ? void 0 : close();
   const show = () => {
-    var _a, _b, _c, _d;
+    var _a, _b, _c;
     activeClose == null ? void 0 : activeClose();
     const doc = host.ownerDocument, win = doc.defaultView;
     if (!win || !host.isConnected) return;
@@ -3519,7 +3830,7 @@ function bindTaskTooltip(host, task, time, tags = DEFAULT_PRIORITY_TAGS) {
       const row = add("tasktime-tooltip-child", `${item.checked === void 0 ? "\u2022" : item.checked ? "\u2611" : "\u2610"} ${item.text}`);
       row.style.paddingInlineStart = `${item.depth * 12}px`;
     }
-    if (((_c = (_b = task.children) == null ? void 0 : _b.length) != null ? _c : 0) > 10) add("tasktime-tooltip-meta", `${task.children.length - 10} more items${((_d = task.repeat) == null ? void 0 : _d.projected) ? "" : " \xB7 Open the task to see all"}`);
+    if (((_c = (_b = task.children) == null ? void 0 : _b.length) != null ? _c : 0) > 10) add("tasktime-tooltip-meta", `${task.children.length - 10} more items \xB7 Open the task to see all`);
     host.setAttribute("aria-describedby", popup.id);
     const r = host.getBoundingClientRect(), p = popup.getBoundingClientRect();
     popup.style.left = `${Math.max(8, Math.min(r.left, win.innerWidth - p.width - 8))}px`;
@@ -3669,7 +3980,7 @@ function drawMonth(root, options) {
       preview.createSpan({ cls: "tasktime-month-name", text: name });
       preview.classList.toggle("is-past", taskIsPast(task, day < options.today, day === options.today ? nowMin : null));
       if (task.repeat) preview.title = name + " \xB7 " + time + " \xB7 " + task.repeat.description;
-      if (markRepeat(preview, task)) continue;
+      markRepeat(preview, task);
       bindTaskContext(
         preview,
         (point) => options.onMenu(point, day, task),
@@ -3694,7 +4005,7 @@ function drawMonth(root, options) {
 }
 
 // src/ui/planner/block-summary.ts
-var import_obsidian10 = require("obsidian");
+var import_obsidian11 = require("obsidian");
 function drawBlockSummary(root, mode, date, today, nowMin, data, getPlan, displayedDays) {
   const duration = viewBlockDuration(data, mode);
   if (!duration) return;
@@ -3723,7 +4034,7 @@ function drawBlockSummary(root, mode, date, today, nowMin, data, getPlan, displa
   const scope = mode === "week" ? "Displayed days" : label;
   const details = mode === "month" ? [weekdaysOnly ? "Hover over a weekday for availability." : "Hover over a date for daily availability."] : rows.map((row) => `${row.day} \xB7 ${row.available} free of ${row.remaining} left`);
   if (hours == null ? void 0 : hours.hideOutsideHours) details.unshift(`Day hours \xB7 ${formatClock(hours.startHour * 60, data.clockFormat)}\u2013${formatClock(hours.endHour * 60, data.clockFormat)}`);
-  (0, import_obsidian10.setTooltip)(group, [`${scope} \xB7 ${ordinal} \xB7 ${percent}% elapsed \xB7 ${duration}-minute blocks`, ...details].join("\n"));
+  (0, import_obsidian11.setTooltip)(group, [`${scope} \xB7 ${ordinal} \xB7 ${percent}% elapsed \xB7 ${duration}-minute blocks`, ...details].join("\n"));
 }
 function drawDaySlices(root, data, plan, minute, expanded, onToggle) {
   const duration = viewBlockDuration(data, "day");
@@ -4219,10 +4530,7 @@ function drawDial(parent, o) {
       if (original.done) path.classList.add("is-done");
       else if (o.nowMin !== null && o.nowMin >= original.start && o.nowMin < original.start + original.duration) path.classList.add("is-current");
       if (active2) path.classList.add("is-dragging");
-      if (markRepeat(path, original)) {
-        path.setAttribute("role", "img");
-        continue;
-      }
+      markRepeat(path, original);
       path.addEventListener("keydown", (e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
@@ -4550,7 +4858,7 @@ function drawTimeline(parent, o) {
     renderTaskTitle(bar.createSpan({ cls: "tasktime-bar-name" }), displayTaskName(a.name, o.priorityTags), o.onLink);
     bindTaskTooltip(bar, a, range(a.start, a.duration), o.priorityTags);
     bar.classList.toggle("is-past", taskIsPast(a, !!o.pastDay, o.nowMin));
-    if (markRepeat(bar, a)) continue;
+    markRepeat(bar, a);
     const gesture = bindTimelineTask(bar, (point) => {
       var _a2;
       return (_a2 = o.onMenu) == null ? void 0 : _a2.call(o, point, a);
@@ -4769,7 +5077,7 @@ function drawChildItems(parent, items, toggle, open, disclosure) {
 // src/ui/calendar/week.ts
 var WEEK_HOUR_PX = 44;
 function drawWeek(root, o) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p;
   const { from, to } = visibleHours(o.hours);
   const weekendClass = (day) => o.shadeWeekends && isWeekend(day) ? " tasktime-weekend" : "";
   const zoom = clampZoom((_a = o.zoom) != null ? _a : 1);
@@ -4984,17 +5292,17 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
       }
       if ((_o = a.children) == null ? void 0 : _o.length) {
         block.classList.add("has-children");
-        if (!((_p = a.repeat) == null ? void 0 : _p.projected)) block.createEl("button", { cls: "tasktime-block-grip", text: "\u283F", attr: { "aria-label": `Drag ${a.name} to another day or time`, title: "Drag task (including checklist)" } });
+        block.createEl("button", { cls: "tasktime-block-grip", text: "\u283F", attr: { "aria-label": `Drag ${a.name} to another day or time`, title: "Drag task (including checklist)" } });
       }
       drawChildItems(
         block,
         a.children,
-        !((_q = a.repeat) == null ? void 0 : _q.projected) && o.onChildDone ? (line, done) => o.onChildDone(day, a.id, line, done) : void 0,
+        o.onChildDone ? (line, done) => o.onChildDone(day, a.id, line, done) : void 0,
         o.onLink ? (target, newLeaf) => o.onLink(day, target, newLeaf) : void 0,
-        (_r = o.childDisclosure) == null ? void 0 : _r.call(o, day, a.id)
+        (_p = o.childDisclosure) == null ? void 0 : _p.call(o, day, a.id)
       );
       if (a.repeat) block.setAttribute("aria-label", titleFor(a, a.start, a.duration));
-      if (markRepeat(block, a)) continue;
+      markRepeat(block, a);
       const gesture = bindTimelineTask(block, (point) => {
         var _a2;
         return (_a2 = o.onMenu) == null ? void 0 : _a2.call(o, point, day, a);
@@ -5314,17 +5622,17 @@ function resizePlannerPanes(context, split, upper, divider, lower, weekly) {
 }
 
 // src/ui/planner/icon-button.ts
-var import_obsidian11 = require("obsidian");
+var import_obsidian12 = require("obsidian");
 function iconButton(nav, icon, label, onClick) {
   const b = nav.createEl("button", { cls: "clickable-icon tasktime-icon-button", attr: { type: "button", "aria-label": label } });
-  (0, import_obsidian11.setIcon)(b, icon);
+  (0, import_obsidian12.setIcon)(b, icon);
   b.onclick = onClick;
-  (0, import_obsidian11.setTooltip)(b, label);
+  (0, import_obsidian12.setTooltip)(b, label);
   return b;
 }
 
 // src/ui/planner/task-lists.ts
-var import_obsidian12 = require("obsidian");
+var import_obsidian13 = require("obsidian");
 var PlannerTaskLists = class {
   constructor(context) {
     this.context = context;
@@ -5340,7 +5648,8 @@ var PlannerTaskLists = class {
     const box = root.createDiv({ cls: "tasktime-pills" });
     const row = (label, entry, time) => {
       const card = box.createDiv({ cls: "tasktime-card" });
-      if (!markRepeat(card, entry) && !entry.empty) bindTaskContext(card, (point) => this.context.plugin.showTaskMenu(point, this.context.date, entry));
+      markRepeat(card, entry);
+      if (!entry.empty) bindTaskContext(card, (point) => this.context.plugin.showTaskMenu(point, this.context.date, entry));
       card.createSpan({ cls: "tasktime-card-label", text: label });
       const title = card.createSpan({ cls: "tasktime-pill-name" });
       if (entry.plainBullet) card.addClass("is-event");
@@ -5377,11 +5686,10 @@ var PlannerTaskLists = class {
     if (!items.length && this.context.mode !== "month") host.createDiv({ cls: "tasktime-all-day-empty", text: "Drop untimed tasks here" });
     for (const task of items) {
       const row = host.createDiv({ cls: "tasktime-all-day-task" });
-      const planned = markRepeat(row, task);
-      if (planned) row.createSpan({ text: "\u21BB", attr: { title: task.repeat.description } });
-      else {
+      markRepeat(row, task);
+      {
         const handle = row.createEl("button", { cls: "clickable-icon tasktime-all-day-grip", attr: { "aria-label": `Drag ${task.name} to a day or time`, title: "Drag to another day or onto a time slot" } });
-        (0, import_obsidian12.setIcon)(handle, "grip-vertical");
+        (0, import_obsidian13.setIcon)(handle, "grip-vertical");
         bindAllDaySource(handle, { date: day, id: task.id, name: task.name }, (busy) => {
           this.context.busy = busy;
           if (!busy && this.context.dirty) this.context.render();
@@ -5389,10 +5697,9 @@ var PlannerTaskLists = class {
       }
       const check = row.createEl("input", { attr: { type: "checkbox", "aria-label": task.name } });
       check.checked = !!task.done;
-      check.disabled = planned;
-      if (!planned) check.onchange = async () => {
+      check.onchange = async () => {
         check.disabled = true;
-        await this.context.plugin.markBlockDone(day, task.id, check.checked);
+        if (!await this.context.plugin.markBlockDone(day, task.id, check.checked)) check.checked = !!task.done;
         check.disabled = false;
       };
       const title = row.createSpan({ cls: task.done ? "tasktime-all-day-title is-done" : "tasktime-all-day-title" });
@@ -5400,7 +5707,7 @@ var PlannerTaskLists = class {
       const priority = priorityFromTags(task.name, this.context.priorityTags);
       if (priority) title.createSpan({ cls: "tasktime-priority", text: priority });
       if (task.repeat) title.title = task.repeat.description;
-      if (!planned) {
+      {
         const actions = row.createDiv({ cls: "tasktime-all-day-actions" });
         const schedule = actions.createEl("button", { cls: "tasktime-all-day-schedule", text: "Schedule" });
         schedule.onclick = () => this.context.plugin.scheduleAllDay(day, task);
@@ -5409,7 +5716,7 @@ var PlannerTaskLists = class {
       drawChildItems(
         row,
         task.children,
-        planned ? void 0 : (line, done) => this.context.plugin.markChildDone(day, task.id, line, done),
+        (line, done) => this.context.plugin.markChildDone(day, task.id, line, done),
         (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, day),
         this.context.childDisclosure(day, task.id)
       );
@@ -5450,7 +5757,7 @@ var PlannerTaskLists = class {
         }
       };
       const handle = row.createEl("button", { cls: "clickable-icon tasktime-all-day-grip", attr: { "aria-label": `Plan ${task.name} on a day` } });
-      (0, import_obsidian12.setIcon)(handle, "grip-vertical");
+      (0, import_obsidian13.setIcon)(handle, "grip-vertical");
       handle.onclick = (event) => event.stopPropagation();
       bindAllDaySource(handle, { date: weeklyKey(start), id: task.id, name: task.name }, (busy) => {
         this.context.busy = busy;
@@ -5500,7 +5807,7 @@ var PlannerTaskLists = class {
   taskActions(row, controls, date, task) {
     bindTaskContext(row, (point) => this.context.plugin.showTaskMenu(point, date, task));
     const more = controls.createEl("button", { cls: "clickable-icon tasktime-task-more", attr: { "aria-label": `Actions for ${task.name}`, title: "Task actions" } });
-    (0, import_obsidian12.setIcon)(more, "ellipsis");
+    (0, import_obsidian13.setIcon)(more, "ellipsis");
     more.onclick = (event) => {
       event.stopPropagation();
       const rect = more.getBoundingClientRect();
@@ -5533,7 +5840,7 @@ var PlannerTaskLists = class {
     for (const a of plan) {
       const active2 = nowMin !== null && nowMin >= a.start && nowMin < a.start + a.duration;
       const li = list2.createEl("li", { cls: active2 ? "tasktime-item is-active" : "tasktime-item" });
-      const planned = markRepeat(li, a);
+      markRepeat(li, a);
       if (a.done) li.addClass("is-done");
       if (date < dateKey(/* @__PURE__ */ new Date()) || nowMin !== null && a.start + a.duration <= nowMin) li.addClass("is-past");
       if (a.plainBullet) this.eventMarker(li);
@@ -5543,18 +5850,20 @@ var PlannerTaskLists = class {
           attr: { type: "checkbox", "aria-label": `${a.done ? "Mark unfinished" : "Mark done"}: ${a.name}` }
         });
         check.checked = !!a.done;
-        check.disabled = planned;
-        if (planned) check.setAttribute("aria-label", a.name + " \xB7 Planned");
         check.onclick = (event) => event.stopPropagation();
-        if (!planned) check.onchange = () => void this.context.plugin.markBlockDone(date, a.id, check.checked);
+        check.onchange = async () => {
+          check.disabled = true;
+          if (!await this.context.plugin.markBlockDone(date, a.id, check.checked)) check.checked = !!a.done;
+          check.disabled = false;
+        };
         const dot = li.createSpan({ cls: "tasktime-dot" });
         dot.style.background = (_a = slotColor(a)) != null ? _a : "var(--text-faint)";
       }
       const label = li.createSpan({ cls: "tasktime-item-label" });
       if (a.repeat) label.createSpan({ cls: "tasktime-repeat-label", text: a.repeat.conflict ? "\u21BB \u26A0" : "\u21BB", attr: { title: a.repeat.description } });
-      if (!planned) {
+      {
         const handle = label.createEl("button", { cls: "clickable-icon tasktime-month-task-grip", attr: { "aria-label": `Drag ${a.name} to another day` } });
-        (0, import_obsidian12.setIcon)(handle, "grip-vertical");
+        (0, import_obsidian13.setIcon)(handle, "grip-vertical");
         handle.onclick = (event) => event.stopPropagation();
         bindAllDaySource(handle, { date, id: a.id, name: a.name, preserveTime: true }, (busy) => {
           this.context.busy = busy;
@@ -5571,11 +5880,10 @@ var PlannerTaskLists = class {
       drawChildItems(
         li,
         a.children,
-        planned ? void 0 : (line, done) => this.context.plugin.markChildDone(date, a.id, line, done),
+        (line, done) => this.context.plugin.markChildDone(date, a.id, line, done),
         (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, date),
         this.context.childDisclosure(date, a.id)
       );
-      if (planned) continue;
       this.taskActions(li, li, date, a);
       li.onclick = () => this.context.plugin.openActivityModal(date, a);
     }
@@ -5583,7 +5891,7 @@ var PlannerTaskLists = class {
 };
 
 // src/ui/planner/period-nav.ts
-var import_obsidian13 = require("obsidian");
+var import_obsidian14 = require("obsidian");
 var weekdayFormat = new Intl.DateTimeFormat(void 0, { weekday: "short" });
 var monthFormat = new Intl.DateTimeFormat(void 0, { month: "short" });
 function updatePeriodNav(root, date, mode, first) {
@@ -5613,12 +5921,12 @@ function renderPeriodNav(context, tools, date, isToday) {
     }
     context.selectDate(dateKey(/* @__PURE__ */ new Date()));
   };
-  (0, import_obsidian13.setTooltip)(center, label);
+  (0, import_obsidian14.setTooltip)(center, label);
   iconButton(nav, "chevron-right", `Next ${period}`, () => move(1));
   nav.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
   const jump = nav.createDiv({ cls: "tasktime-jump" });
   jump.createSpan({ cls: "tasktime-date-label", attr: { "aria-hidden": "true" } });
-  (0, import_obsidian13.setTooltip)(jump, "Jump to date");
+  (0, import_obsidian14.setTooltip)(jump, "Jump to date");
   const picker = jump.createEl("input", { cls: "tasktime-date-picker", attr: { type: "date", "aria-label": "Jump to date" } });
   picker.onchange = () => {
     if (/^\d{4}-\d{2}-\d{2}$/.test(picker.value) && dateKey(parseKey(picker.value)) === picker.value) context.selectDate(picker.value);
@@ -5627,7 +5935,7 @@ function renderPeriodNav(context, tools, date, isToday) {
 }
 
 // src/ui/planner/visibility.ts
-var import_obsidian14 = require("obsidian");
+var import_obsidian15 = require("obsidian");
 function renderVisibilityControls(parent, context, hasTimeline) {
   const { mode, plugin } = context;
   const data = plugin.data;
@@ -5680,7 +5988,7 @@ function renderVisibilityControls(parent, context, hasTimeline) {
   }
   if (!options.length) return;
   const trigger = iconButton(parent, "eye", "View options", () => {
-    const menu = new import_obsidian14.Menu();
+    const menu = new import_obsidian15.Menu();
     for (const option of options) {
       menu.addItem((item) => item.setTitle(option.title).setIcon(option.icon).setChecked(option.checked).onClick(option.toggle));
     }
@@ -5696,7 +6004,7 @@ function renderVisibilityControls(parent, context, hasTimeline) {
 }
 
 // src/ui/planner/toolbar.ts
-var import_obsidian15 = require("obsidian");
+var import_obsidian16 = require("obsidian");
 var layouts = {
   circle: { name: "Clock", icon: "clock" },
   vertical: { name: "Vertical", icon: "columns-3" },
@@ -5732,8 +6040,8 @@ function renderPlannerToolbar(context, root, isToday) {
     for (const value of options) layout.createEl("option", { value, text: layouts[value].name });
     const selected2 = context.mode === "day" ? data.dayLayout : data.weekLayout === "horizontal" && !data.enableWeekHorizontal ? "vertical" : data.weekLayout;
     layout.value = selected2;
-    (0, import_obsidian15.setIcon)(symbol, layouts[selected2].icon);
-    (0, import_obsidian15.setTooltip)(picker, `Schedule layout \xB7 ${layouts[selected2].name}`);
+    (0, import_obsidian16.setIcon)(symbol, layouts[selected2].icon);
+    (0, import_obsidian16.setTooltip)(picker, `Schedule layout \xB7 ${layouts[selected2].name}`);
     layout.onchange = () => {
       if (context.mode === "day") context.plugin.data.dayLayout = layout.value;
       else context.plugin.data.weekLayout = layout.value;
@@ -5767,7 +6075,7 @@ function renderPlannerToolbar(context, root, isToday) {
 }
 
 // src/ui/view.ts
-var import_obsidian16 = require("obsidian");
+var import_obsidian17 = require("obsidian");
 
 // src/ui/calendar/timeline-position.ts
 function timelineScrollFor(minute, viewportWidth, trackWidth = 1440) {
@@ -5776,7 +6084,7 @@ function timelineScrollFor(minute, viewportWidth, trackWidth = 1440) {
 
 // src/ui/view.ts
 var VIEW_TYPE = "tasktime-view";
-var TaskTimeView = class extends import_obsidian16.ItemView {
+var TaskTimeView = class extends import_obsidian17.ItemView {
   constructor(leaf, plugin) {
     super(leaf);
     this.plugin = plugin;
@@ -6408,7 +6716,7 @@ var TaskTimeView = class extends import_obsidian16.ItemView {
       text: time != null ? time : "Now",
       attr: { "aria-label": time ? `${time} \xB7 Jump to now` : "Jump to now" }
     });
-    (0, import_obsidian16.setTooltip)(now, "Jump to now");
+    (0, import_obsidian17.setTooltip)(now, "Jump to now");
     now.onclick = () => {
       this.showCircleTimeline = true;
       this.selectDate(dateKey(/* @__PURE__ */ new Date()));
@@ -6463,7 +6771,7 @@ var TaskTimeView = class extends import_obsidian16.ItemView {
 };
 
 // src/main.ts
-var TaskTimePlugin = class extends import_obsidian17.Plugin {
+var TaskTimePlugin = class extends import_obsidian18.Plugin {
   constructor() {
     super(...arguments);
     this.tasks = new TaskService({
@@ -6484,7 +6792,7 @@ var TaskTimePlugin = class extends import_obsidian17.Plugin {
         path = `TaskTime legacy recovery ${++index}.md`;
       }
       if (!await this.app.vault.adapter.exists(path)) await this.app.vault.create(path, archive);
-      new import_obsidian17.Notice(`TaskTime: previous task data was preserved in ${path}. The planner now reads Daily Notes only.`, 12e3);
+      new import_obsidian18.Notice(`TaskTime: previous task data was preserved in ${path}. The planner now reads Daily Notes only.`, 12e3);
     }
     await this.saveData(configuration(this.data));
     this.app.workspace.onLayoutReady(() => {
@@ -6551,7 +6859,7 @@ var TaskTimePlugin = class extends import_obsidian17.Plugin {
       if (!file) throw new Error("Repeat rules note missing. Check the selected path in settings.");
       const rules = parseRepeatRules(await this.app.vault.read(file));
       if (this.data.repeatsEnabled && this.data.repeatNotePath === path && rules.some((rule) => rule.pending)) {
-        new import_obsidian17.Notice("TaskTime: unfinished repeat save. Open Settings \u2192 TaskTime \u2192 Review recovery.", 12e3);
+        new import_obsidian18.Notice("TaskTime: unfinished repeat save. Open Settings \u2192 TaskTime \u2192 Review recovery.", 12e3);
       }
     } catch (error) {
       this.report(error);
@@ -6570,7 +6878,7 @@ var TaskTimePlugin = class extends import_obsidian17.Plugin {
     return this.tasks.syncAll();
   }
   report(error) {
-    new import_obsidian17.Notice(`TaskTime: ${error instanceof Error ? error.message : String(error)}`, 1e4);
+    new import_obsidian18.Notice(`TaskTime: ${error instanceof Error ? error.message : String(error)}`, 1e4);
   }
   async addActivity(date, input, nested) {
     return this.tasks.addActivity(date, input, nested);
@@ -6609,7 +6917,7 @@ var TaskTimePlugin = class extends import_obsidian17.Plugin {
     return this.tasks.markWeeklyDone(start, id, done, childLine);
   }
   showWeeklyTaskMenu(point, start, task, days) {
-    const menu = new import_obsidian17.Menu();
+    const menu = new import_obsidian18.Menu();
     this.addTypeConversion(menu, start, task, true);
     for (const day of days.filter((date) => weekStart(date, this.data.weekStartsOn) === start)) menu.addItem((item) => item.setTitle(`Move to ${day} (all-day)`).setIcon("calendar").onClick(() => {
       void this.transferWeekly(start, true, task.id, day);
@@ -6620,7 +6928,7 @@ var TaskTimePlugin = class extends import_obsidian17.Plugin {
     try {
       const file = await weeklyNote(start, { app: this.app, ...this.data });
       if (file) await this.app.workspace.openLinkText(file.path, "", false);
-      else new import_obsidian17.Notice("No weekly note yet. Move a task here to create it.");
+      else new import_obsidian18.Notice("No weekly note yet. Move a task here to create it.");
     } catch (error) {
       this.report(error);
     }
@@ -6653,14 +6961,14 @@ var TaskTimePlugin = class extends import_obsidian17.Plugin {
       const source = date ? isWeeklyKey(date) ? await weeklyNote(endpointDate(date), { app: this.app, ...this.data }) : await findDailyNote(date, this.context()) : null;
       await this.app.workspace.openLinkText(target, (_a = source == null ? void 0 : source.path) != null ? _a : "", newLeaf);
     } catch (e) {
-      new import_obsidian17.Notice("Could not open this note link.");
+      new import_obsidian18.Notice("Could not open this note link.");
     }
   }
   async openDailyNote(date) {
     try {
       const file = await findDailyNote(date, this.context());
       if (!file) {
-        new import_obsidian17.Notice("There is no Daily Note for this date yet. Add a task to create it.");
+        new import_obsidian18.Notice("There is no Daily Note for this date yet. Add a task to create it.");
         return;
       }
       await this.app.workspace.openLinkText(file.path, "", false);
@@ -6686,9 +6994,40 @@ var TaskTimePlugin = class extends import_obsidian17.Plugin {
     if (weekly) await this.saveWeeklyTask(date, updated);
     else await this.saveActivityEdit(date, date, updated);
   }
+  startSeries(date, item, pattern, nested) {
+    return this.tasks.startSeries(date, item, pattern, nested);
+  }
+  async skipOccurrence(task) {
+    if (!await this.tasks.updateSchedule(task, "skip")) return false;
+    const message = createFragment();
+    message.createSpan({ text: "Occurrence skipped. " });
+    const undo = message.createEl("button", { text: "Undo skip" });
+    const notice = new import_obsidian18.Notice(message, 12e3);
+    undo.onclick = () => {
+      notice.hide();
+      void this.tasks.updateSchedule(task, "undo");
+    };
+    return true;
+  }
+  async stopSeries(task) {
+    var _a, _b;
+    if (await confirmAction(this.app, "Stop repeating?", "Remove planned occurrences from " + ((_b = (_a = task.repeat) == null ? void 0 : _a.link) == null ? void 0 : _b.date) + " onward? All saved Daily Note entries will stay in place.", "Stop repeating")) await this.tasks.updateSchedule(task, "stop");
+  }
   showTaskMenu(point, date, task) {
-    const menu = new import_obsidian17.Menu();
+    var _a, _b, _c;
+    const menu = new import_obsidian18.Menu();
     menu.addItem((item) => item.setTitle(task.plainBullet ? "Edit event\u2026" : "Edit task\u2026").setIcon("pencil").onClick(() => this.openActivityModal(date, task)));
+    if ((_a = task.repeat) == null ? void 0 : _a.projected) {
+      menu.addItem((item) => item.setTitle("Add to Daily Note").setIcon("file-plus").onClick(() => {
+        void this.saveActivityEdit(date, date, task);
+      }));
+      menu.addItem((item) => item.setTitle("Skip this occurrence").setIcon("skip-forward").onClick(() => {
+        void this.skipOccurrence(task);
+      }));
+    }
+    if (task.repeat) menu.addItem((item) => item.setTitle("Stop repeating\u2026").setIcon("circle-stop").onClick(() => {
+      void this.stopSeries(task);
+    }));
     this.addTypeConversion(menu, date, task);
     if (task.allDay) menu.addItem((item) => item.setTitle("Schedule\u2026").setIcon("clock").onClick(() => this.scheduleAllDay(date, task)));
     else menu.addItem((item) => item.setTitle("Move to all-day").setIcon("calendar").onClick(() => {
@@ -6700,17 +7039,17 @@ var TaskTimePlugin = class extends import_obsidian17.Plugin {
     menu.addItem((item) => item.setTitle("Open Daily Note").setIcon("file-text").onClick(() => {
       void this.openDailyNote(date);
     }));
-    if (this.data.weeklyTasksEnabled) menu.addItem((item) => item.setTitle("Move to weekly note").setIcon("calendar-range").onClick(() => {
+    if (this.data.weeklyTasksEnabled && !task.repeat) menu.addItem((item) => item.setTitle("Move to weekly note").setIcon("calendar-range").onClick(() => {
       void this.transferWeekly(weekStart(date, this.data.weekStartsOn), false, task.id, date);
     }));
-    menu.addSeparator();
-    menu.addItem((item) => item.setTitle(task.plainBullet ? "Delete event\u2026" : "Delete task\u2026").setIcon("trash").onClick(() => {
+    if (!((_b = task.repeat) == null ? void 0 : _b.projected)) menu.addSeparator();
+    if (!((_c = task.repeat) == null ? void 0 : _c.projected)) menu.addItem((item) => item.setTitle(task.repeat ? "Delete this occurrence\u2026" : task.plainBullet ? "Delete event\u2026" : "Delete task\u2026").setIcon("trash").onClick(() => {
       void this.confirmDeleteTask(date, task);
     }));
     menu.showAtPosition(point);
   }
   async confirmDeleteTask(date, task) {
-    if (await confirmAction(this.app, task.plainBullet ? "Delete event?" : "Delete task?", `Delete \u201C${task.name}\u201D and its child items from the daily note?`)) {
+    if (await confirmAction(this.app, task.plainBullet ? "Delete event?" : "Delete task?", `Delete \u201C${task.name}\u201D and its child items from the daily note?${task.repeat ? " Its original date will be skipped." : ""}`)) {
       await this.deleteActivity(date, task.id);
     }
   }

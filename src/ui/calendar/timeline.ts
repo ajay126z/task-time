@@ -144,7 +144,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
     bar.classList.toggle("is-past", taskIsPast(a, !!o.pastDay, o.nowMin));
 
 
-    if (markRepeat(bar, a)) continue;
+    markRepeat(bar, a);
     const gesture = bindTimelineTask(bar, point => o.onMenu?.(point, a));
     const hw = handleWidth(a.duration);
     for (const side of ["l", "r"] as const) {

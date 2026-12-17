@@ -6,7 +6,7 @@ TaskTime is an Obsidian plugin that projects tasks from Daily Notes and optional
 
 The configuration allowlist persists `timedTaskFormat`, defaulting to `mixed`. The note parser derives `plainBullet` from the parent line and omits `done` for plain bullets. The task service filters timed entries in single-format modes. Mixed mode accepts both markers and resolves the write format from the explicit dialog choice, falling back to the existing entry. Context menu conversions use the same guarded daily and weekly edit methods as the dialog. For a type-only edit, `editedLines` changes only the parent checkbox in the guarded source line and preserves all child lines. New entries default to checkbox tasks. Overlap checks still inspect the full source. Changing the format invalidates cached entries and outstanding writes. Lists and Month use `completionCounts` to exclude bullets while calendar occupancy uses all timed entries.
 
-## Repeat storage preview
+## Repeat storage
 
 The configuration allowlist contains only `repeatsEnabled` (default false) and `repeatNotePath` for this feature. An empty path means no selection. `ui/repeat-settings.ts` lists Markdown files only when the picker opens. `core/repeat-path.ts` validates relative paths. Vault rename events follow the selected note and its parent folders. No rule index is stored in plugin data.
 
@@ -14,7 +14,7 @@ The configuration allowlist contains only `repeatsEnabled` (default false) and `
 
 `application/repeat-storage.ts` owns confirmed creation and explicit read-only checks. It compares expected saved destinations with references found on the dates named in the rules, including skipped dates. Unrecorded links and missing or duplicate copies can indicate interrupted writes. There is no background vault scan, automatic repair or automatic note creation. A move to an unlisted date cannot be discovered by this bounded check.
 
-### Read-only recurrence calendar
+### Recurrence calendar
 
 `domain/recurrence.ts` checks each requested local calendar date against the same cadence used for occurrence validation. It counts calendar days across daylight-saving changes and skips nonexistent monthly dates. The rule controls the week boundary independently of the visible Week page.
 
@@ -33,7 +33,9 @@ flowchart LR
 
 ### Repeat transaction boundary
 
-The internal `saveRepeatCopy` primitive stores a single supplied occurrence. It does not enumerate series or generate calendar entries. `notes/repeat-record.ts` validates the original date and edits the affected fence. `application/repeat-transaction.ts` checks identities, provider scope and source and destination references. Mutations and confirmed repairs use the same queue as ordinary note operations.
+`ui/repeat-editor.ts` builds the schedule using `notes/repeat-pattern.ts`, which validates through the Markdown parser and previews the first dates. The task service attaches a new series to the first entry in place or creates it after confirmation. A pending first save carries a `new:` scope. Preview expansion pauses until the write commits or recovery confirms the outcome. If no linked first entry survived, confirmed recovery stops the unfinished series.
+
+A planned occurrence carries the original date, series ID and a transient snapshot of the selected path, pattern and template. Before materializing it, the queue verifies that snapshot and checks for a conflicting saved, pending or skipped record. It writes only to the destination Daily Note. Skip, undo and stop use guarded rules-note updates. The exclusive `stop` cutoff affects projections while preserving the identity of saved copies. `notes/repeat-record.ts` validates the original date and edits the affected fence. `application/repeat-transaction.ts` checks identities, provider scope and source and destination references. Mutations and confirmed repairs use the same queue as ordinary note operations.
 
 1. Check the series ID and original date against the rule, existing saved or skipped dates, and any unfinished operation. Validate the source and destination against the current provider. Confirm any required note creation before writing linked data.
 2. Reserve a change using a temporary `pending` field in the rule. The field records the original date, intended destination or skip, provider, heading and encoded file paths. The existing saved entry retains the prior location.

@@ -275,14 +275,14 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
 
       if (a.children?.length) {
         block.classList.add("has-children");
-        if (!a.repeat?.projected) block.createEl("button", { cls: "tasktime-block-grip", text: "⠿", attr: { "aria-label": `Drag ${a.name} to another day or time`, title: "Drag task (including checklist)" } });
+        block.createEl("button", { cls: "tasktime-block-grip", text: "⠿", attr: { "aria-label": `Drag ${a.name} to another day or time`, title: "Drag task (including checklist)" } });
       }
       drawChildItems(block, a.children,
-        !a.repeat?.projected && o.onChildDone ? (line, done) => o.onChildDone!(day, a.id, line, done) : undefined,
+        o.onChildDone ? (line, done) => o.onChildDone!(day, a.id, line, done) : undefined,
         o.onLink ? (target, newLeaf) => o.onLink!(day, target, newLeaf) : undefined, o.childDisclosure?.(day, a.id));
 
       if (a.repeat) block.setAttribute("aria-label", titleFor(a, a.start, a.duration));
-      if (markRepeat(block, a)) continue;
+      markRepeat(block, a);
       const gesture = bindTimelineTask(block, point => o.onMenu?.(point, day, a));
       block.addEventListener("pointermove", (e: PointerEvent) => {
         if (block.classList.contains("is-dragging")) return;

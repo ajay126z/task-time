@@ -22,11 +22,11 @@ In Mixed mode, right-click a timed entry and choose **Convert to event** or **Co
 
 Plain bullets reserve time and support nested checklists. They have no completion controls and do not affect completion totals. You can still check off their subtasks individually.
 
-## Repeating tasks and events (preview)
+## Repeating tasks and events
 
 Use repeating tasks and events to see your schedule before the corresponding Daily Notes exist. Browsing Day, Week or Month never creates those notes. Other plugins can only find entries actually saved in Markdown.
 
-Look for **↻** in the agenda and a dashed edge on planned repeats. Hover over the clock or timeline for details. Previews are read-only. Edit the selected rules note to change the series. Turning the preview off hides planned repeats and leaves saved entries intact.
+Look for **↻** in the agenda and a dashed edge on planned repeats. Hover over the clock or timeline for details. Saving a planned occurrence gives it a solid edge. Turning repeats off hides planned repeats and leaves saved entries intact.
 
 Timed repeats reserve their slots in Time Blocks. All-day tasks use no time. If times overlap, the agenda shows both entries and flags the repeat with **⚠**. Overlapping minutes count once. If the rules note is missing or invalid, saved entries remain visible. Fix the rules or disable repeats before scheduling new times.
 
@@ -34,7 +34,26 @@ Timed repeats reserve their slots in Time Blocks. All-day tasks use no time. If 
 2. Select **Choose note** to search existing Markdown files by name or folder. TaskTime shows the full path to distinguish identical titles. Selecting a file leaves its contents untouched.
 3. Alternatively, enter a vault-relative file path under **Create repeat rules note**. Keep `TaskTime Repeats.md` at the vault root or enter a path such as `Planning/TaskTime Repeats.md`. The extension is optional. Select **Create** and confirm the full path. TaskTime creates missing folders, refuses to overwrite existing files and selects the new note.
 4. Select **Open** to edit the note. The starter example is inside a longer code fence so it stays inactive. Copy only its inner three-backtick block to use it.
-5. Select **Check** to validate the selected note. If a note goes missing, choose it again or create another. TaskTime never recreates a missing note automatically. Turning the preview off keeps your selection.
+5. Select **Check** to validate the selected note. If a note goes missing, choose it again or create another. TaskTime never recreates a missing note automatically. Turning repeats off keeps your selection.
+
+### Create a series
+
+Open a new or existing daily task or event. For a weekly backlog task, schedule it on a date first. To start an existing entry on another day, move it before setting the repeat.
+
+1. Choose **Repeat** and select **Daily**, **Weekdays**, **Weekly**, **Monthly** or **Custom**. Custom supports intervals and weekday selection. Include the start weekday in a weekly schedule.
+2. Choose **Never**, **On date** or **After occurrences** under **Ends**. A count includes the first entry. Review the first three matching dates, or fewer for a short series.
+3. Save. TaskTime adds the rule to the chosen rules note and saves the first entry in its Daily Note. Existing entries are linked in place. If the Daily Note is missing, you can cancel the creation prompt without starting a series.
+
+### Change one occurrence
+
+- Use the task menu or right-click and choose **Add to Daily Note** to save a planned entry as it is.
+- Edit, drag, resize or complete an occurrence to save that change on its own date. Moving it saves it on the destination date and suppresses the original. A scheduled entry already on the destination date keeps its own slot. Pick another time if they overlap.
+- A task and its checklist start unchecked on each new date. Events have no completion status, but their checklist items can be completed.
+- Choose **Skip this occurrence** for a planned entry, or **Skip** in its dialog. Only the rules note changes. The notice offers **Undo skip** for 12 seconds.
+- For an already saved entry, **Delete this occurrence** asks before removing it and its children from the Daily Note. Its original date stays skipped.
+- **Stop repeating** ends planned entries from the selected original date onward. All saved entries remain, including future ones. The rules note records this cutoff in the `stop` field.
+
+### Markdown examples
 
 Use a dedicated note, separate from your daily and weekly schedules. You can put the following two blocks in it.
 
@@ -69,11 +88,11 @@ Each block needs a unique `id`, a `start` date, a `frequency` of `daily`, `weekl
 - Monthly rules use the original day of the month. A series starting on January 31 skips February without using an occurrence from `count`. A skipped or moved occurrence still counts toward the limit.
 - `skipped` and `saved` are optional comma-separated original dates. For a moved copy, use `saved: 2026-12-14->2026-12-15`. A date cannot be both saved and skipped.
 
-**Check** reads only the selected rules note and the start, saved, moved-to and skipped dates through your configured daily provider. A linked copy has a comment such as `<!-- tasktime:repeat=exercise;date=2026-12-14 -->` after the title and before any trailing block ID. Keep the original date in the comment when moving a copy. The preview reports missing, duplicate and unexpected references on the dates checked. It does not repair files or search unrelated dates. It checks each original date against the rule's weekday, interval, count and end date without generating a schedule.
+**Check** reads only the selected rules note and the start, saved, moved-to and skipped dates through your configured daily provider. A linked copy has a comment such as `<!-- tasktime:repeat=exercise;date=2026-12-14 -->` after the title and before any trailing block ID. Keep the original date in the comment when moving a copy. The check reports missing, duplicate and unexpected references on the dates checked. It does not repair files or search unrelated dates. It checks each original date against the rule's weekday, interval, count and end date without generating a schedule.
 
 ### Recover an interrupted repeat save
 
-Moving a linked entry updates the saved destination while retaining the original date in its comment. Deleting a linked entry records the original date as skipped. Keep repeats enabled for these changes. This preview supports linked copies in Daily Notes only. Ordinary entries are unaffected.
+Moving a linked entry updates the saved destination while retaining the original date in its comment. Deleting a linked entry records the original date as skipped. Keep repeats enabled for these changes. TaskTime supports linked copies in Daily Notes only. Ordinary entries are unaffected.
 
 If TaskTime finds an unfinished save at startup, it displays a notice. Open **Settings → TaskTime → Repeating tasks and events → Review recovery**. Check the original date and proposed action before confirming. Recovery writes only to the selected rules note. Cancel leaves the notes unchanged.
 
@@ -395,7 +414,7 @@ Settings are grouped into Daily note settings, Weekly note settings, Day view, W
 
 On upgrading from the earlier task database, TaskTime first writes **TaskTime legacy recovery.md** in the vault root (using a numbered name if necessary). It preserves the old tasks, blocks, snapshots, and category information as a one-time recovery document. Only after that succeeds is `data.json` replaced with configuration. The recovery file is not an active task store or imported automatically. Copy any plugin-only entries you still need into Daily Notes. Existing historical JSON backups are left untouched.
 
-Inbox, projects, Someday, backlog, logbook, carry-over, split/cut, repeat-series editing, categories, custom task colors, reports, planning buffers, suggestions, notifications, and separate checklist editing forms have been removed. TaskTime no longer generates recurring occurrences or future notes automatically.
+Inbox, projects, Someday, backlog, logbook, carry-over, split/cut, repeat-series editing, categories, custom task colors, reports, planning buffers, suggestions, notifications, and separate checklist editing forms have been removed. Recurring schedules appear on the calendar without automatically creating future notes.
 
 ## Priority tags
 

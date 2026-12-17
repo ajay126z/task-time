@@ -36,12 +36,12 @@ vi.mock("../src/ui/nested-editor", () => ({ NestedEditor: class {} }));
 vi.mock("../src/ui/confirm-action", () => ({ confirmAction: vi.fn() }));
 
 afterEach(() => { rows.clear(); vi.unstubAllGlobals(); });
-function openEditor(plainBullet: boolean, timedTaskFormat = "mixed", allDay = false) {
+function openEditor(plainBullet: boolean, timedTaskFormat = "mixed", allDay = false, repeatsEnabled = false) {
   vi.stubGlobal("window", { setTimeout: vi.fn() });
-  const plugin = { data: configuration({ timedTaskFormat }), saveActivityEdit: vi.fn(async () => true), getPlan: () => [] };
+  const plugin = { data: configuration({ timedTaskFormat, repeatsEnabled, repeatNotePath: "Rules.md" }), startSeries: vi.fn(async () => true), saveActivityEdit: vi.fn(async () => true), getPlan: () => [] };
   const entry = { id: "1", name: "[[Plan]] #work", start: 540, duration: 30, allDay, plainBullet, done: !plainBullet };
   const dialog = new ActivityModal({} as never, plugin as never, "2026-12-09", entry);
-  Object.assign(dialog, { contentEl: { empty() {}, createEl: () => ({}), createDiv: () => ({}), addEventListener() {} } });
+  Object.assign(dialog, { contentEl: { empty() {}, createEl: () => ({}), createDiv: () => ({ toggle() {}, setText() {}, empty() {}, createDiv() { return this; }, createEl() { return {}; } }), addEventListener() {} } });
   dialog.onOpen();
   return { plugin, save: () => (dialog as unknown as { save(): Promise<void> }).save() };
 }
@@ -72,3 +72,29 @@ it.each([["checkbox", false], ["bullet", false], ["mixed", true]] as const)(
     openEditor(format === "bullet", format, allDay);
     expect(rows.has("Type")).toBe(false);
   });
+
+it("keeps Repeat optional and defaults to one occurrence", async () => {
+  openEditor(false);
+  expect(rows.has("Repeat")).toBe(false);
+  const { plugin, save } = openEditor(true, "mixed", false, true);
+  rows.get("Repeat")!.change("weekdays");
+  rows.get("Ends")!.change("count");
+  rows.get("Ends")!.change("5");
+  await save();
+  expect(plugin.startSeries).toHaveBeenCalledWith("2026-12-09", expect.objectContaining({ plainBullet: true }),
+    expect.objectContaining({ frequency: "weekly", days: ["MO", "TU", "WE", "TH", "FR"], count: 5 }));
+  expect(plugin.saveActivityEdit).not.toHaveBeenCalled();
+});
+
+it("accepts repeat options for all-day checkboxes and validates an inclusive end", async () => {
+  const { plugin, save } = openEditor(false, "mixed", true, true);
+  rows.get("Repeat")!.change("daily");
+  rows.get("Ends")!.change("until");
+  rows.get("Ends")!.change("2026-12-08");
+  await save();
+  expect(plugin.startSeries).not.toHaveBeenCalled();
+  rows.get("Ends")!.change("2026-12-09");
+  await save();
+  expect(plugin.startSeries).toHaveBeenCalledWith("2026-12-09", expect.objectContaining({ allDay: true }),
+    expect.objectContaining({ frequency: "daily", until: "2026-12-09" }));
+});

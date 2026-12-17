@@ -6,16 +6,17 @@ import { findOverlap } from "../domain/plan";
 import { endpointDate, isWeeklyKey, weekDays, weeklyKey, weekStart } from "../domain/weekly";
 import { createNoteFor, findDailyNote } from "../integrations/daily";
 import { weeklyNote } from "../integrations/weekly-notes";
-import { nestedLines, toggleChild } from "../notes/children";
+import { nestedDraft, nestedLines, toggleChild } from "../notes/children";
 import { sectionLines, serializeNoteBlock, splitEol } from "../notes/note";
 import type { NoteEntry } from "../notes/note-store";
 import { appendEntry, editedLines, locateEntry, readAllEntries, replaceEntry } from "../notes/note-store";
 import { locateWeeklyEntry, readWeeklyEntries } from "../notes/weekly-store";
-import { mergeDay, RepeatPreview } from "./recurrence-service";
+import { seriesBlock, type Pattern } from "../notes/repeat-pattern";
+import { mergeDay, RepeatPreview, ruleVersion } from "./recurrence-service";
 import { parseRepeatRules } from "../notes/repeat-rules";
-import { linkedRule } from "../notes/repeat-record";
+import { linkedRule, changeSchedule } from "../notes/repeat-record";
 import { occurrenceKey, repeatLink, withRepeatLink, type RepeatLink } from "../notes/repeat-link";
-import { countCopies, planRecovery, prepareRepeat, ruleFile } from "./repeat-transaction";
+import { countCopies, planRecovery, prepareRepeat, prepareSeries, ruleFile } from "./repeat-transaction";
 import { confirmDailyNoteCreation } from "../ui/confirm-note";
 
 export interface TaskServiceHost {
@@ -157,7 +158,42 @@ export class TaskService {
     });
   }
 
-  private async mutate(from: string | null, to: string, original: NoteEntry | undefined, change: Activity | null, child?: { line: number; done: boolean }, allowAnyDate = false, nested?: string, newLink?: RepeatLink): Promise<boolean> {
+  startSeries(date: string, item: Activity, pattern: Pattern, nested?: string) {
+    const original = this.plans.get(date)?.find(entry => entry.id === item.id);
+    if (item.repeat || (item.id && (!original || repeatLink(original.raw[0])))) {
+      this.report("This entry changed or already belongs to a series. Refresh before editing.");
+      return Promise.resolve(false);
+    }
+    const link = { id: crypto.randomUUID(), date };
+    return this.mutate(original ? date : null, date, original, item, undefined, true, nested, link, pattern);
+  }
+
+  updateSchedule(item: Activity, action: "skip" | "undo" | "stop") {
+    const signature = this.signature();
+    return this.enqueue(async () => {
+      try {
+        const info = item.repeat, link = info?.link;
+        if (!info || !link || (action !== "stop" && !info.projected)) throw new Error("Choose a planned occurrence.");
+        const vault = this.app.vault, file = ruleFile(vault, this.data);
+        const before = await vault.read(file);
+        if (ruleVersion(linkedRule(before, link), this.data.repeatNotePath) !== info.version) throw new Error("The series changed. Refresh and retry.");
+        const after = changeSchedule(before, link, action);
+        if (action !== "stop") {
+          const daily = await findDailyNote(link.date, this.context());
+          if (daily && countCopies(await vault.read(daily), this.data.noteHeading, link)) throw new Error("A saved copy already exists. Check repeat rules.");
+        }
+        await vault.process(file, latest => {
+          if (signature !== this.signature() || latest !== before) throw new Error("Repeat settings or rules changed. Please retry.");
+          return after;
+        });
+        await this.refreshPreview();
+        this.host.onChange();
+        return true;
+      } catch (error) { this.report(error); return false; }
+    });
+  }
+
+  private async mutate(from: string | null, to: string, original: NoteEntry | undefined, change: Activity | null, child?: { line: number; done: boolean }, allowAnyDate = false, nested?: string, newLink?: RepeatLink, pattern?: Pattern): Promise<boolean> {
     const signature = this.signature();
     return this.enqueue(async () => {
       let uncertainWrite = false;
@@ -165,15 +201,39 @@ export class TaskService {
       try {
         const guard = () => { if (signature !== this.signature()) throw new Error("Daily-note settings changed. Please retry."); };
         guard();
-        if (change?.repeat?.projected) throw new Error("Planned repeats are read-only.");
+        const preview = change?.repeat?.projected ? change.repeat : undefined;
+        let expectedRules: string | undefined;
+        if (preview && change) {
+          const ref = preview.link;
+          if (!ref || ref.date !== from || change.id !== "repeat:" + occurrenceKey(ref) || original ||
+            !this.displayDay(ref.date).some(a => a.id === change.id && a.repeat?.version === preview.version)) {
+            throw new Error("This occurrence changed. Refresh the calendar.");
+          }
+          if (!allowAnyDate && !weekDays(ref.date, this.data.weekStartsOn).includes(to)) throw new Error("Choose a date in this week.");
+          newLink = ref;
+          from = null; // Only the destination has a physical entry.
+          nested ??= preview.nested;
+          if (child) nested = nestedDraft(toggleChild(["", ...nestedLines(nested ?? "")], child.line, child.done));
+        }
+        if (pattern && newLink) {
+          expectedRules = await this.app.vault.read(ruleFile(this.app.vault, this.data));
+          guard();
+          if (parseRepeatRules(expectedRules).some(rule => rule.pending?.scope.startsWith("new:"))) {
+            throw new Error("Review recovery in TaskTime settings before creating another series.");
+          }
+          seriesBlock(pattern, newLink, ["- [ ] Preview"]);
+          if (change?.name.includes("🔁")) throw new Error("Remove the Tasks recurrence marker first.");
+        }
         const link = newLink ?? (original && repeatLink(original.raw[0]));
         if (link && !this.data.repeatsEnabled && (newLink || !change || from !== to)) {
           throw new Error("Enable repeats before saving, moving or deleting a linked occurrence.");
         }
-        if (link && this.data.repeatsEnabled && from !== to) {
+        if (link && !pattern && this.data.repeatsEnabled && from !== to) {
           // Validate before prompting for a missing note, including on a retry to a different day.
           const rules = ruleFile(this.app.vault, this.data);
-          const rule = linkedRule(await this.app.vault.read(rules), link);
+          expectedRules = await this.app.vault.read(rules);
+          const rule = linkedRule(expectedRules, link);
+          if (preview && ruleVersion(rule, this.data.repeatNotePath) !== preview.version) throw new Error("The series changed. Refresh and retry.");
           if (rule.pending || rule.skipped.has(link.date) || (rule.saved.get(link.date) ?? null) !== from) {
             throw new Error("Repeat record unavailable or already saved. Check repeat rules.");
           }
@@ -222,7 +282,7 @@ export class TaskService {
           guard();
         }
         const targetFile = change ? (from === to ? sourceFile : await this.destination(to, signature)) : sourceFile;
-        if (!targetFile) return false;
+        if (!targetFile) { this.host.onChange(); return false; }
         guard();
         if (from !== to && sourceFile?.path === targetFile.path) throw new Error("Weekly and daily notes must be separate files.");
         const weekly = isWeeklyKey(to);
@@ -250,10 +310,13 @@ export class TaskService {
           : change.allDay ? [`- [${change.done ? "x" : " "}] ${change.name.replace(/\s+/g, " ").trim()}`]
           : [serializeNoteBlock(change, clockFormat, format)];
         if (raw && nested !== undefined) raw.splice(1, raw.length - 1, ...nestedLines(nested));
-        if (newLink && raw) raw[0] = withRepeatLink(raw[0], newLink);
-        const repeat = link && this.data.repeatsEnabled
+        const repeat = pattern && link && raw
+          ? await prepareSeries(this.app.vault, this.data, link, pattern, raw, targetFile, targetText)
+          : link && this.data.repeatsEnabled
           ? await prepareRepeat(this.app.vault, this.data, link, from, change ? to : "skip", sourceFile, targetFile, sourceText, targetText)
           : undefined;
+        if (expectedRules !== undefined && repeat?.before !== expectedRules) throw new Error("Repeat rules changed. Please retry.");
+        if (newLink && raw) raw[0] = withRepeatLink(raw[0], newLink);
         const write = async (file: TFile, before: string, after: string) => {
           guard();
           if (before === after) return;
@@ -270,7 +333,13 @@ export class TaskService {
             if (repeat && attempted) {
               // A provider can fail after applying a write. Never erase its recovery record on uncertainty.
               uncertainWrite = true;
-              uncertainWrite = await this.app.vault.read(file) !== before;
+              const current = await this.app.vault.read(file);
+              // A lost acknowledgement of the final ledger write is a verified commit.
+              if (pattern && file === repeat.file && after === repeat.after && current === after) {
+                uncertainWrite = false;
+                return;
+              }
+              uncertainWrite = current !== before;
             }
             throw error;
           }
@@ -334,15 +403,24 @@ export class TaskService {
   async deleteActivity(date: string, id: string): Promise<boolean> {
     return this.mutate(date, date, this.plans.get(date)?.find((a) => a.id === id), null);
   }
+  private occurrence(date: string, id: string) {
+    return this.displayDay(date).find(item => item.id === id && item.repeat?.projected);
+  }
   async markBlockDone(date: string, id: string, done = true): Promise<boolean> {
+    const planned = this.occurrence(date, id);
+    if (planned && !planned.plainBullet) return this.mutate(date, date, undefined, { ...planned, done });
     const a = this.plans.get(date)?.find((entry) => entry.id === id);
     return a && !a.plainBullet ? this.mutate(date, date, a, { ...a, done }) : false;
   }
   async markChildDone(date: string, id: string, line: number, done: boolean): Promise<boolean> {
+    const planned = this.occurrence(date, id);
+    if (planned) return this.mutate(date, date, undefined, planned, { line, done });
     const entry = this.plans.get(date)?.find((item) => item.id === id);
     return entry ? this.mutate(date, date, entry, entry, { line, done }) : false;
   }
   async moveTaskToDate(from: string, id: string, to: string): Promise<boolean> {
+    const planned = this.occurrence(from, id);
+    if (planned) return this.mutate(from, to, undefined, planned, undefined, true);
     const entry = this.plans.get(from)?.find(item => item.id === id);
     if (!entry) { new Notice("This task changed. Refresh before moving it."); return false; }
     if (from === to) return true;
@@ -375,6 +453,8 @@ export class TaskService {
       childLine === undefined ? undefined : { line: childLine, done }, true) : false;
   }
   async moveAllDay(from: string, id: string, to: string, start?: number, duration = 30): Promise<boolean> {
+    const planned = this.occurrence(from, id);
+    if (planned) return this.mutate(from, to, undefined, { ...planned, allDay: start === undefined, start: start ?? 0, duration: start === undefined ? 0 : duration });
     if (isWeeklyKey(from)) return this.transferWeekly(endpointDate(from), true, id, to, start === undefined ? undefined : { start, duration });
     if (isWeeklyKey(to)) return this.transferWeekly(endpointDate(to), false, id, from);
     const entry = this.plans.get(from)?.find((item) => item.id === id && item.allDay);
@@ -382,6 +462,8 @@ export class TaskService {
     return this.mutate(from, to, entry, { ...entry, allDay: start === undefined, start: start ?? 0, duration: start === undefined ? 0 : duration });
   }
   async moveTimedToAllDay(from: string, id: string, to: string, allowAnyDate = false): Promise<boolean> {
+    const planned = this.occurrence(from, id);
+    if (planned) return this.mutate(from, to, undefined, { ...planned, allDay: true, start: 0, duration: 0 }, undefined, allowAnyDate);
     if (isWeeklyKey(to)) return this.transferWeekly(endpointDate(to), false, id, from);
     const entry = this.plans.get(from)?.find((item) => item.id === id && !item.allDay);
     if (!entry) { new Notice("This timed task changed. Refresh before moving it."); return false; }
@@ -391,6 +473,8 @@ export class TaskService {
     return this.moveActivityToDay(date, id, date, start, duration);
   }
   async moveActivityToDay(from: string, id: string, to: string, start: number, duration: number): Promise<boolean> {
+    const planned = this.occurrence(from, id);
+    if (planned) return this.mutate(from, to, undefined, { ...planned, start, duration });
     const a = this.plans.get(from)?.find((entry) => entry.id === id);
     return a ? this.mutate(from, to, a, { ...a, start, duration }) : false;
   }
