@@ -386,13 +386,372 @@ function registerPlannerCommands(plugin, openSidebar) {
   });
 }
 
-// src/application/task-service.ts
-var import_obsidian5 = require("obsidian");
-
 // src/domain/activity-input.ts
 function validActivityInput(date, start, duration) {
   return /^\d{4}-\d{2}-\d{2}$/.test(date) && dateKey(parseKey(date)) === date && Number.isInteger(start) && Number.isInteger(duration) && start >= 0 && start < 1440 && duration >= MIN_ACTIVITY && start + duration <= 1440;
 }
+
+// src/notes/repeat-link.ts
+var ruleId = /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/;
+var isRepeatDate = (date) => validActivityInput(date, 0, 10);
+var occurrenceKey = (link) => `${link.id}@${link.date}`;
+var suffix = /\s+<!-- tasktime:repeat=([A-Za-z0-9_-]+);date=(\d{4}-\d{2}-\d{2}) -->(?=(?:\s+\^[\w-]+)?\s*$)/;
+function repeatLink(line) {
+  if (!line.includes("<!-- tasktime:repeat=") || line.indexOf("<!-- tasktime:repeat=") !== line.lastIndexOf("<!-- tasktime:repeat=")) return void 0;
+  const match = line.match(suffix);
+  return match && ruleId.test(match[1]) && isRepeatDate(match[2]) ? { id: match[1], date: match[2] } : void 0;
+}
+function withoutRepeatLink(line) {
+  return repeatLink(line) ? line.replace(suffix, "") : line;
+}
+function withRepeatLink(line, link) {
+  if (!ruleId.test(link.id) || !isRepeatDate(link.date) || line.includes("<!-- tasktime:repeat=")) {
+    throw new Error("Invalid or duplicate repeat reference.");
+  }
+  const comment = ` <!-- tasktime:repeat=${link.id};date=${link.date} -->`;
+  return line.replace(/(?:\s+\^[\w-]+)?\s*$/, (tail) => comment + tail);
+}
+
+// src/notes/note.ts
+var DEFAULT_NOTE_HEADING = "TaskTime";
+var ITEM_RE = /^\s*(?:[-*+]|\d+[.)])\s+(?:\[([ xX])\]\s+)?(.+?)\s*$/;
+var RANGE_RE = /^(\d{1,2}:\d{2}\s*(?:[AaPp][Mm])?)\s*(?:-|–|—|\bto\b)\s*(\d{1,2}:\d{2}\s*(?:[AaPp][Mm])?)\s*(.*)$/u;
+function parseClock(token) {
+  var _a;
+  const m = token.trim().match(/^(\d{1,2}):(\d{2})\s*([AaPp][Mm])?$/);
+  if (!m) return null;
+  const minutes = Number(m[2]);
+  if (minutes > 59) return null;
+  let hours = Number(m[1]);
+  const suffix2 = (_a = m[3]) == null ? void 0 : _a.toLowerCase();
+  if (suffix2) {
+    if (hours < 1 || hours > 12) return null;
+    hours = hours % 12 + (suffix2 === "pm" ? 12 : 0);
+  } else if (hours > 24 || hours === 24 && minutes !== 0) {
+    return null;
+  }
+  return hours * 60 + minutes;
+}
+function parseNoteBlock(line) {
+  var _a, _b;
+  const item = withoutRepeatLink(line).match(ITEM_RE);
+  if (!item) return null;
+  const done = item[1] === "x" || item[1] === "X";
+  let rest = item[2];
+  const prefix = (_b = (_a = rest.match(/^((?:#[\p{L}\p{N}_/-]+\s+)+)/u)) == null ? void 0 : _a[1]) != null ? _b : "";
+  if (prefix) rest = rest.slice(prefix.length);
+  const range = rest.match(RANGE_RE);
+  if (!range) return null;
+  const start = parseClock(range[1]);
+  const end = parseClock(range[2]);
+  if (start === null || end === null || end <= start) return null;
+  rest = (prefix ? `${prefix.trim()} ` : "") + range[3];
+  rest = rest.replace(/\s*<!--\s*tasktime:(?!repeat=)(?:(?!-->).)*-->\s*$/, "");
+  const name = rest.trim();
+  if (!name) return null;
+  const timing = { name, start, duration: end - start };
+  return item[1] === void 0 ? { ...timing, plainBullet: true } : { ...timing, done };
+}
+function formatNoteRange(block, fmt) {
+  const start = fmt === "12h" ? formatClock(block.start, "12h") : toTime(block.start);
+  const endMin = block.start + block.duration;
+  const end = endMin === 1440 ? "24:00" : fmt === "12h" ? formatClock(endMin, "12h") : toTime(endMin);
+  return `${start} - ${end}`;
+}
+function timedMarker(done, format) {
+  return done ? "[x] " : format === "bullet" ? "" : "[ ] ";
+}
+function serializeNoteBlock(block, fmt, format = "checkbox") {
+  const name = block.name.replace(/\s+/g, " ").trim() || "Activity";
+  return `- ${timedMarker(!!block.done, format)}${formatNoteRange(block, fmt)} ${name}`;
+}
+function headingLevel(line) {
+  var _a, _b;
+  return (_b = (_a = line.match(/^(#{1,6})\s+/)) == null ? void 0 : _a[1].length) != null ? _b : 0;
+}
+function isHeading(line, text) {
+  const m = line.match(/^#{1,6}\s+(.*?)\s*#*\s*$/);
+  return !!m && m[1].toLowerCase() === text.trim().toLowerCase();
+}
+function splitEol(text) {
+  if (text === "") return { lines: [], eol: "\n" };
+  return { lines: text.split(/\r?\n/), eol: text.includes("\r\n") ? "\r\n" : "\n" };
+}
+function sectionLines(lines, heading) {
+  const code = fencedLines(lines);
+  const i = lines.findIndex((l, index) => !code.has(index) && isHeading(l, heading));
+  if (i === -1) return null;
+  const level = headingLevel(lines[i]);
+  let end = lines.length;
+  for (let j = i + 1; j < lines.length; j++) {
+    if (code.has(j)) continue;
+    const l = headingLevel(lines[j]);
+    if (l && l <= level) {
+      end = j;
+      break;
+    }
+  }
+  return { start: i, end };
+}
+function fencedLines(lines) {
+  const code = /* @__PURE__ */ new Set();
+  let fence = null;
+  lines.forEach((line, i) => {
+    const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    if (marker) {
+      code.add(i);
+      if (!fence) fence = { char: marker[1][0], length: marker[1].length };
+      else if (marker[1][0] === fence.char && marker[1].length >= fence.length && !marker[2].trim()) fence = null;
+    } else if (fence) code.add(i);
+  });
+  return code;
+}
+
+// src/notes/children.ts
+function readChildItems(raw) {
+  const fenced = fencedLines(raw.map((line) => line.trimStart()));
+  const items = [];
+  const levels = [];
+  for (let line = 1; line < raw.length; line++) {
+    if (fenced.has(line)) continue;
+    const match = raw[line].match(/^(\s+)([-*+]|\d+[.)])\s+(?:\[([ xX])\]\s+)?(.*)$/);
+    if (!match) continue;
+    const indent = match[1].replace(/\t/g, "    ").length;
+    while (levels.length && levels[levels.length - 1] > indent) levels.pop();
+    if (!levels.length || levels[levels.length - 1] < indent) levels.push(indent);
+    items.push({
+      line,
+      text: match[4],
+      depth: levels.length - 1,
+      marker: match[2],
+      ...match[3] !== void 0 ? { checked: match[3].toLowerCase() === "x" } : {}
+    });
+  }
+  return items;
+}
+function toggleChild(raw, line, done) {
+  if (!readChildItems(raw).some((item) => item.line === line && item.checked !== void 0)) throw new Error("This checklist item changed. Refresh before trying again.");
+  return raw.map((text, index) => index === line ? text.replace(/^(\s+(?:[-*+]|\d+[.)])\s+\[)[ xX](\])/, `$1${done ? "x" : " "}$2`) : text);
+}
+function nestedLines(markdown) {
+  const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  if (!lines.some((line) => line.trim())) return [];
+  return lines.map((line) => line.trim() ? `  ${line}` : "");
+}
+function nestedDraft(raw) {
+  return raw.slice(1).map((line) => line.replace(/^(?: {2}|\t)/, "")).join("\n");
+}
+
+// src/notes/note-store.ts
+function readEntries(text, heading) {
+  return readAllEntries(text, heading).filter((entry) => !entry.allDay);
+}
+function readAllEntries(text, heading) {
+  var _a;
+  const { lines } = splitEol(text);
+  const section = sectionLines(lines, heading);
+  const fenced = fencedLines(lines);
+  const entries = [];
+  let frontmatterEnd = -1;
+  if (((_a = lines[0]) == null ? void 0 : _a.trim()) === "---") {
+    frontmatterEnd = lines.findIndex((line, index) => index > 0 && /^(---|\.\.\.)\s*$/.test(line));
+    if (frontmatterEnd < 0) return [];
+  }
+  for (let i = frontmatterEnd + 1; i < lines.length; i++) {
+    if (fenced.has(i) || /^\s/.test(lines[i])) continue;
+    const timed = parseNoteBlock(lines[i]);
+    const checkbox = withoutRepeatLink(lines[i]).match(/^(?:[-*+]|\d+[.)])\s+\[([ xX])\]\s+(.+?)\s*$/);
+    const timedPrefix = checkbox && /^(?:#[\p{L}\p{N}_/-]+\s+)*\d{1,2}:\d{2}/u.test(checkbox[2]);
+    const parsed = timed && section && i > section.start && i < section.end ? timed : !timed && checkbox && !timedPrefix ? { name: checkbox[2], done: checkbox[1].toLowerCase() === "x", allDay: true, start: 0, duration: 0 } : null;
+    if (!parsed) continue;
+    let end = i + 1;
+    let scan = end;
+    while (scan < lines.length) {
+      if (!lines[scan].trim()) {
+        scan++;
+        continue;
+      }
+      if (!/^(?:\t| {2,})/.test(lines[scan])) break;
+      end = ++scan;
+    }
+    const raw = lines.slice(i, end);
+    entries.push({ ...parsed, children: readChildItems(raw), id: `${i}:${raw.join("\n")}`, line: i, end, raw });
+    i = end - 1;
+  }
+  return entries;
+}
+function locateEntry(text, heading, original) {
+  const matches = readAllEntries(text, heading).filter((entry) => entry.raw.join("\n") === original.raw.join("\n"));
+  if (matches.length !== 1) throw new Error("The task changed or is ambiguous in its Daily Note. Refresh before editing it.");
+  return matches[0];
+}
+function replaceEntry(text, entry, replacement) {
+  const { lines, eol } = splitEol(text);
+  lines.splice(entry.line, entry.end - entry.line, ...replacement != null ? replacement : []);
+  return lines.join(eol);
+}
+function editedLines(entry, change, fmt, format = entry.plainBullet ? "bullet" : "checkbox") {
+  let line = change.allDay ? `- [${change.done ? "x" : " "}] ${change.name}` : serializeNoteBlock(change, fmt, format);
+  if (change.allDay && !entry.allDay && change.name === entry.name) {
+    line = entry.raw[0].replace(/\d{1,2}:\d{2}\s*(?:[AaPp][Mm])?\s*(?:-|–|—|\bto\b)\s*\d{1,2}:\d{2}(?:\s*[AaPp][Mm])?\s*/, "");
+    if (!/^(?:[-*+]|\d+[.)])\s+\[[ xX]\]/.test(line)) line = line.replace(/^((?:[-*+]|\d+[.)])\s+)/, "$1[ ] ");
+  }
+  if (change.name === entry.name && !!change.allDay === !!entry.allDay) {
+    line = entry.raw[0];
+    if (change.start !== entry.start || change.duration !== entry.duration) {
+      const range = formatNoteRange(change, fmt);
+      line = line.replace(/\d{1,2}:\d{2}\s*(?:[AaPp][Mm])?\s*(?:-|–|—|\bto\b)\s*\d{1,2}:\d{2}(?:\s*[AaPp][Mm])?/, () => range);
+    }
+    const convert = !change.allDay && !!entry.plainBullet !== (format === "bullet");
+    if (convert || !!change.done !== !!entry.done) {
+      const marker = !change.allDay && format === "bullet" ? "" : `[${change.done ? "x" : " "}] `;
+      line = line.replace(/^((?:[-*+]|\d+[.)])\s+)(?:\[[ xX]\]\s+)?/, `$1${marker}`);
+    }
+  }
+  const link = repeatLink(entry.raw[0]);
+  if (link && !repeatLink(line)) line = withRepeatLink(line, link);
+  return [line, ...entry.raw.slice(1)];
+}
+function appendEntry(text, heading, raw, format = { level: 2, separator: false }) {
+  var _a;
+  const { lines, eol } = splitEol(text);
+  const section = sectionLines(lines, heading);
+  if (!section) {
+    const gap = text && !text.endsWith(eol + eol) ? text.endsWith(eol) ? eol : eol + eol : "";
+    const last = format.separator ? (_a = text.trimEnd().split("\n").pop()) == null ? void 0 : _a.trim() : "";
+    const divider = last && !/^-{3,}$/.test(last) ? "---" + eol + eol : "";
+    return text + gap + divider + "#".repeat(format.level) + " " + heading + eol + raw.join(eol) + eol;
+  }
+  let at = section.end;
+  while (at > section.start + 1 && !lines[at - 1].trim()) at--;
+  lines.splice(at, 0, ...raw);
+  return lines.join(eol);
+}
+
+// src/notes/repeat-rules.ts
+var weekdays = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+var fields = /* @__PURE__ */ new Set(["id", "start", "frequency", "interval", "days", "week-start", "until", "count", "saved", "skipped", "pending"]);
+var list = (value) => value ? value.split(",").map((item) => item.trim()) : [];
+function positive(value) {
+  if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value))) throw new Error("Use a positive integer for interval or count.");
+  return Number(value);
+}
+function parseRule(lines, fieldStart) {
+  var _a, _b, _c, _d;
+  const values = /* @__PURE__ */ new Map();
+  let i = 0;
+  for (; i < lines.length && lines[i].trim(); i++) {
+    const pair = lines[i].match(/^([\w-]+):\s*(.+)$/);
+    if (!pair || !fields.has(pair[1]) || !pair[2].trim()) throw new Error("Expected a rule field or a blank line before the template.");
+    if (values.has(pair[1])) throw new Error("Duplicate field " + pair[1]);
+    values.set(pair[1], pair[2].trim());
+  }
+  const id = (_a = values.get("id")) != null ? _a : "", start = (_b = values.get("start")) != null ? _b : "", frequency = values.get("frequency");
+  if (!ruleId.test(id)) throw new Error("Supply a unique ID using letters, digits, underscores or hyphens.");
+  if (!isRepeatDate(start)) throw new Error("Invalid start date. Use YYYY-MM-DD.");
+  if (frequency !== "daily" && frequency !== "weekly" && frequency !== "monthly") throw new Error("Choose daily, weekly or monthly.");
+  const until = values.get("until");
+  if (until && (!isRepeatDate(until) || until < start || values.has("count"))) throw new Error("Use either a valid end date on or after the start or an occurrence count.");
+  const count = values.has("count") ? positive(values.get("count")) : void 0;
+  const interval = positive((_c = values.get("interval")) != null ? _c : "1");
+  const days = list(values.get("days"));
+  const weekStart2 = (_d = values.get("week-start")) != null ? _d : "MO";
+  const first = weekdays[parseKey(start).getDay()];
+  if (frequency !== "weekly" && (days.length || values.has("week-start"))) throw new Error("Day selections require weekly frequency.");
+  if (frequency === "weekly" && !days.length) days.push(first);
+  if (!weekdays.includes(weekStart2) || days.some((day) => !weekdays.includes(day)) || new Set(days).size !== days.length || days.length && !days.includes(first)) throw new Error("Invalid or duplicate weekday, or start day missing from days.");
+  const saved = /* @__PURE__ */ new Map(), skipped = /* @__PURE__ */ new Set();
+  for (const field2 of ["saved", "skipped"]) {
+    for (const item of list(values.get(field2))) {
+      const parts = item.split("->").map((value) => value.trim());
+      const [date, destination = date] = parts;
+      if (parts.length > (field2 === "saved" ? 2 : 1) || !isRepeatDate(date) || !isRepeatDate(destination) || date < start || until && date > until || saved.has(date) || skipped.has(date)) {
+        throw new Error("Invalid or conflicting exception " + item);
+      }
+      if (field2 === "saved") saved.set(date, destination);
+      else skipped.add(date);
+    }
+  }
+  const body = lines.slice(i).join("\n").replace(/^\s*\n/, "").trimEnd();
+  const entries = readAllEntries("## Template\n" + body, "Template");
+  const template = entries[0];
+  if (entries.length !== 1 || template.raw.join("\n") !== body || template.done || !template.allDay && !validActivityInput(start, template.start, template.duration)) {
+    throw new Error("Provide one unchecked task or timed event with optional indented items.");
+  }
+  if (/🔁|<!--\s*tasktime:repeat=/.test(body)) throw new Error("Remove existing recurrence markers from this template.");
+  const rule = { id, fieldStart, start, frequency, interval, days, weekStart: weekStart2, count, until, saved, skipped, template };
+  if (values.has("pending")) {
+    const parts = values.get("pending").split(" ");
+    const [date, target, scope] = parts;
+    if (parts.length !== 3 || !scope || !isRepeatDate(date) || target !== "skip" && !isRepeatDate(target) || skipped.has(date) || saved.get(date) === target || target === "skip" && !saved.has(date)) {
+      throw new Error("Invalid pending operation. Review the original and destination notes.");
+    }
+    rule.pending = { date, target, scope };
+  }
+  return rule;
+}
+function parseRepeatRules(text) {
+  var _a;
+  const { lines } = splitEol(text);
+  const result = [];
+  const ids = /* @__PURE__ */ new Set();
+  let i = 0;
+  if (((_a = lines[0]) == null ? void 0 : _a.trim()) === "---") {
+    i = lines.findIndex((line, index) => index > 0 && /^(---|\.\.\.)\s*$/.test(line));
+    if (i < 0) throw new Error("Unclosed frontmatter.");
+  }
+  for (; i < lines.length; i++) {
+    const opening = lines[i].match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    if (!opening) continue;
+    const first = i, marker = opening[1];
+    for (++i; i < lines.length; i++) {
+      const close = lines[i].match(/^ {0,3}(`+|~+)\s*$/);
+      if (close == null ? void 0 : close[1].startsWith(marker)) break;
+    }
+    if (opening[2].trim() !== "tasktime-repeat") continue;
+    try {
+      if (i >= lines.length) throw new Error("Unclosed rule block.");
+      const rule = parseRule(lines.slice(first + 1, i), first + 1);
+      if (ids.has(rule.id)) throw new Error("Duplicate rule ID " + rule.id);
+      ids.add(rule.id);
+      result.push(rule);
+    } catch (error) {
+      throw new Error("Line " + (first + 1) + " \xB7 " + (error instanceof Error ? error.message : String(error)));
+    }
+  }
+  return result;
+}
+var REPEAT_NOTE_TEMPLATE = [
+  "# TaskTime Repeats",
+  "",
+  "## Repeating entries",
+  "",
+  "Place one tasktime-repeat block here per series. Use a different ID for each series.",
+  "",
+  "## Example",
+  "",
+  "Copy the inner block, including its three backticks, into Repeating entries. Edit the dates and title.",
+  "Use an unchecked checkbox for a task or a plain timed bullet for an event. Checking rules does not schedule entries.",
+  "",
+  "````markdown",
+  "```tasktime-repeat",
+  "id: team-meeting",
+  "start: 2026-12-14",
+  "frequency: weekly",
+  "interval: 1",
+  "week-start: MO",
+  "days: MO,WE,FR",
+  "",
+  "- 09:00 - 09:30 Team meeting",
+  "  - Review agenda",
+  "```",
+  "````",
+  ""
+].join("\n");
+
+// src/application/task-service.ts
+var import_obsidian5 = require("obsidian");
 
 // src/domain/weekly.ts
 function weekStart(key, first = 1) {
@@ -844,244 +1203,6 @@ async function weeklyNote(start, context, create = false) {
   return existing != null ? existing : create ? (_a = await createWeeklyNote(date)) != null ? _a : null : null;
 }
 
-// src/notes/repeat-link.ts
-var ruleId = /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/;
-var isRepeatDate = (date) => validActivityInput(date, 0, 10);
-var occurrenceKey = (link) => `${link.id}@${link.date}`;
-var suffix = /\s+<!-- tasktime:repeat=([A-Za-z0-9_-]+);date=(\d{4}-\d{2}-\d{2}) -->(?=(?:\s+\^[\w-]+)?\s*$)/;
-function repeatLink(line) {
-  if (!line.includes("<!-- tasktime:repeat=") || line.indexOf("<!-- tasktime:repeat=") !== line.lastIndexOf("<!-- tasktime:repeat=")) return void 0;
-  const match = line.match(suffix);
-  return match && ruleId.test(match[1]) && isRepeatDate(match[2]) ? { id: match[1], date: match[2] } : void 0;
-}
-function withoutRepeatLink(line) {
-  return repeatLink(line) ? line.replace(suffix, "") : line;
-}
-function withRepeatLink(line, link) {
-  if (!ruleId.test(link.id) || !isRepeatDate(link.date) || line.includes("<!-- tasktime:repeat=")) {
-    throw new Error("Invalid or duplicate repeat reference.");
-  }
-  const comment = ` <!-- tasktime:repeat=${link.id};date=${link.date} -->`;
-  return line.replace(/(?:\s+\^[\w-]+)?\s*$/, (tail) => comment + tail);
-}
-
-// src/notes/note.ts
-var DEFAULT_NOTE_HEADING = "TaskTime";
-var ITEM_RE = /^\s*(?:[-*+]|\d+[.)])\s+(?:\[([ xX])\]\s+)?(.+?)\s*$/;
-var RANGE_RE = /^(\d{1,2}:\d{2}\s*(?:[AaPp][Mm])?)\s*(?:-|–|—|\bto\b)\s*(\d{1,2}:\d{2}\s*(?:[AaPp][Mm])?)\s*(.*)$/u;
-function parseClock(token) {
-  var _a;
-  const m = token.trim().match(/^(\d{1,2}):(\d{2})\s*([AaPp][Mm])?$/);
-  if (!m) return null;
-  const minutes = Number(m[2]);
-  if (minutes > 59) return null;
-  let hours = Number(m[1]);
-  const suffix2 = (_a = m[3]) == null ? void 0 : _a.toLowerCase();
-  if (suffix2) {
-    if (hours < 1 || hours > 12) return null;
-    hours = hours % 12 + (suffix2 === "pm" ? 12 : 0);
-  } else if (hours > 24 || hours === 24 && minutes !== 0) {
-    return null;
-  }
-  return hours * 60 + minutes;
-}
-function parseNoteBlock(line) {
-  var _a, _b;
-  const item = withoutRepeatLink(line).match(ITEM_RE);
-  if (!item) return null;
-  const done = item[1] === "x" || item[1] === "X";
-  let rest = item[2];
-  const prefix = (_b = (_a = rest.match(/^((?:#[\p{L}\p{N}_/-]+\s+)+)/u)) == null ? void 0 : _a[1]) != null ? _b : "";
-  if (prefix) rest = rest.slice(prefix.length);
-  const range = rest.match(RANGE_RE);
-  if (!range) return null;
-  const start = parseClock(range[1]);
-  const end = parseClock(range[2]);
-  if (start === null || end === null || end <= start) return null;
-  rest = (prefix ? `${prefix.trim()} ` : "") + range[3];
-  rest = rest.replace(/\s*<!--\s*tasktime:(?!repeat=)(?:(?!-->).)*-->\s*$/, "");
-  const name = rest.trim();
-  if (!name) return null;
-  const timing = { name, start, duration: end - start };
-  return item[1] === void 0 ? { ...timing, plainBullet: true } : { ...timing, done };
-}
-function formatNoteRange(block, fmt) {
-  const start = fmt === "12h" ? formatClock(block.start, "12h") : toTime(block.start);
-  const endMin = block.start + block.duration;
-  const end = endMin === 1440 ? "24:00" : fmt === "12h" ? formatClock(endMin, "12h") : toTime(endMin);
-  return `${start} - ${end}`;
-}
-function timedMarker(done, format) {
-  return done ? "[x] " : format === "bullet" ? "" : "[ ] ";
-}
-function serializeNoteBlock(block, fmt, format = "checkbox") {
-  const name = block.name.replace(/\s+/g, " ").trim() || "Activity";
-  return `- ${timedMarker(!!block.done, format)}${formatNoteRange(block, fmt)} ${name}`;
-}
-function headingLevel(line) {
-  var _a, _b;
-  return (_b = (_a = line.match(/^(#{1,6})\s+/)) == null ? void 0 : _a[1].length) != null ? _b : 0;
-}
-function isHeading(line, text) {
-  const m = line.match(/^#{1,6}\s+(.*?)\s*#*\s*$/);
-  return !!m && m[1].toLowerCase() === text.trim().toLowerCase();
-}
-function splitEol(text) {
-  if (text === "") return { lines: [], eol: "\n" };
-  return { lines: text.split(/\r?\n/), eol: text.includes("\r\n") ? "\r\n" : "\n" };
-}
-function sectionLines(lines, heading) {
-  const code = fencedLines(lines);
-  const i = lines.findIndex((l, index) => !code.has(index) && isHeading(l, heading));
-  if (i === -1) return null;
-  const level = headingLevel(lines[i]);
-  let end = lines.length;
-  for (let j = i + 1; j < lines.length; j++) {
-    if (code.has(j)) continue;
-    const l = headingLevel(lines[j]);
-    if (l && l <= level) {
-      end = j;
-      break;
-    }
-  }
-  return { start: i, end };
-}
-function fencedLines(lines) {
-  const code = /* @__PURE__ */ new Set();
-  let fence = null;
-  lines.forEach((line, i) => {
-    const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
-    if (marker) {
-      code.add(i);
-      if (!fence) fence = { char: marker[1][0], length: marker[1].length };
-      else if (marker[1][0] === fence.char && marker[1].length >= fence.length && !marker[2].trim()) fence = null;
-    } else if (fence) code.add(i);
-  });
-  return code;
-}
-
-// src/notes/children.ts
-function readChildItems(raw) {
-  const fenced = fencedLines(raw.map((line) => line.trimStart()));
-  const items = [];
-  const levels = [];
-  for (let line = 1; line < raw.length; line++) {
-    if (fenced.has(line)) continue;
-    const match = raw[line].match(/^(\s+)([-*+]|\d+[.)])\s+(?:\[([ xX])\]\s+)?(.*)$/);
-    if (!match) continue;
-    const indent = match[1].replace(/\t/g, "    ").length;
-    while (levels.length && levels[levels.length - 1] > indent) levels.pop();
-    if (!levels.length || levels[levels.length - 1] < indent) levels.push(indent);
-    items.push({
-      line,
-      text: match[4],
-      depth: levels.length - 1,
-      marker: match[2],
-      ...match[3] !== void 0 ? { checked: match[3].toLowerCase() === "x" } : {}
-    });
-  }
-  return items;
-}
-function toggleChild(raw, line, done) {
-  if (!readChildItems(raw).some((item) => item.line === line && item.checked !== void 0)) throw new Error("This checklist item changed. Refresh before trying again.");
-  return raw.map((text, index) => index === line ? text.replace(/^(\s+(?:[-*+]|\d+[.)])\s+\[)[ xX](\])/, `$1${done ? "x" : " "}$2`) : text);
-}
-function nestedLines(markdown) {
-  const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
-  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
-  if (!lines.some((line) => line.trim())) return [];
-  return lines.map((line) => line.trim() ? `  ${line}` : "");
-}
-function nestedDraft(raw) {
-  return raw.slice(1).map((line) => line.replace(/^(?: {2}|\t)/, "")).join("\n");
-}
-
-// src/notes/note-store.ts
-function readEntries(text, heading) {
-  return readAllEntries(text, heading).filter((entry) => !entry.allDay);
-}
-function readAllEntries(text, heading) {
-  var _a;
-  const { lines } = splitEol(text);
-  const section = sectionLines(lines, heading);
-  const fenced = fencedLines(lines);
-  const entries = [];
-  let frontmatterEnd = -1;
-  if (((_a = lines[0]) == null ? void 0 : _a.trim()) === "---") {
-    frontmatterEnd = lines.findIndex((line, index) => index > 0 && /^(---|\.\.\.)\s*$/.test(line));
-    if (frontmatterEnd < 0) return [];
-  }
-  for (let i = frontmatterEnd + 1; i < lines.length; i++) {
-    if (fenced.has(i) || /^\s/.test(lines[i])) continue;
-    const timed = parseNoteBlock(lines[i]);
-    const checkbox = withoutRepeatLink(lines[i]).match(/^(?:[-*+]|\d+[.)])\s+\[([ xX])\]\s+(.+?)\s*$/);
-    const timedPrefix = checkbox && /^(?:#[\p{L}\p{N}_/-]+\s+)*\d{1,2}:\d{2}/u.test(checkbox[2]);
-    const parsed = timed && section && i > section.start && i < section.end ? timed : !timed && checkbox && !timedPrefix ? { name: checkbox[2], done: checkbox[1].toLowerCase() === "x", allDay: true, start: 0, duration: 0 } : null;
-    if (!parsed) continue;
-    let end = i + 1;
-    let scan = end;
-    while (scan < lines.length) {
-      if (!lines[scan].trim()) {
-        scan++;
-        continue;
-      }
-      if (!/^(?:\t| {2,})/.test(lines[scan])) break;
-      end = ++scan;
-    }
-    const raw = lines.slice(i, end);
-    entries.push({ ...parsed, children: readChildItems(raw), id: `${i}:${raw.join("\n")}`, line: i, end, raw });
-    i = end - 1;
-  }
-  return entries;
-}
-function locateEntry(text, heading, original) {
-  const matches = readAllEntries(text, heading).filter((entry) => entry.raw.join("\n") === original.raw.join("\n"));
-  if (matches.length !== 1) throw new Error("The task changed or is ambiguous in its Daily Note. Refresh before editing it.");
-  return matches[0];
-}
-function replaceEntry(text, entry, replacement) {
-  const { lines, eol } = splitEol(text);
-  lines.splice(entry.line, entry.end - entry.line, ...replacement != null ? replacement : []);
-  return lines.join(eol);
-}
-function editedLines(entry, change, fmt, format = entry.plainBullet ? "bullet" : "checkbox") {
-  let line = change.allDay ? `- [${change.done ? "x" : " "}] ${change.name}` : serializeNoteBlock(change, fmt, format);
-  if (change.allDay && !entry.allDay && change.name === entry.name) {
-    line = entry.raw[0].replace(/\d{1,2}:\d{2}\s*(?:[AaPp][Mm])?\s*(?:-|–|—|\bto\b)\s*\d{1,2}:\d{2}(?:\s*[AaPp][Mm])?\s*/, "");
-    if (!/^(?:[-*+]|\d+[.)])\s+\[[ xX]\]/.test(line)) line = line.replace(/^((?:[-*+]|\d+[.)])\s+)/, "$1[ ] ");
-  }
-  if (change.name === entry.name && !!change.allDay === !!entry.allDay) {
-    line = entry.raw[0];
-    if (change.start !== entry.start || change.duration !== entry.duration) {
-      const range = formatNoteRange(change, fmt);
-      line = line.replace(/\d{1,2}:\d{2}\s*(?:[AaPp][Mm])?\s*(?:-|–|—|\bto\b)\s*\d{1,2}:\d{2}(?:\s*[AaPp][Mm])?/, () => range);
-    }
-    const convert = !change.allDay && !!entry.plainBullet !== (format === "bullet");
-    if (convert || !!change.done !== !!entry.done) {
-      const marker = !change.allDay && format === "bullet" ? "" : `[${change.done ? "x" : " "}] `;
-      line = line.replace(/^((?:[-*+]|\d+[.)])\s+)(?:\[[ xX]\]\s+)?/, `$1${marker}`);
-    }
-  }
-  const link = repeatLink(entry.raw[0]);
-  if (link && !repeatLink(line)) line = withRepeatLink(line, link);
-  return [line, ...entry.raw.slice(1)];
-}
-function appendEntry(text, heading, raw, format = { level: 2, separator: false }) {
-  var _a;
-  const { lines, eol } = splitEol(text);
-  const section = sectionLines(lines, heading);
-  if (!section) {
-    const gap = text && !text.endsWith(eol + eol) ? text.endsWith(eol) ? eol : eol + eol : "";
-    const last = format.separator ? (_a = text.trimEnd().split("\n").pop()) == null ? void 0 : _a.trim() : "";
-    const divider = last && !/^-{3,}$/.test(last) ? "---" + eol + eol : "";
-    return text + gap + divider + "#".repeat(format.level) + " " + heading + eol + raw.join(eol) + eol;
-  }
-  let at = section.end;
-  while (at > section.start + 1 && !lines[at - 1].trim()) at--;
-  lines.splice(at, 0, ...raw);
-  return lines.join(eol);
-}
-
 // src/notes/weekly-store.ts
 function readWeeklyEntries(text, heading) {
   const section = sectionLines(splitEol(text).lines, heading);
@@ -1092,6 +1213,143 @@ function locateWeeklyEntry(text, heading, original) {
   const matches = readWeeklyEntries(text, heading).filter((entry) => entry.raw.join("\n") === original.raw.join("\n"));
   if (matches.length !== 1) throw new Error("The weekly task changed or is ambiguous. Refresh before moving it.");
   return matches[0];
+}
+
+// src/notes/repeat-record.ts
+var weekdays2 = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+function validOccurrence(rule, date) {
+  var _a;
+  if (!isRepeatDate(date) || date < rule.start || rule.until && date > rule.until) return false;
+  const start = parseKey(rule.start), end = parseKey(date);
+  const days = (Date.parse(date) - Date.parse(rule.start)) / 864e5;
+  const limit = (_a = rule.count) != null ? _a : Infinity;
+  if (rule.frequency === "daily") return days % rule.interval === 0 && days / rule.interval < limit;
+  if (rule.frequency === "monthly") {
+    const months = (end.getFullYear() - start.getFullYear()) * 12 + end.getMonth() - start.getMonth();
+    if (end.getDate() !== start.getDate() || months % rule.interval) return false;
+    if (!rule.count || start.getDate() <= 28) return months / rule.interval < limit;
+    let prior = 0;
+    for (let i = 0; i < months; i += rule.interval) {
+      if (new Date(start.getFullYear(), start.getMonth() + i, start.getDate()).getDate() === start.getDate() && ++prior >= limit) return false;
+    }
+    return true;
+  }
+  const offset = (day) => (day - weekdays2.indexOf(rule.weekStart) + 7) % 7;
+  const first = offset(start.getDay()), last = offset(end.getDay());
+  const week = Math.floor((days + first) / 7);
+  if (week % rule.interval || !rule.days.includes(weekdays2[end.getDay()])) return false;
+  const before = (n) => rule.days.filter((day) => offset(weekdays2.indexOf(day)) < n).length;
+  return week / rule.interval * rule.days.length + before(last) - before(first) < limit;
+}
+function linkedRule(text, link) {
+  const rule = parseRepeatRules(text).find((item) => item.id === link.id);
+  if (!rule || !validOccurrence(rule, link.date)) throw new Error("Unknown rule or invalid original occurrence date. Check repeat rules.");
+  return rule;
+}
+function field(text, rule, name, value) {
+  var _a, _b;
+  const { lines, eol } = splitEol(text);
+  let index = rule.fieldStart;
+  while (((_a = lines[index]) == null ? void 0 : _a.trim()) && !lines[index].startsWith(name + ":")) index++;
+  const replace = ((_b = lines[index]) == null ? void 0 : _b.startsWith(name + ":")) ? 1 : 0;
+  lines.splice(index, replace, ...value ? [name + ": " + value] : []);
+  return lines.join(eol);
+}
+function reserve(text, link, source, target, scope) {
+  var _a;
+  const rule = linkedRule(text, link);
+  if (rule.pending) throw new Error("An interrupted save needs review. Open Repeat settings.");
+  if (rule.skipped.has(link.date) || ((_a = rule.saved.get(link.date)) != null ? _a : null) !== source) {
+    throw new Error("Occurrence already saved, moved, skipped or unregistered. Check repeat rules.");
+  }
+  if (source === target) return text;
+  if (target !== "skip" && !isRepeatDate(target)) throw new Error("Invalid destination.");
+  return field(text, rule, "pending", [link.date, target, scope].join(" "));
+}
+function finishReservation(text, link, commit) {
+  var _a;
+  const rule = linkedRule(text, link);
+  if (((_a = rule.pending) == null ? void 0 : _a.date) !== link.date) throw new Error("Repeat transaction changed. Check repeat rules.");
+  const clean = field(text, rule, "pending", "");
+  if (!commit) return clean;
+  const target = rule.pending.target;
+  if (target === "skip") {
+    rule.saved.delete(link.date);
+    rule.skipped.add(link.date);
+  } else rule.saved.set(link.date, target);
+  const saved = [...rule.saved].map(([date, day]) => date === day ? date : date + "->" + day);
+  const next = field(clean, rule, "saved", saved.join(","));
+  return target === "skip" ? field(next, rule, "skipped", [...rule.skipped].join(",")) : next;
+}
+
+// src/application/repeat-transaction.ts
+function ruleFile(vault, data) {
+  const file = data.repeatsEnabled && data.repeatNotePath && vault.getFileByPath(data.repeatNotePath);
+  if (!file) throw new Error("Choose an available repeat rules note in settings.");
+  return file;
+}
+function countCopies(text, heading, link) {
+  const matches = readAllEntries(text, heading).filter((entry) => {
+    const ref = repeatLink(entry.raw[0]);
+    return ref && occurrenceKey(ref) === occurrenceKey(link);
+  });
+  const markers = text.split("<!-- tasktime:repeat=" + link.id + ";date=" + link.date).length - 1;
+  if (markers !== matches.length || matches.length > 1) throw new Error("Ambiguous occurrence " + occurrenceKey(link) + ". Review the Daily Note.");
+  return matches.length;
+}
+function transactionScope(data, source, target) {
+  var _a, _b;
+  return [
+    data.noteSource,
+    data.noteSource === "journals" ? data.journalName : "",
+    data.noteHeading,
+    (_a = source == null ? void 0 : source.path) != null ? _a : "",
+    (_b = target == null ? void 0 : target.path) != null ? _b : ""
+  ].map(encodeURIComponent).join("|");
+}
+async function prepareRepeat(vault, data, link, from, to, source, target, sourceText, targetText) {
+  const file = ruleFile(vault, data);
+  if (file.path === (source == null ? void 0 : source.path) || file.path === target.path) throw new Error("Repeat rules and schedule must use separate notes.");
+  const before = await vault.read(file);
+  const pending = reserve(before, link, from, to, transactionScope(data, source, to === "skip" ? null : target));
+  if (source && !countCopies(sourceText, data.noteHeading, link)) throw new Error("Occurrence missing from the original note.");
+  if (target.path !== (source == null ? void 0 : source.path) && countCopies(targetText, data.noteHeading, link)) {
+    throw new Error("The destination already contains this occurrence.");
+  }
+  const after = before === pending ? before : finishReservation(pending, link, true);
+  return { file, before, pending, after };
+}
+async function planRecovery(vault, data, lookup) {
+  const file = ruleFile(vault, data);
+  const before = await vault.read(file);
+  const pendingRule = parseRepeatRules(before).find((rule) => rule.pending);
+  if (!(pendingRule == null ? void 0 : pendingRule.pending)) return null;
+  const { date, target, scope } = pendingRule.pending;
+  const link = { id: pendingRule.id, date };
+  const from = linkedRule(before, link).saved.get(date);
+  const source = from ? await lookup(from) : null;
+  const destination = target === "skip" ? null : await lookup(target);
+  if (from && !source || target !== "skip" && !destination || scope !== transactionScope(data, source, destination)) {
+    throw new Error("Provider, heading or note path changed. Restore the original settings and notes before recovery.");
+  }
+  const snapshots = /* @__PURE__ */ new Map();
+  const present = async (note) => {
+    if (!note) return false;
+    const text = await vault.read(note);
+    snapshots.set(note.path, text);
+    return !!countCopies(text, data.noteHeading, link);
+  };
+  const oldCopy = await present(source), newCopy = await present(destination);
+  if (oldCopy && newCopy) throw new Error("Both notes contain " + occurrenceKey(link) + ". Review " + from + " and " + target + ", keep one copy, then retry.");
+  if (from && !oldCopy && destination && !newCopy) throw new Error("Neither note contains " + occurrenceKey(link) + ". Restore a copy before recovery.");
+  const commit = target === "skip" ? !oldCopy : newCopy;
+  const action = commit ? target === "skip" ? "Record as skipped" : "Record the copy on " + target : "Cancel the unfinished change";
+  return {
+    before,
+    after: finishReservation(before, link, commit),
+    snapshots,
+    summary: occurrenceKey(link) + " \xB7 " + action + ". Only the repeat rules note will change."
+  };
 }
 
 // src/ui/confirm-note.ts
@@ -1163,6 +1421,8 @@ var TaskService = class {
   }
   signature() {
     return `${this.revision}
+${this.data.repeatsEnabled}
+${this.data.repeatNotePath}
 ${this.data.timedTaskFormat}
 ${this.data.noteSource}
 ${this.data.journalName}
@@ -1257,19 +1517,74 @@ ${this.data.weekStartsOn}`;
     if (signature !== this.signature()) throw new Error("Daily-note settings changed. Please retry.");
     return file;
   }
-  async mutate(from, to, original, change, child, allowAnyDate = false, nested) {
+  /** Internal storage primitive for a single explicitly supplied occurrence. No expansion. */
+  saveRepeatCopy(link, day, input, nested) {
+    return this.mutate(null, day, void 0, { ...input, id: "" }, void 0, true, nested, link);
+  }
+  recoverRepeat(confirm) {
     const signature = this.signature();
     return this.enqueue(async () => {
-      var _a;
+      const guard = () => {
+        if (signature !== this.signature()) throw new Error("Note settings changed. Run recovery again.");
+      };
+      guard();
+      const vault = this.app.vault;
+      const file = ruleFile(vault, this.data);
+      const inspect = () => planRecovery(vault, this.data, (day) => findDailyNote(day, this.context()));
+      const plan = await inspect();
+      guard();
+      if (!plan) return "No pending repeat operation.";
+      if (!await confirm(plan.summary)) return "Recovery canceled.";
+      guard();
+      const fresh = await inspect();
+      if (!fresh || fresh.before !== plan.before || fresh.after !== plan.after || fresh.snapshots.size !== plan.snapshots.size || [...fresh.snapshots].some(([note, text]) => plan.snapshots.get(note) !== text)) {
+        throw new Error("A note changed. Review recovery again.");
+      }
+      await vault.process(file, (latest) => {
+        guard();
+        if (latest !== plan.before) throw new Error("Rules changed during recovery.");
+        return plan.after;
+      });
+      return "Repeat record recovered. Run Check to verify remaining entries.";
+    });
+  }
+  async mutate(from, to, original, change, child, allowAnyDate = false, nested, newLink) {
+    const signature = this.signature();
+    return this.enqueue(async () => {
+      var _a, _b;
+      let uncertainWrite = false;
       const writes = [];
       try {
         const guard = () => {
           if (signature !== this.signature()) throw new Error("Daily-note settings changed. Please retry.");
         };
         guard();
+        const link = newLink != null ? newLink : original && repeatLink(original.raw[0]);
+        if (link && !this.data.repeatsEnabled && (newLink || !change || from !== to)) {
+          throw new Error("Enable repeats before saving, moving or deleting a linked occurrence.");
+        }
+        if (link && this.data.repeatsEnabled && from !== to) {
+          const rules = ruleFile(this.app.vault, this.data);
+          const rule = linkedRule(await this.app.vault.read(rules), link);
+          if (rule.pending || rule.skipped.has(link.date) || ((_a = rule.saved.get(link.date)) != null ? _a : null) !== from) {
+            throw new Error("Repeat record unavailable or already saved. Check repeat rules.");
+          }
+          if (newLink && link.date !== to) {
+            const originalDay = await findDailyNote(link.date, this.context());
+            if (originalDay && countCopies(await this.app.vault.read(originalDay), this.data.noteHeading, link)) {
+              throw new Error("An unregistered copy already exists on the original date.");
+            }
+          }
+          guard();
+        }
+        if (link && this.data.repeatsEnabled && (isWeeklyKey(to) || from && isWeeklyKey(from))) {
+          throw new Error("Linked occurrences must stay in Daily Notes. Unlink the copy before transferring it.");
+        }
+        if (change == null ? void 0 : change.name.includes("<!-- tasktime:repeat=")) throw new Error("Repeat references cannot be entered in the title.");
+        if (newLink && (nested == null ? void 0 : nested.includes("<!-- tasktime:repeat="))) throw new Error("Nested repeat references are not supported.");
         if (original && !this.acceptsEntry(original)) throw new Error("Timed task format changed. Refresh before editing.");
         const { clockFormat, timedTaskFormat } = this.data;
-        const asEvent = (_a = change == null ? void 0 : change.plainBullet) != null ? _a : original == null ? void 0 : original.plainBullet;
+        const asEvent = (_b = change == null ? void 0 : change.plainBullet) != null ? _b : original == null ? void 0 : original.plainBullet;
         const format = timedTaskFormat === "mixed" ? asEvent ? "bullet" : "checkbox" : timedTaskFormat;
         if ((change == null ? void 0 : change.done) && !change.allDay && format === "bullet") {
           throw new Error("Uncheck the task before scheduling it as a plain bullet.");
@@ -1301,16 +1616,30 @@ ${this.data.weekStartsOn}`;
         }
         const raw = !change ? null : entry && child ? toggleChild(entry.raw, child.line, child.done) : entry ? editedLines(entry, change, clockFormat, format) : change.allDay ? [`- [${change.done ? "x" : " "}] ${change.name.replace(/\s+/g, " ").trim()}`] : [serializeNoteBlock(change, clockFormat, format)];
         if (raw && nested !== void 0) raw.splice(1, raw.length - 1, ...nestedLines(nested));
+        if (newLink && raw) raw[0] = withRepeatLink(raw[0], newLink);
+        const repeat = link && this.data.repeatsEnabled ? await prepareRepeat(this.app.vault, this.data, link, from, change ? to : "skip", sourceFile, targetFile, sourceText, targetText) : void 0;
         const write = async (file, before, after) => {
           guard();
           if (before === after) return;
-          await this.app.vault.process(file, (latest) => {
-            guard();
-            if (latest !== before) throw new Error("The note changed while saving. Please retry.");
-            return after;
-          });
+          if (repeat && file === targetFile && change && link && countCopies(after, heading, link) !== 1) throw new Error("The linked entry would not be readable in the selected note.");
+          let attempted = false;
+          try {
+            await this.app.vault.process(file, (latest) => {
+              guard();
+              if (latest !== before) throw new Error("The note changed while saving. Please retry.");
+              attempted = true;
+              return after;
+            });
+          } catch (error) {
+            if (repeat && attempted) {
+              uncertainWrite = true;
+              uncertainWrite = await this.app.vault.read(file) !== before;
+            }
+            throw error;
+          }
           writes.push({ file, before, after });
         };
+        if (repeat) await write(repeat.file, repeat.before, repeat.pending);
         if (from === to && entry) {
           const section = sectionLines(splitEol(sourceText).lines, heading);
           const relocate = entry.allDay && change && !change.allDay && (!section || entry.line <= section.start || entry.line >= section.end);
@@ -1320,13 +1649,21 @@ ${this.data.weekStartsOn}`;
           await write(targetFile, targetText, appendEntry(targetText, heading, raw, headingFormat));
           if (entry && sourceFile) await write(sourceFile, sourceText, replaceEntry(sourceText, entry, null));
         }
+        if (repeat) {
+          for (const saved of writes) {
+            if (await this.app.vault.read(saved.file) !== saved.after) throw new Error("A linked note changed while saving.");
+          }
+          await write(repeat.file, repeat.pending, repeat.after);
+          writes.length = 0;
+        }
         guard();
         if (from) await this.readDay(from);
         if (from !== to) await this.readDay(to);
         this.host.onChange();
         return true;
       } catch (error) {
-        for (const write of writes.reverse()) {
+        if (uncertainWrite) this.report(new Error("Write outcome uncertain. Check repeat rules before retrying."));
+        for (const write of uncertainWrite ? [] : writes.reverse()) {
           try {
             await this.app.vault.process(write.file, (latest) => {
               if (latest !== write.after) throw new Error("A note changed after saving; automatic rollback was stopped. Review both notes for duplicate entries.");
@@ -1334,6 +1671,7 @@ ${this.data.weekStartsOn}`;
             });
           } catch (rollbackError) {
             this.report(rollbackError);
+            break;
           }
         }
         if (!(error && typeof error === "object" && "code" in error && error.code === "aborted")) this.report(error);
@@ -2191,8 +2529,8 @@ var NestedEditor = class {
         const next2 = this.model.split(i, (_a2 = input.selectionStart) != null ? _a2 : row.text.length, (_b = input.selectionEnd) != null ? _b : row.text.length);
         this.commit();
         this.render(next2);
-        const field = this.host.querySelector(`[data-row="${next2}"] .tasktime-nested-text`);
-        field == null ? void 0 : field.setSelectionRange(0, 0);
+        const field2 = this.host.querySelector(`[data-row="${next2}"] .tasktime-nested-text`);
+        field2 == null ? void 0 : field2.setSelectionRange(0, 0);
       });
       const actions = el.createDiv({ cls: "tasktime-nested-row-actions" });
       const button = (label, symbol, fn, disabled = false) => {
@@ -2511,118 +2849,6 @@ var ActivityModal = class extends import_obsidian6.Modal {
 // src/ui/repeat-settings.ts
 var import_obsidian7 = require("obsidian");
 
-// src/notes/repeat-rules.ts
-var weekdays = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
-var fields = /* @__PURE__ */ new Set(["id", "start", "frequency", "interval", "days", "week-start", "until", "count", "saved", "skipped"]);
-var list = (value) => value ? value.split(",").map((item) => item.trim()) : [];
-function positive(value) {
-  if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value))) throw new Error("Use a positive integer for interval or count.");
-  return Number(value);
-}
-function parseRule(lines) {
-  var _a, _b, _c, _d;
-  const values = /* @__PURE__ */ new Map();
-  let i = 0;
-  for (; i < lines.length && lines[i].trim(); i++) {
-    const pair = lines[i].match(/^([\w-]+):\s*(.+)$/);
-    if (!pair || !fields.has(pair[1]) || !pair[2].trim()) throw new Error("Expected a rule field or a blank line before the template.");
-    if (values.has(pair[1])) throw new Error("Duplicate field " + pair[1]);
-    values.set(pair[1], pair[2].trim());
-  }
-  const id = (_a = values.get("id")) != null ? _a : "", start = (_b = values.get("start")) != null ? _b : "", frequency = values.get("frequency");
-  if (!ruleId.test(id)) throw new Error("Supply a unique ID using letters, digits, underscores or hyphens.");
-  if (!isRepeatDate(start)) throw new Error("Invalid start date. Use YYYY-MM-DD.");
-  if (frequency !== "daily" && frequency !== "weekly" && frequency !== "monthly") throw new Error("Choose daily, weekly or monthly.");
-  const until = values.get("until");
-  if (until && (!isRepeatDate(until) || until < start || values.has("count"))) throw new Error("Use either a valid end date on or after the start or an occurrence count.");
-  const count = values.has("count") ? positive(values.get("count")) : void 0;
-  const interval = positive((_c = values.get("interval")) != null ? _c : "1");
-  const days = list(values.get("days"));
-  const weekStart2 = (_d = values.get("week-start")) != null ? _d : "MO";
-  const first = weekdays[parseKey(start).getDay()];
-  if (frequency !== "weekly" && (days.length || values.has("week-start"))) throw new Error("Day selections require weekly frequency.");
-  if (frequency === "weekly" && !days.length) days.push(first);
-  if (!weekdays.includes(weekStart2) || days.some((day) => !weekdays.includes(day)) || new Set(days).size !== days.length || days.length && !days.includes(first)) throw new Error("Invalid or duplicate weekday, or start day missing from days.");
-  const saved = /* @__PURE__ */ new Map(), skipped = /* @__PURE__ */ new Set();
-  for (const field of ["saved", "skipped"]) {
-    for (const item of list(values.get(field))) {
-      const parts = item.split("->").map((value) => value.trim());
-      const [date, destination = date] = parts;
-      if (parts.length > (field === "saved" ? 2 : 1) || !isRepeatDate(date) || !isRepeatDate(destination) || date < start || until && date > until || saved.has(date) || skipped.has(date)) {
-        throw new Error("Invalid or conflicting exception " + item);
-      }
-      if (field === "saved") saved.set(date, destination);
-      else skipped.add(date);
-    }
-  }
-  const body = lines.slice(i).join("\n").replace(/^\s*\n/, "").trimEnd();
-  const entries = readAllEntries("## Template\n" + body, "Template");
-  const template = entries[0];
-  if (entries.length !== 1 || template.raw.join("\n") !== body || template.done || !template.allDay && !validActivityInput(start, template.start, template.duration)) {
-    throw new Error("Provide one unchecked task or timed event with optional indented items.");
-  }
-  if (/🔁|<!--\s*tasktime:repeat=/.test(body)) throw new Error("Remove existing recurrence markers from this template.");
-  return { id, start, frequency, interval, days, weekStart: weekStart2, count, until, saved, skipped, template };
-}
-function parseRepeatRules(text) {
-  var _a;
-  const { lines } = splitEol(text);
-  const result = [];
-  const ids = /* @__PURE__ */ new Set();
-  let i = 0;
-  if (((_a = lines[0]) == null ? void 0 : _a.trim()) === "---") {
-    i = lines.findIndex((line, index) => index > 0 && /^(---|\.\.\.)\s*$/.test(line));
-    if (i < 0) throw new Error("Unclosed frontmatter.");
-  }
-  for (; i < lines.length; i++) {
-    const opening = lines[i].match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
-    if (!opening) continue;
-    const first = i, marker = opening[1];
-    for (++i; i < lines.length; i++) {
-      const close = lines[i].match(/^ {0,3}(`+|~+)\s*$/);
-      if (close == null ? void 0 : close[1].startsWith(marker)) break;
-    }
-    if (opening[2].trim() !== "tasktime-repeat") continue;
-    try {
-      if (i >= lines.length) throw new Error("Unclosed rule block.");
-      const rule = parseRule(lines.slice(first + 1, i));
-      if (ids.has(rule.id)) throw new Error("Duplicate rule ID " + rule.id);
-      ids.add(rule.id);
-      result.push(rule);
-    } catch (error) {
-      throw new Error("Line " + (first + 1) + " \xB7 " + (error instanceof Error ? error.message : String(error)));
-    }
-  }
-  return result;
-}
-var REPEAT_NOTE_TEMPLATE = [
-  "# TaskTime Repeats",
-  "",
-  "## Repeating entries",
-  "",
-  "Place one tasktime-repeat block here per series. Use a different ID for each series.",
-  "",
-  "## Example",
-  "",
-  "Copy the inner block, including its three backticks, into Repeating entries. Edit the dates and title.",
-  "Use an unchecked checkbox for a task or a plain timed bullet for an event. Checking rules does not schedule entries.",
-  "",
-  "````markdown",
-  "```tasktime-repeat",
-  "id: team-meeting",
-  "start: 2026-12-14",
-  "frequency: weekly",
-  "interval: 1",
-  "week-start: MO",
-  "days: MO,WE,FR",
-  "",
-  "- 09:00 - 09:30 Team meeting",
-  "  - Review agenda",
-  "```",
-  "````",
-  ""
-].join("\n");
-
 // src/application/repeat-storage.ts
 async function createRepeatNote(vault, input, confirm) {
   const path = repeatNotePath(input);
@@ -2644,8 +2870,17 @@ async function checkRepeatNote(vault, file, heading, lookup) {
   const rules = parseRepeatRules(await vault.read(file));
   const dates = /* @__PURE__ */ new Set();
   const expected = /* @__PURE__ */ new Map();
+  const issues = [];
   for (const rule of rules) {
     dates.add(rule.start);
+    for (const date of [...rule.skipped, ...rule.saved.keys()]) {
+      if (!validOccurrence(rule, date)) issues.push("Exception outside the schedule for " + rule.id + " on " + date);
+    }
+    if (rule.pending) {
+      dates.add(rule.pending.date);
+      if (rule.pending.target !== "skip") dates.add(rule.pending.target);
+      issues.push("Interrupted save for " + rule.id + " on " + rule.pending.date + ". Review recovery.");
+    }
     for (const date of rule.skipped) dates.add(date);
     for (const [date, destination] of rule.saved) {
       dates.add(date);
@@ -2654,7 +2889,6 @@ async function checkRepeatNote(vault, file, heading, lookup) {
     }
   }
   const seen = /* @__PURE__ */ new Map();
-  const issues = [];
   for (const day of dates) {
     const daily = await lookup(day);
     if (!daily) continue;
@@ -2743,6 +2977,13 @@ function repeatSettings(plugin, row, update) {
       const message = result.issues.length ? result.issues.length + (result.issues.length === 1 ? " issue. " : " issues. ") + result.issues.slice(0, 3).join(" \xB7 ") : result.rules ? "Valid rules: " + result.rules + ". Verified copies: " + result.saved + "." : "No rules found. Add a tasktime-repeat block to this note.";
       setting.setDesc(message);
       new import_obsidian7.Notice(message, 9e3);
+    })));
+  });
+  if (selected2) row("Review recovery", "Inspect an interrupted save. Confirm a rules-only repair when the surviving copy is unambiguous.", (setting) => {
+    setting.addButton((button) => button.setButtonText("Review").onClick(() => run(async () => {
+      const message = await plugin.recoverRepeat();
+      setting.setDesc(message);
+      new import_obsidian7.Notice(message);
     })));
   });
   row("Create repeat rules note", "Enter a vault-relative path. Missing folders will be created after confirmation.", (setting) => {
@@ -2902,8 +3143,8 @@ var TaskTimeSettingTab = class extends import_obsidian8.PluginSettingTab {
     group("Week view");
     row("Week starts on", "First day of the planning week.", (setting) => {
       setting.addDropdown((dd) => {
-        const weekdays2 = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-        for (const [index, name] of weekdays2.entries()) {
+        const weekdays3 = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+        for (const [index, name] of weekdays3.entries()) {
           dd.addOption(String(index), name);
         }
         dd.setValue(String(d.weekStartsOn)).onChange((value) => {
@@ -3001,10 +3242,10 @@ var TaskTimeSettingTab = class extends import_obsidian8.PluginSettingTab {
       if (d.blockDurations.day && d.daySlicesEnabled) {
         row("Day slices", "Enter one start time and name per line, starting at 00:00. Each block belongs to the slice where it starts.", (setting) => {
           let draft = d.daySliceSchedule;
-          setting.addTextArea((field) => {
-            field.inputEl.rows = 7;
-            field.inputEl.setAttribute("aria-label", "Day slices");
-            field.setValue(draft).onChange((value) => {
+          setting.addTextArea((field2) => {
+            field2.inputEl.rows = 7;
+            field2.inputEl.setAttribute("aria-label", "Day slices");
+            field2.setValue(draft).onChange((value) => {
               draft = value;
             });
           });
@@ -6104,6 +6345,7 @@ var TaskTimePlugin = class extends import_obsidian17.Plugin {
     }
     await this.saveData(configuration(this.data));
     this.app.workspace.onLayoutReady(() => {
+      if (this.data.repeatsEnabled && this.data.repeatNotePath) void this.checkPendingRepeats();
       this.app.workspace.detachLeavesOfType("tasktime-planner-view");
       this.app.workspace.detachLeavesOfType("tasktime-logbook-view");
     });
@@ -6158,6 +6400,22 @@ var TaskTimePlugin = class extends import_obsidian17.Plugin {
     await this.saveData(configuration(this.data));
     await this.syncAll();
     this.refreshViews();
+  }
+  async checkPendingRepeats() {
+    const path = this.data.repeatNotePath;
+    try {
+      const file = this.app.vault.getFileByPath(path);
+      if (!file) throw new Error("Repeat rules note missing. Check the selected path in settings.");
+      const rules = parseRepeatRules(await this.app.vault.read(file));
+      if (this.data.repeatsEnabled && this.data.repeatNotePath === path && rules.some((rule) => rule.pending)) {
+        new import_obsidian17.Notice("TaskTime: unfinished repeat save. Open Settings \u2192 TaskTime \u2192 Review recovery.", 12e3);
+      }
+    } catch (error) {
+      this.report(error);
+    }
+  }
+  recoverRepeat() {
+    return this.tasks.recoverRepeat((message) => confirmAction(this.app, "Recover repeat record?", message, "Recover"));
   }
   async syncDay(date) {
     return this.tasks.syncDay(date);

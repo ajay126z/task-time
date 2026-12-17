@@ -64,7 +64,24 @@ Each block needs a unique `id`, a `start` date, a `frequency` of `daily`, `weekl
 - Weekly rules use two-letter weekdays from `MO` through `SU`. The start date must match a selected weekday. Omit `days` for the start weekday alone. The default week starts on Monday.
 - `skipped` and `saved` are optional comma-separated original dates. For a moved copy, use `saved: 2026-12-14->2026-12-15`. A date cannot be both saved and skipped.
 
-**Check** reads only the selected rules note and the start, saved, moved-to and skipped dates through your configured daily provider. A linked copy has a comment such as `<!-- tasktime:repeat=exercise;date=2026-12-14 -->` after the title and before any trailing block ID. Keep the original date in the comment when moving a copy. The preview reports missing, duplicate and unexpected references on the dates checked. It does not repair files or search unrelated dates. The check validates storage syntax without expanding a schedule or verifying every exception against future occurrences.
+**Check** reads only the selected rules note and the start, saved, moved-to and skipped dates through your configured daily provider. A linked copy has a comment such as `<!-- tasktime:repeat=exercise;date=2026-12-14 -->` after the title and before any trailing block ID. Keep the original date in the comment when moving a copy. The preview reports missing, duplicate and unexpected references on the dates checked. It does not repair files or search unrelated dates. It checks each original date against the rule's weekday, interval, count and end date without generating a schedule.
+
+### Recover an interrupted repeat save
+
+Moving a linked entry updates the saved destination while retaining the original date in its comment. Deleting a linked entry records the original date as skipped. Keep repeats enabled for these changes. This preview supports linked copies in Daily Notes only. Ordinary entries are unaffected.
+
+If TaskTime finds an unfinished save at startup, it displays a notice. Open **Settings → TaskTime → Repeating tasks and events → Review recovery**. Check the original date and proposed action before confirming. Recovery writes only to the selected rules note. Cancel leaves the notes unchanged.
+
+| What you find | What to do |
+| --- | --- |
+| Only the destination copy remains | Confirm its location to finish recording the move. |
+| Only the original copy remains | Confirm cancellation of the interrupted move. |
+| Both copies remain | Compare the two notes, preserve any unique edits, keep one copy and review again. TaskTime never chooses a copy to delete. |
+| Neither copy remains after a move | Restore a copy from file history and review again. |
+| A linked deletion was interrupted | Verify whether the original is present. Review proposes a skip only if the copy is gone. |
+| The provider, heading or file path changed | Restore the original settings and paths before retrying. |
+
+Run **Check** again after each repair. Review handles one pending operation at a time. When check reports issues without a pending operation, compare the dates and occurrence markers manually. Avoid editing the same schedule on two devices during recovery.
 
 ## Planning
 

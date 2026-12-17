@@ -11,6 +11,9 @@ import { sectionLines, serializeNoteBlock, splitEol } from "../notes/note";
 import type { NoteEntry } from "../notes/note-store";
 import { appendEntry, editedLines, locateEntry, readAllEntries, readEntries, replaceEntry } from "../notes/note-store";
 import { locateWeeklyEntry, readWeeklyEntries } from "../notes/weekly-store";
+import { linkedRule } from "../notes/repeat-record";
+import { repeatLink, withRepeatLink, type RepeatLink } from "../notes/repeat-link";
+import { countCopies, planRecovery, prepareRepeat, ruleFile } from "./repeat-transaction";
 import { confirmDailyNoteCreation } from "../ui/confirm-note";
 
 export interface TaskServiceHost {
@@ -37,7 +40,7 @@ export class TaskService {
   private acceptsEntry(entry: Activity) {
     return entry.allDay || this.data.timedTaskFormat === "mixed" || !!entry.plainBullet === (this.data.timedTaskFormat === "bullet");
   }
-  private signature() { return `${this.revision}\n${this.data.timedTaskFormat}\n${this.data.noteSource}\n${this.data.journalName}\n${this.data.noteHeading}\n${this.data.weeklyTasksEnabled}\n${this.data.weeklyNoteSource}\n${this.data.weeklyJournalName}\n${this.data.weeklyTaskHeading}\n${this.data.weekStartsOn}`; }
+  private signature() { return `${this.revision}\n${this.data.repeatsEnabled}\n${this.data.repeatNotePath}\n${this.data.timedTaskFormat}\n${this.data.noteSource}\n${this.data.journalName}\n${this.data.noteHeading}\n${this.data.weeklyTasksEnabled}\n${this.data.weeklyNoteSource}\n${this.data.weeklyJournalName}\n${this.data.weeklyTaskHeading}\n${this.data.weekStartsOn}`; }
   private enqueue<T>(work: () => Promise<T>): Promise<T> {
     const next = this.queue.then(work);
     this.queue = next.catch(() => { });
@@ -105,13 +108,72 @@ export class TaskService {
     if (signature !== this.signature()) throw new Error("Daily-note settings changed. Please retry.");
     return file;
   }
-  private async mutate(from: string | null, to: string, original: NoteEntry | undefined, change: Activity | null, child?: { line: number; done: boolean }, allowAnyDate = false, nested?: string): Promise<boolean> {
+  /** Internal storage primitive for a single explicitly supplied occurrence. No expansion. */
+  saveRepeatCopy(link: RepeatLink, day: string, input: Omit<Activity, "id">, nested?: string) {
+    return this.mutate(null, day, undefined, { ...input, id: "" }, undefined, true, nested, link);
+  }
+
+  recoverRepeat(confirm: (message: string) => Promise<boolean>) {
     const signature = this.signature();
     return this.enqueue(async () => {
+      const guard = () => {
+        if (signature !== this.signature()) throw new Error("Note settings changed. Run recovery again.");
+      };
+      guard();
+      const vault = this.app.vault;
+      const file = ruleFile(vault, this.data);
+      const inspect = () => planRecovery(vault, this.data, day => findDailyNote(day, this.context()));
+      const plan = await inspect();
+      guard();
+      if (!plan) return "No pending repeat operation.";
+      if (!await confirm(plan.summary)) return "Recovery canceled.";
+      guard();
+      const fresh = await inspect();
+      if (!fresh || fresh.before !== plan.before || fresh.after !== plan.after || fresh.snapshots.size !== plan.snapshots.size ||
+        [...fresh.snapshots].some(([note, text]) => plan.snapshots.get(note) !== text)) {
+        throw new Error("A note changed. Review recovery again.");
+      }
+      await vault.process(file, latest => {
+        guard();
+        if (latest !== plan.before) throw new Error("Rules changed during recovery.");
+        return plan.after;
+      });
+      return "Repeat record recovered. Run Check to verify remaining entries.";
+    });
+  }
+
+  private async mutate(from: string | null, to: string, original: NoteEntry | undefined, change: Activity | null, child?: { line: number; done: boolean }, allowAnyDate = false, nested?: string, newLink?: RepeatLink): Promise<boolean> {
+    const signature = this.signature();
+    return this.enqueue(async () => {
+      let uncertainWrite = false;
       const writes: { file: TFile; before: string; after: string }[] = [];
       try {
         const guard = () => { if (signature !== this.signature()) throw new Error("Daily-note settings changed. Please retry."); };
         guard();
+        const link = newLink ?? (original && repeatLink(original.raw[0]));
+        if (link && !this.data.repeatsEnabled && (newLink || !change || from !== to)) {
+          throw new Error("Enable repeats before saving, moving or deleting a linked occurrence.");
+        }
+        if (link && this.data.repeatsEnabled && from !== to) {
+          // Validate before prompting for a missing note, including on a retry to a different day.
+          const rules = ruleFile(this.app.vault, this.data);
+          const rule = linkedRule(await this.app.vault.read(rules), link);
+          if (rule.pending || rule.skipped.has(link.date) || (rule.saved.get(link.date) ?? null) !== from) {
+            throw new Error("Repeat record unavailable or already saved. Check repeat rules.");
+          }
+          if (newLink && link.date !== to) {
+            const originalDay = await findDailyNote(link.date, this.context());
+            if (originalDay && countCopies(await this.app.vault.read(originalDay), this.data.noteHeading, link)) {
+              throw new Error("An unregistered copy already exists on the original date.");
+            }
+          }
+          guard();
+        }
+        if (link && this.data.repeatsEnabled && (isWeeklyKey(to) || (from && isWeeklyKey(from)))) {
+          throw new Error("Linked occurrences must stay in Daily Notes. Unlink the copy before transferring it.");
+        }
+        if (change?.name.includes("<!-- tasktime:repeat=")) throw new Error("Repeat references cannot be entered in the title.");
+        if (newLink && nested?.includes("<!-- tasktime:repeat=")) throw new Error("Nested repeat references are not supported.");
         if (original && !this.acceptsEntry(original)) throw new Error("Timed task format changed. Refresh before editing.");
         const { clockFormat, timedTaskFormat } = this.data;
         const asEvent = change?.plainBullet ?? original?.plainBullet;
@@ -154,16 +216,33 @@ export class TaskService {
           : change.allDay ? [`- [${change.done ? "x" : " "}] ${change.name.replace(/\s+/g, " ").trim()}`]
           : [serializeNoteBlock(change, clockFormat, format)];
         if (raw && nested !== undefined) raw.splice(1, raw.length - 1, ...nestedLines(nested));
+        if (newLink && raw) raw[0] = withRepeatLink(raw[0], newLink);
+        const repeat = link && this.data.repeatsEnabled
+          ? await prepareRepeat(this.app.vault, this.data, link, from, change ? to : "skip", sourceFile, targetFile, sourceText, targetText)
+          : undefined;
         const write = async (file: TFile, before: string, after: string) => {
           guard();
           if (before === after) return;
-          await this.app.vault.process(file, (latest) => {
-            guard();
-            if (latest !== before) throw new Error("The note changed while saving. Please retry.");
-            return after;
-          });
+          if (repeat && file === targetFile && change && link && countCopies(after, heading, link) !== 1) throw new Error("The linked entry would not be readable in the selected note.");
+          let attempted = false;
+          try {
+            await this.app.vault.process(file, (latest) => {
+              guard();
+              if (latest !== before) throw new Error("The note changed while saving. Please retry.");
+              attempted = true;
+              return after;
+            });
+          } catch (error) {
+            if (repeat && attempted) {
+              // A provider can fail after applying a write. Never erase its recovery record on uncertainty.
+              uncertainWrite = true;
+              uncertainWrite = await this.app.vault.read(file) !== before;
+            }
+            throw error;
+          }
           writes.push({ file, before, after });
         };
+        if (repeat) await write(repeat.file, repeat.before, repeat.pending);
         if (from === to && entry) {
           const section = sectionLines(splitEol(sourceText).lines, heading);
           const relocate = entry.allDay && change && !change.allDay
@@ -177,19 +256,31 @@ export class TaskService {
           await write(targetFile, targetText, appendEntry(targetText, heading, raw!, headingFormat));
           if (entry && sourceFile) await write(sourceFile, sourceText, replaceEntry(sourceText, entry, null));
         }
+        if (repeat) {
+          for (const saved of writes) {
+            if (await this.app.vault.read(saved.file) !== saved.after) throw new Error("A linked note changed while saving.");
+          }
+          await write(repeat.file, repeat.pending, repeat.after);
+          writes.length = 0; // The transaction committed. A display refresh must never undo it.
+        }
         guard();
         if (from) await this.readDay(from);
         if (from !== to) await this.readDay(to);
         this.host.onChange();
         return true;
       } catch (error) {
-        for (const write of writes.reverse()) {
+        if (uncertainWrite) this.report(new Error("Write outcome uncertain. Check repeat rules before retrying."));
+        for (const write of uncertainWrite ? [] : writes.reverse()) {
           try {
             await this.app.vault.process(write.file, (latest) => {
               if (latest !== write.after) throw new Error("A note changed after saving; automatic rollback was stopped. Review both notes for duplicate entries.");
               return write.before;
             });
-          } catch (rollbackError) { this.report(rollbackError); }
+          } catch (rollbackError) {
+            this.report(rollbackError);
+            // Keep the original or destination copy and the pending record if rollback cannot finish.
+            break;
+          }
         }
         if (!(error && typeof error === "object" && "code" in error && error.code === "aborted")) this.report(error);
         for (const day of new Set([from, to])) if (day) { try { await this.readDay(day); } catch { /* keep last view on read failure */ } }

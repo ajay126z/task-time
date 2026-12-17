@@ -6,7 +6,7 @@ TaskTime provides a compact calendar over tasks that remain readable and editabl
 
 ## Repeat rule setup
 
-The preview is off by default. Enabling it reveals a searchable note picker and a separate create action. Creating a note requires confirmation of the exact path. Selecting one never adds boilerplate. The starter example stays inside an outer fence. Checking is explicit and read-only, so it can be repeated after fixing errors. The planner does not yet display projected occurrences.
+The preview is off by default. Enabling it reveals a searchable note picker and a separate create action. Creating a note requires confirmation of the exact path. Selecting one never adds boilerplate. The starter example stays inside an outer fence. Checking is explicit and read-only, so it can be repeated after fixing errors. A startup notice directs users to Review recovery when a pending record exists. Recovery asks before reconciling the rules note, and stops for manual review if the evidence is ambiguous. The planner does not yet display projected occurrences.
 
 ## Note formatting
 

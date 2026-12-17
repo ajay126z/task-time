@@ -5,6 +5,8 @@ import { isRepeatDate, ruleId } from "./repeat-link";
 import { splitEol } from "./note";
 
 export interface RepeatRule {
+  fieldStart: number;
+  pending?: { date: string; target: string; scope: string };
   id: string;
   start: string;
   frequency: "daily" | "weekly" | "monthly";
@@ -19,7 +21,7 @@ export interface RepeatRule {
 }
 
 const weekdays = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
-const fields = new Set(["id", "start", "frequency", "interval", "days", "week-start", "until", "count", "saved", "skipped"]);
+const fields = new Set(["id", "start", "frequency", "interval", "days", "week-start", "until", "count", "saved", "skipped", "pending"]);
 const list = (value?: string) => value ? value.split(",").map(item => item.trim()) : [];
 
 function positive(value: string) {
@@ -27,7 +29,7 @@ function positive(value: string) {
   return Number(value);
 }
 
-function parseRule(lines: string[]): RepeatRule {
+function parseRule(lines: string[], fieldStart: number): RepeatRule {
   const values = new Map<string, string>();
   let i = 0;
   for (; i < lines.length && lines[i].trim(); i++) {
@@ -72,7 +74,17 @@ function parseRule(lines: string[]): RepeatRule {
     throw new Error("Provide one unchecked task or timed event with optional indented items.");
   }
   if (/🔁|<!--\s*tasktime:repeat=/.test(body)) throw new Error("Remove existing recurrence markers from this template.");
-  return { id, start, frequency, interval, days, weekStart, count, until, saved, skipped, template };
+  const rule: RepeatRule = { id, fieldStart, start, frequency, interval, days, weekStart, count, until, saved, skipped, template };
+  if (values.has("pending")) {
+    const parts = values.get("pending")!.split(" ");
+    const [date, target, scope] = parts;
+    if (parts.length !== 3 || !scope || !isRepeatDate(date) || (target !== "skip" && !isRepeatDate(target)) ||
+      skipped.has(date) || saved.get(date) === target || (target === "skip" && !saved.has(date))) {
+      throw new Error("Invalid pending operation. Review the original and destination notes.");
+    }
+    rule.pending = { date, target, scope };
+  }
+  return rule;
 }
 
 /** Ignore examples inside longer fences and unrelated Markdown. No partial result on errors. */
@@ -96,7 +108,7 @@ export function parseRepeatRules(text: string): RepeatRule[] {
     if (opening[2].trim() !== "tasktime-repeat") continue;
     try {
       if (i >= lines.length) throw new Error("Unclosed rule block.");
-      const rule = parseRule(lines.slice(first + 1, i));
+      const rule = parseRule(lines.slice(first + 1, i), first + 1);
       if (ids.has(rule.id)) throw new Error("Duplicate rule ID " + rule.id);
       ids.add(rule.id);
       result.push(rule);

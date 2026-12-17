@@ -14,6 +14,24 @@ The configuration allowlist contains only `repeatsEnabled` (default false) and `
 
 `application/repeat-storage.ts` owns confirmed creation and explicit read-only checks. It compares expected saved destinations with references found on the dates named in the rules, including skipped dates. Unrecorded links and missing or duplicate copies can indicate interrupted writes. There is no background scan, automatic repair, or generation of occurrences. A move to an unlisted date cannot be discovered by this bounded check.
 
+### Repeat transaction boundary
+
+The internal `saveRepeatCopy` primitive stores a single supplied occurrence. It does not enumerate series or generate calendar entries. `notes/repeat-record.ts` validates the original date and edits the affected fence. `application/repeat-transaction.ts` checks identities, provider scope and source and destination references. Mutations and confirmed repairs use the same queue as ordinary note operations.
+
+1. Check the series ID and original date against the rule, existing saved or skipped dates, and any unfinished operation. Validate the source and destination against the current provider. Confirm any required note creation before writing linked data.
+2. Reserve a change using a temporary `pending` field in the rule. The field records the original date, intended destination or skip, provider, heading and encoded file paths. The existing saved entry retains the prior location.
+3. Write the destination first, then remove the source for a move. A deletion removes the source and records a skip. Validate exact text using Vault.process and compare the completed writes before finalizing the saved or skipped fields.
+4. On a known failure, reverse only writes that still match. Stop rollback on concurrent changes. An uncertain write outcome calls for inspection rather than destructive retry. A lost acknowledgement after final commit cannot create another instance with the same key.
+5. On startup, read the configured rules note if enabled and warn about unfinished operations. Review recovery compares actual linked copies, asks for confirmation, checks snapshots again and conditionally updates only the rule note.
+
+Writes are serialized locally. Obsidian Sync cannot supply a cross-device atomic transaction. Manual duplicates outside the checked paths are outside this guarantee. A newly created provider note can remain empty after failure. TaskTime never deletes that file during rollback.
+
+### Phase 0.1 verification
+
+Automated fault injection covers failures before each write, lost acknowledgements, changed snapshots, failed rollback, conflicting provider settings, skipped dates, duplicate retries and interrupted moves. See `tests/repeat-transactions.test.ts` and `tests/repeat-storage.test.ts`.
+
+An isolated Obsidian 1.15.1 desktop vault with core Daily Notes and Journals 3.8.0 exercised the storage service using synthetic checkboxes with nested items. The live harness interrupted moves from December 31 to January 1 and January 31 to February 1 by throwing after a successful source write. After restarting the app, the harness approved the recovery callback and verified the original key, destination and rejected duplicate retries for each provider. SHA-256 checks of the synthetic Daily Notes before and after the second restart matched. This verifies the desktop storage paths. The confirmation dialog itself and mobile UI were not exercised by the harness.
+
 ## Module map
 
 | Location | Responsibility |

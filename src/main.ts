@@ -2,6 +2,7 @@ import { activeDayHours, DEFAULT_HOURS } from "./domain/hours";
 import { confirmAction } from "./ui/confirm-action";
 import { Menu, Notice, Plugin } from "obsidian";
 import { registerPlannerCommands } from "./application/commands";
+import { parseRepeatRules } from "./notes/repeat-rules";
 import { TaskService } from "./application/task-service";
 import { repeatNotePath } from "./core/repeat-path";
 import { configuration, legacyArchive } from "./core/config";
@@ -40,6 +41,7 @@ export default class TaskTimePlugin extends Plugin {
     }
     await this.saveData(configuration(this.data));
     this.app.workspace.onLayoutReady(() => {
+      if (this.data.repeatsEnabled && this.data.repeatNotePath) void this.checkPendingRepeats();
       this.app.workspace.detachLeavesOfType("tasktime-planner-view");
       this.app.workspace.detachLeavesOfType("tasktime-logbook-view");
     });
@@ -77,6 +79,22 @@ export default class TaskTimePlugin extends Plugin {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) if (leaf.view instanceof TaskTimeView) leaf.view.refresh();
   }
   async persist() { await this.saveData(configuration(this.data)); await this.syncAll(); this.refreshViews(); }
+
+  private async checkPendingRepeats() {
+    const path = this.data.repeatNotePath;
+    try {
+      const file = this.app.vault.getFileByPath(path);
+      if (!file) throw new Error("Repeat rules note missing. Check the selected path in settings.");
+      const rules = parseRepeatRules(await this.app.vault.read(file));
+      if (this.data.repeatsEnabled && this.data.repeatNotePath === path && rules.some(rule => rule.pending)) {
+        new Notice("TaskTime: unfinished repeat save. Open Settings → TaskTime → Review recovery.", 12000);
+      }
+    } catch (error) { this.report(error); }
+  }
+
+  recoverRepeat() {
+    return this.tasks.recoverRepeat(message => confirmAction(this.app, "Recover repeat record?", message, "Recover"));
+  }
 
   async syncDay(date: string) { return this.tasks.syncDay(date); }
   syncDays(dates: Iterable<string>) { return this.tasks.syncDays(dates); }

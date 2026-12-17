@@ -66,6 +66,13 @@ export function repeatSettings(plugin: TaskTimePlugin, row: Row, update: () => v
       new Notice(message, 9000);
     })));
   });
+  if (selected) row("Review recovery", "Inspect an interrupted save. Confirm a rules-only repair when the surviving copy is unambiguous.", setting => {
+    setting.addButton(button => button.setButtonText("Review").onClick(() => run(async () => {
+      const message = await plugin.recoverRepeat();
+      setting.setDesc(message);
+      new Notice(message);
+    })));
+  });
   row("Create repeat rules note", "Enter a vault-relative path. Missing folders will be created after confirmation.", setting => {
     let path = DEFAULT_REPEAT_NOTE;
     setting.addText(text => text.setPlaceholder(DEFAULT_REPEAT_NOTE).setValue(path).onChange(value => { path = value; }));

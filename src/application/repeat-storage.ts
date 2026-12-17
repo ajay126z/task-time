@@ -1,10 +1,11 @@
 import type { TFile, Vault } from "obsidian";
 import { repeatNotePath } from "../core/repeat-path";
 import { readAllEntries } from "../notes/note-store";
+import { validOccurrence } from "../notes/repeat-record";
 import { occurrenceKey, repeatLink } from "../notes/repeat-link";
 import { parseRepeatRules, REPEAT_NOTE_TEMPLATE } from "../notes/repeat-rules";
 
-/** The only Phase 0 write. Never open an existing file for replacement. */
+/** Never open an existing file for replacement. */
 export async function createRepeatNote(vault: Vault, input: string, confirm: (path: string) => Promise<boolean>) {
   const path = repeatNotePath(input);
   if (!path) throw new Error("Choose a Markdown path inside this vault, such as Planning/TaskTime Repeats.md.");
@@ -27,8 +28,17 @@ export async function checkRepeatNote(vault: Vault, file: TFile, heading: string
   const rules = parseRepeatRules(await vault.read(file));
   const dates = new Set<string>();
   const expected = new Map<string, string>();
+  const issues: string[] = [];
   for (const rule of rules) {
     dates.add(rule.start);
+    for (const date of [...rule.skipped, ...rule.saved.keys()]) {
+      if (!validOccurrence(rule, date)) issues.push("Exception outside the schedule for " + rule.id + " on " + date);
+    }
+    if (rule.pending) {
+      dates.add(rule.pending.date);
+      if (rule.pending.target !== "skip") dates.add(rule.pending.target);
+      issues.push("Interrupted save for " + rule.id + " on " + rule.pending.date + ". Review recovery.");
+    }
     for (const date of rule.skipped) dates.add(date);
     for (const [date, destination] of rule.saved) {
       dates.add(date);
@@ -37,7 +47,6 @@ export async function checkRepeatNote(vault: Vault, file: TFile, heading: string
     }
   }
   const seen = new Map<string, string>();
-  const issues: string[] = [];
   for (const day of dates) {
     const daily = await lookup(day);
     if (!daily) continue;

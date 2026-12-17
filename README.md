@@ -64,7 +64,7 @@ Moving a task between dates transfers it between Daily Notes with its links, tag
 
 ## Set up repeat rules (preview)
 
-Under **Settings → TaskTime → Repeating tasks and events**, enable the preview to choose an existing Markdown note or create `TaskTime Repeats.md` in a folder you choose. **Check** validates the rules and linked copies without writing to your Daily Notes. The preview starts off and does not yet generate calendar entries.
+Under **Settings → TaskTime → Repeating tasks and events**, enable the preview to choose an existing Markdown note or create `TaskTime Repeats.md` in a folder you choose. **Check** validates the rules and linked copies without writing to your Daily Notes. If a linked save is interrupted, use **Review recovery** to inspect the surviving copy before updating the rules note. The preview starts off and does not yet generate calendar entries.
 
 See [repeat rule examples](docs/USER_GUIDE.md#repeating-tasks-and-events-preview).
 
