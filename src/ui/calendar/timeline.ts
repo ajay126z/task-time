@@ -3,7 +3,7 @@ import { DEFAULT_GRID_INTERVAL } from "../../core/config";
 import { trackTaskDrag } from "./drag-lifecycle";
 import type { GridInterval } from "../../core/types";
 import { fittedHorizontalScale } from "./fit";
-import { bindTaskTooltip, taskIsPast } from "../task-tooltip";
+import { markRepeat, bindTaskTooltip, taskIsPast } from "../task-tooltip";
 import { displayTaskName } from "../../domain/priority";
 import type { TaskPriority } from "../../core/types";
 import { bindTimelineTask } from "./timed-touch";
@@ -139,12 +139,13 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
       bar.setAttribute("aria-label", `Event · ${a.name} · ${range(a.start, a.duration)}`);
     }
     bar.setAttribute("tabindex", "0");
-    const gesture = bindTimelineTask(bar, point => o.onMenu?.(point, a));
     renderTaskTitle(bar.createSpan({ cls: "tasktime-bar-name" }), displayTaskName(a.name, o.priorityTags), o.onLink);
     bindTaskTooltip(bar, a, range(a.start, a.duration), o.priorityTags);
     bar.classList.toggle("is-past", taskIsPast(a, !!o.pastDay, o.nowMin));
 
 
+    if (markRepeat(bar, a)) continue;
+    const gesture = bindTimelineTask(bar, point => o.onMenu?.(point, a));
     const hw = handleWidth(a.duration);
     for (const side of ["l", "r"] as const) {
       const h = bar.createDiv({ cls: `tasktime-bar-h ${side}` });

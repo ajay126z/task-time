@@ -218,9 +218,17 @@ it("preserves a timed event's identity, metadata and nested items during a cross
   f.files.set(path, template.replace("- [ ] Walk", "- 09:00 - 09:30 Walk"));
   const event = { name: "Walk [[Park]] #out", start: 540, duration: 30, plainBullet: true };
   expect(await f.service.saveRepeatCopy(ref, start, event, "- [x] Boots")).toBe(true);
-  expect(await f.service.moveTaskToDate(start, f.service.getPlan(start)[0].id, next)).toBe(true);
+  const id = f.service.getPlan(start)[0].id;
+  const before = new Map(f.files);
+  expect(await f.service.moveTaskToDate(start, id, next)).toBe(false);
+  expect(f.files).toEqual(before);
+  f.files.set(path, f.files.get(path)!.replace("frequency: daily", "frequency: daily\r\nskipped: " + next));
+  expect(await f.service.moveTaskToDate(start, id, next)).toBe(true);
   const again = f.restart();
   await again.syncDay(next);
+  await again.syncDay(start);
+  expect(again.getPlan(start)).toEqual([]);
+  expect(again.getPlan(next)).toHaveLength(1);
   expect(again.getPlan(next)[0]).toMatchObject({ ...event, children: [{ checked: true }] });
   expect(f.files.get(next)).toContain("date=" + start);
   expect((await f.check()).issues).toEqual([]);
@@ -255,4 +263,68 @@ it.each(["", "../bad", "bad id", "a".repeat(81)])("refuses malformed occurrence 
   const f = fixture();
   expect(await f.service.saveRepeatCopy({ id, date: start }, start, task)).toBe(false);
   expect(f.process).not.toHaveBeenCalled();
+});
+
+it.each(["daily", "journals"] as const)("browses a month and overlapping short weeks without writes via %s", async provider => {
+  const f = fixture();
+  f.data.noteSource = provider;
+  f.files.set(path, template.replace("frequency: daily", "frequency: weekly\ndays: MO,TU,WE,TH,FR")
+    .replace("- [ ] Walk", "- 09:00 - 10:00 Walk"));
+  const before = new Map(f.files);
+  const days = Array.from({ length: 31 }, (_, i) => "2027-01-" + String(i + 1).padStart(2, "0"));
+  await f.service.syncDay(next);
+  for (let i = 0; i < 9; i += 3) await f.service.syncDays(days.slice(i, i + 3));
+  await f.service.syncDays([...days, ...days]);
+  const month = days.flatMap(day => f.service.getPlan(day));
+  expect(month).toHaveLength(21);
+  expect(new Set(month.map(item => item.id)).size).toBe(21);
+  expect(month[0]).toMatchObject({ plainBullet: true, name: task.name, start: 540, repeat: { projected: true } });
+  expect(await f.service.markChildDone(next, month[0].id, 1, true)).toBe(false);
+  expect(await f.service.moveActivity(next, month[0].id, 600, 30)).toBe(false);
+  expect(f.files).toEqual(before);
+  expect(f.process).not.toHaveBeenCalled();
+  expect(daily.confirm).not.toHaveBeenCalled();
+  expect(daily.create).not.toHaveBeenCalled();
+});
+
+it("keeps an independently unchecked checklist, suppresses a moved original across restarts and respects disable", async () => {
+  const f = fixture();
+  await f.save();
+  await f.move();
+  const service = f.restart();
+  await service.syncDays([start, next]);
+  expect(service.getAllDay(start)).toEqual([]);
+  const [saved, planned] = service.getAllDay(next);
+  expect(saved.repeat?.projected).toBe(false);
+  expect(planned.repeat?.projected).toBe(true);
+  expect(await service.markBlockDone(next, planned.id)).toBe(false);
+  expect(await service.markChildDone(next, saved.id, 1, true)).toBe(true);
+  expect(service.getAllDay(next).map(a => a.children?.[0].checked)).toEqual([true, false]);
+  f.data.repeatsEnabled = false;
+  await service.syncAll();
+  expect(service.getAllDay(next)).toHaveLength(1);
+  expect(service.getAllDay(next)[0].repeat).toBeUndefined();
+});
+
+it("reserves even hidden times on unvisited dates and checks fresh rules before a save", async () => {
+  const f = fixture();
+  await f.service.syncDay(next);
+  f.data.timedTaskFormat = "checkbox";
+  f.files.set(path, template.replace("- [ ] Walk", "- 09:00 - 10:00 Walk"));
+  for (const date of [next, "2028-02-29"]) {
+    expect(await f.service.addActivity(date, { name: "Busy", start: 590, duration: 20 })).toBe(false);
+    expect(f.service.getPlan(date)).toEqual([]);
+  }
+  expect(daily.confirm).not.toHaveBeenCalled();
+  expect(f.process).not.toHaveBeenCalled();
+});
+
+it("clears stale projections on malformed rules and keeps ordinary tasks", async () => {
+  const f = fixture();
+  f.files.set(next, "- [ ] Other");
+  await f.service.syncDay(next);
+  expect(f.service.getAllDay(next)).toHaveLength(2);
+  f.files.set(path, template.replace("daily", "invalid"));
+  await f.service.syncAll();
+  expect(f.service.getAllDay(next).map(a => a.name)).toEqual(["Other"]);
 });

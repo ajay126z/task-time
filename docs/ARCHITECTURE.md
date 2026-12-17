@@ -12,7 +12,24 @@ The configuration allowlist contains only `repeatsEnabled` (default false) and `
 
 `notes/repeat-rules.ts` reads fenced templates using the daily Markdown grammar. A malformed block or duplicate rule ID fails validation. `notes/repeat-link.ts` reads the pair of series ID and original date without changing transient task IDs. The note writer retains that pair when changing a parent line, including when the preview is off.
 
-`application/repeat-storage.ts` owns confirmed creation and explicit read-only checks. It compares expected saved destinations with references found on the dates named in the rules, including skipped dates. Unrecorded links and missing or duplicate copies can indicate interrupted writes. There is no background scan, automatic repair, or generation of occurrences. A move to an unlisted date cannot be discovered by this bounded check.
+`application/repeat-storage.ts` owns confirmed creation and explicit read-only checks. It compares expected saved destinations with references found on the dates named in the rules, including skipped dates. Unrecorded links and missing or duplicate copies can indicate interrupted writes. There is no background vault scan, automatic repair or automatic note creation. A move to an unlisted date cannot be discovered by this bounded check.
+
+### Read-only recurrence calendar
+
+`domain/recurrence.ts` checks each requested local calendar date against the same cadence used for occurrence validation. It counts calendar days across daylight-saving changes and skips nonexistent monthly dates. The rule controls the week boundary independently of the visible Week page.
+
+`application/recurrence-service.ts` reads one rules snapshot per sync batch and merges each requested day on demand. The original series ID and date suppress saved, skipped, pending and already linked occurrences. A moved copy uses the actual Daily Note location and keeps its original identity. The display cache is invalidated on note reads and rule refreshes. Only real note entries enter the writable cache. The service checks occupied times against fresh rules before offering to create a missing note and again against the destination text before saving.
+
+```mermaid
+flowchart LR
+  R[Selected rules note] --> C[Calendar dates]
+  D[Daily Notes or Journals] --> N[Stored entries]
+  C --> M[Merge by series and original date]
+  N --> M
+  M --> F[Apply format filter]
+  F --> V[Day, Week, Month and Time Blocks]
+  N --> W[Guarded edits]
+```
 
 ### Repeat transaction boundary
 

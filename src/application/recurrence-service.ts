@@ -1,0 +1,83 @@
+import type { Vault } from "obsidian";
+import type { Activity, TaskTimeData } from "../core/types";
+import { validOccurrence } from "../domain/recurrence";
+import { findOverlap } from "../domain/plan";
+import type { NoteEntry } from "../notes/note-store";
+import { occurrenceKey, repeatLink } from "../notes/repeat-link";
+import { parseRepeatRules, type RepeatRule } from "../notes/repeat-rules";
+import { ruleFile } from "./repeat-transaction";
+
+function describe(rule: RepeatRule, projected: boolean) {
+  const unit = { daily: "day", weekly: "week", monthly: "month" }[rule.frequency];
+  const cadence = rule.interval === 1 ? "Every " + unit : `Every ${rule.interval} ${unit}s`;
+  const days = rule.days.length ? " · " + rule.days.join(", ") : "";
+  const state = projected ? "Planned · not in Daily Note yet" : "Saved in Daily Note";
+  return { projected, description: cadence + days + " · " + state };
+}
+
+/** Expand only the requested calendar date. Never expose template line numbers or raw Markdown as an editable entry. */
+export function mergeDay(date: string, entries: NoteEntry[], rules: RepeatRule[]): Activity[] {
+  if (!rules.length) return entries;
+  const seen = new Set<string>();
+  const items: Activity[] = entries.map(entry => {
+    const link = repeatLink(entry.raw[0]);
+    if (!link) return entry;
+    seen.add(occurrenceKey(link));
+    const rule = rules.find(r => r.id === link.id);
+    return rule ? { ...entry, repeat: describe(rule, false) } : entry;
+  });
+  for (const rule of rules) {
+    const key = occurrenceKey({ id: rule.id, date });
+    if (seen.has(key) || rule.saved.has(date) || rule.skipped.has(date) ||
+        rule.pending?.date === date || !validOccurrence(rule, date)) continue;
+    const { name, start, duration, allDay, plainBullet, children } = rule.template;
+    items.push({
+      id: "repeat:" + key, name, start, duration, allDay, plainBullet,
+      done: plainBullet ? undefined : false, repeat: describe(rule, true),
+      children: children?.map(item => item.checked === undefined ? { ...item } : { ...item, checked: false })
+    });
+  }
+  const timed = items.filter(item => !item.allDay);
+  for (const item of timed) {
+    if (item.repeat && findOverlap(timed, item.start, item.duration, item.id)) {
+      item.repeat.conflict = true;
+      item.repeat.description += " · Time conflict";
+    }
+  }
+  return items.sort((a, b) => a.start - b.start);
+}
+
+/** One rule snapshot per read batch, with a lazy display cache separate from writable entries. */
+export class RepeatPreview {
+  private rules: RepeatRule[] = [];
+  private path = "";
+  private error = "";
+  private days = new Map<string, Activity[]>();
+
+  async refresh(vault: Vault, data: TaskTimeData, report: (message: string) => void) {
+    const path = data.repeatsEnabled ? data.repeatNotePath : "";
+    let rules: RepeatRule[] = [];
+    let message = "";
+    try {
+      if (path) rules = parseRepeatRules(await vault.read(ruleFile(vault, data)));
+    } catch (error) {
+      message = "Repeat preview unavailable. " + (error instanceof Error ? error.message : String(error));
+    }
+    if (message && message !== this.error) report(message);
+    this.error = message;
+    this.path = path;
+    this.rules = rules;
+    this.days.clear();
+  }
+
+  display(date: string, entries: NoteEntry[], data: TaskTimeData) {
+    if (!data.repeatsEnabled || this.path !== data.repeatNotePath || !this.rules.length) return entries;
+    const cached = this.days.get(date);
+    if (cached) return cached;
+    const items = mergeDay(date, entries, this.rules);
+    this.days.set(date, items);
+    return items;
+  }
+
+  invalidate(day: string) { this.days.delete(day); }
+}

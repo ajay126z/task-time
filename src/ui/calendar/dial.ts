@@ -1,7 +1,7 @@
 import { TOUCH_HOLD_MS } from "./timed-touch";
 import { trackTaskDrag } from "./drag-lifecycle";
 import { fittedClockSize } from "./fit";
-import { bindTaskTooltip, taskIsPast } from "../task-tooltip";
+import { markRepeat, bindTaskTooltip, taskIsPast } from "../task-tooltip";
 import type { TaskPriority } from "../../core/types";
 import { bindTaskContext } from "../task-actions";
 import type { TaskMenuPoint } from "../task-actions";
@@ -324,10 +324,6 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
 
       const original = o.plan.find((a) => a.id === slot.id);
       if (!original) continue;
-      path.addEventListener("keydown", e => {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); o.onOpen(original); }
-      });
-      if (o.onMenu) bindTaskContext(path, (point) => o.onMenu!(point, original));
       const active = drag && drag.id === slot.id ? drag : null;
       const shown = active ? active.cur : { start: original.start, duration: original.duration };
       const label = range(shown.start, shown.duration);
@@ -349,6 +345,14 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
       if (active) path.classList.add("is-dragging");
 
 
+      if (markRepeat(path, original)) {
+        path.setAttribute("role", "img");
+        continue;
+      }
+      path.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); o.onOpen(original); }
+      });
+      if (o.onMenu) bindTaskContext(path, (point) => o.onMenu!(point, original));
       const grab = Math.max(2, Math.min(EDGE_MIN, original.duration / 4));
 
       path.addEventListener("pointermove", (e: PointerEvent) => {

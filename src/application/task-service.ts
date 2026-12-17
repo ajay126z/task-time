@@ -9,10 +9,12 @@ import { weeklyNote } from "../integrations/weekly-notes";
 import { nestedLines, toggleChild } from "../notes/children";
 import { sectionLines, serializeNoteBlock, splitEol } from "../notes/note";
 import type { NoteEntry } from "../notes/note-store";
-import { appendEntry, editedLines, locateEntry, readAllEntries, readEntries, replaceEntry } from "../notes/note-store";
+import { appendEntry, editedLines, locateEntry, readAllEntries, replaceEntry } from "../notes/note-store";
 import { locateWeeklyEntry, readWeeklyEntries } from "../notes/weekly-store";
+import { mergeDay, RepeatPreview } from "./recurrence-service";
+import { parseRepeatRules } from "../notes/repeat-rules";
 import { linkedRule } from "../notes/repeat-record";
-import { repeatLink, withRepeatLink, type RepeatLink } from "../notes/repeat-link";
+import { occurrenceKey, repeatLink, withRepeatLink, type RepeatLink } from "../notes/repeat-link";
 import { countCopies, planRecovery, prepareRepeat, ruleFile } from "./repeat-transaction";
 import { confirmDailyNoteCreation } from "../ui/confirm-note";
 
@@ -26,17 +28,25 @@ export interface TaskServiceHost {
 export class TaskService {
   private weeklyPlans = new Map<string, NoteEntry[]>();
   private weeklyErrors = new Map<string, string>();
+  private preview = new RepeatPreview();
   private plans = new Map<string, NoteEntry[]>();
   private queue: Promise<unknown> = Promise.resolve();
   private revision = 0;
   constructor(private host: TaskServiceHost) { }
   private get app() { return this.host.getApp(); }
   private get data() { return this.host.getData(); }
-  getPlan(date: string): Activity[] { return (this.plans.get(date) ?? []).filter((entry) => !entry.allDay); }
-  getAllDay(date: string): Activity[] { return (this.plans.get(date) ?? []).filter((entry) => entry.allDay); }
+  private refreshPreview() {
+    return this.preview.refresh(this.app.vault, this.data, message => this.report(message));
+  }
+  private displayDay(date: string) {
+    const entries = this.plans.get(date);
+    return entries ? this.preview.display(date, entries, this.data).filter(entry => this.acceptsEntry(entry)) : [];
+  }
+  getPlan(date: string): Activity[] { return this.displayDay(date).filter(entry => !entry.allDay); }
+  getAllDay(date: string): Activity[] { return this.displayDay(date).filter(entry => entry.allDay); }
   getWeeklyTasks(start: string): Activity[] { return this.data.weeklyTasksEnabled ? this.weeklyPlans.get(start) ?? [] : []; }
   getWeeklyError(start: string) { return this.weeklyErrors.get(start); }
-  resetNoteCache() { this.weeklyPlans.clear(); this.weeklyErrors.clear(); this.revision++; for (const day of this.plans.keys()) this.plans.set(day, []); this.host.onChange(); }
+  resetNoteCache() { this.preview = new RepeatPreview(); this.weeklyPlans.clear(); this.weeklyErrors.clear(); this.revision++; for (const day of this.plans.keys()) this.plans.set(day, []); this.host.onChange(); }
   private acceptsEntry(entry: Activity) {
     return entry.allDay || this.data.timedTaskFormat === "mixed" || !!entry.plainBullet === (this.data.timedTaskFormat === "bullet");
   }
@@ -65,10 +75,12 @@ export class TaskService {
     const file = await findDailyNote(date, this.context());
     const text = file ? await this.app.vault.read(file) : "";
     if (signature !== this.signature()) return;
-    this.plans.set(date, readAllEntries(text, this.data.noteHeading).filter(entry => this.acceptsEntry(entry)).sort((a, b) => a.start - b.start));
+    this.preview.invalidate(date);
+    this.plans.set(date, readAllEntries(text, this.data.noteHeading).sort((a, b) => a.start - b.start));
   }
   async syncDay(date: string) {
     return this.enqueue(async () => {
+      await this.refreshPreview();
       try { await this.readDay(date); this.host.onChange(); }
       catch (error) { this.report(error); }
     });
@@ -77,6 +89,7 @@ export class TaskService {
     const days = [...new Set(dates)];
     if (this.data.weeklyTasksEnabled) for (const start of new Set(days.filter(day => !isWeeklyKey(day)).map(day => weekStart(day, this.data.weekStartsOn)))) days.push(weeklyKey(start));
     return this.enqueue(async () => {
+      await this.refreshPreview();
       for (const day of new Set(days)) {
         try { await this.readDay(day); } catch (error) { this.report(error); }
       }
@@ -138,6 +151,8 @@ export class TaskService {
         if (latest !== plan.before) throw new Error("Rules changed during recovery.");
         return plan.after;
       });
+      await this.refreshPreview();
+      this.host.onChange();
       return "Repeat record recovered. Run Check to verify remaining entries.";
     });
   }
@@ -150,6 +165,7 @@ export class TaskService {
       try {
         const guard = () => { if (signature !== this.signature()) throw new Error("Daily-note settings changed. Please retry."); };
         guard();
+        if (change?.repeat?.projected) throw new Error("Planned repeats are read-only.");
         const link = newLink ?? (original && repeatLink(original.raw[0]));
         if (link && !this.data.repeatsEnabled && (newLink || !change || from !== to)) {
           throw new Error("Enable repeats before saving, moving or deleting a linked occurrence.");
@@ -188,6 +204,23 @@ export class TaskService {
         if (from && !allowAnyDate && !weekDays(from, this.data.weekStartsOn).includes(to)) throw new Error("Choose a day within the selected week.");
         const sourceFile = from ? isWeeklyKey(from) ? await weeklyNote(endpointDate(from), { app: this.app, ...this.data }) : await findDailyNote(from, this.context()) : null;
         if (from && !sourceFile) throw new Error("The source note is missing. The task was not changed.");
+        const scheduling = change && !change.allDay && !isWeeklyKey(to) && (!original || from !== to ||
+          original.allDay || change.start !== original.start || change.duration !== original.duration);
+        const checkPreview = async (entries: NoteEntry[]) => {
+          if (!scheduling || !change || !this.data.repeatsEnabled || !this.data.repeatNotePath) return;
+          const rules = parseRepeatRules(await this.app.vault.read(ruleFile(this.app.vault, this.data)));
+          guard();
+          const projected = mergeDay(to, entries, rules).filter(item => item.repeat?.projected && !item.allDay);
+          if (findOverlap(projected, change.start, change.duration, link && "repeat:" + occurrenceKey(link))) {
+            throw new Error("A repeating entry occupies that time. Choose another time.");
+          }
+        };
+        // Check an unvisited destination before offering to create its note.
+        if (scheduling && from !== to && this.data.repeatsEnabled && this.data.repeatNotePath) {
+          const existing = await findDailyNote(to, this.context());
+          if (!existing) await checkPreview([]);
+          guard();
+        }
         const targetFile = change ? (from === to ? sourceFile : await this.destination(to, signature)) : sourceFile;
         if (!targetFile) return false;
         guard();
@@ -202,9 +235,10 @@ export class TaskService {
         const entry = original ? (from && isWeeklyKey(from) ? locateWeeklyEntry : locateEntry)(sourceText, sourceHeading, original) : undefined;
         const targetText = sourceFile?.path === targetFile.path ? sourceText : await this.app.vault.read(targetFile);
         guard();
-        const scheduling = change && !change.allDay && (!entry || from !== to || entry.allDay || change.start !== entry.start || change.duration !== entry.duration);
         if (scheduling && change) {
-          const conflict = findOverlap(readEntries(targetText, heading), change.start, change.duration, from === to ? entry?.id : undefined);
+          const entries = readAllEntries(targetText, heading);
+          await checkPreview(entries);
+          const conflict = findOverlap(entries.filter(item => !item.allDay), change.start, change.duration, from === to ? entry?.id : undefined);
           if (conflict && !this.acceptsEntry(conflict)) {
             throw new Error("That time is occupied by an entry hidden by your timed task format. Check the daily note.");
           }
@@ -264,6 +298,7 @@ export class TaskService {
           writes.length = 0; // The transaction committed. A display refresh must never undo it.
         }
         guard();
+        if (repeat) await this.refreshPreview();
         if (from) await this.readDay(from);
         if (from !== to) await this.readDay(to);
         this.host.onChange();
@@ -283,6 +318,7 @@ export class TaskService {
           }
         }
         if (!(error && typeof error === "object" && "code" in error && error.code === "aborted")) this.report(error);
+        if (this.data.repeatsEnabled) await this.refreshPreview();
         for (const day of new Set([from, to])) if (day) { try { await this.readDay(day); } catch { /* keep last view on read failure */ } }
         this.host.onChange();
         return false;

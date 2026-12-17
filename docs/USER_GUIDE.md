@@ -24,7 +24,11 @@ Plain bullets reserve time and support nested checklists. They have no completio
 
 ## Repeating tasks and events (preview)
 
-This optional preview sets up and checks Markdown rules. Calendar generation, scheduling and automatic writes are outside this phase. Existing task and event workflows continue normally.
+Use repeating tasks and events to see your schedule before the corresponding Daily Notes exist. Browsing Day, Week or Month never creates those notes. Other plugins can only find entries actually saved in Markdown.
+
+Look for **↻** in the agenda and a dashed edge on planned repeats. Hover over the clock or timeline for details. Previews are read-only. Edit the selected rules note to change the series. Turning the preview off hides planned repeats and leaves saved entries intact.
+
+Timed repeats reserve their slots in Time Blocks. All-day tasks use no time. If times overlap, the agenda shows both entries and flags the repeat with **⚠**. Overlapping minutes count once. If the rules note is missing or invalid, saved entries remain visible. Fix the rules or disable repeats before scheduling new times.
 
 1. Go to **Settings → TaskTime → Repeating tasks and events** and turn on **Enable repeating tasks and events**. It starts off.
 2. Select **Choose note** to search existing Markdown files by name or folder. TaskTime shows the full path to distinguish identical titles. Selecting a file leaves its contents untouched.
@@ -62,6 +66,7 @@ Each block needs a unique `id`, a `start` date, a `frequency` of `daily`, `weekl
 
 - `interval` defaults to 1. Optionally set `until` to an inclusive date or `count` to a positive integer.
 - Weekly rules use two-letter weekdays from `MO` through `SU`. The start date must match a selected weekday. Omit `days` for the start weekday alone. The default week starts on Monday.
+- Monthly rules use the original day of the month. A series starting on January 31 skips February without using an occurrence from `count`. A skipped or moved occurrence still counts toward the limit.
 - `skipped` and `saved` are optional comma-separated original dates. For a moved copy, use `saved: 2026-12-14->2026-12-15`. A date cannot be both saved and skipped.
 
 **Check** reads only the selected rules note and the start, saved, moved-to and skipped dates through your configured daily provider. A linked copy has a comment such as `<!-- tasktime:repeat=exercise;date=2026-12-14 -->` after the title and before any trailing block ID. Keep the original date in the comment when moving a copy. The preview reports missing, duplicate and unexpected references on the dates checked. It does not repair files or search unrelated dates. It checks each original date against the rule's weekday, interval, count and end date without generating a schedule.

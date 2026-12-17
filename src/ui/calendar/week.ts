@@ -4,7 +4,7 @@ import { moment } from "../../integrations/moment";
 import { trackTaskDrag } from "./drag-lifecycle";
 import type { GridInterval } from "../../core/types";
 import { fittedHorizontalScale, fittedVerticalScale } from "./fit";
-import { taskIsPast } from "../task-tooltip";
+import { markRepeat, taskIsPast } from "../task-tooltip";
 import { displayTaskName } from "../../domain/priority";
 import type { TaskPriority } from "../../core/types";
 import { bindTimelineTask } from "./timed-touch";
@@ -260,8 +260,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
       block.classList.toggle("is-done", !!a.done);
       block.classList.toggle("is-past", taskIsPast(a, day < o.todayKey, day === o.todayKey ? o.nowMin : null));
       block.setAttribute("tabindex", "0");
-      const gesture = bindTimelineTask(block, point => o.onMenu?.(point, day, a));
-      block.title = titleFor(a, a.start, a.duration);
+      block.title = [titleFor(a, a.start, a.duration), a.repeat?.description].filter(Boolean).join("\n");
       if (a.plainBullet) {
         block.classList.add("is-event");
         block.setAttribute("aria-label", block.title);
@@ -276,12 +275,15 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
 
       if (a.children?.length) {
         block.classList.add("has-children");
-        block.createEl("button", { cls: "tasktime-block-grip", text: "⠿", attr: { "aria-label": `Drag ${a.name} to another day or time`, title: "Drag task (including checklist)" } });
+        if (!a.repeat?.projected) block.createEl("button", { cls: "tasktime-block-grip", text: "⠿", attr: { "aria-label": `Drag ${a.name} to another day or time`, title: "Drag task (including checklist)" } });
       }
       drawChildItems(block, a.children,
-        o.onChildDone ? (line, done) => o.onChildDone!(day, a.id, line, done) : undefined,
+        !a.repeat?.projected && o.onChildDone ? (line, done) => o.onChildDone!(day, a.id, line, done) : undefined,
         o.onLink ? (target, newLeaf) => o.onLink!(day, target, newLeaf) : undefined, o.childDisclosure?.(day, a.id));
 
+      if (a.repeat) block.setAttribute("aria-label", titleFor(a, a.start, a.duration));
+      if (markRepeat(block, a)) continue;
+      const gesture = bindTimelineTask(block, point => o.onMenu?.(point, day, a));
       block.addEventListener("pointermove", (e: PointerEvent) => {
         if (block.classList.contains("is-dragging")) return;
         const moving = edgeModeAt(block, e.clientY) === "move";

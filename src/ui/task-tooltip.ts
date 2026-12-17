@@ -1,6 +1,15 @@
 import type { Activity, TaskPriority } from "../core/types";
 import { DEFAULT_PRIORITY_TAGS, displayTaskName, priorityFromTags } from "../domain/priority";
 import { completionLabel } from "../domain/task-details";
+export function markRepeat(host: Element, task: Activity) {
+  if (!task.repeat) return false;
+  host.classList.toggle("is-repeat", true);
+  host.classList.toggle("is-projected", task.repeat.projected);
+  host.classList.toggle("has-repeat-conflict", !!task.repeat.conflict);
+  host.setAttribute("aria-description", task.repeat.description);
+  return task.repeat.projected;
+}
+
 let activeClose: (() => void) | undefined;
 let nextId = 0;
 /** A read-only popup that never intercepts task dragging or note links. */
@@ -16,6 +25,7 @@ export function bindTaskTooltip(host: Element, task: Activity, time: string, tag
     const add = (cls: string, text: string) => { return popup.createDiv({ cls, text }); };
     add("tasktime-tooltip-name", displayTaskName(task.name, tags));
     add("tasktime-tooltip-time", task.plainBullet ? `Event · ${time}` : time);
+    if (task.repeat) add("tasktime-tooltip-meta", "↻ " + task.repeat.description);
     const priority = priorityFromTags(task.name, tags);
     const meta = [priority && `${priority[0].toUpperCase()}${priority.slice(1)} priority`, completionLabel(task)].filter(Boolean).join(" · ");
     if (meta) add("tasktime-tooltip-meta", meta);
@@ -23,7 +33,7 @@ export function bindTaskTooltip(host: Element, task: Activity, time: string, tag
       const row = add("tasktime-tooltip-child", `${item.checked === undefined ? "•" : item.checked ? "☑" : "☐"} ${item.text}`);
       row.style.paddingInlineStart = `${item.depth * 12}px`;
     }
-    if ((task.children?.length ?? 0) > 10) add("tasktime-tooltip-meta", `${task.children!.length - 10} more items · Open the task to see all`);
+    if ((task.children?.length ?? 0) > 10) add("tasktime-tooltip-meta", `${task.children!.length - 10} more items${task.repeat?.projected ? "" : " · Open the task to see all"}`);
     host.setAttribute("aria-describedby", popup.id);
     const r = host.getBoundingClientRect(), p = popup.getBoundingClientRect();
     popup.style.left = `${Math.max(8, Math.min(r.left, win.innerWidth - p.width - 8))}px`;

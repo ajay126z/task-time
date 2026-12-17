@@ -953,3 +953,28 @@
     display: block; position: absolute; top: 5px; inset-inline-end: 4px; width: 5px; height: 5px;
   }
 }
+
+/* Recurrence keeps the task/event color and uses a dashed edge for unsaved dates. */
+.is-repeat > .tasktime-bar-name::before,
+.is-repeat > .tasktime-week-block-name::before,
+.is-repeat > .tasktime-month-name::before,
+.is-repeat > .tasktime-pill-name::after,
+.tasktime-all-day-task.is-repeat:not(.is-projected) > .tasktime-all-day-title::before { content: "↻ "; }
+.tasktime-bar.is-projected.has-repeat-conflict,
+.tasktime-week-block.is-projected.has-repeat-conflict { z-index: 0; }
+.tasktime-repeat-label { color: var(--text-muted); white-space: nowrap; }
+.has-repeat-conflict .tasktime-repeat-label { color: var(--text-warning); }
+.tasktime-bar.is-projected, .tasktime-week-block.is-projected,
+.tasktime-month-preview.is-projected, .tasktime-item.is-projected,
+.tasktime-all-day-task.is-projected, .tasktime-seg.is-projected {
+  cursor: default;
+  touch-action: auto;
+}
+.tasktime-bar.is-projected, .tasktime-week-block.is-projected,
+.tasktime-month-preview.is-projected, .tasktime-item.is-projected,
+.tasktime-all-day-task.is-projected { border-inline-start: 2px dashed currentColor; }
+.tasktime-dial .tasktime-seg.is-projected:not(:focus-visible) {
+  stroke: var(--background-primary);
+  stroke-dasharray: 4 3;
+  stroke-width: 1.5px;
+}

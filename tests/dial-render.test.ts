@@ -281,3 +281,20 @@ it("marks both visible halves of a noon event with a diamond", () => {
     }
   } finally { vi.unstubAllGlobals(); }
 });
+
+it("keeps preview arcs focusable without edit or menu handlers", () => {
+  vi.stubGlobal("document", { createElementNS: (_ns: string, tag: string) => new Node(tag) });
+  try {
+    const parent = new Node("div");
+    drawDial(parent as unknown as HTMLElement, {
+      plan: [{ id: "r", name: "Lunch", start: 540, duration: 30, repeat: { projected: true, description: "Daily" } }],
+      clockFormat: "24h", half: 0, ringHours: 12, nowMin: null,
+      onMenu() {}, onOpen() {}, onNew() {}, onMove() {}, onHalf() {}, onBusy() {},
+    });
+    const arc = parent.children[0].children[0].children.find(n => n.attrs.class?.includes("is-projected"))!;
+    expect(arc.attrs["aria-description"]).toBe("Daily");
+    expect(arc.listeners.keydown).toBeUndefined();
+    expect(arc.listeners.contextmenu).toBeUndefined();
+    expect(arc.listeners.focus).toBeDefined();
+  } finally { vi.unstubAllGlobals(); }
+});

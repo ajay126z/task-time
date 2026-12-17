@@ -1,3 +1,4 @@
+import { markRepeat } from "../task-tooltip";
 import { bindTaskContext, type TaskMenuPoint } from "../task-actions";
 import { completionCounts } from "../../domain/task-details";
 import type { DayHours } from "../../domain/hours";
@@ -97,6 +98,8 @@ export function drawMonth(root: HTMLElement, options: {
       if (!task.allDay) preview.createSpan({ cls: "tasktime-month-start", text: time });
       preview.createSpan({ cls: "tasktime-month-name", text: name });
       preview.classList.toggle("is-past", taskIsPast(task, day < options.today, day === options.today ? nowMin : null));
+      if (task.repeat) preview.title = name + " · " + time + " · " + task.repeat.description;
+      if (markRepeat(preview, task)) continue;
       bindTaskContext(preview, point => options.onMenu(point, day, task),
         event => !("pointerType" in event && event.pointerType === "touch"));
       bindAllDaySource(preview, { date: day, id: task.id, name: task.name, preserveTime: !task.allDay }, busy => options.busy(busy));

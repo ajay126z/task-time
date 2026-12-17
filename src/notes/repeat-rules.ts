@@ -125,7 +125,7 @@ export const REPEAT_NOTE_TEMPLATE = [
   "Place one tasktime-repeat block here per series. Use a different ID for each series.", "",
   "## Example", "",
   "Copy the inner block, including its three backticks, into Repeating entries. Edit the dates and title.",
-  "Use an unchecked checkbox for a task or a plain timed bullet for an event. Checking rules does not schedule entries.", "",
+  "Use an unchecked checkbox for a task or a plain timed bullet for an event. Active rules appear as read-only calendar previews without creating Daily Notes.", "",
   "````markdown", "```tasktime-repeat",
   "id: team-meeting", "start: 2026-12-14", "frequency: weekly", "interval: 1", "week-start: MO", "days: MO,WE,FR", "",
   "- 09:00 - 09:30 Team meeting", "  - Review agenda", "```", "````", "",

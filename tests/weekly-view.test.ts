@@ -1349,3 +1349,25 @@ it("opens the weekly note menu on right-click of a timed weekly row", () => {
   });
   expect(plugin.showWeeklyTaskMenu).toHaveBeenCalledWith({ x: 30, y: 12 }, "2026-12-07", task, expect.any(Array));
 });
+
+it.each(["day", "week", "month"])("shows planned repeats without mutation controls in the %s agenda", mode => {
+  vi.stubGlobal("document", { activeElement: null });
+  const date = "2026-12-31";
+  const task = { id: "repeat:a", name: "Plan", start: 540, duration: 30, repeat: { projected: true, description: "Planned" } };
+  const plugin = { data: configuration({ showMonthTasks: true, showDayTasks: true, showWeekTasks: true }),
+    getAllDay: (day: string) => day === date ? [{ ...task, id: "repeat:b", allDay: true }] : [],
+    getPlan: (day: string) => day === date ? [task] : [] };
+  const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+  Object.assign(view, { contentEl: root, mode, date, showTasks: true }); view.refresh();
+  const item = root.querySelector(".tasktime-item")!;
+  expect(item.classList.contains("is-projected")).toBe(true);
+  expect(item.querySelector(".tasktime-completion")!.disabled).toBe(true);
+  expect(root.querySelectorAll(".tasktime-task-more")).toHaveLength(0);
+  expect(root.querySelectorAll(".tasktime-all-day-grip")).toHaveLength(0);
+  expect(root.querySelectorAll(".tasktime-month-task-grip")).toHaveLength(0);
+  if (mode === "month") {
+    const cell = root.querySelector(".is-selected")!;
+    expect(cell.querySelector(".tasktime-month-count")!.textContent).toBe("0/2");
+    expect(cell.querySelectorAll(".is-projected")).toHaveLength(2);
+  }
+});
