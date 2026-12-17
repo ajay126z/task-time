@@ -4,6 +4,10 @@
 
 TaskTime provides a compact calendar over tasks that remain readable and editable in ordinary notes. Views are alternate presentations of the same note content. The plugin avoids a second task database and advanced project-management state.
 
+## Repeat rule setup
+
+The preview is off by default. Enabling it reveals a searchable note picker and a separate create action. Creating a note requires confirmation of the exact path. Selecting one never adds boilerplate. The starter example stays inside an outer fence. Checking is explicit and read-only, so it can be repeated after fixing errors. The planner does not yet display projected occurrences.
+
 ## Note formatting
 
 A timed bullet is a scheduled event without a completion state. Its checkbox children remain actionable. The planner uses the Markdown marker to decide whether to show completion controls. Mixed mode is the default. A teal diamond identifies events even when the user cannot distinguish the accent colors. In compact Month cells the diamond indicates that the date includes an event. Mixed mode displays both types and offers a Type selector when creating or editing timed entries. Choosing Event hides the Completed toggle and warns if the saved task was complete. Switching back before saving restores the draft checkbox state. The context menu offers the opposite type directly and asks for confirmation before removing a completed checkbox. Single-format modes and untimed entries omit both conversion controls. Switching formats leaves existing notes untouched.

@@ -3,6 +3,7 @@ import { confirmAction } from "./ui/confirm-action";
 import { Menu, Notice, Plugin } from "obsidian";
 import { registerPlannerCommands } from "./application/commands";
 import { TaskService } from "./application/task-service";
+import { repeatNotePath } from "./core/repeat-path";
 import { configuration, legacyArchive } from "./core/config";
 import type { Activity, TaskTimeData } from "./core/types";
 import { endpointDate, isWeeklyKey, weekStart } from "./domain/weekly";
@@ -53,7 +54,14 @@ export default class TaskTimePlugin extends Plugin {
     this.registerEvent(this.app.vault.on("modify", refresh));
     this.registerEvent(this.app.vault.on("create", refresh));
     this.registerEvent(this.app.vault.on("delete", refresh));
-    this.registerEvent(this.app.vault.on("rename", refresh));
+    this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
+      refresh();
+      const selected = this.data.repeatNotePath;
+      if (selected && (selected === oldPath || selected.startsWith(oldPath + "/"))) {
+        this.data.repeatNotePath = repeatNotePath(file.path + selected.slice(oldPath.length));
+        void this.saveData(configuration(this.data)).catch(error => this.report(error));
+      }
+    }));
   }
   onunload() {
     if (this.refreshTimer !== undefined) window.clearTimeout(this.refreshTimer);

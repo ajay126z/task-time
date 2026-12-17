@@ -62,6 +62,12 @@ Use the eye icon to show or hide sections on mobile and in narrow desktop panes.
 
 Moving a task between dates transfers it between Daily Notes with its links, tags, and nested items. TaskTime asks before creating a missing note. Browsing dates alone never creates notes.
 
+## Set up repeat rules (preview)
+
+Under **Settings → TaskTime → Repeating tasks and events**, enable the preview to choose an existing Markdown note or create `TaskTime Repeats.md` in a folder you choose. **Check** validates the rules and linked copies without writing to your Daily Notes. The preview starts off and does not yet generate calendar entries.
+
+See [repeat rule examples](docs/USER_GUIDE.md#repeating-tasks-and-events-preview).
+
 ## See how much time is free
 
 Enable **Time blocks** in TaskTime settings to see your progress and remaining free blocks. For example, count 10-minute blocks in Day and hourly blocks in Week without changing your calendar grid. Set any view to **Off** to skip it.

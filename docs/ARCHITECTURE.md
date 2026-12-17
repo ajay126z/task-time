@@ -6,6 +6,14 @@ TaskTime is an Obsidian plugin that projects tasks from Daily Notes and optional
 
 The configuration allowlist persists `timedTaskFormat`, defaulting to `mixed`. The note parser derives `plainBullet` from the parent line and omits `done` for plain bullets. The task service filters timed entries in single-format modes. Mixed mode accepts both markers and resolves the write format from the explicit dialog choice, falling back to the existing entry. Context menu conversions use the same guarded daily and weekly edit methods as the dialog. For a type-only edit, `editedLines` changes only the parent checkbox in the guarded source line and preserves all child lines. New entries default to checkbox tasks. Overlap checks still inspect the full source. Changing the format invalidates cached entries and outstanding writes. Lists and Month use `completionCounts` to exclude bullets while calendar occupancy uses all timed entries.
 
+## Repeat storage preview
+
+The configuration allowlist contains only `repeatsEnabled` (default false) and `repeatNotePath` for this feature. An empty path means no selection. `ui/repeat-settings.ts` lists Markdown files only when the picker opens. `core/repeat-path.ts` validates relative paths. Vault rename events follow the selected note and its parent folders. No rule index is stored in plugin data.
+
+`notes/repeat-rules.ts` reads fenced templates using the daily Markdown grammar. A malformed block or duplicate rule ID fails validation. `notes/repeat-link.ts` reads the pair of series ID and original date without changing transient task IDs. The note writer retains that pair when changing a parent line, including when the preview is off.
+
+`application/repeat-storage.ts` owns confirmed creation and explicit read-only checks. It compares expected saved destinations with references found on the dates named in the rules, including skipped dates. Unrecorded links and missing or duplicate copies can indicate interrupted writes. There is no background scan, automatic repair, or generation of occurrences. A move to an unlisted date cannot be discovered by this bounded check.
+
 ## Module map
 
 | Location | Responsibility |

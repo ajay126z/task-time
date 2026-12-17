@@ -1,3 +1,4 @@
+import { repeatNotePath } from "./repeat-path";
 import { DEFAULT_SLICES, parseSlices } from "../domain/day-slices";
 import { DEFAULT_HOURS, validHours } from "../domain/hours";
 import type { BlockDuration, HeadingLevel, TaskTimeData } from "./types";
@@ -58,6 +59,8 @@ export function configuration(raw: unknown): TaskTimeData {
     showDayTimeline: d.showDayTimeline !== false,
     enableWeekHorizontal: d.enableWeekHorizontal !== false,
     showMonthWeeks: d.showMonthWeeks !== false,
+    repeatsEnabled: d.repeatsEnabled === true,
+    repeatNotePath: repeatNotePath(d.repeatNotePath),
     weeklyTasksEnabled: d.weeklyTasksEnabled === true,
     weeklyNoteSource: d.weeklyNoteSource === "journals" || (!d.weeklyNoteSource && d.noteSource === "journals") ? "journals" : "periodic",
     weeklyJournalName: typeof d.weeklyJournalName === "string" ? d.weeklyJournalName : "",

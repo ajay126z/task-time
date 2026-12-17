@@ -22,6 +22,50 @@ In Mixed mode, right-click a timed entry and choose **Convert to event** or **Co
 
 Plain bullets reserve time and support nested checklists. They have no completion controls and do not affect completion totals. You can still check off their subtasks individually.
 
+## Repeating tasks and events (preview)
+
+This optional preview sets up and checks Markdown rules. Calendar generation, scheduling and automatic writes are outside this phase. Existing task and event workflows continue normally.
+
+1. Go to **Settings → TaskTime → Repeating tasks and events** and turn on **Enable repeating tasks and events**. It starts off.
+2. Select **Choose note** to search existing Markdown files by name or folder. TaskTime shows the full path to distinguish identical titles. Selecting a file leaves its contents untouched.
+3. Alternatively, enter a vault-relative file path under **Create repeat rules note**. Keep `TaskTime Repeats.md` at the vault root or enter a path such as `Planning/TaskTime Repeats.md`. The extension is optional. Select **Create** and confirm the full path. TaskTime creates missing folders, refuses to overwrite existing files and selects the new note.
+4. Select **Open** to edit the note. The starter example is inside a longer code fence so it stays inactive. Copy only its inner three-backtick block to use it.
+5. Select **Check** to validate the selected note. If a note goes missing, choose it again or create another. TaskTime never recreates a missing note automatically. Turning the preview off keeps your selection.
+
+Use a dedicated note, separate from your daily and weekly schedules. You can put the following two blocks in it.
+
+````markdown
+```tasktime-repeat
+id: exercise
+start: 2026-12-14
+frequency: daily
+interval: 1
+
+- [ ] 07:00 - 07:30 Exercise #health
+  - [ ] Stretch
+```
+
+```tasktime-repeat
+id: team-meeting
+start: 2026-12-14
+frequency: weekly
+week-start: MO
+days: MO,WE,FR
+skipped: 2026-12-25
+
+- 09:00 - 09:30 [[Team]] meeting
+  - Review the agenda
+```
+````
+
+Each block needs a unique `id`, a `start` date, a `frequency` of `daily`, `weekly` or `monthly`, a blank line, and one template. Use an unchecked timed or all-day task, or a timed event. Indented checklists and bullets are allowed. Leave Tasks-managed recurring entries out of these blocks.
+
+- `interval` defaults to 1. Optionally set `until` to an inclusive date or `count` to a positive integer.
+- Weekly rules use two-letter weekdays from `MO` through `SU`. The start date must match a selected weekday. Omit `days` for the start weekday alone. The default week starts on Monday.
+- `skipped` and `saved` are optional comma-separated original dates. For a moved copy, use `saved: 2026-12-14->2026-12-15`. A date cannot be both saved and skipped.
+
+**Check** reads only the selected rules note and the start, saved, moved-to and skipped dates through your configured daily provider. A linked copy has a comment such as `<!-- tasktime:repeat=exercise;date=2026-12-14 -->` after the title and before any trailing block ID. Keep the original date in the comment when moving a copy. The preview reports missing, duplicate and unexpected references on the dates checked. It does not repair files or search unrelated dates. The check validates storage syntax without expanding a schedule or verifying every exception against future occurrences.
+
 ## Planning
 
 Use the **Day**, **Week** and **Month** buttons to switch views. The arrows move one day in Day and one month in Month. In Week they move by the number of days shown, except that Workweek moves by a full week. Click the center button (**Mon**, **W51** or **Dec**, for example) to return to today. The date picker beside the arrows shows `YYYY-MM-DD`. Click it to jump to a different date.

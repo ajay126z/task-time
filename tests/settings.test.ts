@@ -1,16 +1,27 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Setting, SettingDefinition, SettingDefinitionGroup } from "obsidian";
+vi.mock("../src/integrations/daily", () => ({ findDailyNote: vi.fn() }));
+vi.mock("../src/ui/confirm-action", () => ({ confirmAction: vi.fn() }));
 vi.mock("obsidian", () => ({
   PluginSettingTab: class { constructor(public app: unknown) {} update = vi.fn(); },
   Notice: vi.fn(),
+  FuzzySuggestModal: class {
+    setPlaceholder() {}
+    open() {
+      const self = this as unknown as { getItems(): { path: string }[]; getItemText(item: unknown): string; onChooseItem(item: unknown): void };
+      const item = self.getItems().find(file => self.getItemText(file) === "B/Rules.md");
+      if (item) self.onChooseItem(item);
+    }
+  },
 }));
 vi.mock("../src/integrations/journals", () => ({ dailyJournals: vi.fn(async () => ["Personal"]), weeklyJournals: vi.fn(async () => ["Weekly"]) }));
+import { confirmAction } from "../src/ui/confirm-action";
 import { dailyJournals } from "../src/integrations/journals";
 import { TaskTimeSettingTab } from "../src/ui/settings";
 import { configuration } from "../src/core/config";
 
-function fixture(saved: unknown = null) {
-  const plugin = { data: configuration(saved), resetNoteCache: vi.fn(), persist: vi.fn(async () => {}), syncAll: vi.fn(async () => {}) };
+function fixture(saved: unknown = null, app = {}) {
+  const plugin = { app, data: configuration(saved), resetNoteCache: vi.fn(), persist: vi.fn(async () => {}), syncAll: vi.fn(async () => {}) };
   const tab = new TaskTimeSettingTab({} as never, plugin as never);
   const definitions = () => (tab.getSettingDefinitions() as SettingDefinitionGroup[]).flatMap(group => group.items ?? []) as SettingDefinition[];
   const render = (name: string) => {
@@ -230,4 +241,48 @@ it("remembers Mixed mode and refreshes the planner", async () => {
   expect(configuration(f.plugin.data).timedTaskFormat).toBe("mixed");
   expect(f.plugin.resetNoteCache).toHaveBeenCalledOnce();
   expect(f.plugin.persist).toHaveBeenCalledOnce();
+});
+
+it("hides rule setup until enabled, chooses by full path and retains the path when disabled", async () => {
+  const files = [{ path: "A/Rules.md" }, { path: "B/Rules.md" }];
+  const vault = { getMarkdownFiles: vi.fn(() => files), getFileByPath: (name: string) => files.find(file => file.path === name), create: vi.fn() };
+  const f = fixture(null, { vault });
+  const names = () => f.definitions().map(row => row.name);
+  expect(names()).not.toContain("Repeat rules note");
+  await f.render("Enable repeating tasks and events").change(true);
+  expect(names()).toContain("Create repeat rules note");
+  expect(vault.getMarkdownFiles).not.toHaveBeenCalled();
+  f.render("Repeat rules note").click();
+  await Promise.resolve();
+  expect(f.plugin.data.repeatNotePath).toBe("B/Rules.md");
+  expect(names()).toContain("Check repeat rules");
+  await f.render("Enable repeating tasks and events").change(false);
+  expect(names()).not.toContain("Check repeat rules");
+  expect(configuration(f.plugin.data).repeatNotePath).toBe("B/Rules.md");
+  expect(vault.create).not.toHaveBeenCalled();
+});
+
+it("creates the confirmed custom path, selects it and checks the starter note without scheduling", async () => {
+  let file: { path: string } | null = null;
+  let contents = "";
+  const vault = {
+    getAbstractFileByPath: () => file, getFolderByPath: () => null, createFolder: vi.fn(),
+    create: vi.fn(async (path: string, text: string) => { contents = text; file = { path }; return file; }),
+    getFileByPath: () => file, read: vi.fn(async () => contents),
+  };
+  const f = fixture({ repeatsEnabled: true }, { vault });
+  vi.mocked(confirmAction).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  const create = f.render("Create repeat rules note");
+  await create.change("Planning/Repeats");
+  await create.click();
+  expect(vault.createFolder).not.toHaveBeenCalled();
+  expect(f.plugin.data.repeatNotePath).toBe("");
+  await create.click();
+  expect(vault.createFolder).toHaveBeenCalledWith("Planning");
+  expect(vault.create).toHaveBeenCalledOnce();
+  expect(f.plugin.data.repeatNotePath).toBe("Planning/Repeats.md");
+  const check = f.render("Check repeat rules");
+  await check.click();
+  expect(check.setting.setDesc).toHaveBeenCalledWith(expect.stringContaining("No rules found"));
+  expect(vault.create).toHaveBeenCalledOnce();
 });

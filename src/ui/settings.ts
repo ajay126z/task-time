@@ -1,3 +1,4 @@
+import { repeatSettings } from "./repeat-settings";
 import { parseSlices } from "../domain/day-slices";
 import { BLOCK_DURATIONS, normalizeBlockDuration, HEADING_LEVELS, normalizeHeadingLevel, normalizeWeekDaysShown, WEEK_DAY_COUNTS } from "../core/config";
 import { validHours } from "../domain/hours";
@@ -99,6 +100,9 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       });
       headingOptions("weekly");
     }
+
+    group("Repeating tasks and events");
+    repeatSettings(this.plugin, row, () => this.update());
 
     group("Toolbar");
     row("Desktop view options", "Automatic uses the dropdown in panes up to 400 px wide and individual buttons in wider panes. Mobile always uses the dropdown.", setting => {

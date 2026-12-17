@@ -1,3 +1,4 @@
+import { withoutRepeatLink } from "./repeat-link";
 import type { Activity, TimedTaskFormat } from "../core/types";
 import { formatClock, toTime } from "../domain/plan";
 export const DEFAULT_NOTE_HEADING = "TaskTime";
@@ -27,7 +28,7 @@ function parseClock(token: string): number | null {
 }
 
 export function parseNoteBlock(line: string): NoteBlock | null {
-  const item = line.match(ITEM_RE);
+  const item = withoutRepeatLink(line).match(ITEM_RE);
   if (!item) return null;
   const done = item[1] === "x" || item[1] === "X";
   let rest = item[2];
@@ -42,7 +43,7 @@ export function parseNoteBlock(line: string): NoteBlock | null {
 
   rest = (prefix ? `${prefix.trim()} ` : "") + range[3];
 
-  rest = rest.replace(/\s*<!--\s*tasktime:[\s\S]*?-->\s*$/, "");
+  rest = rest.replace(/\s*<!--\s*tasktime:(?!repeat=)(?:(?!-->).)*-->\s*$/, "");
 
   const name = rest.trim();
   if (!name) return null;

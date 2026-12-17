@@ -836,3 +836,22 @@ it("routes a weekly event conversion to its weekly note only", async () => {
   expect(notes.get(key)).toBe(text.replace("- 15:", "- [ ] 15:"));
   expect(notes.get(weeklyStart)).toBe(original);
 });
+
+it("follows rules-note and folder renames without creating any notes", async () => {
+  const { plugin } = upgradeFixture();
+  const listeners = new Map<string, (file: { path: string }, oldPath: string) => void>();
+  Object.assign(plugin.app.vault, { on: (event: string, callback: (file: { path: string }, oldPath: string) => void) => {
+    listeners.set(event, callback);
+  } });
+  vi.stubGlobal("window", { setTimeout: vi.fn(), clearTimeout: vi.fn() });
+  try {
+    await plugin.onload();
+    plugin.data.repeatNotePath = "Plan/TaskTime Repeats.md";
+    const rename = listeners.get("rename")!;
+    rename({ path: "New" }, "Plan");
+    expect(plugin.data.repeatNotePath).toBe("New/TaskTime Repeats.md");
+    rename({ path: "New/My rules.md" }, "New/TaskTime Repeats.md");
+    expect(plugin.saveData).toHaveBeenLastCalledWith(expect.objectContaining({ repeatNotePath: "New/My rules.md" }));
+    expect(createNoteFor).not.toHaveBeenCalled();
+  } finally { vi.unstubAllGlobals(); }
+});
