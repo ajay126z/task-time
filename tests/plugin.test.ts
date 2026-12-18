@@ -3,7 +3,7 @@ vi.mock("../src/integrations/weekly-notes", async original => ({ ...await origin
 import { weeklyNote } from "../src/integrations/weekly-notes";
 import { beforeEach, expect, it, vi } from "vitest";
 const menuState = vi.hoisted(() => ({ actions: new Map<string, () => void>(), point: {} }));
-vi.mock("obsidian", () => ({ Plugin: class {}, Notice: vi.fn(), TFile: class {}, Menu: class {
+vi.mock("obsidian", () => ({ Plugin: class {}, Modal: class {}, Notice: vi.fn(), TFile: class {}, Menu: class {
   addItem(build: (item: any) => void) {
     let title = "";
     const item = { setTitle(value: string) { title = value; return item; }, setIcon() { return item; }, onClick(fn: () => void) { menuState.actions.set(title, fn); return item; } };
@@ -854,4 +854,22 @@ it("follows rules-note and folder renames without creating any notes", async () 
     expect(plugin.saveData).toHaveBeenLastCalledWith(expect.objectContaining({ repeatNotePath: "New/My rules.md" }));
     expect(createNoteFor).not.toHaveBeenCalled();
   } finally { vi.unstubAllGlobals(); }
+});
+it("reviews today's repeats, excludes conflicts, and saves each selected entry once", async () => {
+  const { plugin, notes, process } = fixture();
+  Object.assign(plugin.data, { repeatsEnabled: true, repeatNotePath: "Plan.md" });
+  Object.assign(plugin.app.vault, { getFileByPath: (path: string) => ({ path }) });
+  const rule = (id: string, body: string) => ["```tasktime-repeat", "id: " + id, "frequency: daily", "start: 2020-01-01", "", body, "```"].join("\n");
+  notes.set("Plan.md", [rule("check", "- [ ] Exercise"), rule("event", "- 12:00 - 13:00 Lunch"),
+    rule("busy", "- [ ] 12:30 - 13:00 Call")].join("\n"));
+  vi.mocked(confirmAction).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  await plugin.addTodaysRepeats();
+  expect(process).not.toHaveBeenCalled();
+  expect(confirmDailyNoteCreation).not.toHaveBeenCalled();
+  await plugin.addTodaysRepeats();
+  expect(confirmDailyNoteCreation).toHaveBeenCalledOnce();
+  expect([...notes.values()].join("\n").match(/<!-- tasktime:repeat=check;/g)).toHaveLength(1);
+  expect([...notes.values()].join("\n")).not.toContain("<!-- tasktime:repeat=busy;");
+  await plugin.addTodaysRepeats();
+  expect(confirmAction).toHaveBeenCalledTimes(2);
 });

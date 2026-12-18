@@ -24,7 +24,7 @@ export function reserve(text: string, link: RepeatLink, source: string | null, t
   const rule = linkedRule(text, link);
   if (rule.pending) throw new Error("An interrupted save needs review. Open Repeat settings.");
   if (!source && rule.stop && link.date >= rule.stop) throw new Error("This series has stopped.");
-  if (rule.skipped.has(link.date) || (rule.saved.get(link.date) ?? null) !== source) {
+  if (rule.inherited?.has(link.date) || rule.skipped.has(link.date) || (rule.saved.get(link.date) ?? null) !== source) {
     throw new Error("Occurrence already saved, moved, skipped or unregistered. Check repeat rules.");
   }
   if (source === target) return text;
@@ -34,9 +34,9 @@ export function reserve(text: string, link: RepeatLink, source: string | null, t
 
 export function changeSchedule(text: string, link: RepeatLink, action: "skip" | "undo" | "stop") {
   const rule = linkedRule(text, link);
-  if (rule.pending || (rule.stop && link.date >= rule.stop)) throw new Error("This series is pending recovery or already stopped.");
+  if (rule.pending || (action !== "undo" && rule.stop && link.date >= rule.stop)) throw new Error("This series is pending recovery or already stopped.");
   if (action === "stop") return field(text, rule, "stop", link.date);
-  if (rule.saved.has(link.date) || rule.skipped.has(link.date) !== (action === "undo")) {
+  if (rule.inherited?.has(link.date) || rule.saved.has(link.date) || rule.skipped.has(link.date) !== (action === "undo")) {
     throw new Error("This occurrence changed. Refresh the calendar.");
   }
   if (action === "skip") rule.skipped.add(link.date);

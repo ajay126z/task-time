@@ -14,14 +14,27 @@ export class RepeatEditor {
   private summary: HTMLElement;
   private endDate?: HTMLInputElement;
 
-  constructor(root: HTMLElement, private date: () => string, private first: number) {
-    new Setting(root).setName("Repeat").addDropdown(dd => dd
-      .addOption("", "Does not repeat").addOption("daily", "Daily").addOption("weekdays", "Weekdays")
-      .addOption("weekly", "Weekly").addOption("monthly", "Monthly").addOption("custom", "Custom")
-      .onChange(value => { this.preset = value; this.render(); }));
+  private lastDay = false;
+  constructor(root: HTMLElement, private date: () => string, private first: number, private initial?: Pattern) {
+    if (initial) {
+      this.preset = "custom";
+      this.frequency = initial.frequency;
+      this.interval = initial.interval;
+      this.selected = new Set(initial.days);
+      this.lastDay = !!initial.lastDay;
+      this.end = initial.count ? "count" : initial.until ? "until" : "";
+      this.until = initial.until ?? "";
+      this.count = initial.count ?? 10;
+    }
+    new Setting(root).setName("Repeat").addDropdown(dd => {
+      if (!initial) dd.addOption("", "Does not repeat");
+      dd.addOption("daily", "Daily").addOption("weekdays", "Weekdays")
+        .addOption("weekly", "Weekly").addOption("monthly", "Monthly").addOption("custom", "Custom")
+        .setValue(this.preset).onChange(value => { this.preset = value; this.render(); });
+    });
     this.controls = root.createDiv({ cls: "tasktime-repeat-options" });
     this.summary = root.createDiv({ cls: "tasktime-hint" });
-    this.refresh();
+    if (initial) this.render(); else this.refresh();
   }
 
   pattern() {
@@ -31,7 +44,7 @@ export class RepeatEditor {
     const start = dayCodes[parseKey(this.date()).getDay()];
     const days = this.preset === "weekdays" ? dayCodes.slice(1, 6) : custom ? [...this.selected] : [start];
     if (frequency === "weekly" && (!start || !days.includes(start))) throw new Error("Choose a start date on a selected weekday.");
-    const pattern = { frequency, interval: custom ? this.interval : 1, days: frequency === "weekly" ? days : [],
+    const pattern = { frequency, lastDay: frequency === "monthly" && this.lastDay, interval: custom ? this.interval : 1, days: frequency === "weekly" ? days : [],
       weekStart: dayCodes[this.first], until: this.end === "until" ? this.until : undefined,
       count: this.end === "count" ? this.count : undefined };
     return seriesBlock(pattern, { id: "preview", date: this.date() }, ["- [ ] Preview"]).rule;
@@ -43,7 +56,7 @@ export class RepeatEditor {
     try {
       const rule = this.pattern();
       if (!rule) return;
-      this.summary.setText("First dates · " + previewDates(rule).join(" · ") + ". Only the first entry is saved now.");
+      this.summary.setText("First dates · " + previewDates(rule).join(" · ") + (this.initial ? ". Saved and skipped dates stay fixed." : ". Only the first entry is saved now."));
     } catch (error) { this.summary.setText(error instanceof Error ? error.message : String(error)); }
   }
 
@@ -72,6 +85,11 @@ export class RepeatEditor {
           };
         }
       }
+    }
+    if (this.preset === "monthly" || (this.preset === "custom" && this.frequency === "monthly")) {
+      new Setting(root).setName("Monthly on").addDropdown(dd => dd.addOption("date", "Same date")
+        .addOption("last", "Last day of month").setValue(this.lastDay ? "last" : "date")
+        .onChange(value => { this.lastDay = value === "last"; this.refresh(); }));
     }
     if (this.preset) {
       const ends = new Setting(root).setName("Ends").addDropdown(dd => dd.addOption("", "Never")

@@ -11,6 +11,7 @@ import { sectionLines, serializeNoteBlock, splitEol } from "../notes/note";
 import type { NoteEntry } from "../notes/note-store";
 import { appendEntry, editedLines, locateEntry, readAllEntries, replaceEntry } from "../notes/note-store";
 import { locateWeeklyEntry, readWeeklyEntries } from "../notes/weekly-store";
+import { activeSegment, history, splitSeries, type SeriesEdit, type SeriesSnapshot } from "../notes/series";
 import { seriesBlock, type Pattern } from "../notes/repeat-pattern";
 import { mergeDay, RepeatPreview, ruleVersion } from "./recurrence-service";
 import { parseRepeatRules } from "../notes/repeat-rules";
@@ -158,6 +159,56 @@ export class TaskService {
     });
   }
 
+  async seriesSnapshot(): Promise<SeriesSnapshot> {
+    const file = ruleFile(this.app.vault, this.data);
+    const text = await this.app.vault.read(file);
+    return { text, path: file.path, rules: parseRepeatRules(text) };
+  }
+
+  private updateSeries(snapshot: SeriesSnapshot, transform: () => Promise<string>) {
+    const signature = this.signature();
+    return this.enqueue(async () => {
+      try {
+        const vault = this.app.vault, file = ruleFile(vault, this.data);
+        const after = await transform();
+        parseRepeatRules(after);
+        await vault.process(file, latest => {
+          if (signature !== this.signature() || file.path !== snapshot.path || latest !== snapshot.text) {
+            throw new Error("Repeat rules changed. Reopen Manage repeats to review the latest version.");
+          }
+          return after;
+        });
+        await this.refreshPreview();
+        this.host.onChange();
+        return true;
+      } catch (error) { this.report(error); return false; }
+    });
+  }
+
+  reviseSeries(edit: SeriesEdit, start: string, pattern: Pattern, task: Activity, nested?: string) {
+    return this.updateSeries(edit.snapshot, async () => splitSeries(edit, start, pattern, task, nested));
+  }
+
+  manageDate(edit: SeriesEdit, action: "skip" | "undo" | "stop") {
+    const { snapshot, rule, date } = edit;
+    return this.updateSeries(snapshot, async () => {
+      const active = activeSegment(snapshot.rules, rule, date);
+      if (!active || (action === "stop" && rule.stop) || (action !== "undo" && active !== rule)) throw new Error("This date is outside the active schedule.");
+      const chain = history(snapshot.rules, active);
+      if (chain.some(r => r.pending)) throw new Error("Review recovery first.");
+      if (action !== "stop") {
+        const note = await findDailyNote(date, this.context());
+        if (note) {
+          const text = await this.app.vault.read(note);
+          if (chain.some(r => countCopies(text, this.data.noteHeading, { id: r.id, date }))) {
+            throw new Error("A saved copy already exists. Check repeat rules.");
+          }
+        }
+      }
+      return changeSchedule(snapshot.text, { id: rule.id, date }, action);
+    });
+  }
+
   startSeries(date: string, item: Activity, pattern: Pattern, nested?: string) {
     const original = this.plans.get(date)?.find(entry => entry.id === item.id);
     if (item.repeat || (item.id && (!original || repeatLink(original.raw[0])))) {
@@ -234,7 +285,7 @@ export class TaskService {
           expectedRules = await this.app.vault.read(rules);
           const rule = linkedRule(expectedRules, link);
           if (preview && ruleVersion(rule, this.data.repeatNotePath) !== preview.version) throw new Error("The series changed. Refresh and retry.");
-          if (rule.pending || rule.skipped.has(link.date) || (rule.saved.get(link.date) ?? null) !== from) {
+          if (rule.pending || rule.inherited?.has(link.date) || rule.skipped.has(link.date) || (rule.saved.get(link.date) ?? null) !== from) {
             throw new Error("Repeat record unavailable or already saved. Check repeat rules.");
           }
           if (newLink && link.date !== to) {

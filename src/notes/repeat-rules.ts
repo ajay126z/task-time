@@ -6,6 +6,9 @@ import { splitEol } from "./note";
 
 export interface RepeatRule {
   fieldStart: number;
+  previous?: string;
+  lastDay?: boolean;
+  inherited?: Set<string>;
   pending?: { date: string; target: string; scope: string };
   id: string;
   start: string;
@@ -22,7 +25,7 @@ export interface RepeatRule {
 }
 
 const weekdays = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
-const fields = new Set(["id", "start", "frequency", "interval", "days", "week-start", "until", "count", "stop", "saved", "skipped", "pending"]);
+const fields = new Set(["previous", "monthly", "id", "start", "frequency", "interval", "days", "week-start", "until", "count", "stop", "saved", "skipped", "pending"]);
 const list = (value?: string) => value ? value.split(",").map(item => item.trim()) : [];
 
 function positive(value: string) {
@@ -43,6 +46,12 @@ function parseRule(lines: string[], fieldStart: number): RepeatRule {
   if (!ruleId.test(id)) throw new Error("Supply a unique ID using letters, digits, underscores or hyphens.");
   if (!isRepeatDate(start)) throw new Error("Invalid start date. Use YYYY-MM-DD.");
   if (frequency !== "daily" && frequency !== "weekly" && frequency !== "monthly") throw new Error("Choose daily, weekly or monthly.");
+  const previous = values.get("previous");
+  const lastDay = values.get("monthly") === "last";
+  if (values.has("monthly") && (!lastDay || frequency !== "monthly" ||
+    new Date(parseKey(start).getFullYear(), parseKey(start).getMonth() + 1, 0).getDate() !== parseKey(start).getDate())) {
+    throw new Error("Monthly last-day rules must start on the last day of a month.");
+  }
   const stop = values.get("stop");
   if (stop && (!isRepeatDate(stop) || stop < start)) throw new Error("Invalid stop date.");
   const until = values.get("until");
@@ -77,7 +86,7 @@ function parseRule(lines: string[], fieldStart: number): RepeatRule {
     throw new Error("Provide one unchecked task or timed event with optional indented items.");
   }
   if (/🔁|<!--\s*tasktime:repeat=/.test(body)) throw new Error("Remove existing recurrence markers from this template.");
-  const rule: RepeatRule = { id, fieldStart, start, stop, frequency, interval, days, weekStart, count, until, saved, skipped, template };
+  const rule: RepeatRule = { id, fieldStart, previous, lastDay, start, stop, frequency, interval, days, weekStart, count, until, saved, skipped, template };
   if (values.has("pending")) {
     const parts = values.get("pending")!.split(" ");
     const [date, target, scope] = parts;
@@ -118,6 +127,30 @@ export function parseRepeatRules(text: string): RepeatRule[] {
     } catch (error) {
       throw new Error("Line " + (first + 1) + " · " + (error instanceof Error ? error.message : String(error)));
     }
+  }
+  // Keep saved copies on the segment that owns their Markdown identity.
+  const byId = new Map(result.map(rule => [rule.id, rule]));
+  const parents = new Set<string>();
+  for (const rule of result) {
+    if (!rule.previous) continue;
+    if (parents.has(rule.previous)) throw new Error("A repeat segment cannot have two successors.");
+    parents.add(rule.previous);
+    const visited = new Set([rule.id]);
+    const inherited = new Set<string>();
+    let child = rule;
+    while (child.previous) {
+      const parent = byId.get(child.previous);
+      if (!parent?.stop || parent.stop > child.start || visited.has(parent.id)) throw new Error("Invalid repeat history for " + rule.id);
+      visited.add(parent.id);
+      for (const date of [...parent.saved.keys(), ...parent.skipped]) {
+        if (date >= rule.start) inherited.add(date);
+      }
+      child = parent;
+    }
+    for (const date of inherited) {
+      if (rule.saved.has(date) || rule.skipped.has(date)) throw new Error("Duplicate exception across repeat segments on " + date);
+    }
+    rule.inherited = inherited;
   }
   return result;
 }

@@ -977,3 +977,10 @@
   stroke-dasharray: 4 3;
   stroke-width: 1.5px;
 }
+
+.tasktime-series-card { padding: var(--size-4-3) 0; border-top: 1px solid var(--background-modifier-border); }
+.tasktime-series-card .setting-item { flex-wrap: wrap; gap: 6px; padding: 8px 0; }
+.tasktime-series-card .setting-item-control { flex-wrap: wrap; }
+.tasktime-series-card summary { cursor: pointer; color: var(--text-muted); font-size: var(--font-ui-small); }
+.tasktime-series-card details[open] { max-height: 40vh; overflow-y: auto; }
+.tasktime-series-card strong { overflow-wrap: anywhere; }

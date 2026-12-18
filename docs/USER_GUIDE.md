@@ -53,6 +53,26 @@ Open a new or existing daily task or event. For a weekly backlog task, schedule 
 - For an already saved entry, **Delete this occurrence** asks before removing it and its children from the Daily Note. Its original date stays skipped.
 - **Stop repeating** ends planned entries from the selected original date onward. All saved entries remain, including future ones. The rules note records this cutoff in the `stop` field.
 
+### Manage a series
+
+Run **TaskTime: Manage repeats** or use **Settings → TaskTime → Repeating tasks and events → Manage**. The commands become available after you enable repeats and select a rules note. Each series shows its current template, frequency, status and next unsaved date.
+
+- Pick an occurrence date and choose **Edit from here**, **Skip** or **Stop**. The date must match the schedule.
+- Expand **Exceptions** to see saved copies, moved destinations, skipped dates and past versions. **Edit entry** changes just the saved copy. **Open note** opens the actual destination of a moved copy.
+- Choose **Restore** to undo a skip, including after a restart. A date outside the current schedule stays in history. Restoring a date puts the template back on the calendar without creating a Daily Note. It cannot recover deleted Markdown or custom edits.
+
+### Edit this and following occurrences
+
+Use the entry menu or task dialog and select **Edit this and following**. The editor starts from the series template. It shows how many saved and skipped dates will stay unchanged. Change the title, time, checklist or schedule and review the first matching dates before choosing **Update series**. A new start date may be later than the selected date. Dates in the gap will have no planned entries.
+
+For example, changing a Monday meeting from 09:00 to 10:00 starting next Monday leaves earlier meetings at 09:00. A saved meeting keeps its own time. If a meeting moved to Tuesday, its original Monday stays suppressed. To change that copy too, select **Edit entry** in the manager.
+
+A count-based schedule starts the editor with its remaining count, including the selected date. For monthly repeats choose **Same date** to skip missing dates or **Last day of month** to include February 28 or 29. The first date for the latter must be a month end.
+
+### Save today’s planned entries
+
+Run **TaskTime: Add today’s repeats to Daily Note**. Review the visible tasks and events. Conflicting times are excluded. Confirm to save them one at a time. A missing note requires confirmation. Cancellation or a failed save stops the batch and keeps the entries already saved.
+
 ### Markdown examples
 
 Use a dedicated note, separate from your daily and weekly schedules. You can put the following two blocks in it.
@@ -86,6 +106,8 @@ Each block needs a unique `id`, a `start` date, a `frequency` of `daily`, `weekl
 - `interval` defaults to 1. Optionally set `until` to an inclusive date or `count` to a positive integer.
 - Weekly rules use two-letter weekdays from `MO` through `SU`. The start date must match a selected weekday. Omit `days` for the start weekday alone. The default week starts on Monday.
 - Monthly rules use the original day of the month. A series starting on January 31 skips February without using an occurrence from `count`. A skipped or moved occurrence still counts toward the limit.
+- `monthly: last` selects the last day of each month. Omit it for the original day number.
+- `previous` links a revised schedule to its earlier version. Keep earlier blocks and their IDs so saved copies and skips stay linked.
 - `skipped` and `saved` are optional comma-separated original dates. For a moved copy, use `saved: 2026-12-14->2026-12-15`. A date cannot be both saved and skipped.
 
 **Check** reads only the selected rules note and the start, saved, moved-to and skipped dates through your configured daily provider. A linked copy has a comment such as `<!-- tasktime:repeat=exercise;date=2026-12-14 -->` after the title and before any trailing block ID. Keep the original date in the comment when moving a copy. The check reports missing, duplicate and unexpected references on the dates checked. It does not repair files or search unrelated dates. It checks each original date against the rule's weekday, interval, count and end date without generating a schedule.
@@ -414,7 +436,7 @@ Settings are grouped into Daily note settings, Weekly note settings, Day view, W
 
 On upgrading from the earlier task database, TaskTime first writes **TaskTime legacy recovery.md** in the vault root (using a numbered name if necessary). It preserves the old tasks, blocks, snapshots, and category information as a one-time recovery document. Only after that succeeds is `data.json` replaced with configuration. The recovery file is not an active task store or imported automatically. Copy any plugin-only entries you still need into Daily Notes. Existing historical JSON backups are left untouched.
 
-Inbox, projects, Someday, backlog, logbook, carry-over, split/cut, repeat-series editing, categories, custom task colors, reports, planning buffers, suggestions, notifications, and separate checklist editing forms have been removed. Recurring schedules appear on the calendar without automatically creating future notes.
+Inbox, projects, Someday, backlog, logbook, carry-over, split/cut, categories, custom task colors, reports, planning buffers, suggestions, notifications, and separate checklist editing forms have been removed. Recurring schedules appear on the calendar without automatically creating future notes.
 
 ## Priority tags
 

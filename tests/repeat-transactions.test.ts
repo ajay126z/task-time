@@ -466,3 +466,81 @@ it("serializes two simultaneous attempts to complete one planned task", async ()
   expect(f.service.getAllDay(next)[0].done).toBe(true);
   expect((await f.check()).issues).toEqual([]);
 });
+it("splits twice and keeps a moved exception and a skipped date on the original segment", async () => {
+  const f = fixture();
+  const third = "2027-01-02", fourth = "2027-01-03", fifth = "2027-01-04";
+  f.files.set(path, template.replace("frequency: daily", "frequency: daily\r\nskipped: " + fourth));
+  f.files.set(third, "");
+  expect(await f.service.saveRepeatCopy({ id: "walk", date: third }, next, task)).toBe(true);
+  const original = f.files.get(next);
+  const snapshot = await f.service.seriesSnapshot();
+  const rule = snapshot.rules[0];
+  expect(await f.service.reviseSeries({ snapshot, rule, date: next }, next, { ...dailyPattern, count: 5 },
+    { ...rule.template, name: "Revised" }, "- [ ] New checklist")).toBe(true);
+  const second = await f.service.seriesSnapshot();
+  expect(await f.service.reviseSeries({ snapshot: second, rule: second.rules[1], date: third }, third,
+    { ...dailyPattern, count: 4 }, { ...rule.template, name: "Latest" })).toBe(true);
+  const again = f.restart();
+  await again.syncDays([start, next, third, fourth, fifth]);
+  expect(again.getAllDay(start)[0].name).toBe(task.name);
+  expect(again.getAllDay(next).map(a => a.name)).toEqual([task.name, "Revised"]);
+  expect(again.getAllDay(third)).toEqual([]);
+  expect(again.getAllDay(fourth)).toEqual([]);
+  expect(again.getAllDay(fifth)[0].name).toBe("Latest");
+  expect(f.files.get(next)).toBe(original);
+  expect(f.files.get(path)).toContain("Keep me\r\n");
+  expect(f.files.get(path)!.replaceAll("\r\n", "")).not.toContain("\n");
+  const latest = await again.seriesSnapshot();
+  expect(await again.manageDate({ snapshot: latest, rule: latest.rules[0], date: fourth }, "undo")).toBe(true);
+  expect(again.getAllDay(fourth)[0].name).toBe("Latest");
+  expect(f.files.has(fourth)).toBe(false);
+  expect(await again.deleteActivity(next, again.getAllDay(next)[0].id)).toBe(true);
+  expect(again.getAllDay(third)).toEqual([]);
+  expect((await f.check()).issues).toEqual([]);
+  expect(daily.confirm).not.toHaveBeenCalled();
+});
+
+it("refuses a stale series editor and leaves changed Markdown untouched", async () => {
+  const f = fixture();
+  const snapshot = await f.service.seriesSnapshot();
+  const rule = snapshot.rules[0];
+  const edit = { snapshot, rule, date: next };
+  f.files.set(path, template + "Sync edit");
+  expect(await f.service.reviseSeries(edit, next, dailyPattern, rule.template)).toBe(false);
+  expect(await f.service.manageDate(edit, "skip")).toBe(false);
+  expect(f.files.get(path)).toBe(template + "Sync edit");
+});
+
+it("keeps saved copies when moving the schedule to a new weekday", async () => {
+  const f = fixture();
+  await f.save();
+  const snapshot = await f.service.seriesSnapshot();
+  const rule = snapshot.rules[0];
+  const edit = { snapshot, rule, date: start };
+  expect(await f.service.reviseSeries(edit, next, { ...dailyPattern, frequency: "weekly", days: ["FR"] },
+    { ...rule.template, name: "Friday" })).toBe(true);
+  await f.service.syncDays([start, next, "2027-01-02"]);
+  expect(f.service.getAllDay(start)[0].repeat?.projected).toBe(false);
+  expect(f.service.getAllDay(next)[0].name).toBe("Friday");
+  expect(f.service.getAllDay("2027-01-02")).toEqual([]);
+  expect(await f.service.markBlockDone(start, f.service.getAllDay(start)[0].id)).toBe(true);
+  expect((await f.check()).issues).toEqual([]);
+});
+
+it("guards skip, restore and stop dates through the manager without creating notes", async () => {
+  const f = fixture();
+  f.files.delete(next);
+  const read = async () => {
+    const snapshot = await f.service.seriesSnapshot();
+    return { snapshot, rule: snapshot.rules[0], date: next };
+  };
+  await f.service.syncDay(next);
+  expect(await f.service.manageDate(await read(), "skip")).toBe(true);
+  expect(f.service.getAllDay(next)).toEqual([]);
+  expect(await f.service.manageDate(await read(), "undo")).toBe(true);
+  expect(f.service.getAllDay(next)).toHaveLength(1);
+  expect(await f.service.manageDate(await read(), "stop")).toBe(true);
+  expect(f.service.getAllDay(next)).toEqual([]);
+  expect(daily.confirm).not.toHaveBeenCalled();
+  expect(f.files.has(next)).toBe(false);
+});

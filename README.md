@@ -68,6 +68,8 @@ Under **Settings → TaskTime → Repeating tasks and events**, enable repeats t
 
 In a daily task or event dialog, choose **Repeat** and a schedule. TaskTime saves the first entry and shows future dates with a dashed edge. Browsing never creates future notes. Complete, move, resize or edit one occurrence to save it independently. Use **Skip this occurrence** to leave a date out without creating its note.
 
+Run **TaskTime: Manage repeats** to review saved and moved entries, restore skipped dates, or change a schedule. **Edit this and following** keeps earlier dates and saved copies intact. **Add today’s repeats to Daily Note** lets you review today’s planned entries before saving them. Monthly schedules support the same date or the last day of each month.
+
 See [repeat rule examples](docs/USER_GUIDE.md#repeating-tasks-and-events).
 
 ## See how much time is free

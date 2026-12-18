@@ -51,6 +51,9 @@ export function repeatSettings(plugin: TaskTimePlugin, row: Row, update: () => v
       await app.workspace.getLeaf(false).openFile(resolve());
     })));
   });
+  if (selected) row("Manage repeats", "Edit future dates, restore skips and review saved or moved entries.", setting => {
+    setting.addButton(button => button.setButtonText("Manage").onClick(() => void plugin.manageRepeats()));
+  });
   if (selected) row("Check repeat rules", "Validate rules and linked copies on the listed dates. No notes are changed.", setting => {
     setting.addButton(button => button.setButtonText("Check").onClick(() => run(async () => {
       const context = { app, noteSource: data.noteSource, journalName: data.journalName };

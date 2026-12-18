@@ -16,3 +16,20 @@ it("registers unique community-ready IDs and routes both open commands", async (
   await commands.find(c => c.id === "open-main-pane")!.callback!();
   expect(sidebar).toHaveBeenCalledOnce(); expect(main).toHaveBeenCalledOnce();
 });
+it("offers repeat commands only after a rules note is selected", () => {
+  const commands: Command[] = [];
+  const plugin = { data: configuration(null), addRibbonIcon: vi.fn(), addCommand: (c: Command) => commands.push(c),
+    manageRepeats: vi.fn(), addTodaysRepeats: vi.fn() };
+  registerPlannerCommands(plugin as unknown as TaskTimePlugin, vi.fn());
+  for (const id of ["manage-repeats", "add-todays-repeats"]) {
+    const cmd = commands.find(c => c.id === id)!;
+    plugin.data.repeatsEnabled = false;
+    expect(cmd.checkCallback!(true)).toBe(false);
+    plugin.data.repeatsEnabled = true;
+    plugin.data.repeatNotePath = "Rules.md";
+    expect(cmd.checkCallback!(true)).toBe(true);
+    cmd.checkCallback!(false);
+  }
+  expect(plugin.manageRepeats).toHaveBeenCalledOnce();
+  expect(plugin.addTodaysRepeats).toHaveBeenCalledOnce();
+});

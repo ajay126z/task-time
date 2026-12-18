@@ -1,3 +1,5 @@
+import { history, remainingPattern, type SeriesEdit } from "../notes/series";
+import { dayCodes } from "../notes/repeat-pattern";
 import { RepeatEditor } from "./repeat-editor";
 import { confirmAction } from "./confirm-action";
 import { NestedEditor } from "./nested-editor";
@@ -28,7 +30,7 @@ export class ActivityModal extends Modal {
   private originalNested: string;
   private allDay: boolean;
 
-  constructor(app: App, private plugin: TaskTimePlugin, private date: string, private existing?: Activity, preset?: { start: number; duration: number; allDay?: boolean; name?: string }, private onSaved?: () => void, private onClosed?: () => void, private weekly = false) {
+  constructor(app: App, private plugin: TaskTimePlugin, private date: string, private existing?: Activity, preset?: { start: number; duration: number; allDay?: boolean; name?: string }, private onSaved?: () => void, private onClosed?: () => void, private weekly = false, private series?: SeriesEdit) {
     super(app);
     this.nested = this.originalNested = existing?.repeat?.nested ?? nestedDraft((existing as Partial<NoteEntry> | undefined)?.raw ?? []);
     this.name = existing?.name ?? preset?.name ?? "";
@@ -57,6 +59,11 @@ export class ActivityModal extends Modal {
       typeSetting?.setDesc(event && this.existing?.done ? "Saving as an event removes the completed checkbox." : "");
       if (typeSetting) completedSetting?.settingEl.toggle(!event);
       const kind = event ? "event" : this.weekly ? "weekly task" : "task";
+      if (this.series) {
+        heading.textContent = "Edit this and following occurrences";
+        submit.setButtonText("Update series");
+        return;
+      }
       heading.textContent = `${this.existing ? "Edit" : "Add"} ${kind}`;
       submit.setButtonText(this.existing ? "Save" : `Add ${kind}`);
     };
@@ -79,7 +86,7 @@ export class ActivityModal extends Modal {
     if (this.weekly) contentEl.createEl("p", { cls: "tasktime-hint", text: `Week of ${this.date} · ${this.plugin.data.weeklyTaskHeading}. Save to the weekly note; schedule on a day later.` });
     if (!this.weekly) {
       new Setting(contentEl).setName("Date")
-        .setDesc("Choose any date for this task.")
+        .setDesc(this.series ? "First date of the new schedule. Earlier dates stay unchanged." : "Choose any date for this task.")
         .addText((t) => {
           t.inputEl.type = "date";
           t.setValue(this.selectedDate).onChange((value) => { this.selectedDate = value; this.repeats?.refresh(); });
@@ -112,8 +119,20 @@ export class ActivityModal extends Modal {
     }
 
     if (!this.weekly && this.plugin.data.repeatsEnabled) {
-      if (this.existing?.repeat) {
-        contentEl.createEl("p", { cls: "tasktime-hint", text: "↻ " + this.existing.repeat.description + ". Changes apply only to this occurrence." });
+      if (this.series) {
+        const { rule, snapshot, date } = this.series;
+        const chain = history(snapshot.rules, rule);
+        const saved = chain.flatMap(r => [...r.saved.keys()]).filter(d => d >= date).length;
+        const skips = chain.flatMap(r => [...r.skipped]).filter(d => d >= date).length;
+        contentEl.createEl("p", { cls: "tasktime-hint", text: "Replace the schedule from " + date + " · " + saved + " saved and " + skips + " skipped dates will stay unchanged." });
+        this.repeats = new RepeatEditor(contentEl, () => this.selectedDate, dayCodes.indexOf(rule.weekStart), remainingPattern(rule, date));
+      } else if (this.existing?.repeat) {
+        const occurrence = this.existing;
+        new Setting(contentEl).setName("This occurrence").setDesc(this.existing.repeat.description)
+          .addButton(b => b.setButtonText("Edit this and following…").onClick(() => {
+            if (this.saving) return;
+            void this.switchScope(occurrence);
+          }));
       } else if (this.plugin.data.repeatNotePath) {
         this.repeats = new RepeatEditor(contentEl, () => this.selectedDate, this.plugin.data.weekStartsOn);
       } else contentEl.createEl("p", { cls: "tasktime-hint", text: "To repeat, choose or create a rules note in TaskTime settings." });
@@ -127,7 +146,7 @@ export class ActivityModal extends Modal {
           updateType();
         }));
     }
-    if (this.existing && (!this.existing.plainBullet || typeSetting)) {
+    if (!this.series && this.existing && (!this.existing.plainBullet || typeSetting)) {
       completedSetting = new Setting(contentEl).setName("Completed").setDesc("Turn off to mark unfinished.")
         .addToggle((toggle) => toggle.setValue(this.done).onChange((done) => { this.done = done; }));
     }
@@ -138,7 +157,7 @@ export class ActivityModal extends Modal {
     this.nestedEditor = new NestedEditor(this.app, contentEl.createDiv({ cls: "tasktime-nested-editor" }), this.nested, value => { this.nested = value; });
 
     const row = new Setting(contentEl);
-    if (this.existing) row.addButton((b) => b.setButtonText(this.existing?.repeat?.projected ? "Skip" : this.existing?.repeat ? "Delete occurrence" : "Delete").setDestructive().onClick(() => void this.remove()));
+    if (this.existing && !this.series) row.addButton((b) => b.setButtonText(this.existing?.repeat?.projected ? "Skip" : this.existing?.repeat ? "Delete occurrence" : "Delete").setDestructive().onClick(() => void this.remove()));
     row.addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()));
     row.addButton(b => { submit = b.setCta().onClick(() => void this.save()); });
     updateType();
@@ -158,6 +177,16 @@ export class ActivityModal extends Modal {
     });
   }
 
+  private async switchScope(item: Activity) {
+    const changed = this.name !== item.name || this.nested !== this.originalNested ||
+      this.selectedDate !== this.date || this.done !== !!item.done || this.event !== !!item.plainBullet ||
+      this.start !== toTime(item.start) || Number(this.duration) !== item.duration;
+    if (changed && !await confirmAction(this.app, "Switch to the series template?",
+      "Discard unsaved edits to this occurrence and open the series template?", "Switch")) return;
+    this.close();
+    await this.plugin.editFollowing(item);
+  }
+
   private build(): Omit<Activity, "id"> | null {
     if (!validActivityInput(this.selectedDate, 0, 10)) {
       new Notice("Choose a valid date."); return null;
@@ -172,7 +201,7 @@ export class ActivityModal extends Modal {
       return null;
     }
     const sameSlot = this.selectedDate === this.date && this.existing?.start === start && this.existing.duration === duration;
-    if (!this.weekly && !sameSlot) {
+    if (!this.series && !this.weekly && !sameSlot) {
       const clash = findOverlap(this.plugin.getPlan(this.selectedDate), start, duration, this.selectedDate === this.date ? this.existing?.id : undefined);
       if (clash) { new Notice(`Overlaps with “${clash.name}”. Choose another time.`); return null; }
     }
@@ -186,13 +215,20 @@ export class ActivityModal extends Modal {
     let pattern;
     try { pattern = this.repeats?.pattern(); }
     catch (error) { new Notice(error instanceof Error ? error.message : String(error)); return; }
-    if (pattern && this.existing && this.date !== this.selectedDate) {
+    if (!this.series && pattern && this.existing && this.date !== this.selectedDate) {
       new Notice("Move this entry to its new date before making it repeat."); return;
     }
     this.saving = true;
     const nested = this.nested === this.originalNested ? [] : [this.nested] as [string];
     const edited = this.existing ? { ...this.existing, ...built, done: !built.plainBullet && this.done } : undefined;
-    const ok = pattern
+    if (this.series && (!pattern || !edited)) {
+      this.saving = false;
+      new Notice("Repeat settings changed. Reopen Manage repeats.");
+      return;
+    }
+    const ok = this.series && pattern && edited
+      ? await this.plugin.reviseSeries(this.series, this.selectedDate, pattern, edited, ...nested)
+      : pattern
       ? await this.plugin.startSeries(this.selectedDate, edited ?? { ...built, id: "" }, pattern, ...nested)
       : this.weekly
       ? edited ? await this.plugin.saveWeeklyTask(this.date, edited, ...nested) : await this.plugin.addWeeklyTask(this.date, built.name, ...nested)

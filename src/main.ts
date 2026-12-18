@@ -1,3 +1,7 @@
+import { SeriesManager } from "./ui/series-manager";
+import { activeSegment, type SeriesEdit } from "./notes/series";
+import { dateKey } from "./domain/plan";
+import { ruleVersion } from "./application/recurrence-service";
 import type { Pattern } from "./notes/repeat-pattern";
 import { activeDayHours, DEFAULT_HOURS } from "./domain/hours";
 import { confirmAction } from "./ui/confirm-action";
@@ -174,6 +178,77 @@ export default class TaskTimePlugin extends Plugin {
     else await this.saveActivityEdit(date, date, updated);
   }
 
+  async manageRepeats() {
+    try { new SeriesManager(this, await this.tasks.seriesSnapshot()).open(); }
+    catch (error) { this.report(error); }
+  }
+
+  manageDate(edit: SeriesEdit, action: "skip" | "undo" | "stop") {
+    return this.tasks.manageDate(edit, action);
+  }
+
+  reviseSeries(edit: SeriesEdit, start: string, pattern: Pattern, task: Activity, nested?: string) {
+    return this.tasks.reviseSeries(edit, start, pattern, task, nested);
+  }
+
+  editSeries(edit: SeriesEdit) {
+    new ActivityModal(this.app, this, edit.date, edit.rule.template, undefined, undefined, undefined, false, edit).open();
+  }
+
+  async editException(snapshot: SeriesEdit["snapshot"], id: string, date: string, target: string) {
+    try {
+      const latest = await this.tasks.seriesSnapshot();
+      if (latest.path !== snapshot.path || latest.text !== snapshot.text) throw new Error("Rules changed. Reopen Manage repeats.");
+      await this.syncDay(target);
+      const matches = [...this.getPlan(target), ...this.getAllDay(target)].filter(item => {
+        const link = item.repeat?.link;
+        return !item.repeat?.projected && link?.id === id && link.date === date;
+      });
+      if (matches.length !== 1) throw new Error("Cannot identify one visible saved entry. Check your timed format and repeat rules.");
+      this.openActivityModal(target, matches[0]);
+    } catch (error) { this.report(error); }
+  }
+
+  private async followingEdit(task: Activity): Promise<SeriesEdit | undefined> {
+    try {
+      const ref = task.repeat?.link;
+      if (!ref) return;
+      const snapshot = await this.tasks.seriesSnapshot();
+      const owner = snapshot.rules.find(r => r.id === ref.id);
+      if (!owner || ruleVersion(owner, snapshot.path) !== task.repeat?.version) throw new Error("Series changed. Refresh the calendar.");
+      const rule = activeSegment(snapshot.rules, owner, ref.date);
+      if (!rule || rule.stop || rule.pending) throw new Error("Choose a current occurrence in Manage repeats.");
+      return { snapshot, rule, date: ref.date };
+    } catch (error) { this.report(error); }
+  }
+
+  async editFollowing(task: Activity) {
+    const edit = await this.followingEdit(task);
+    if (edit) this.editSeries(edit);
+  }
+
+  async addTodaysRepeats() {
+    const today = dateKey(new Date());
+    try {
+      const snapshot = await this.tasks.seriesSnapshot();
+      if (snapshot.rules.some(rule => rule.pending)) throw new Error("Review recovery before adding today’s repeats.");
+      await this.syncDay(today);
+      const planned = [...this.getAllDay(today), ...this.getPlan(today)].filter(a => a.repeat?.projected);
+      const ready = planned.filter(a => !a.repeat?.conflict);
+      const clashes = planned.filter(a => a.repeat?.conflict);
+      if (!ready.length) { new Notice(clashes.length ? "All remaining repeats have time conflicts." : "No planned repeats to save today."); return; }
+      const message = ready.map(a => a.name).join(", ") + (clashes.length ? ". Excluded due to conflicts — " + clashes.map(a => a.name).join(", ") : "") +
+        ". Each entry saves separately. Canceling or a failed save stops the remaining entries.";
+      if (!await confirmAction(this.app, "Add repeats for " + today + "?", message, "Add " + ready.length)) return;
+      let saved = 0;
+      for (const task of ready) {
+        if (!await this.saveActivityEdit(today, today, task)) break;
+        saved++;
+      }
+      new Notice("Saved " + saved + " of " + ready.length + " repeats.");
+    } catch (error) { this.report(error); }
+  }
+
   startSeries(date: string, item: Activity, pattern: Pattern, nested?: string) {
     return this.tasks.startSeries(date, item, pattern, nested);
   }
@@ -187,8 +262,9 @@ export default class TaskTimePlugin extends Plugin {
     return true;
   }
   private async stopSeries(task: Activity) {
-    if (await confirmAction(this.app, "Stop repeating?", "Remove planned occurrences from " + task.repeat?.link?.date +
-      " onward? All saved Daily Note entries will stay in place.", "Stop repeating")) await this.tasks.updateSchedule(task, "stop");
+    const edit = await this.followingEdit(task);
+    if (edit && await confirmAction(this.app, "Stop repeating?", "Remove planned occurrences from " + edit.date +
+      " onward? All saved Daily Note entries will stay in place.", "Stop repeating")) await this.manageDate(edit, "stop");
   }
 
   showTaskMenu(point: TaskMenuPoint, date: string, task: Activity) {
@@ -197,6 +273,10 @@ export default class TaskTimePlugin extends Plugin {
     if (task.repeat?.projected) {
       menu.addItem(item => item.setTitle("Add to Daily Note").setIcon("file-plus").onClick(() => { void this.saveActivityEdit(date, date, task); }));
       menu.addItem(item => item.setTitle("Skip this occurrence").setIcon("skip-forward").onClick(() => { void this.skipOccurrence(task); }));
+    }
+    if (task.repeat) {
+      menu.addItem(item => item.setTitle("Edit this and following…").setIcon("repeat").onClick(() => { void this.editFollowing(task); }));
+      menu.addItem(item => item.setTitle("Manage repeats…").setIcon("list").onClick(() => { void this.manageRepeats(); }));
     }
     if (task.repeat) menu.addItem(item => item.setTitle("Stop repeating…").setIcon("circle-stop").onClick(() => { void this.stopSeries(task); }));
     this.addTypeConversion(menu, date, task);

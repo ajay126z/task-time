@@ -9,6 +9,17 @@ export function registerPlannerCommands(plugin: TaskTimePlugin, openSidebar: () 
   plugin.addCommand({ id: "open-main-pane", name: "Open weekly planner in main pane", callback: () => void plugin.openInMainPane() });
   plugin.addCommand({ id: "add-activity", name: "Add timed task for today", callback: () => plugin.openActivityModal(dateKey(new Date())) });
   plugin.addCommand({ id: "sync-daily-notes", name: "Reload Daily Notes", callback: () => void plugin.syncAll() });
+  for (const [id, name, run] of [
+    ["manage-repeats", "Manage repeats", () => plugin.manageRepeats()],
+    ["add-todays-repeats", "Add today’s repeats to Daily Note", () => plugin.addTodaysRepeats()],
+  ] as const) plugin.addCommand({
+    id, name,
+    checkCallback: checking => {
+      if (!plugin.data.repeatsEnabled || !plugin.data.repeatNotePath) return false;
+      if (!checking) void run();
+      return true;
+    },
+  });
   const views: [PlannerTarget, string][] = [
     ["day-clock", "Open Day: Clock"], ["day-timeline", "Open Day: Timeline"], ["day-vertical", "Open Day: Vertical"],
     ["week-vertical", "Open Week: Vertical"], ["week-horizontal", "Open Week: Horizontal"], ["week-list", "Open Week: Tasks list"],

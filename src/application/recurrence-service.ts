@@ -10,13 +10,13 @@ import { ruleFile } from "./repeat-transaction";
 
 export function ruleVersion(rule: RepeatRule, path: string) {
   return JSON.stringify([path, rule.start, rule.frequency, rule.interval, rule.days, rule.weekStart,
-    rule.until, rule.count, rule.stop, rule.template.raw]);
+    rule.until, rule.count, rule.stop, rule.previous, rule.lastDay, rule.template.raw]);
 }
 
 function describe(rule: RepeatRule, projected: boolean, date: string, path: string) {
   const unit = { daily: "day", weekly: "week", monthly: "month" }[rule.frequency];
   const cadence = rule.interval === 1 ? "Every " + unit : `Every ${rule.interval} ${unit}s`;
-  const days = rule.days.length ? " · " + rule.days.join(", ") : "";
+  const days = rule.lastDay ? " · last day" : rule.days.length ? " · " + rule.days.join(", ") : "";
   const state = projected ? "Planned · not in Daily Note yet" : "Saved in Daily Note";
   const template = rule.template.raw.map((line, i) => rule.template.children?.some(c => c.line === i && c.checked)
     ? line.replace(/\[[xX]\]/, "[ ]") : line);
@@ -32,12 +32,20 @@ export function mergeDay(date: string, entries: NoteEntry[], rules: RepeatRule[]
     const link = repeatLink(entry.raw[0]);
     if (!link) return entry;
     seen.add(occurrenceKey(link));
+    // Also suppress an unregistered local copy carrying an earlier segment ID.
+    let owner = link.id;
+    for (let i = 0; i < rules.length; i++) {
+      const successor = rules.find(r => r.previous === owner);
+      if (!successor) break;
+      owner = successor.id;
+      seen.add(occurrenceKey({ id: owner, date: link.date }));
+    }
     const rule = rules.find(r => r.id === link.id);
     return rule ? { ...entry, repeat: describe(rule, false, link.date, path) } : entry;
   });
   for (const rule of rules) {
     const key = occurrenceKey({ id: rule.id, date });
-    if (rule.pending?.scope.startsWith("new:") || (rule.stop && date >= rule.stop) || seen.has(key) || rule.saved.has(date) || rule.skipped.has(date) ||
+    if (rule.pending?.scope.startsWith("new:") || (rule.stop && date >= rule.stop) || seen.has(key) || rule.inherited?.has(date) || rule.saved.has(date) || rule.skipped.has(date) ||
         rule.pending?.date === date || !validOccurrence(rule, date)) continue;
     const { name, start, duration, allDay, plainBullet, children } = rule.template;
     items.push({

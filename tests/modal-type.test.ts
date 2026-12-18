@@ -98,3 +98,22 @@ it("accepts repeat options for all-day checkboxes and validates an inclusive end
   expect(plugin.startSeries).toHaveBeenCalledWith("2026-12-09", expect.objectContaining({ allDay: true }),
     expect.objectContaining({ frequency: "daily", until: "2026-12-09" }));
 });
+it("edits the template with the remaining count and never submits a single-entry save", async () => {
+  vi.stubGlobal("window", { setTimeout: vi.fn() });
+  const { parseRepeatRules } = await import("../src/notes/repeat-rules");
+  const text = ["```tasktime-repeat", "id: team", "frequency: daily", "start: 2026-12-01", "count: 10", "",
+    "- 09:00 - 09:30 Review", "```"].join("\n");
+  const rules = parseRepeatRules(text);
+  const plugin = { data: configuration({ repeatsEnabled: true, repeatNotePath: "Rules.md" }),
+    reviseSeries: vi.fn(async () => true), saveActivityEdit: vi.fn() };
+  const edit = { snapshot: { text, path: "Rules.md", rules }, rule: rules[0], date: "2026-12-04" };
+  const dialog = new ActivityModal({} as never, plugin as never, edit.date, rules[0].template, undefined, undefined, undefined, false, edit);
+  const root = { empty() {}, createEl: () => ({}), createDiv() { return this; }, addEventListener() {}, toggle() {}, setText() {} };
+  Object.assign(dialog, { contentEl: root });
+  dialog.onOpen();
+  rows.get("Name")!.change("New name");
+  await (dialog as unknown as { save(): Promise<void> }).save();
+  expect(plugin.reviseSeries).toHaveBeenCalledWith(edit, edit.date, expect.objectContaining({ count: 7 }),
+    expect.objectContaining({ name: "New name", plainBullet: true }));
+  expect(plugin.saveActivityEdit).not.toHaveBeenCalled();
+});

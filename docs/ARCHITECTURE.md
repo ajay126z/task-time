@@ -31,6 +31,14 @@ flowchart LR
   N --> W[Guarded edits]
 ```
 
+### Series management
+
+`ui/series-manager.ts` groups earlier versions under the current rule. The editor uses the template and remaining count. `domain/recurrence.ts` calculates the calendar position independently of exceptions. `notes/repeat-pattern.ts` jumps to the requested period for previews and handles same-date and last-day monthly patterns.
+
+`notes/series.ts` closes the current rule with an exclusive `stop` and appends a successor with a new ID and a `previous` reference. The task service serializes both changes in one guarded rules-note update. A stale snapshot, malformed chain or pending recovery prevents the split. The parser rejects cycles and branches. Saved entries retain their original IDs. Later segments inherit suppressed original dates in memory. Restoring a skip updates its owner, so no duplicate list of exceptions needs to be synchronized. A split never writes Daily Notes.
+
+The reviewed today command uses individual guarded saves, excluding conflicts. Each entry commits independently. Cancellation keeps earlier commits.
+
 ### Repeat transaction boundary
 
 `ui/repeat-editor.ts` builds the schedule using `notes/repeat-pattern.ts`, which validates through the Markdown parser and previews the first dates. The task service attaches a new series to the first entry in place or creates it after confirmation. A pending first save carries a `new:` scope. Preview expansion pauses until the write commits or recovery confirms the outcome. If no linked first entry survived, confirmed recovery stops the unfinished series.

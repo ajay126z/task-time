@@ -4,6 +4,10 @@
 
 TaskTime provides a compact calendar over tasks that remain readable and editable in ordinary notes. Views are alternate presentations of the same note content. The plugin avoids a second task database and advanced project-management state.
 
+## Managing repeats
+
+The command palette, settings and occurrence menus open the same manager. Each card groups past versions with the current schedule. Expand exceptions to restore skips or open a moved entry on its destination date. Saved entries keep their own content. The series editor starts from the template and shows the number of affected exceptions. Confirmation protects an unsaved occurrence draft when switching scope. No extra controls occupy the calendar toolbar.
+
 ## Repeat rule setup
 
 Repeating tasks and events are off by default. Enabling it reveals a searchable note picker and a separate create action. Creating a note requires confirmation of the exact path. Selecting one never adds boilerplate. The starter example stays inside an outer fence. Checking is explicit and read-only, so it can be repeated after fixing errors. A startup notice directs users to Review recovery when a pending record exists. Recovery asks before reconciling the rules note, and stops for manual review if the evidence is ambiguous. Day, Week and Month share the same planned occurrences. A dashed edge marks an unsaved occurrence. A repeat arrow identifies the series where space permits. Clock arcs use the dashed outline and accessible description to keep short events legible. The agenda flags time conflicts beside the repeat arrow. Projected rows allow navigation to linked notes and checklist expansion. Editing, completion, scheduling, dragging and resizing save just the selected occurrence. The dialog shows the repeat pattern and scope when editing a linked item. Skipping an unsaved occurrence has an undo action. Deleting a saved entry requires confirmation.
