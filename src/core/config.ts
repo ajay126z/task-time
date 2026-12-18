@@ -60,6 +60,7 @@ export function configuration(raw: unknown): TaskTimeData {
     enableWeekHorizontal: d.enableWeekHorizontal !== false,
     showMonthWeeks: d.showMonthWeeks !== false,
     repeatsEnabled: d.repeatsEnabled === true,
+    hideRepeatMetadata: d.hideRepeatMetadata !== false,
     repeatNotePath: repeatNotePath(d.repeatNotePath),
     weeklyTasksEnabled: d.weeklyTasksEnabled === true,
     weeklyNoteSource: d.weeklyNoteSource === "journals" || (!d.weeklyNoteSource && d.noteSource === "journals") ? "journals" : "periodic",

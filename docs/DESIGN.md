@@ -6,6 +6,8 @@ TaskTime provides a compact calendar over tasks that remain readable and editabl
 
 ## Managing repeats
 
+Live Preview hides repeat comments by default to keep event titles readable. The preference applies immediately to open editors. Source mode keeps the full link available for inspection and repair.
+
 The command palette, settings and occurrence menus open the same manager. Each card groups past versions with the current schedule. Expand exceptions to restore skips or open a moved entry on its destination date. Saved entries keep their own content. The series editor starts from the template and shows the number of affected exceptions. Confirmation protects an unsaved occurrence draft when switching scope. No extra controls occupy the calendar toolbar.
 
 ## Repeat rule setup
@@ -123,7 +125,7 @@ The grid interval is configurable to 10, 15, 30 or 60 minutes. Hour lines are st
 
 ## Deliberate limits
 
-TaskTime does not maintain task databases, project/category records, recurring-task engines, notifications or planning metadata in JSON. Provider integrations locate/create notes; they do not import unrelated tasks or automatically rewrite dates embedded in task text. The design favors predictable Markdown edits over hidden synchronization behavior.
+TaskTime calculates recurring dates from Markdown rules. Schedules, saved destinations and skipped dates stay in the rules note. Plugin JSON contains settings only. Provider integrations locate/create notes; they do not import unrelated tasks or automatically rewrite dates embedded in task text. The design favors predictable Markdown edits over hidden synchronization behavior.
 
 ## Community release controls
 

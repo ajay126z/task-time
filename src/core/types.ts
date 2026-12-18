@@ -41,6 +41,7 @@ export interface TaskTimeData {
   showDayTimeline: boolean;
   enableWeekHorizontal: boolean;
   repeatsEnabled: boolean;
+  hideRepeatMetadata: boolean;
   repeatNotePath: string;
   weeklyTasksEnabled: boolean;
   weeklyNoteSource: "periodic" | "journals";

@@ -1,6 +1,6 @@
 # TaskTime user guide
 
-A minimal daily, weekly, and monthly planner with timed and all-day tasks. Daily Notes and optional Weekly Notes are the task store; `data.json` contains configuration only.
+A minimal daily, weekly, and monthly planner with timed and all-day tasks. Daily Notes and optional Weekly Notes hold saved entries. A separate Markdown note holds repeat schedules and exceptions when enabled. `data.json` contains configuration only.
 
 This standalone TaskTime plugin uses the `tasktime` plugin ID and `.obsidian/plugins/tasktime/` folder. Its default Daily Note heading is `TaskTime`; choose any existing heading in settings to read tasks from your current notes.
 
@@ -24,7 +24,7 @@ Plain bullets reserve time and support nested checklists. They have no completio
 
 ## Repeating tasks and events
 
-Use repeating tasks and events to see your schedule before the corresponding Daily Notes exist. Browsing Day, Week or Month never creates those notes. Other plugins can only find entries actually saved in Markdown.
+Repeats are available on the development branch after 0.7.23. Use repeating tasks and events to see your schedule before the corresponding Daily Notes exist. Browsing Day, Week or Month never creates those notes. Other plugins can only find entries actually saved in Markdown.
 
 Look for **↻** in the agenda and a dashed edge on planned repeats. Hover over the clock or timeline for details. Saving a planned occurrence gives it a solid edge. Turning repeats off hides planned repeats and leaves saved entries intact.
 
@@ -35,6 +35,18 @@ Timed repeats reserve their slots in Time Blocks. All-day tasks use no time. If 
 3. Alternatively, enter a vault-relative file path under **Create repeat rules note**. Keep `TaskTime Repeats.md` at the vault root or enter a path such as `Planning/TaskTime Repeats.md`. The extension is optional. Select **Create** and confirm the full path. TaskTime creates missing folders, refuses to overwrite existing files and selects the new note.
 4. Select **Open** to edit the note. The starter example is inside a longer code fence so it stays inactive. Copy only its inner three-backtick block to use it.
 5. Select **Check** to validate the selected note. If a note goes missing, choose it again or create another. TaskTime never recreates a missing note automatically. Turning repeats off keeps your selection.
+
+### Create a rule without saving the first entry
+
+Run **TaskTime: Create repeat rule** from the command palette. The dialog shows the selected rules note. For a meeting every Monday, Wednesday and Friday, follow these steps.
+
+1. Enter **Team meeting** as the name. Leave **Rule ID** blank to use the suggested `team-meeting`, or enter a unique ID.
+2. Set **Start date** to a Monday, such as 2026-12-14. Choose **Event (plain bullet)** and set the time to 09:00–09:30.
+3. Set **Every** to **1 Weeks** and **Week starts on** to **MO**. Select **MO**, **WE** and **FR**. The start weekday must be included.
+4. Leave **Ends** at **Never** or choose a limit. Check the first dates, then use **+ Bullet** to add **Review agenda**.
+5. Choose **Create rule**. TaskTime appends a `tasktime-repeat` block to your selected Markdown note. Even the first occurrence stays planned until you save or change it.
+
+The dialog also supports daily, monthly, timed checkbox and all-day schedules. Your timed entry format determines which events and tasks appear on the calendar.
 
 ### Create a series
 
@@ -109,6 +121,8 @@ Each block needs a unique `id`, a `start` date, a `frequency` of `daily`, `weekl
 - `monthly: last` selects the last day of each month. Omit it for the original day number.
 - `previous` links a revised schedule to its earlier version. Keep earlier blocks and their IDs so saved copies and skips stay linked.
 - `skipped` and `saved` are optional comma-separated original dates. For a moved copy, use `saved: 2026-12-14->2026-12-15`. A date cannot be both saved and skipped.
+
+**Settings → TaskTime → Repeating tasks and events → Hide repeat metadata in Live Preview** is on by default. Turn it off to see the comments in Live Preview, or switch to Source mode to inspect them. The setting works even when repeats are disabled. Leave the comments in Markdown so TaskTime can track saved occurrences.
 
 **Check** reads only the selected rules note and the start, saved, moved-to and skipped dates through your configured daily provider. A linked copy has a comment such as `<!-- tasktime:repeat=exercise;date=2026-12-14 -->` after the title and before any trailing block ID. Keep the original date in the comment when moving a copy. The check reports missing, duplicate and unexpected references on the dates checked. It does not repair files or search unrelated dates. It checks each original date against the rule's weekday, interval, count and end date without generating a schedule.
 
@@ -262,7 +276,7 @@ Checkboxes, bullets, and numbered items retain their order and indentation. Chil
 - **Week / Horizontal:** the weekly task list below the timelines shows each task and its children.
 - **Week / Tasks list:** select this layout for the list alone, grouped by the visible days of the selected week.
 
-Toggle a child checkbox to update that line in the Daily Note. Parent completion is independent. Bullets are display-only; add, rename, or delete child lines in Markdown. The plugin stores no checklist data or metadata in JSON.
+Toggle a child checkbox to update that line in the Daily Note. Parent completion is independent. Bullets have no completion status. Open the parent dialog to add, edit, reorder or remove checklist items and bullets. The plugin stores no checklist data or metadata in JSON.
 
 Long lists inside vertical blocks scroll without enlarging the scheduled duration. Use zoom or the task list to read items in short blocks. Touch-dragging inside a block's child list scrolls that list; drag the parent title or block edges to move or resize the task.
 
@@ -422,17 +436,17 @@ A collapsible **Weekly Tasks** section appears above the Week calendar, includin
 - Wiki links such as `[[Project Note]]` are clickable in both weekly task titles and nested items, and resolve relative to the weekly note. Ctrl/Command-click opens a new pane.
 - Complete parent and child checkboxes directly in the weekly list. Use the **Open weekly note** icon to edit the weekly list in Markdown; simply viewing or opening a missing note never creates it.
 
-Weekly-note planning is disabled by default. Disabling it hides the section without changing your notes. Only provider, journal, heading, and display preferences are stored in plugin configuration; task contents and identity remain in Markdown and transient memory.
+Weekly-note planning is disabled by default. Disabling it hides the section without changing your notes. Weekly task content stays in the weekly note.
 
 ## Note links in task dialogs
 
 In the Name field or nested-item editor of any daily or weekly task dialog, type `[[` to show vault Markdown notes, then type part of a note name or folder to filter. Use Up/Down and Enter or Tab to insert a link, or click a suggestion. Escape dismisses suggestions; existing text and tags stay intact. Suggestions show paths for context, but insert `[[ProjectName]]` when that name is unique in the vault. Duplicate names insert `[[Folder/ProjectName]]` for reliable resolution. You can also type a link to a note that does not exist yet; suggestions do not create notes.
 
-Settings are grouped into Daily note settings, Weekly note settings, Day view, Week view, Month view, Calendar grid, Time range, and Priorities. To open a Daily Note from Week, use the task menu or open the day and use the document icon.
+Settings are grouped into Daily notes, Weekly notes, Repeating tasks and events, Toolbar, Day view, Week view, Month view, Time blocks, Calendar grid, Time range, and Priorities. To open a Daily Note from Week, use the task menu or open the day and use the document icon.
 
 ## Configuration and upgrade
 
-`data.json` stores only the note provider, journal, heading, week start, priority enablement and tag mappings, clock format, ring format, day-hour guides, and layout preferences. Task projections exist only in memory and are rebuilt from notes. Removing TaskTime does not remove your tasks from Daily or Weekly Notes.
+`data.json` stores settings only. For repeats, it stores whether the feature is enabled and the path of the rules note. TaskTime rebuilds planned occurrences from Markdown. Removing TaskTime leaves daily, weekly and repeat rules notes intact. Back up the rules note along with your saved entries to preserve future schedules and exceptions.
 
 On upgrading from the earlier task database, TaskTime first writes **TaskTime legacy recovery.md** in the vault root (using a numbered name if necessary). It preserves the old tasks, blocks, snapshots, and category information as a one-time recovery document. Only after that succeeds is `data.json` replaced with configuration. The recovery file is not an active task store or imported automatically. Copy any plugin-only entries you still need into Daily Notes. Existing historical JSON backups are left untouched.
 
@@ -462,11 +476,17 @@ npm ci
 npm run release
 ```
 
-The build type-checks TypeScript and generates `main.js`. Tests cover note editing, conflict handling, migration, provider routing, calendar geometry, cross-day dragging, selected-slot previews, and zoom. Current third-party notices are in [THIRD_PARTY_LICENSES.md](../THIRD_PARTY_LICENSES.md) and are embedded in generated `main.js`. Keep the notices intact when distributing the plugin.
+The build type-checks TypeScript and generates `main.js`. Tests cover note editing, conflict handling, migration, provider routing, calendar geometry, cross-day dragging, selected-slot previews, and zoom. For repeat management, follow the [live desktop test instructions](../tests/desktop/README.md). Current third-party notices are in [THIRD_PARTY_LICENSES.md](../THIRD_PARTY_LICENSES.md) and are embedded in generated `main.js`. Keep the notices intact when distributing the plugin.
 
 ## Command palette shortcuts
 
-Search for **TaskTime** in Obsidian's command palette:
+Search for **TaskTime** in Obsidian’s command palette. Enable repeats and select a rules note to unlock these commands.
+
+- **Create repeat rule** — [add a Markdown rule](#create-a-rule-without-saving-the-first-entry) without creating a Daily Note.
+- **Manage repeats** — [review a series](#manage-a-series), edit future dates and restore skips.
+- **Add today’s repeats to Daily Note** — [review today’s entries](#save-todays-planned-entries) before saving them.
+
+Use these shortcuts to navigate the planner.
 
 - **Open Day: Clock**
 - **Open Day: Timeline** — opens Clock and expands/scrolls to its horizontal timeline.

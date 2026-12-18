@@ -544,3 +544,57 @@ it("guards skip, restore and stop dates through the manager without creating not
   expect(daily.confirm).not.toHaveBeenCalled();
   expect(f.files.has(next)).toBe(false);
 });
+
+it("appends the weekly team meeting block without saving the first occurrence", async () => {
+  const f = fixture();
+  const link = { id: "team-meeting", date: "2026-12-14" };
+  const pattern = { frequency: "weekly" as const, weekStart: "MO", interval: 1, days: ["MO", "WE", "FR"] };
+  const add = async () => f.service.appendRepeatRule(await f.service.seriesSnapshot(), link, pattern,
+    { name: "Team meeting", plainBullet: true, start: 540, duration: 30 }, "- Review agenda");
+  expect(await add()).toBe(true);
+  const expected = ["```tasktime-repeat", "id: team-meeting", "start: 2026-12-14", "frequency: weekly", "interval: 1",
+    "week-start: MO", "days: MO,WE,FR", "", "- 09:00 - 09:30 Team meeting", "  - Review agenda", "```", ""].join("\r\n");
+  expect(f.files.get(path)).toBe(template + "\r\n" + expected);
+  expect(await add()).toBe(false);
+  expect(f.files.get(path)).toBe(template + "\r\n" + expected);
+  expect(daily.lookup).not.toHaveBeenCalled();
+  expect(daily.confirm).not.toHaveBeenCalled();
+  expect(daily.create).not.toHaveBeenCalled();
+  await f.service.syncDays([link.date, "2026-12-15", "2026-12-16"]);
+  expect(f.service.getPlan(link.date)[0].repeat?.projected).toBe(true);
+  expect(f.service.getPlan("2026-12-15")).toEqual([]);
+  expect(f.service.getPlan("2026-12-16")[0].name).toBe("Team meeting");
+});
+
+it("appends to the latest rules note and rejects a duplicate from the same dialog", async () => {
+  const f = fixture();
+  const snapshot = await f.service.seriesSnapshot();
+  const add = () => f.service.appendRepeatRule(snapshot, { id: "new", date: start }, dailyPattern, task, "");
+  f.fault.concurrent = 1;
+  expect(await add()).toBe(true);
+  const saved = f.files.get(path)!;
+  expect(saved.startsWith(template + "External change\n")).toBe(true);
+  expect(parseRepeatRules(saved).map(rule => rule.id)).toEqual(["walk", "new"]);
+  expect(await add()).toBe(false);
+  expect(f.files.get(path)).toBe(saved);
+});
+
+it("never redirects an open Create rule dialog to a different rules note", async () => {
+  const f = fixture();
+  const snapshot = await f.service.seriesSnapshot();
+  const before = new Map(f.files);
+  f.data.repeatNotePath = next;
+  expect(await f.service.appendRepeatRule(snapshot, { id: "new", date: start }, dailyPattern, task, "")).toBe(false);
+  expect(f.files).toEqual(before);
+});
+
+it("protects the rules note against unclosed Markdown fences", async () => {
+  const f = fixture();
+  const old = await f.service.seriesSnapshot();
+  const changed = template + "\n```markdown\n";
+  f.files.set(path, changed);
+  for (const snapshot of [old, await f.service.seriesSnapshot()]) {
+    expect(await f.service.appendRepeatRule(snapshot, { id: "new", date: start }, dailyPattern, task, "")).toBe(false);
+    expect(f.files.get(path)).toBe(changed);
+  }
+});

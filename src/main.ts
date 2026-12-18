@@ -9,6 +9,7 @@ import { Menu, Notice, Plugin } from "obsidian";
 import { registerPlannerCommands } from "./application/commands";
 import { parseRepeatRules } from "./notes/repeat-rules";
 import { TaskService } from "./application/task-service";
+import { repeatPreview } from "./ui/repeat-preview";
 import { repeatNotePath } from "./core/repeat-path";
 import { configuration, legacyArchive } from "./core/config";
 import type { Activity, TaskTimeData } from "./core/types";
@@ -16,6 +17,7 @@ import { endpointDate, isWeeklyKey, weekStart } from "./domain/weekly";
 import { findDailyNote, invalidateDailyNotes } from "./integrations/daily";
 import { weeklyNote } from "./integrations/weekly-notes";
 import { ActivityModal } from "./ui/modal";
+import { RepeatRuleModal } from "./ui/repeat-rule-modal";
 import { TaskTimeSettingTab } from "./ui/settings";
 import type { TaskMenuPoint } from "./ui/task-actions";
 import type { PlannerTarget } from "./ui/view";
@@ -28,6 +30,13 @@ export default class TaskTimePlugin extends Plugin {
   });
 
   private refreshTimer?: number;
+  private readonly repeatExtensions: typeof repeatPreview[] = [];
+
+  updateRepeatPreview() {
+    this.repeatExtensions.length = 0;
+    if (this.data.hideRepeatMetadata) this.repeatExtensions.push(repeatPreview);
+    this.app.workspace.updateOptions();
+  }
 
   async onload() {
     const saved: unknown = await this.loadData();
@@ -50,6 +59,8 @@ export default class TaskTimePlugin extends Plugin {
       this.app.workspace.detachLeavesOfType("tasktime-planner-view");
       this.app.workspace.detachLeavesOfType("tasktime-logbook-view");
     });
+    if (this.data.hideRepeatMetadata) this.repeatExtensions.push(repeatPreview);
+    this.registerEditorExtension(this.repeatExtensions);
     this.registerView(VIEW_TYPE, (leaf) => new TaskTimeView(leaf, this));
     registerPlannerCommands(this, () => this.activateView());
     this.addSettingTab(new TaskTimeSettingTab(this.app, this));
@@ -176,6 +187,14 @@ export default class TaskTimePlugin extends Plugin {
     const updated = { ...task, plainBullet: !task.plainBullet, done: false };
     if (weekly) await this.saveWeeklyTask(date, updated);
     else await this.saveActivityEdit(date, date, updated);
+  }
+
+  async createRepeatRule() {
+    try {
+      const snapshot = await this.tasks.seriesSnapshot();
+      new RepeatRuleModal(this.app, this.data.weekStartsOn, snapshot.path,
+        (link, pattern, item, nested) => this.tasks.appendRepeatRule(snapshot, link, pattern, item, nested)).open();
+    } catch (error) { this.report(error); }
   }
 
   async manageRepeats() {

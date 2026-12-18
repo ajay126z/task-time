@@ -141,7 +141,7 @@ function upgradeFixture(failArchive = false) {
   Object.assign(plugin, {
     loadData: vi.fn(async () => old),
     saveData: vi.fn(async () => { events.push("config"); }),
-    registerView: vi.fn(), addRibbonIcon: vi.fn(), addCommand: vi.fn(), addSettingTab: vi.fn(), registerEvent: vi.fn(),
+    registerEditorExtension: vi.fn(), registerView: vi.fn(), addRibbonIcon: vi.fn(), addCommand: vi.fn(), addSettingTab: vi.fn(), registerEvent: vi.fn(),
   });
   Object.assign(plugin.app.vault, {
     adapter: { exists: async (path: string) => archives.has(path), read: async (path: string) => archives.get(path) },

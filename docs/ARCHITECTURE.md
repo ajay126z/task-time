@@ -1,16 +1,20 @@
 # TaskTime architecture
 
-TaskTime is an Obsidian plugin that projects tasks from Daily Notes and optional Weekly Notes into calendars. Markdown is the task store. `data.json` contains configuration only; task IDs, caches, selection and drag state are transient. Zoom preferences use vault-specific local storage.
+TaskTime combines Daily Notes, optional Weekly Notes and an optional Markdown repeat rules note. Series IDs and original occurrence dates persist in Markdown. Display IDs, caches, selection and drag state are transient. `data.json` contains configuration only. Zoom preferences use vault-specific local storage.
 
 ## Timed entry formats
 
 The configuration allowlist persists `timedTaskFormat`, defaulting to `mixed`. The note parser derives `plainBullet` from the parent line and omits `done` for plain bullets. The task service filters timed entries in single-format modes. Mixed mode accepts both markers and resolves the write format from the explicit dialog choice, falling back to the existing entry. Context menu conversions use the same guarded daily and weekly edit methods as the dialog. For a type-only edit, `editedLines` changes only the parent checkbox in the guarded source line and preserves all child lines. New entries default to checkbox tasks. Overlap checks still inspect the full source. Changing the format invalidates cached entries and outstanding writes. Lists and Month use `completionCounts` to exclude bullets while calendar occupancy uses all timed entries.
 
+## Repeat metadata in the editor
+
+`ui/repeat-preview.ts` uses Obsidian’s CodeMirror view to replace valid repeat suffixes on visible task and event lines in Live Preview. It skips fenced examples and keeps trailing block IDs. The extension only changes rendering. The `hideRepeatMetadata` preference controls registration independently of repeat scheduling.
+
 ## Repeat storage
 
 The configuration allowlist contains only `repeatsEnabled` (default false) and `repeatNotePath` for this feature. An empty path means no selection. `ui/repeat-settings.ts` lists Markdown files only when the picker opens. `core/repeat-path.ts` validates relative paths. Vault rename events follow the selected note and its parent folders. No rule index is stored in plugin data.
 
-`notes/repeat-rules.ts` reads fenced templates using the daily Markdown grammar. A malformed block or duplicate rule ID fails validation. `notes/repeat-link.ts` reads the pair of series ID and original date without changing transient task IDs. The note writer retains that pair when changing a parent line, including when the preview is off.
+`notes/repeat-rules.ts` reads fenced templates using the daily Markdown grammar. A malformed block or duplicate rule ID fails validation. `notes/repeat-link.ts` reads the pair of series ID and original date without changing transient task IDs. The note writer retains that pair when changing a parent line, including when repeats are disabled.
 
 `application/repeat-storage.ts` owns confirmed creation and explicit read-only checks. It compares expected saved destinations with references found on the dates named in the rules, including skipped dates. Unrecorded links and missing or duplicate copies can indicate interrupted writes. There is no background vault scan, automatic repair or automatic note creation. A move to an unlisted date cannot be discovered by this bounded check.
 
@@ -55,7 +59,7 @@ Writes are serialized locally. Obsidian Sync cannot supply a cross-device atomic
 
 ### Phase 0.1 verification
 
-Automated fault injection covers failures before each write, lost acknowledgements, changed snapshots, failed rollback, conflicting provider settings, skipped dates, duplicate retries and interrupted moves. See `tests/repeat-transactions.test.ts` and `tests/repeat-storage.test.ts`.
+Automated fault injection covers failures before each write, lost acknowledgements, changed snapshots, failed rollback, conflicting provider settings, skipped dates, duplicate retries and interrupted moves. See `tests/repeat-transactions.test.ts` and `tests/repeat-storage.test.ts`. The [live desktop checks](../tests/desktop/README.md) exercise both Daily Notes and Journals in isolated vaults, including a full app restart.
 
 An isolated Obsidian 1.15.1 desktop vault with core Daily Notes and Journals 3.8.0 exercised the storage service using synthetic checkboxes with nested items. The live harness interrupted moves from December 31 to January 1 and January 31 to February 1 by throwing after a successful source write. After restarting the app, the harness approved the recovery callback and verified the original key, destination and rejected duplicate retries for each provider. SHA-256 checks of the synthetic Daily Notes before and after the second restart matched. This verifies the desktop storage paths. The confirmation dialog itself and mobile UI were not exercised by the harness.
 
@@ -179,7 +183,7 @@ sequenceDiagram
     end
 ```
 
-The cancellation branch ends the operation before destination reads/writes. Creation may include provider-owned template/path prompts. Rollback is conditional and never overwrites an intervening external edit. The task and its nested content move together. Tasks-plugin metadata is preserved as text; TaskTime does not implement recurrence or completion-date automation.
+The cancellation branch ends the operation before destination reads/writes. Creation may include provider-owned template/path prompts. Rollback is conditional and never overwrites an intervening external edit. The task and its nested content move together. TaskTime preserves Tasks metadata as text. Its own repeat engine reads the selected rules note and never invokes Tasks recurrence or completion-date automation.
 
 `ui/settings.ts` returns named, grouped settings definitions for Obsidian 1.13.4+ search indexing. Custom render callbacks preserve provider lookup, validation and configuration-only persistence. Building definitions has no write or provider-query side effects; async journal lookups start only when their rows render and ignore detached rows.
 

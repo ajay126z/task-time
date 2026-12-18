@@ -10,6 +10,7 @@ export function registerPlannerCommands(plugin: TaskTimePlugin, openSidebar: () 
   plugin.addCommand({ id: "add-activity", name: "Add timed task for today", callback: () => plugin.openActivityModal(dateKey(new Date())) });
   plugin.addCommand({ id: "sync-daily-notes", name: "Reload Daily Notes", callback: () => void plugin.syncAll() });
   for (const [id, name, run] of [
+    ["create-repeat-rule", "Create repeat rule", () => plugin.createRepeatRule()],
     ["manage-repeats", "Manage repeats", () => plugin.manageRepeats()],
     ["add-todays-repeats", "Add today’s repeats to Daily Note", () => plugin.addTodaysRepeats()],
   ] as const) plugin.addCommand({

@@ -16,6 +16,13 @@ export function repeatSettings(plugin: TaskTimePlugin, row: Row, update: () => v
       update();
     }));
   });
+  row("Hide repeat metadata in Live Preview", "Keep repeat comments in Markdown. Switch to Source mode to inspect them.", setting => {
+    setting.addToggle(toggle => toggle.setValue(data.hideRepeatMetadata).onChange(async hidden => {
+      data.hideRepeatMetadata = hidden;
+      plugin.updateRepeatPreview();
+      await plugin.persist();
+    }));
+  });
   if (!data.repeatsEnabled) return;
   const { app } = plugin;
   const selected = data.repeatNotePath;

@@ -1,4 +1,4 @@
-import type { RepeatLink } from "./repeat-link";
+import { ruleId, type RepeatLink } from "./repeat-link";
 import { parseRepeatRules, type RepeatRule } from "./repeat-rules";
 import { addDays, dateKey, parseKey } from "../domain/plan";
 import { validOccurrence } from "../domain/recurrence";
@@ -7,6 +7,7 @@ export type Pattern = Pick<RepeatRule, "lastDay" | "frequency" | "days" | "inter
 export const dayCodes = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 
 export function seriesBlock(pattern: Pattern, link: RepeatLink, raw: string[]) {
+  if (!ruleId.test(link.id)) throw new Error("Enter a valid rule ID using letters, digits, underscores or hyphens.");
   const fields = ["id: " + link.id, "start: " + link.date, "frequency: " + pattern.frequency, "interval: " + pattern.interval];
   if (pattern.lastDay) fields.push("monthly: last");
   if (pattern.frequency === "weekly") {

@@ -21,7 +21,7 @@ import { TaskTimeSettingTab } from "../src/ui/settings";
 import { configuration } from "../src/core/config";
 
 function fixture(saved: unknown = null, app = {}) {
-  const plugin = { app, data: configuration(saved), resetNoteCache: vi.fn(), persist: vi.fn(async () => {}), syncAll: vi.fn(async () => {}) };
+  const plugin = { app, updateRepeatPreview: vi.fn(), data: configuration(saved), resetNoteCache: vi.fn(), persist: vi.fn(async () => {}), syncAll: vi.fn(async () => {}) };
   const tab = new TaskTimeSettingTab({} as never, plugin as never);
   const definitions = () => (tab.getSettingDefinitions() as SettingDefinitionGroup[]).flatMap(group => group.items ?? []) as SettingDefinition[];
   const render = (name: string) => {
@@ -45,6 +45,15 @@ it("exposes searchable settings without writes or journal queries during indexin
   expect(f.definitions().some(d => d.name === "High priority")).toBe(false);
   expect(f.plugin.persist).not.toHaveBeenCalled(); expect(dailyJournals).not.toHaveBeenCalled();
 });
+it("hides repeat metadata by default and persists the Live Preview preference independently", async () => {
+  const f = fixture();
+  expect(f.plugin.data.hideRepeatMetadata).toBe(true);
+  await f.render("Hide repeat metadata in Live Preview").change(false);
+  expect(configuration(f.plugin.data).hideRepeatMetadata).toBe(false);
+  expect(f.plugin.updateRepeatPreview).toHaveBeenCalledOnce();
+  expect(f.plugin.persist).toHaveBeenCalledOnce();
+});
+
 it("persists source changes and rebuilds conditional definitions", async () => {
   const f = fixture();
   await f.render("Enable Weekly Tasks").change(true);

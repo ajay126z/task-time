@@ -165,23 +165,51 @@ export class TaskService {
     return { text, path: file.path, rules: parseRepeatRules(text) };
   }
 
-  private updateSeries(snapshot: SeriesSnapshot, transform: () => Promise<string>) {
-    const signature = this.signature();
+  private writeSeries(write: (file: TFile) => Promise<void>) {
     return this.enqueue(async () => {
       try {
-        const vault = this.app.vault, file = ruleFile(vault, this.data);
-        const after = await transform();
-        parseRepeatRules(after);
-        await vault.process(file, latest => {
-          if (signature !== this.signature() || file.path !== snapshot.path || latest !== snapshot.text) {
-            throw new Error("Repeat rules changed. Reopen Manage repeats to review the latest version.");
-          }
-          return after;
-        });
+        await write(ruleFile(this.app.vault, this.data));
         await this.refreshPreview();
         this.host.onChange();
         return true;
       } catch (error) { this.report(error); return false; }
+    });
+  }
+
+  private updateSeries(snapshot: SeriesSnapshot, transform: () => Promise<string>) {
+    const signature = this.signature();
+    return this.writeSeries(async file => {
+      const after = await transform();
+      parseRepeatRules(after);
+      await this.app.vault.process(file, latest => {
+        if (signature !== this.signature() || file.path !== snapshot.path || latest !== snapshot.text) {
+          throw new Error("Repeat rules changed. Reopen Manage repeats to review the latest version.");
+        }
+        return after;
+      });
+    });
+  }
+
+  appendRepeatRule({ path }: Pick<SeriesSnapshot, "path">, link: RepeatLink, pattern: Pattern, item: Omit<Activity, "id">, nested: string) {
+    return this.writeSeries(async file => {
+      const parent = item.allDay ? "- [ ] " + item.name : serializeNoteBlock(item, "24h", item.plainBullet ? "bullet" : "checkbox");
+      const { block } = seriesBlock(pattern, link, [parent, ...nestedLines(nested)]);
+      const vault = this.app.vault;
+      await vault.process(file, text => {
+        if (file.path !== path || ruleFile(vault, this.data).path !== path) {
+          throw new Error("The selected rules note changed. Reopen Create repeat rule.");
+        }
+        const rules = parseRepeatRules(text);
+        if (rules.some(rule => rule.id === link.id)) throw new Error("That rule ID already exists. Choose another ID.");
+        const { eol } = splitEol(text);
+        const gap = !text || text.endsWith(eol + eol) ? "" : text.endsWith(eol) ? eol : eol + eol;
+        const after = text + gap + block.replaceAll("\n", eol) + eol;
+        const parsed = parseRepeatRules(after);
+        if (parsed.length !== rules.length + 1 || parsed.at(-1)?.id !== link.id) {
+          throw new Error("Check for an unclosed Markdown fence in the rules note.");
+        }
+        return after;
+      });
     });
   }
 
