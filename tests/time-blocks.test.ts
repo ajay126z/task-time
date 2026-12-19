@@ -119,3 +119,31 @@ it.each([false, true])("counts 48 working blocks regardless of calendar cropping
   data.dayHoursEnabled = true;
   expect(timeBlocks([], 10, 780, timeBlockHours(data, "day")).total).toBe(48);
 });
+
+it("anchors numbering and weights only the final partial slot inside day hours", () => {
+  const hours = { startHour: 8, startMinute: 30, endHour: 17, hideOutsideHours: true };
+  const count = (minute: number | null) => timeBlocks([], 60, minute, hours);
+  expect(count(null)).toMatchObject({ total: 8.5, remaining: 8.5, current: null });
+  expect(count(510)).toMatchObject({ current: 1, remaining: 8.5 });
+  expect(count(569).current).toBe(1);
+  expect(count(570).current).toBe(2);
+  expect(count(750)).toMatchObject({ current: 5, remaining: 4.5, available: 4.5 });
+  expect(count(990)).toMatchObject({ current: 9, remaining: 0.5 });
+  expect(count(1020)).toMatchObject({ current: null, remaining: 0 });
+  const plan = [task(480, 30), task(570, 10), task(1000, 30), task(1010, 30), task(1020, 10)];
+  expect(timeBlocks(plan, 60, null, hours).available).toBe(7);
+  expect(timeBlocks([task(1020, 60)], 60, 990, hours).available).toBe(0.5);
+  expect(timeBlocks([], 10, null, hours).total).toBe(51);
+  expect(timeBlocks([], 60, null, { ...hours, endHour: 8, endMinute: 45 }).available).toBe(0.25);
+});
+
+it("counts separate partial slots each day and sums minutes before formatting", () => {
+  const days = Array.from({ length: 23 }, (_, i) => "2027-01-" + String(i + 1).padStart(2, "0"));
+  const hours = { startHour: 8, startMinute: 30, endHour: 17, hideOutsideHours: true };
+  expect(periodBlocks(days.slice(0, 5), days[1], 510, 60, () => [], hours))
+    .toMatchObject({ slots: 45, total: 42.5, current: 10, elapsed: 510, remaining: 34 });
+  expect(periodBlocks(days, days[22], 990, 60, () => [], hours))
+    .toMatchObject({ slots: 207, total: 195.5, current: 207, remaining: 0.5 });
+  expect(periodBlocks(days, days[0], 0, 60, () => [], { ...hours, endMinute: 7 }))
+    .toMatchObject({ total: 517 * 23 / 60, available: 517 * 23 / 60 });
+});

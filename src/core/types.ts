@@ -66,7 +66,9 @@ export interface TaskTimeData {
   dayHoursEnabled: boolean;
   hideOutsideHours: boolean;
   startHour: number;
+  startMinute: number;
   endHour: number;
+  endMinute: number;
   dayLayout: "circle" | "vertical";
   weekLayout: "vertical" | "horizontal" | "list";
   prioritiesEnabled: boolean;

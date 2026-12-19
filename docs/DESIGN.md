@@ -117,7 +117,7 @@ Named day slices are a separate opt-in within Time blocks. A collapsed disclosur
 
 ## Fitting, zoom and grid hierarchy
 
-Day hours are opt-in. While disabled, the timer is hidden and the calendar shows the full day without shading. Enabling day hours restores the saved range and visibility preference. Cropped calendars label both boundaries. The final label faces inward so it remains visible without extending the scheduling range.
+Day hours are opt-in. While disabled, the timer is hidden and the calendar shows the full day without shading. Enabling day hours restores the saved range and visibility preference. Native time inputs use five-minute steps and accept exact minute values. An end time of midnight means the end of the same day. Cropped calendars label both boundaries and keep grid lines aligned with clock time. The strip numbers the final short slot as one position, counts its proportional capacity in free and remaining totals and exposes total capacity in the tooltip and accessible label. The final label faces inward so it remains visible without extending the scheduling range.
 
 Day and Week have independent zoom levels. Buttons, wheel and pinch update the same saved preference for each view. A new pane restores the last used scales for this vault and device. Existing panes keep their own zoom. Day displays a 0.5 rendering scale as 100%, and Week displays 1 as 100%. Horizontal calendars fill available pane width up to the fit threshold and expand above it. Vertical calendars never shrink below their available height. Cropped-hour vertical views fit that time range at 100%; full-day views retain their normal density until they reach the viewport-height floor. Drawing, placement and zoom anchoring share the same effective scale.
 

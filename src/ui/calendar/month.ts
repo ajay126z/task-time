@@ -2,7 +2,7 @@ import { markRepeat } from "../task-tooltip";
 import { bindTaskContext, type TaskMenuPoint } from "../task-actions";
 import { completionCounts } from "../../domain/task-details";
 import type { DayHours } from "../../domain/hours";
-import { timeBlocks } from "../../domain/time-blocks";
+import { formatBlocks, timeBlocks } from "../../domain/time-blocks";
 import { taskIsPast } from "../task-tooltip";
 import { bindAllDaySource, bindAllDayTarget } from "./all-day-drag";
 import type { Activity, BlockDuration, TaskPriority } from "../../core/types";
@@ -68,7 +68,7 @@ export function drawMonth(root: HTMLElement, options: {
     if (options.shadeWeekends && weekend) cell.addClass("tasktime-weekend");
     if (options.blockDuration && day >= options.today && !(options.excludeBlockWeekends && weekend)) {
       const blocks = timeBlocks(tasks, options.blockDuration, day === options.today ? nowMin : null, options.hours);
-      const info = `${blocks.available} free of ${blocks.remaining} remaining ${blocks.duration}-minute blocks`;
+      const info = `${formatBlocks(blocks.available)} free of ${formatBlocks(blocks.remaining)} remaining ${blocks.duration}-minute blocks`;
       cell.setAttribute("title", info);
       cell.setAttribute("aria-label", `${summary}, ${info}`);
     }

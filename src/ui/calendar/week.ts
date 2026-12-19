@@ -1,4 +1,4 @@
-import { axisLabel, horizontalTicks } from "./axis";
+import { axisLabel, clockTicks, horizontalTicks } from "./axis";
 import { DEFAULT_GRID_INTERVAL } from "../../core/config";
 import { moment } from "../../integrations/moment";
 import { trackTaskDrag } from "./drag-lifecycle";
@@ -133,12 +133,13 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
     return;
   }
   const fmt = o.clockFormat;
+  const gutterWidth = zoom >= 1.5 || (fmt === "12h" && (from % 60 || to % 60)) ? "60px" : "34px";
   const wrap = root.createDiv({ cls: "tasktime-week" });
   root.classList.add("tasktime-has-week");
 
   if (o.showDayHeaders ?? (o.days.length > 1)) {
     const head = wrap.createDiv({ cls: "tasktime-week-head" });
-    head.createDiv({ cls: "tasktime-week-gutter" }).style.flexBasis = zoom >= 1.5 ? "60px" : "34px";
+    head.createDiv({ cls: "tasktime-week-gutter" }).style.flexBasis = gutterWidth;
     for (const day of o.days) {
       const isToday = day === o.todayKey;
       const cell = head.createDiv({ cls: `tasktime-week-day${isToday ? " is-today" : ""}${weekendClass(day)}` });
@@ -151,7 +152,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
 
   if (o.renderAllDay) {
     const band = wrap.createDiv({ cls: "tasktime-week-all-day-band" });
-    band.createDiv({ cls: "tasktime-week-gutter" }).style.flexBasis = zoom >= 1.5 ? "60px" : "34px";
+    band.createDiv({ cls: "tasktime-week-gutter" }).style.flexBasis = gutterWidth;
     for (const day of o.days) {
       const cell = band.createDiv({ cls: "tasktime-week-all-day-cell" + weekendClass(day) });
       o.renderAllDay(cell, day);
@@ -162,12 +163,12 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
   hourPx = fittedVerticalScale(to - from, body.clientHeight, zoom, !!o.hours?.hideOutsideHours, WEEK_HOUR_PX / 60) * 60;
   body.setAttribute("data-hour-px", String(hourPx));
   const gutter = body.createDiv({ cls: "tasktime-week-hours" });
-  gutter.style.flexBasis = zoom >= 1.5 ? "60px" : "34px";
+  gutter.style.flexBasis = gutterWidth;
   const tickStep = zoom >= 3 ? 15 : zoom >= 1.5 ? 30 : 60;
   const height = (to - from) / 60 * hourPx;
   gutter.style.height = `${height}px`;
   let previous = -Infinity;
-  for (let minute = from; minute < to; minute += tickStep) {
+  for (const minute of clockTicks(from, to, tickStep)) {
     const top = (minute - from) / 60 * hourPx;
     if (o.hours?.hideOutsideHours && minute !== from && (height - top < 22 || top - previous < (previous === 0 ? 22 : 14))) continue;
     const label = gutter.createDiv({ cls: minute === from ? "tasktime-week-hour is-first" : "tasktime-week-hour", text: axisLabel(minute, fmt) });
@@ -235,7 +236,8 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
       shade.style.height = `${span.duration / 60 * hourPx}px`;
     }
 
-    for (let minute = from; minute <= to; minute += o.gridInterval ?? DEFAULT_GRID_INTERVAL) {
+    const interval = o.gridInterval ?? DEFAULT_GRID_INTERVAL;
+    for (let minute = Math.ceil(from / interval) * interval; minute <= to; minute += interval) {
       const line = col.createDiv({ cls: `tasktime-week-line${minute % 60 === 0 ? " is-major" : minute % 30 === 0 ? " is-half-hour" : ""}`, attr: { "aria-hidden": "true" } });
       line.style.top = `${(minute - from) / 60 * hourPx}px`;
     }

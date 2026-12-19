@@ -428,12 +428,14 @@ it.each(["vertical", "horizontal"] as const)("shades only weekend dates in %s We
 });
 
 it.each([
-  ["24h", 9, 17, "09", "17"],
-  ["12h", 9, 17, "9 AM", "5 PM"],
-  ["12h", 23, 24, "11 PM", "12 AM"],
-  ["24h", 23, 24, "23", "24"],
-] as const)("shows both cropped %s boundaries from %i to %i on Day and Week axes", (clockFormat, startHour, endHour, first, last) => {
-  const options = { clockFormat, hours: { startHour, endHour, hideOutsideHours: true }, nowMin: null,
+  ["24h", 8, 17, "08:30", "17:05", 30, 5],
+  ["12h", 8, 17, "8:32 AM", "5:15 PM", 32, 15],
+  ["24h", 9, 17, "09", "17", 0, 0],
+  ["12h", 9, 17, "9 AM", "5 PM", 0, 0],
+  ["12h", 23, 24, "11 PM", "12 AM", 0, 0],
+  ["24h", 23, 24, "23", "24", 0, 0],
+] as const)("shows both cropped %s boundaries from %i to %i on Day and Week axes", (clockFormat, startHour, endHour, first, last, startMinute, endMinute) => {
+  const options = { clockFormat, hours: { startHour, startMinute, endHour, endMinute, hideOutsideHours: true }, nowMin: null,
     onNew() {}, onOpen() {}, onMove() {}, onBusy() {} };
   const day = new Node(new Doc());
   drawTimeline(day as unknown as HTMLElement, { ...options, plan: [] });

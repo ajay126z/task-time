@@ -33,3 +33,11 @@ it("clips and renumbers slices inside the planning day", () => {
   expect(rows[3]).toMatchObject({ end: 1020, first: 43, last: 48, available: 3 });
   expect(rows.reduce((sum, row) => sum + row.available, 0)).toBe(timeBlocks(plan, 10, 545, hours).available);
 });
+
+it("assigns a crossing slot to its starting slice and clips only at day end", () => {
+  const hours = { startHour: 8, startMinute: 30, endHour: 17, hideOutsideHours: true };
+  const rows = daySlices("00:00 Early\n09:00 Work\n16:30 Late", [{ id: "1", name: "Call", start: 545, duration: 10 }], 60, null, hours);
+  expect(rows[0]).toMatchObject({ first: 1, last: 1, total: 1, available: 0 });
+  expect(rows[1]).toMatchObject({ first: 2, last: 8, total: 7, available: 7 });
+  expect(rows[2]).toMatchObject({ first: 9, last: 9, total: 0.5, remaining: 0.5, available: 0.5 });
+});

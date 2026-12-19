@@ -1475,3 +1475,25 @@ it.each(["day", "week", "month"])("shows planned repeats with individual actions
     expect(cell.querySelectorAll(".is-projected")).toHaveLength(2);
   }
 });
+
+it("shows fractional availability and integer positions in Day, Week and Month", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 11, 9, 12, 30));
+  vi.stubGlobal("document", { activeElement: null });
+  try {
+    const data = configuration({ timeBlocksEnabled: true, blockDuration: 60, weekStartsOn: 1, weekDaysShown: "workweek",
+      dayHoursEnabled: true, startHour: 8, startMinute: 30, endHour: 17, hideOutsideHours: true, excludeMonthBlockWeekends: true });
+    const plugin = { data, getAllDay: () => [], getPlan: () => [] };
+    const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+    const summary = (mode: string) => {
+      Object.assign(view, { contentEl: root, date: "2026-12-09", mode });
+      view.refresh();
+      return root.querySelector(".tasktime-block-summary")?.children.map(child => child.textContent);
+    };
+    expect(summary("day")).toEqual(["Block 5/9", "", "47%", "4.5 free", "4.5 left · 60m"]);
+    expect(summary("week")?.[0]).toBe("Block 23/45");
+    expect(summary("month")?.[0]).toBe("Block 59/207");
+    expect(root.querySelector(".is-selected")?.attrs.title).toContain("4.5 free of 4.5");
+    expect(root.querySelector(".tasktime-block-summary")?.attrs["aria-label"]).toContain("195.5 blocks of capacity");
+  } finally { vi.useRealTimers(); }
+});

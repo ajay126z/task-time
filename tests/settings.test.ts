@@ -93,18 +93,18 @@ it("keeps priority validation and horizontal-layout fallback", async () => {
 });
 it("saves valid hours together and rejects an inverted range", async () => {
   const f = fixture({ dayHoursEnabled: true, startHour: 8, endHour: 18 });
-  // A displayed group shares one draft between its rows.
   const defs = f.definitions();
-  let start: (v: string) => void = () => {}, end: (v: string) => void = () => {}, save: () => Promise<void> = async () => {};
-  for (const [name, setter] of [["Start hour", (cb: typeof start) => { start = cb; }], ["End hour", (cb: typeof end) => { end = cb; }]] as const) {
-    const dd = { addOption() { return dd; }, setValue() { return dd; }, onChange(cb: typeof start) { setter(cb); return dd; } };
-    defs.find(d => d.name === name)!.render!({ addDropdown: (fn: (c: typeof dd) => void) => fn(dd) } as unknown as Setting, {} as never);
-  }
-  const b = { setButtonText() { return b; }, onClick(cb: typeof save) { save = cb; return b; } };
-  defs.find(d => d.name === "Save day hours")!.render!({ addButton: (fn: (c: typeof b) => void) => fn(b) } as unknown as Setting, {} as never);
-  start("20"); end("10"); await save(); expect(f.plugin.persist).not.toHaveBeenCalled();
+  const start = f.render("Start time", defs), end = f.render("End time", defs);
+  const save = f.render("Save day hours", defs).click;
+  start.change("20:00"); end.change("10:00"); await save();
+  start.change(""); await save();
+  expect(f.plugin.persist).not.toHaveBeenCalled();
   expect(f.plugin.data.startHour).toBe(8);
-  start("9"); end("17"); await save(); expect(f.plugin.data).toMatchObject({ startHour: 9, endHour: 17 }); expect(f.plugin.persist).toHaveBeenCalledOnce();
+  start.change("08:30"); end.change("17:07"); await save();
+  expect(configuration(f.plugin.data)).toMatchObject({ startHour: 8, startMinute: 30, endHour: 17, endMinute: 7 });
+  expect(f.plugin.persist).toHaveBeenCalledOnce();
+  end.change("00:00"); await save();
+  expect(configuration(f.plugin.data)).toMatchObject({ endHour: 24, endMinute: 0 });
 });
 it("does not populate a detached journal row after its async lookup", async () => {
   const f = fixture({ noteSource: "journals" });
@@ -145,7 +145,7 @@ it("defaults day hours off and retains the saved range and timer across toggles"
   expect(f.plugin.data.dayHoursEnabled).toBe(false);
   for (const enabled of [false, true, false]) {
     if (enabled !== f.plugin.data.dayHoursEnabled) await f.render("Enable day hours").change(enabled);
-    for (const name of ["Start hour", "End hour", "Save day hours", "Hide hours outside day hours"]) {
+    for (const name of ["Start time", "End time", "Save day hours", "Hide hours outside day hours"]) {
       expect(f.definitions().some(def => def.name === name)).toBe(enabled);
     }
     expect(configuration(f.plugin.data)).toMatchObject({

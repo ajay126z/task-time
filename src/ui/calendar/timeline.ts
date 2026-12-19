@@ -83,7 +83,8 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
     place(shade, span.start, span.duration);
   }
 
-  for (let minute = from; minute < to; minute += o.gridInterval ?? DEFAULT_GRID_INTERVAL) {
+  const interval = o.gridInterval ?? DEFAULT_GRID_INTERVAL;
+  for (let minute = Math.ceil(from / interval) * interval; minute < to; minute += interval) {
     const line = track.createDiv({ cls: `tasktime-tl-grid-line${minute % 60 === 0 ? " is-major" : minute % 30 === 0 ? " is-half-hour" : ""}`, attr: { "aria-hidden": "true" } });
     line.style.left = `${(minute - from) * pxPerMin}px`;
   }

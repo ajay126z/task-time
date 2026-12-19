@@ -30,8 +30,8 @@ export function daySlices(value: string, plan: readonly Activity[], duration: Bl
     const start = Math.max(from, slice.start);
     const end = Math.min(to, slices[i + 1]?.start ?? 1440);
     if (end <= start) return [];
-    const blocks = rangeBlocks(plan, duration, nowMin, start, end, from);
+    const blocks = rangeBlocks(plan, duration, nowMin, start, end, from, to);
     const first = Math.ceil((start - from) / duration) + 1;
-    return [{ name: slice.name, start, end, first, last: first + blocks.total - 1, ...blocks }];
+    return [{ name: slice.name, start, end, first, last: first + Math.ceil(blocks.total) - 1, ...blocks }];
   });
 }

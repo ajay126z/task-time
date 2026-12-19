@@ -94,7 +94,9 @@ export function configuration(raw: unknown): TaskTimeData {
     weeklyHeadingLevel: normalizeHeadingLevel(d.weeklyHeadingLevel),
     weeklyHeadingSeparator: d.weeklyHeadingSeparator === true,
     weeklyTaskHeading: typeof d.weeklyTaskHeading === "string" && d.weeklyTaskHeading.replace(/^#+\s*/, "").trim() ? d.weeklyTaskHeading.replace(/^#+\s*/, "").trim() : "Tasks",
-    ...(validHours(d as TaskTimeData) ? { startHour: d.startHour!, endHour: d.endHour! } : DEFAULT_HOURS),
+    ...(validHours(d as TaskTimeData) ? {
+      startHour: d.startHour!, startMinute: d.startMinute ?? 0, endHour: d.endHour!, endMinute: d.endMinute ?? 0,
+    } : DEFAULT_HOURS),
     weekDaysShown: normalizeWeekDaysShown(d.weekDaysShown),
     mobileWeekDaysShown: normalizeWeekDaysShown(d.mobileWeekDaysShown, 3),
     weekendDays: normalizeWeekendDays(d.weekendDays),

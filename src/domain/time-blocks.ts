@@ -15,27 +15,34 @@ export function timeBlocks(plan: readonly Activity[], duration: BlockDuration, n
   return rangeBlocks(plan, duration, nowMin, from, to, from);
 }
 
-/** Assign each block to the range containing its start, even for unaligned boundaries. */
-export function rangeBlocks(plan: readonly Activity[], duration: BlockDuration, nowMin: number | null, start: number, end: number, origin: number): TimeBlocks {
-  const offset = Math.ceil(start / duration);
-  const limit = Math.ceil(end / duration);
-  const total = limit - offset;
-  const now = Math.max(0, Math.min(1440, nowMin ?? 0));
-  const firstWhole = Math.max(offset, Math.ceil(now / duration));
-  const remaining = Math.max(0, limit - firstWhole);
-  // Mark half-open intervals on the midnight-aligned grid. A partially occupied
-  // block is unavailable, and overlapping entries only reserve it once.
-  const busy = new Uint8Array(remaining);
+/** Keep fractional capacity separate from the number of numbered slots. */
+export function formatBlocks(value: number): string {
+  return String(Math.round(value * 100) / 100);
+}
+
+/** A slice owns the slots starting in it. Only the planning day can shorten the final slot. */
+export function rangeBlocks(plan: readonly Activity[], duration: BlockDuration, nowMin: number | null,
+  start: number, end: number, origin: number, dayEnd = end): TimeBlocks {
+  const first = origin + Math.ceil((start - origin) / duration) * duration;
+  const stop = Math.min(dayEnd, origin + Math.ceil((end - origin) / duration) * duration);
+  const total = Math.max(0, stop - first) / duration;
+  const now = nowMin ?? 0;
+  const next = Math.max(first, origin + Math.ceil((now - origin) / duration) * duration);
+  const remainingMinutes = Math.max(0, stop - next);
+  const busy = new Uint8Array(Math.ceil(remainingMinutes / duration));
   for (const task of plan) {
-    if (task.allDay || task.duration <= 0) continue;
-    const first = Math.max(firstWhole, Math.floor(task.start / duration));
-    const stop = Math.min(limit, Math.ceil((task.start + task.duration) / duration));
-    if (first < stop) busy.fill(1, first - firstWhole, stop - firstWhole);
+    if (task.allDay || task.duration <= 0 || task.start >= stop || task.start + task.duration <= next) continue;
+    const left = Math.max(0, Math.floor((task.start - next) / duration));
+    const right = Math.ceil((task.start + task.duration - next) / duration);
+    busy.fill(1, left, right);
+  }
+  let availableMinutes = remainingMinutes;
+  for (let i = 0; i < busy.length; i++) {
+    if (busy[i]) availableMinutes -= Math.min(duration, remainingMinutes - i * duration);
   }
   return {
-    duration, total, remaining,
+    duration, total, remaining: remainingMinutes / duration, available: availableMinutes / duration,
     current: nowMin === null || now < start || now >= end ? null : Math.floor((now - origin) / duration) + 1,
-    available: remaining - busy.reduce((count, value) => count + value, 0),
   };
 }
 
@@ -44,7 +51,7 @@ export function periodBlocks(days: readonly string[], today: string, nowMin: num
   getPlan: (day: string) => readonly Activity[], hours?: DayHours) {
   const { from, to } = visibleHours(hours);
   const dayMinutes = to - from;
-  let elapsed = 0, remaining = 0, available = 0;
+  let elapsed = 0, remainingMinutes = 0, availableMinutes = 0;
   const rows = [];
   for (const day of days) {
     if (day < today) {
@@ -54,12 +61,15 @@ export function periodBlocks(days: readonly string[], today: string, nowMin: num
     const minute = day === today ? nowMin : null;
     if (minute !== null) elapsed += Math.max(0, Math.min(minute, to) - from);
     const blocks = timeBlocks(getPlan(day), duration, minute, hours);
-    remaining += blocks.remaining;
-    available += blocks.available;
+    remainingMinutes += Math.round(blocks.remaining * duration);
+    availableMinutes += Math.round(blocks.available * duration);
     rows.push({ day, ...blocks });
   }
   const minutes = days.length * dayMinutes;
-  // Only an included date inside the planning window has a current block.
-  const current = rows[0]?.current != null ? Math.floor(elapsed / duration) + 1 : null;
-  return { rows, remaining, available, elapsed, minutes, current, total: minutes / duration };
+  const slotsPerDay = Math.ceil(dayMinutes / duration);
+  const current = rows[0]?.current == null ? null : (days.length - rows.length) * slotsPerDay + rows[0].current;
+  return {
+    rows, remaining: remainingMinutes / duration, available: availableMinutes / duration, elapsed, minutes,
+    current, slots: days.length * slotsPerDay, total: minutes / duration,
+  };
 }

@@ -33,3 +33,16 @@ it("uses saved hidden-hour bounds for free slots without changing task data", ()
   expect(nearestFreeStart(bounded, 0, 30)).toBe(540);
   expect(tasks).toHaveLength(1);
 });
+
+it("preserves legacy hours and clips at exact minute boundaries", () => {
+  expect(configuration({ startHour: 7, endHour: 24 })).toMatchObject({ startMinute: 0, endMinute: 0 });
+  const hours = { startHour: 8, startMinute: 32, endHour: 17, endMinute: 5, hideOutsideHours: true };
+  expect(visibleHours(configuration(hours))).toEqual({ from: 512, to: 1025 });
+  expect(outsideHours(hours)).toEqual([{ start: 0, duration: 512 }, { start: 1025, duration: 415 }]);
+  expect(visibleHours({ ...hours, endHour: 8, endMinute: 45 })).toEqual({ from: 512, to: 525 });
+  expect(freeSlotAt(hourBoundedPlan([], hours), 512)?.start).toBe(512);
+  expect(freeSlotAt(hourBoundedPlan([], hours), 1025)).toBeNull();
+  for (const invalid of [{ endHour: 24 }, { startMinute: 60 }, { endMinute: -1 }, { endHour: 8, endMinute: 32 }]) {
+    expect(validHours({ ...hours, ...invalid })).toBe(false);
+  }
+});

@@ -85,7 +85,9 @@ See [repeat rule examples](docs/USER_GUIDE.md#markdown-examples).
 
 Want to see evening appointments while tracking only your working day? Enable **Day hours** and set your hours to 09:00–17:00. Then enable **Time blocks** and choose **Always use day hours** for Day. With 10-minute blocks, you’ll see 48 blocks even when the calendar shows all 24 hours.
 
-In 0.7.25, each view can count different hours and use a different block length. Here’s one way to set them up under **Settings → TaskTime → Time blocks**.
+You can also enter exact times such as **08:30–17:00**. With 60-minute blocks, the last slot lasts 30 minutes. That gives you nine numbered slots and 8.5 hours of capacity. See [partial blocks](docs/USER_GUIDE.md#partial-blocks).
+
+Each view can count different hours and use a different block length. Here’s one way to set them up under **Settings → TaskTime → Time blocks**.
 
 | View | Block length | Calculation range | Calculation scope |
 | --- | --- | --- | --- |

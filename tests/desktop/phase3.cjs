@@ -43,6 +43,8 @@ module.exports = class DesktopQA extends Plugin {
     const target = folder + "/" + day(6) + ".md";
     if (fs.existsSync(require("path").join(fixture.vault, "..", "restart"))) {
       report("Verifying persisted state after desktop restart");
+      assert.deepEqual([t.data.startHour, t.data.startMinute, t.data.endHour, t.data.endMinute], [8, 30, 17, 7]);
+      pass("Minute-level day hours survive restart");
       assert.equal(t.data.generateFutureRepeats, true);
       assert.equal((await read(folder + "/2037-02-03.md")).match(/Future event/g).length, 1);
       const before = files();
@@ -226,7 +228,7 @@ module.exports = class DesktopQA extends Plugin {
       report("Checking compact repeat settings");
       await app.setting.open();
       await app.setting.openTabById("tasktime");
-      const settingsRoot = app.setting.activeTab.containerEl.ownerDocument;
+      let settingsRoot = app.setting.activeTab.containerEl.ownerDocument;
       const settingRow = name => [...settingsRoot.querySelectorAll(".setting-item-name")]
         .find(el => el.textContent.trim() === name && el.isShown())?.closest(".setting-item");
       await until(() => settingRow("Repeating tasks and events"));
@@ -327,6 +329,8 @@ module.exports = class DesktopQA extends Plugin {
       await t.addFutureRepeats(existing);
       assert.equal(await read(futurePath), afterCommand);
       pass("Future command respects cancellation, conflicts and existing copies");
+      // Restore the preview preference before subsequent settings saves and restart checks.
+      t.data.showFutureRepeats = true;
       report("Checking task and event priorities");
       assert.equal(t.data.prioritiesEnabled, false);
       t.data.prioritiesEnabled = true;
@@ -365,6 +369,27 @@ module.exports = class DesktopQA extends Plugin {
       t.data.priorityFormat = "both";
       t.data.prioritiesEnabled = false;
       pass("Priority selector switches between tags and emojis and hides on events");
+      report("Checking minute-level day hours");
+      await app.setting.open();
+      await app.setting.openTabById("tasktime");
+      // Reopening Settings can create a new document.
+      settingsRoot = app.setting.activeTab.containerEl.ownerDocument;
+      await until(() => settingRow("Day hours"));
+      settingRow("Day hours").click();
+      await until(() => settingRow("Enable day hours"));
+      settingRow("Enable day hours").querySelector(".checkbox-container").click();
+      await until(() => settingRow("Start time"));
+      for (const [label, value] of [["Start time", "08:30"], ["End time", "17:07"]]) {
+        const field = settingRow(label).querySelector('input[type="time"]');
+        assert.equal(field.step, "300");
+        field.value = value;
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        assert.ok(field.validity.valid);
+      }
+      settingRow("Save day hours").querySelector("button").click();
+      await until(async () => (await t.loadData()).endMinute === 7);
+      app.setting.close();
+      pass("Day hours accept picker increments and exact typed minutes");
       result.files = files();
       pass("Leap month end and conflict-filtered today command");
     } catch (error) {

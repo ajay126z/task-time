@@ -17,4 +17,6 @@ Future-note checks cover a manually renamed Daily Note and a note created by the
 
 The priority check switches a task to an event and back, verifies selector visibility and changes between a Tasks emoji and a tag while preserving unrelated text. In each single-format mode it also checks that an existing marker from the other format appears as the current value, can be replaced and can be cleared.
 
+The settings check also saves 08:30–17:07 through native time inputs and checks both minute values after restart.
+
 A second launch verifies that the copy survives and startup creates a due event only once. Each run uses the installed desktop application and the actual provider. The QA plugin drives TaskTime’s dialogs and command callbacks and checks Markdown and calendar data. It does not test physical pointer gestures or mobile layouts.

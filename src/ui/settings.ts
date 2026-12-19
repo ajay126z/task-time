@@ -1,7 +1,8 @@
 import { repeatSettings } from "./repeat-settings";
 import { parseSlices } from "../domain/day-slices";
 import { BLOCK_DURATIONS, normalizeBlockRange, normalizeBlockDuration, HEADING_LEVELS, normalizeHeadingLevel, normalizeWeekDaysShown, WEEK_DAY_COUNTS } from "../core/config";
-import { validHours } from "../domain/hours";
+import { toMinutes, toTime } from "../domain/plan";
+import { configuredHours, validHours } from "../domain/hours";
 import { App, Notice, PluginSettingTab } from "obsidian";
 import type { Setting, SettingDefinitionGroup, SettingDefinitionItem, SettingDefinitionPage } from "obsidian";
 import { dailyJournals, weeklyJournals } from "../integrations/journals";
@@ -30,7 +31,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       current.items!.push({ name, desc, render });
     };
     const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-    const hourLabel = (hour: number) => String(hour).padStart(2, "0") + ":00";
+    const bounds = configuredHours(d);
     const enabled = (on: boolean) => on ? "On" : "Off";
     const reload = async () => { this.plugin.resetNoteCache(); await this.plugin.persist(); };
     const rebuild = async () => { await reload(); this.update(); };
@@ -261,7 +262,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       setting.addToggle(toggle => toggle.setValue(d.showMonthWeeks).onChange(async value => { d.showMonthWeeks = value; await this.plugin.persist(); }));
     });
 
-    page(time, "Day hours", () => d.dayHoursEnabled ? hourLabel(d.startHour) + "–" + hourLabel(d.endHour) : "All hours",
+    page(time, "Day hours", () => d.dayHoursEnabled ? toTime(configuredHours(d).from) + "–" + toTime(configuredHours(d).to) : "All hours",
       "Visible hours and shading");
     group("Time range");
     row("Enable day hours", "Use a custom time range in Day and Week. Turn off to show all hours without shading and hide the timer.", setting => {
@@ -275,23 +276,33 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       row("Hide hours outside day hours", "Show only the configured hours. Otherwise hours outside the range are shaded grey. Hidden tasks remain in notes and task lists.", setting => {
         setting.addToggle(toggle => toggle.setValue(d.hideOutsideHours).onChange(async value => { d.hideOutsideHours = value; await this.plugin.persist(); }));
       });
-      let startHour = d.startHour, endHour = d.endHour;
-      row("Start hour", "Start of the visible day.", setting => {
-        setting.addDropdown(dd => {
-          for (let hour = 0; hour < 24; hour++) dd.addOption(String(hour), `${String(hour).padStart(2, "0")}:00`);
-          dd.setValue(String(startHour)).onChange(value => { startHour = Number(value); });
+      const draft = { start: toTime(bounds.from), end: toTime(bounds.to % 1440) };
+      for (const key of ["start", "end"] as const) {
+        const label = key === "start" ? "Start time" : "End time";
+        row(label, key === "start" ? "Pick a time or type the exact minute." : "Midnight (00:00) ends the day at 24:00.", setting => {
+          setting.addText(field => {
+            field.inputEl.type = "time";
+            field.inputEl.setAttribute("aria-label", label);
+            // Keep exact typed minutes valid even when they fall between picker steps.
+            const syncStep = (value: string) => { field.inputEl.step = toMinutes(value) % 5 ? "60" : "300"; };
+            syncStep(draft[key]);
+            field.setValue(draft[key]).onChange(value => { draft[key] = value; syncStep(value); });
+          });
         });
-      });
-      row("End hour", "24:00 is midnight at the end of the day.", setting => {
-        setting.addDropdown(dd => {
-          for (let hour = 1; hour <= 24; hour++) dd.addOption(String(hour), `${String(hour).padStart(2, "0")}:00`);
-          dd.setValue(String(endHour)).onChange(value => { endHour = Number(value); });
-        });
-      });
-      row("Save day hours", "Apply the start and end hours together.", setting => {
+      }
+      row("Save day hours", "Apply the start and end times together.", setting => {
         setting.addButton(button => button.setButtonText("Save day hours").onClick(async () => {
-          if (!validHours({ startHour, endHour })) { new Notice("End hour must be later than start hour."); return; }
-          d.startHour = startHour; d.endHour = endHour; await this.plugin.persist(); new Notice("Day hours saved.");
+          if (![draft.start, draft.end].every(value => /^([01]\d|2[0-3]):[0-5]\d$/.test(value))) {
+            new Notice("Enter a valid start and end time.");
+            return;
+          }
+          const from = toMinutes(draft.start);
+          const to = draft.end === "00:00" ? 1440 : toMinutes(draft.end);
+          const times = { startHour: Math.floor(from / 60), startMinute: from % 60, endHour: Math.floor(to / 60), endMinute: to % 60 };
+          if (!validHours(times)) { new Notice("End time must be later than start time."); return; }
+          Object.assign(d, times);
+          await this.plugin.persist();
+          new Notice("Day hours saved.");
         }));
       });
     }
