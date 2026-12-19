@@ -4,7 +4,7 @@ Turn timed tasks and events in your Daily Notes into a calendar. Drag a task ont
 
 Requires Obsidian 1.13.4 or later.
 
-[What’s new in 0.7.25](docs/releases/0.7.25.md) · [User guide](docs/USER_GUIDE.md) · [Download](https://github.com/ajay126z/task-time/releases/latest)
+[What’s new in 0.7.26](docs/releases/0.7.26.md) · [User guide](docs/USER_GUIDE.md) · [Download](https://github.com/ajay126z/task-time/releases/latest)
 
 Open **Settings → TaskTime** to browse [settings by topic](docs/USER_GUIDE.md#find-a-setting) or search by name.
 
@@ -51,7 +51,9 @@ In **Mixed** mode, select a free slot and choose **Task** or **Event** under **T
 | **Week** | Compare days in columns, rows, or a task list. Drag tasks between days to balance your week. |
 | **Month** | Select a date to see its agenda, drag a task to another date, or select a week number to open Week view. |
 
-**On your phone**, Week shows three days by default. Tap the next arrow to go from Monday–Wednesday to Thursday–Saturday, then Sunday–Tuesday. Desktop starts with seven days. Choose each device’s range separately under **Settings → TaskTime → Week view**. Choose **Workweek** to hide the days selected under **Weekend days**. Saturday and Sunday are selected by default. To count all seven days while showing fewer, set **Time blocks → Week block calculation scope** to **Full calendar week**.
+**On your phone**, Week shows three days by default. Tap the next arrow to go from Monday–Wednesday to Thursday–Saturday, then Sunday–Tuesday. Desktop starts with seven days. Choose each device’s range separately under **Settings → TaskTime → Week view**.
+
+**Choose your weekend** under **Week view → Weekend days**. Saturday and Sunday are selected by default. If you work Sunday through Thursday, select Friday and Saturday instead. Choose **Workweek** to hide those dates in Week, or **Shade weekends** to mark them in Week and Month. [See how weekend settings work](docs/USER_GUIDE.md#weekend-days).
 
 Use the eye icon to show or hide sections on mobile and in narrow desktop panes. Prefer a single menu on a wide screen too? Choose **Toolbar and grid → Desktop view options → Dropdown menu**. TaskTime remembers your visibility choices and saves Day and Week zoom separately on each device.
 
@@ -83,21 +85,21 @@ See [repeat rule examples](docs/USER_GUIDE.md#markdown-examples).
 
 ## See how much time is free
 
-Want to see evening appointments while tracking only your working day? Enable **Day hours** and set your hours to 09:00–17:00. Then enable **Time blocks** and choose **Always use day hours** for Day. With 10-minute blocks, you’ll see 48 blocks even when the calendar shows all 24 hours.
+If you work **08:30–17:00**, you can keep evening appointments visible while counting only working hours.
 
-You can also enter exact times such as **08:30–17:00**. With 60-minute blocks, the last slot lasts 30 minutes. That gives you nine numbered slots and 8.5 hours of capacity. See [partial blocks](docs/USER_GUIDE.md#partial-blocks).
+1. Under **Settings → TaskTime → Day hours**, enable day hours, enter your start and end times and choose **Save day hours**. Leave **Hide hours outside day hours** off.
+2. Enable **Time blocks**. Set the calculation range to **Always use day hours** in each view where you want to count working hours.
+3. Choose a block length for each view. For Week and Month, choose **Exclude weekends** to skip your selected weekend days while keeping them visible.
 
-Each view can count different hours and use a different block length. Here’s one way to set them up under **Settings → TaskTime → Time blocks**.
+| View | Block length | What you’ll see |
+| --- | --- | --- |
+| Day | 10 minutes | 51 blocks from 08:30 to 17:00 |
+| Week | 60 minutes | 42.5 hours across five working days |
+| Month | 60 minutes | 195.5 hours in a month with 23 working days |
 
-| View | Block length | Calculation range | Calculation scope |
-| --- | --- | --- | --- |
-| Day | 10 minutes | Always use day hours | Selected date |
-| Week | 60 minutes | Always use 24 hours | Full calendar week |
-| Month | 60 minutes | Always use day hours | Exclude weekends |
+With hourly blocks, the last slot runs from 16:30 to 17:00. It gets its own number and adds half an hour to the total. [Learn how partial blocks work](docs/USER_GUIDE.md#partial-blocks).
 
-This gives you a 168-hour week even on a three-day phone screen. Month counts working hours on your working days. If your weekend falls on Friday and Saturday, select those two days in **Week view → Weekend days**. Choose **Exclude weekends** in Week or Month to leave those dates out of the totals. **Shade weekends** controls the background independently.
-
-By default, counts [follow calendar visibility](docs/USER_GUIDE.md#time-block-calculation-range). Choose **Off** for any view where you don’t need the strip.
+To count all 168 hours of a week on a three-day phone screen, choose **Always use 24 hours** and **Full calendar week**. By default, counts [follow calendar visibility](docs/USER_GUIDE.md#time-block-calculation-range). Choose **Off** for any view where you don’t need the strip.
 
 ## Install or update
 

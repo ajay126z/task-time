@@ -4,6 +4,8 @@ A minimal daily, weekly, and monthly planner with timed and all-day tasks. Daily
 
 This standalone TaskTime plugin uses the `tasktime` plugin ID and `.obsidian/plugins/tasktime/` folder. Its default Daily Note heading is `TaskTime`; choose any existing heading in settings to read tasks from your current notes.
 
+**New in 0.7.26** · [Choose your weekend](#weekend-days) · [Set exact day hours](#day-hours) · [Understand partial blocks](#partial-blocks)
+
 ## Find a setting
 
 Open **Settings → TaskTime**. Each row opens a page and shows a current value, such as the grid interval or active day hours. Use Obsidian’s back button to return to the list, or search for a setting by name.
@@ -226,17 +228,26 @@ The resizable pane underneath shows the selected day’s tasks by default. Enabl
 
 Under **Settings → TaskTime → Week view**, set **Days shown on desktop** and **Days shown on mobile** separately. Desktop keeps your previous choice and defaults to seven days. Mobile starts at three days. The device determines which setting applies, so narrowing the desktop sidebar keeps the desktop count. By default the Week calendar, task list and Time Blocks use the same visible dates. The Weekly Tasks menu is limited to dates in the first displayed calendar week. Choose 1–7 consecutive days starting on your configured first day, or **Workweek** to hide your selected weekend days. For example, a Sunday start with four days shows Sunday through Wednesday.
 
-Under **Week view → Weekend days**, select any combination of days for both Week and Month. Saturday and Sunday are selected by default. You can clear all selections for a seven-day working week. Leave at least one working day so Workweek can display a date.
-
-For a Friday–Saturday weekend, deselect Sunday and select Friday. Set **Week starts on** to Sunday if you want Workweek to run Sunday through Thursday in that order. Changing weekend days leaves your week start, notes and repeat schedules intact.
-
-- **Shade weekends** adds a gray background to selected days in Week calendars, Week task lists and the Month calendar. It starts off.
-- **Workweek** hides those dates in Week. With **Displayed days**, the Week totals reflect that shorter view.
-- **Exclude weekends** under either block calculation scope skips those days even when they are visible and shading is off.
-
 These preferences apply to both Week calendars and the Week task lists. The arrows move by the selected number of days. For example, a three-day page showing Monday–Wednesday advances to Thursday–Saturday, then Sunday–Tuesday. The previous arrow reverses the same steps. Seven-day and Workweek views move by a full week.
 
 In a one- to six-day view, the date picker sets the first displayed date. Use the week number to start at today. When a page spans a week boundary, the week number, Weekly Tasks and Open weekly note refer to the first displayed date. For example, on a Sunday–Tuesday page with a Monday week start, **Plan…** offers only Sunday. Use the task dialog or drop onto another date’s list heading to move a daily entry across the week boundary. Time-grid moves stay in the source week.
+
+### Weekend days
+
+Open **Settings → TaskTime → Week view → Weekend days**. The same selection applies to Week and Month on desktop and mobile. Saturday and Sunday are selected by default. You can clear every selection for a seven-day working week or select up to six days.
+
+For a Friday–Saturday weekend, deselect Sunday and select Friday. Saturday stays selected. If you want Sunday to appear first, set **Week starts on** to Sunday separately. Changing weekend days leaves your notes and repeat schedules intact.
+
+| What you want | Setting |
+| --- | --- |
+| Mark Friday and Saturday in Week and Month | Turn on **Week view → Shade weekends**. Shading alone leaves totals unchanged. |
+| Show Sunday through Thursday in Week | Choose **Workweek** for your device under **Week view**. |
+| See all seven days and count only five | Show seven days and set **Time blocks → Week block calculation scope → Exclude weekends**. |
+| Skip Friday and Saturday in monthly totals | Choose **Time blocks → Month block calculation scope → Exclude weekends**. |
+
+With Sunday as the week start, a three-day phone page shows Sunday through Tuesday. At 08:30–17:00 with hourly blocks and **Always use day hours**, **Displayed days** counts 25.5 hours, **Exclude weekends** counts 42.5 and **Full calendar week** counts 59.5. The calendar still shows the same three days.
+
+### All-day tasks and week numbers
 
 Use **All-day tasks** in View options or the sun icon in Clock, Day Vertical and every Week layout. Day and Week remember their choices separately across restarts. Both panes share these preferences. Month always shows all-day tasks. Hiding the section removes its drop target. Show it again to drag timed tasks back to all-day. Horizontal Week also removes the all-day column and refits the time axis. Individual visible all-day headers can still fold their tasks.
 
@@ -385,6 +396,8 @@ For example, with 09:00–17:00 day hours and 10-minute blocks, the day starts a
 
 ### Partial blocks
 
+**Why does an 8.5-hour day show nine blocks?** The number after the slash counts slots, including the shorter final slot. The free and remaining values measure how much time those slots represent.
+
 For an 08:30–17:00 working day, choose **Always use day hours** and a 60-minute block duration. Block 1 runs from 08:30 to 09:30. Block 9 runs from 16:30 to 17:00 and contributes half a block. Each new day starts a fresh slot at 08:30.
 
 | Period | Numbered slots | Capacity in hourly blocks |
@@ -417,7 +430,7 @@ Under **Settings → TaskTime → Time blocks**, choose a Week block duration to
 
 With **Displayed days** and 24-hour days, a Monday–Friday view at noon on Wednesday is 50% elapsed. At 30 minutes per block, 120 whole blocks remain. If you have one hour scheduled each evening from Wednesday through Friday, 114 are free.
 
-If a page spans two weeks, the first displayed date determines the full week. For example, with a Monday week start, a Sunday–Tuesday page counts the Monday through Sunday ending on that Sunday. The strip uses this week for progress, current block, remaining blocks and free time.
+For **Full calendar week** and **Exclude weekends**, the first displayed date determines which week counts when a page spans two weeks. For example, with a Monday week start, a Sunday–Tuesday page counts the Monday through Sunday ending on that Sunday. The strip uses this week for progress, current block, remaining blocks and free time.
 
 ### Month block calculation scope
 
@@ -458,7 +471,7 @@ Slice names do not reserve time or create tasks. To reserve time, schedule a tim
 
 **Enable day hours** is off by default, including when upgrading from a version without this switch. All times are available without shading or clipping. The timer button is hidden in both the sidebar and main pane. The start, end, save and hide-outside-hours settings appear only when day hours are enabled. Turning day hours off keeps your saved range and timer preference.
 
-To use a time range, turn on **Settings → TaskTime → Day hours → Enable day hours**. Set **Start time** and **End time**, then choose **Save day hours**. The picker uses five-minute steps. You can also enter exact minutes, such as 08:32. The initial range is 09:00–17:00. Existing whole-hour settings keep their times. The end must follow the start on the same day. Choose 00:00 as the end time for midnight at the end of the day (24:00).
+To use a time range, turn on **Settings → TaskTime → Day hours → Enable day hours**. Set **Start time** and **End time**, then choose **Save day hours**. The picker uses five-minute steps. You can also enter exact minutes, such as 08:32. The initial range is 09:00–17:00. When you update from 0.7.25, your saved hours keep their times with minutes set to 00. Your existing block durations, calculation ranges and scopes also carry over. The end must follow the start on the same day. Choose 00:00 as the end time for midnight at the end of the day (24:00).
 
 Use **View options → Day hours only** or the timer icon in a Day or Week calendar to switch between the full day and your configured hours. The icon is highlighted when only day hours are visible. The choice is shared across layouts and saved across restarts. The Week task list has no timer.
 
