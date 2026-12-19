@@ -4,7 +4,7 @@ Turn timed tasks and events in your Daily Notes into a calendar. Drag a task ont
 
 Requires Obsidian 1.13.4 or later.
 
-[What’s new in 0.7.24](docs/releases/0.7.24.md) · [User guide](docs/USER_GUIDE.md) · [Download](https://github.com/ajay126z/task-time/releases/latest)
+[What’s new in 0.7.25](docs/releases/0.7.25.md) · [User guide](docs/USER_GUIDE.md) · [Download](https://github.com/ajay126z/task-time/releases/latest)
 
 Open **Settings → TaskTime** to browse [settings by topic](docs/USER_GUIDE.md#find-a-setting) or search by name.
 
@@ -83,9 +83,19 @@ See [repeat rule examples](docs/USER_GUIDE.md#markdown-examples).
 
 ## See how much time is free
 
-Enable **Time blocks** in TaskTime settings to see your progress and remaining free blocks. For example, count 10-minute blocks in Day and hourly blocks in Week without changing your calendar grid. Set any view to **Off** to skip it.
+Want to see evening appointments while tracking only your working day? Enable **Day hours** and set your hours to 09:00–17:00. Then enable **Time blocks** and choose **Always use day hours** for Day. With 10-minute blocks, you’ll see 48 blocks even when the calendar shows all 24 hours.
 
-Turn on **Day hours → Enable day hours** to focus on your working hours. Use the timer or **View options → Day hours only** to switch between that range and a full day. Under **Time blocks**, choose a calculation range separately for Day, Week and Month. Each defaults to **Follow calendar visibility**. Use **Month block calculation scope** to count the **Full month** or **Exclude weekends**, independently of **Week view → Shade weekends**. To see the whole day while counting only working hours in Day, set **Day block calculation range** to **Always use day hours**. Choose **Always use 24 hours** to count the full day even on a cropped timeline.
+In 0.7.25, each view can count different hours and use a different block length. Here’s one way to set them up under **Settings → TaskTime → Time blocks**.
+
+| View | Block length | Calculation range | Calculation scope |
+| --- | --- | --- | --- |
+| Day | 10 minutes | Always use day hours | Selected date |
+| Week | 60 minutes | Always use 24 hours | Full calendar week |
+| Month | 60 minutes | Always use day hours | Exclude weekends |
+
+This gives you a 168-hour week even on a three-day phone screen. Month counts working hours Monday through Friday. You can shade weekends in both calendars independently of which days count.
+
+By default, counts [follow calendar visibility](docs/USER_GUIDE.md#time-block-calculation-range). Choose **Off** for any view where you don’t need the strip.
 
 ## Install or update
 
