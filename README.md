@@ -2,9 +2,9 @@
 
 Turn the checkboxes in your Daily Notes into a calendar. Drag a task onto a free hour, move it to another day, or leave it on your all-day list until you know when to do it. Each change updates the Markdown in your vault.
 
-Requires Obsidian 1.13.4 or later. TaskTime 0.7.23 was tested on desktop and mobile. The new repeat workflows have been tested on desktop with Daily Notes and Journals. Physical mobile testing for repeats is pending.
+Requires Obsidian 1.13.4 or later.
 
-[What’s new in 0.7.23](docs/releases/0.7.23.md) · [User guide](docs/USER_GUIDE.md) · [Download](https://github.com/ajay126z/task-time/releases/latest)
+[What’s new in 0.7.24](docs/releases/0.7.24.md) · [User guide](docs/USER_GUIDE.md) · [Download](https://github.com/ajay126z/task-time/releases/latest)
 
 Open **Settings → TaskTime** to browse [settings by topic](docs/USER_GUIDE.md#find-a-setting) or search by name.
 
@@ -66,7 +66,7 @@ Moving a task between dates transfers it between Daily Notes with its links, tag
 
 ## Repeat tasks and events
 
-Repeats are available on the development branch and are off by default. Under **Settings → TaskTime → Repeating tasks and events**, enable repeats to choose an existing Markdown note or create `TaskTime Repeats.md` in a folder you choose. By default, TaskTime copies due entries at startup, when the day changes and when today’s Daily Note appears. It asks before creating a missing note. Use the same page to turn automatic copies off, change the rules note or check your templates.
+Repeats are off by default. Under **Settings → TaskTime → Repeating tasks and events**, enable repeats to choose an existing Markdown note or create `TaskTime Repeats.md` in a folder you choose. By default, TaskTime copies due entries at startup, when the day changes and when today’s Daily Note appears. It asks before creating a missing note. Use the same page to turn automatic copies off, change the rules note or check your templates.
 
 To create a schedule without writing any Daily Notes, run **TaskTime: Create repeat rule** from the command palette. Under **Repeating tasks and events → Rules note**, you can [organize templates with headings and dividers](docs/USER_GUIDE.md#organize-the-rules-note). [See the weekly meeting example](docs/USER_GUIDE.md#create-a-rule-without-saving-the-first-entry).
 

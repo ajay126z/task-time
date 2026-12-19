@@ -36,7 +36,7 @@ Plain bullets reserve time and support nested checklists. They have no completio
 
 ## Repeating tasks and events
 
-Repeats are available on the development branch after 0.7.23. Use repeating tasks and events to see your schedule before the corresponding Daily Notes exist. Browsing Day, Week or Month never creates those notes. Other plugins can only find entries actually saved in Markdown.
+Use repeating tasks and events to see your schedule before the corresponding Daily Notes exist. Browsing Day, Week or Month never creates those notes. Other plugins can only find entries actually saved in Markdown.
 
 Look for **↻** in the agenda and a dashed edge on planned repeats. Hover over the clock or timeline for details. Saving a planned occurrence gives it a solid edge. Turning repeats off hides planned repeats and leaves saved entries intact.
 

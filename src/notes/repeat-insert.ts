@@ -9,7 +9,7 @@ export function insertRepeatRule(text: string, block: string, rule: RepeatRule, 
   const rules = parseRepeatRules(text);
   if (rules.some(item => item.id === rule.id)) throw new Error("That rule ID already exists. Choose another ID.");
   const { lines, eol } = splitEol(text);
-  const heading = format.repeatHeading.replaceAll("{title}", () => rule.template.name);
+  const heading = format.repeatHeading.replace(/\{title\}/g, () => rule.template.name);
   const body = lines[0]?.trim() === "---" ? lines.findIndex((line, i) => i > 0 && /^(---|\.\.\.)\s*$/.test(line)) + 1 : 0;
   const section = heading ? sectionLines(lines.slice(body), heading, false) : null;
   const start = section ? body + section.start + 1 : body;
@@ -35,7 +35,7 @@ export function insertRepeatRule(text: string, block: string, rule: RepeatRule, 
   const header = heading && !section ? "#".repeat(format.repeatHeadingLevel) + " " + heading + eol + eol : "";
   const gap = !before || /\n\r?\n$/.test(before) ? "" : before.endsWith("\n") ? eol : eol + eol;
   const tail = eol + (at < lines.length && lines[at].trim() ? eol : "") + text.slice(offset);
-  const after = before + gap + divider + header + block.replaceAll("\n", eol) + tail;
+  const after = before + gap + divider + header + block.replace(/\n/g, eol) + tail;
   const parsed = parseRepeatRules(after);
   if (parsed.length !== rules.length + 1 || !parsed.some(item => item.id === rule.id)) {
     throw new Error("Check for an unclosed Markdown fence in the rules note.");
