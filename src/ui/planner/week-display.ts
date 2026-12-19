@@ -18,5 +18,5 @@ export function displayedWeekDays(date: string, data: TaskTimeData, pageStart?: 
   if (pageStart && count !== "workweek" && count < 7) {
     return Array.from({ length: count }, (_, index) => addDays(pageStart, index));
   }
-  return visibleWeekDays(date, { weekStartsOn: data.weekStartsOn, weekDaysShown: count });
+  return visibleWeekDays(date, { weekStartsOn: data.weekStartsOn, weekDaysShown: count, weekendDays: data.weekendDays });
 }

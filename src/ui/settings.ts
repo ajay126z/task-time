@@ -205,11 +205,11 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       });
     });
     for (const [key, label] of [["weekDaysShown", "Days shown on desktop"], ["mobileWeekDaysShown", "Days shown on mobile"]] as const) {
-      row(label, "Show consecutive days from your week start, or choose Workweek to hide Saturday and Sunday.", setting => {
+      row(label, "Show consecutive days from your week start, or choose Workweek to hide your selected weekend days.", setting => {
         setting.addDropdown(dd => {
           for (const count of WEEK_DAY_COUNTS) {
             dd.addOption(String(count), count === 1 ? "1 day" : `${count} days`);
-            if (count === 7) dd.addOption("workweek", "Workweek (Mon–Fri)");
+            if (count === 7) dd.addOption("workweek", "Workweek");
           }
           dd.setValue(String(d[key])).onChange(async value => {
             d[key] = normalizeWeekDaysShown(value === "workweek" ? value : Number(value), key === "mobileWeekDaysShown" ? 3 : 7);
@@ -218,7 +218,29 @@ export class TaskTimeSettingTab extends PluginSettingTab {
         });
       });
     }
-    row("Shade weekends", "Shade Saturdays and Sundays in Week calendars, Week task lists and the Month calendar. Block counts follow their own settings.", setting => {
+    row("Weekend days", "Select days to shade or exclude in Week and Month. Workweek hides these days. Leave at least one working day.", setting => {
+      setting.controlEl.addClass("tasktime-weekend-picker");
+      for (let offset = 0; offset < 7; offset++) {
+        const day = (d.weekStartsOn + offset) % 7;
+        const name = weekdays[day];
+        setting.addButton(button => {
+          button.setButtonText(name.slice(0, 3));
+          button.buttonEl.setAttribute("aria-label", name);
+          button.buttonEl.setAttribute("aria-pressed", String(d.weekendDays.includes(day)));
+          button.onClick(() => {
+            const selected = d.weekendDays.includes(day);
+            if (!selected && d.weekendDays.length === 6) {
+              new Notice("Leave at least one working day.");
+              return;
+            }
+            d.weekendDays = selected ? d.weekendDays.filter(value => value !== day) : [...d.weekendDays, day];
+            button.buttonEl.setAttribute("aria-pressed", String(!selected));
+            void this.plugin.persist().catch((error: unknown) => new Notice(error instanceof Error ? error.message : String(error)));
+          });
+        });
+      }
+    });
+    row("Shade weekends", "Shade selected weekend days in Week calendars, Week task lists and the Month calendar. Block counts follow their own settings.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.shadeWeekends).onChange(async value => {
         d.shadeWeekends = value;
         await this.plugin.persist();
@@ -316,16 +338,17 @@ export class TaskTimeSettingTab extends PluginSettingTab {
         }
       }
       if (d.blockDurations.week || d.blockDurations.month) group("Counting rules");
-      if (d.blockDurations.week) row("Week block calculation scope", "Full calendar week counts all seven days in the week containing the first displayed date, including hidden days.", setting => {
+      if (d.blockDurations.week) row("Week block calculation scope", "Count displayed dates, all seven days or only working days in the week containing the first displayed date.", setting => {
         setting.addDropdown(dd => dd
           .addOption("displayed", "Displayed days")
           .addOption("full-week", "Full calendar week")
+          .addOption("workweek", "Exclude weekends")
           .setValue(d.weekBlockScope).onChange(async value => {
-            d.weekBlockScope = value === "full-week" ? value : "displayed";
+            d.weekBlockScope = value === "full-week" || value === "workweek" ? value : "displayed";
             await this.plugin.persist();
           }));
       });
-      if (d.blockDurations.month) row("Month block calculation scope", "Choose whether Saturdays and Sundays count, regardless of weekend shading.", setting => {
+      if (d.blockDurations.month) row("Month block calculation scope", "Choose whether your selected weekend days count, regardless of weekend shading.", setting => {
         setting.addDropdown(dd => dd
           .addOption("full-month", "Full month")
           .addOption("weekdays", "Exclude weekends")

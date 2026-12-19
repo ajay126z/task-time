@@ -24,6 +24,7 @@ export function shiftMonth(date: string, offset: number): string {
 }
 export function drawMonth(root: HTMLElement, options: {
   blockDuration?: BlockDuration;
+  weekendDays?: readonly number[];
   shadeWeekends?: boolean;
   excludeBlockWeekends?: boolean;
   hours?: DayHours;
@@ -63,7 +64,7 @@ export function drawMonth(root: HTMLElement, options: {
       tabindex: day === options.date ? "0" : "-1",
       "aria-label": summary, "aria-pressed": String(day === options.date),
     } });
-    const weekend = isWeekend(day);
+    const weekend = isWeekend(day, options.weekendDays);
     if (options.shadeWeekends && weekend) cell.addClass("tasktime-weekend");
     if (options.blockDuration && day >= options.today && !(options.excludeBlockWeekends && weekend)) {
       const blocks = timeBlocks(tasks, options.blockDuration, day === options.today ? nowMin : null, options.hours);

@@ -51,7 +51,7 @@ In **Mixed** mode, select a free slot and choose **Task** or **Event** under **T
 | **Week** | Compare days in columns, rows, or a task list. Drag tasks between days to balance your week. |
 | **Month** | Select a date to see its agenda, drag a task to another date, or select a week number to open Week view. |
 
-**On your phone**, Week shows three days by default. Tap the next arrow to go from Monday–Wednesday to Thursday–Saturday, then Sunday–Tuesday. Desktop starts with seven days. Choose each device’s range separately under **Settings → TaskTime → Week view**. Choose **Workweek** to move between Monday–Friday schedules. To count all seven days while showing fewer, set **Time blocks → Week block calculation scope** to **Full calendar week**.
+**On your phone**, Week shows three days by default. Tap the next arrow to go from Monday–Wednesday to Thursday–Saturday, then Sunday–Tuesday. Desktop starts with seven days. Choose each device’s range separately under **Settings → TaskTime → Week view**. Choose **Workweek** to hide the days selected under **Weekend days**. Saturday and Sunday are selected by default. To count all seven days while showing fewer, set **Time blocks → Week block calculation scope** to **Full calendar week**.
 
 Use the eye icon to show or hide sections on mobile and in narrow desktop panes. Prefer a single menu on a wide screen too? Choose **Toolbar and grid → Desktop view options → Dropdown menu**. TaskTime remembers your visibility choices and saves Day and Week zoom separately on each device.
 
@@ -93,7 +93,7 @@ In 0.7.25, each view can count different hours and use a different block length.
 | Week | 60 minutes | Always use 24 hours | Full calendar week |
 | Month | 60 minutes | Always use day hours | Exclude weekends |
 
-This gives you a 168-hour week even on a three-day phone screen. Month counts working hours Monday through Friday. You can shade weekends in both calendars independently of which days count.
+This gives you a 168-hour week even on a three-day phone screen. Month counts working hours on your working days. If your weekend falls on Friday and Saturday, select those two days in **Week view → Weekend days**. Choose **Exclude weekends** in Week or Month to leave those dates out of the totals. **Shade weekends** controls the background independently.
 
 By default, counts [follow calendar visibility](docs/USER_GUIDE.md#time-block-calculation-range). Choose **Off** for any view where you don’t need the strip.
 

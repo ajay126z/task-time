@@ -1782,13 +1782,13 @@ function weekDays(key, first = 1) {
   const start = weekStart(key, first);
   return Array.from({ length: 7 }, (_, i) => addDays(start, i));
 }
-function isWeekend(date) {
-  const day = parseKey(date).getDay();
-  return day === 0 || day === 6;
+var DEFAULT_WEEKEND = [0, 6];
+function isWeekend(date, weekendDays = DEFAULT_WEEKEND) {
+  return weekendDays.includes(parseKey(date).getDay());
 }
 function visibleWeekDays(date, settings) {
   const days = weekDays(date, settings.weekStartsOn);
-  return settings.weekDaysShown === "workweek" ? days.filter((day) => !isWeekend(day)) : days.slice(0, settings.weekDaysShown);
+  return settings.weekDaysShown === "workweek" ? days.filter((day) => !isWeekend(day, settings.weekendDays)) : days.slice(0, settings.weekDaysShown);
 }
 function weekNumber(date, first = 1) {
   const start = weekStart(date, first);
@@ -2682,6 +2682,11 @@ function normalizeHeadingLevel(level) {
   var _a;
   return (_a = HEADING_LEVELS.find((value) => value === level)) != null ? _a : 2;
 }
+function normalizeWeekendDays(value) {
+  if (!Array.isArray(value)) return [...DEFAULT_WEEKEND];
+  const days = [0, 1, 2, 3, 4, 5, 6].filter((day) => value.includes(day));
+  return days.length === 7 || !days.length && value.length ? [...DEFAULT_WEEKEND] : days;
+}
 var WEEK_DAY_COUNTS = [7, 6, 5, 4, 3, 2, 1];
 function normalizeWeekDaysShown(value, fallback = 7) {
   var _a;
@@ -2714,7 +2719,7 @@ function configuration(raw) {
       week: ((_b = d.hideTimeBlocks) == null ? void 0 : _b.week) === true,
       month: ((_c = d.hideTimeBlocks) == null ? void 0 : _c.month) === true
     },
-    weekBlockScope: d.weekBlockScope === "full-week" ? "full-week" : "displayed",
+    weekBlockScope: d.weekBlockScope === "full-week" || d.weekBlockScope === "workweek" ? d.weekBlockScope : "displayed",
     excludeMonthBlockWeekends: d.excludeMonthBlockWeekends === true,
     timeBlockCalculationRanges: { day: range("day"), week: range("week"), month: range("month") },
     daySlicesEnabled: d.daySlicesEnabled === true,
@@ -2753,6 +2758,7 @@ function configuration(raw) {
     ...validHours(d) ? { startHour: d.startHour, endHour: d.endHour } : DEFAULT_HOURS,
     weekDaysShown: normalizeWeekDaysShown(d.weekDaysShown),
     mobileWeekDaysShown: normalizeWeekDaysShown(d.mobileWeekDaysShown, 3),
+    weekendDays: normalizeWeekendDays(d.weekendDays),
     shadeWeekends: d.shadeWeekends === true,
     weekStartsOn: Number.isInteger(d.weekStartsOn) && d.weekStartsOn >= 0 && d.weekStartsOn <= 6 ? d.weekStartsOn : 1,
     dayLayout: d.dayLayout === "vertical" ? d.dayLayout : "circle",
@@ -4423,11 +4429,11 @@ var TaskTimeSettingTab = class extends import_obsidian12.PluginSettingTab {
       });
     });
     for (const [key, label] of [["weekDaysShown", "Days shown on desktop"], ["mobileWeekDaysShown", "Days shown on mobile"]]) {
-      row(label, "Show consecutive days from your week start, or choose Workweek to hide Saturday and Sunday.", (setting) => {
+      row(label, "Show consecutive days from your week start, or choose Workweek to hide your selected weekend days.", (setting) => {
         setting.addDropdown((dd) => {
           for (const count of WEEK_DAY_COUNTS) {
             dd.addOption(String(count), count === 1 ? "1 day" : `${count} days`);
-            if (count === 7) dd.addOption("workweek", "Workweek (Mon\u2013Fri)");
+            if (count === 7) dd.addOption("workweek", "Workweek");
           }
           dd.setValue(String(d[key])).onChange(async (value) => {
             d[key] = normalizeWeekDaysShown(value === "workweek" ? value : Number(value), key === "mobileWeekDaysShown" ? 3 : 7);
@@ -4436,7 +4442,29 @@ var TaskTimeSettingTab = class extends import_obsidian12.PluginSettingTab {
         });
       });
     }
-    row("Shade weekends", "Shade Saturdays and Sundays in Week calendars, Week task lists and the Month calendar. Block counts follow their own settings.", (setting) => {
+    row("Weekend days", "Select days to shade or exclude in Week and Month. Workweek hides these days. Leave at least one working day.", (setting) => {
+      setting.controlEl.addClass("tasktime-weekend-picker");
+      for (let offset = 0; offset < 7; offset++) {
+        const day = (d.weekStartsOn + offset) % 7;
+        const name = weekdays[day];
+        setting.addButton((button) => {
+          button.setButtonText(name.slice(0, 3));
+          button.buttonEl.setAttribute("aria-label", name);
+          button.buttonEl.setAttribute("aria-pressed", String(d.weekendDays.includes(day)));
+          button.onClick(() => {
+            const selected2 = d.weekendDays.includes(day);
+            if (!selected2 && d.weekendDays.length === 6) {
+              new import_obsidian12.Notice("Leave at least one working day.");
+              return;
+            }
+            d.weekendDays = selected2 ? d.weekendDays.filter((value) => value !== day) : [...d.weekendDays, day];
+            button.buttonEl.setAttribute("aria-pressed", String(!selected2));
+            void this.plugin.persist().catch((error) => new import_obsidian12.Notice(error instanceof Error ? error.message : String(error)));
+          });
+        });
+      }
+    });
+    row("Shade weekends", "Shade selected weekend days in Week calendars, Week task lists and the Month calendar. Block counts follow their own settings.", (setting) => {
       setting.addToggle((toggle) => toggle.setValue(d.shadeWeekends).onChange(async (value) => {
         d.shadeWeekends = value;
         await this.plugin.persist();
@@ -4552,13 +4580,13 @@ var TaskTimeSettingTab = class extends import_obsidian12.PluginSettingTab {
         }
       }
       if (d.blockDurations.week || d.blockDurations.month) group("Counting rules");
-      if (d.blockDurations.week) row("Week block calculation scope", "Full calendar week counts all seven days in the week containing the first displayed date, including hidden days.", (setting) => {
-        setting.addDropdown((dd) => dd.addOption("displayed", "Displayed days").addOption("full-week", "Full calendar week").setValue(d.weekBlockScope).onChange(async (value) => {
-          d.weekBlockScope = value === "full-week" ? value : "displayed";
+      if (d.blockDurations.week) row("Week block calculation scope", "Count displayed dates, all seven days or only working days in the week containing the first displayed date.", (setting) => {
+        setting.addDropdown((dd) => dd.addOption("displayed", "Displayed days").addOption("full-week", "Full calendar week").addOption("workweek", "Exclude weekends").setValue(d.weekBlockScope).onChange(async (value) => {
+          d.weekBlockScope = value === "full-week" || value === "workweek" ? value : "displayed";
           await this.plugin.persist();
         }));
       });
-      if (d.blockDurations.month) row("Month block calculation scope", "Choose whether Saturdays and Sundays count, regardless of weekend shading.", (setting) => {
+      if (d.blockDurations.month) row("Month block calculation scope", "Choose whether your selected weekend days count, regardless of weekend shading.", (setting) => {
         setting.addDropdown((dd) => dd.addOption("full-month", "Full month").addOption("weekdays", "Exclude weekends").setValue(d.excludeMonthBlockWeekends ? "weekdays" : "full-month").onChange(async (value) => {
           d.excludeMonthBlockWeekends = value === "weekdays";
           await this.plugin.persist();
@@ -4615,7 +4643,7 @@ function displayedWeekDays(date, data, pageStart) {
   if (pageStart && count !== "workweek" && count < 7) {
     return Array.from({ length: count }, (_, index) => addDays(pageStart, index));
   }
-  return visibleWeekDays(date, { weekStartsOn: data.weekStartsOn, weekDaysShown: count });
+  return visibleWeekDays(date, { weekStartsOn: data.weekStartsOn, weekDaysShown: count, weekendDays: data.weekendDays });
 }
 
 // src/domain/task-details.ts
@@ -4766,7 +4794,7 @@ function drawMonth(root, options) {
       "aria-label": summary,
       "aria-pressed": String(day === options.date)
     } });
-    const weekend = isWeekend(day);
+    const weekend = isWeekend(day, options.weekendDays);
     if (options.shadeWeekends && weekend) cell.addClass("tasktime-weekend");
     if (options.blockDuration && day >= options.today && !(options.excludeBlockWeekends && weekend)) {
       const blocks = timeBlocks(tasks, options.blockDuration, day === options.today ? nowMin : null, options.hours);
@@ -4842,14 +4870,16 @@ var import_obsidian14 = require("obsidian");
 function drawBlockSummary(root, mode, date, today, nowMin, data, getPlan, displayedDays) {
   const duration = viewBlockDuration(data, mode);
   if (!duration) return;
-  const weekdaysOnly = mode === "month" && data.excludeMonthBlockWeekends;
-  const fullWeek = mode === "week" && data.weekBlockScope === "full-week";
-  const days = mode === "month" ? monthDays(date, data.weekStartsOn).filter((day) => day.slice(0, 7) === date.slice(0, 7) && (!weekdaysOnly || !isWeekend(day))) : fullWeek ? weekDays(displayedDays[0], data.weekStartsOn) : displayedDays;
+  const calendarWeek = mode === "week" && data.weekBlockScope !== "displayed";
+  const excludeWeekends = mode === "month" && data.excludeMonthBlockWeekends || mode === "week" && data.weekBlockScope === "workweek";
+  const period = mode === "month" ? monthDays(date, data.weekStartsOn).filter((day) => day.slice(0, 7) === date.slice(0, 7)) : calendarWeek ? weekDays(displayedDays[0], data.weekStartsOn) : displayedDays;
+  const days = excludeWeekends ? period.filter((day) => !isWeekend(day, data.weekendDays)) : period;
   const hours = timeBlockHours(data, mode);
   const { rows: rows2, remaining, available, elapsed, minutes, current, total } = periodBlocks(days, today, nowMin, duration, getPlan, hours);
-  if (!rows2.length && !(weekdaysOnly && today.slice(0, 7) === date.slice(0, 7))) return;
+  if (!rows2.length && !(excludeWeekends && period.includes(today))) return;
   const percent = Math.floor(100 * elapsed / minutes);
-  const label = { day: "Day", week: fullWeek ? "Full calendar week" : "Week", month: weekdaysOnly ? "Month \xB7 Weekdays only" : "Month" }[mode];
+  const periodLabel = { day: "Day", week: "Week", month: "Month" }[mode];
+  const label = excludeWeekends ? periodLabel + " \xB7 Exclude weekends" : calendarWeek ? "Full calendar week" : periodLabel;
   const ordinal = current === null ? `${total} blocks` : `Block ${current}/${total}`;
   const group = root.createDiv({ cls: "tasktime-block-summary", attr: {
     role: "group",
@@ -4865,8 +4895,8 @@ function drawBlockSummary(root, mode, date, today, nowMin, data, getPlan, displa
   group.createSpan({ cls: "tasktime-block-percent", text: `${percent}%` });
   group.createSpan({ cls: "tasktime-block-free", text: `${available} free` });
   group.createSpan({ cls: "tasktime-block-left", text: `${remaining} left \xB7 ${duration}m` });
-  const scope = mode === "week" && !fullWeek ? "Displayed days" : label;
-  const details = mode === "month" ? [weekdaysOnly ? "Hover over a weekday for availability." : "Hover over a date for daily availability."] : rows2.map((row) => `${row.day} \xB7 ${row.available} free of ${row.remaining} left`);
+  const scope = mode === "week" && !calendarWeek ? "Displayed days" : label;
+  const details = mode === "month" ? [excludeWeekends ? "Hover over a working day for availability." : "Hover over a date for daily availability."] : rows2.map((row) => `${row.day} \xB7 ${row.available} free of ${row.remaining} left`);
   if (hours == null ? void 0 : hours.hideOutsideHours) details.unshift(`Day hours \xB7 ${formatClock(hours.startHour * 60, data.clockFormat)}\u2013${formatClock(hours.endHour * 60, data.clockFormat)}`);
   (0, import_obsidian14.setTooltip)(group, [`${scope} \xB7 ${ordinal} \xB7 ${percent}% elapsed \xB7 ${duration}-minute blocks`, ...details].join("\n"));
 }
@@ -5913,7 +5943,7 @@ var WEEK_HOUR_PX = 44;
 function drawWeek(root, o) {
   var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p;
   const { from, to } = visibleHours(o.hours);
-  const weekendClass = (day) => o.shadeWeekends && isWeekend(day) ? " tasktime-weekend" : "";
+  const weekendClass = (day) => o.shadeWeekends && isWeekend(day, o.weekendDays) ? " tasktime-weekend" : "";
   const zoom = clampZoom((_a = o.zoom) != null ? _a : 1);
   let hourPx = WEEK_HOUR_PX * zoom;
   let pxPerMin = PX_PER_MIN * zoom;
@@ -6283,6 +6313,7 @@ var PlannerCalendarBindings = class {
     for (const day of days) plans[day] = this.context.plugin.getPlan(day);
     drawWeek(root, {
       showDayHeaders: !singleDay,
+      weekendDays: this.context.plugin.data.weekendDays,
       shadeWeekends: !singleDay && this.context.plugin.data.shadeWeekends,
       gridInterval: this.context.plugin.data.gridInterval,
       zoom: this.context.zoom,
@@ -6629,7 +6660,7 @@ var PlannerTaskLists = class {
     section.createEl("h3", { text: `Week ${weekNumber(this.context.displayedDays[0], this.context.plugin.data.weekStartsOn).week} tasks` });
     for (const day of this.context.displayedDays) {
       const group = section.createDiv({ cls: "tasktime-week-task-day" });
-      if (this.context.plugin.data.shadeWeekends && isWeekend(day)) group.addClass("tasktime-weekend");
+      if (this.context.plugin.data.shadeWeekends && isWeekend(day, this.context.plugin.data.weekendDays)) group.addClass("tasktime-weekend");
       this.drawTaskListHeader(group, day, moment(parseKey(day)).format("ddd, D MMM"));
       this.bindDayListTarget(group, day);
       this.drawAllDay(group, day);
@@ -7246,6 +7277,7 @@ var TaskTimeView = class extends import_obsidian20.ItemView {
       const monthCells = drawMonth(upper2, {
         hours: timeBlockHours(this.plugin.data, "month"),
         blockDuration: viewBlockDuration(this.plugin.data, "month"),
+        weekendDays: this.plugin.data.weekendDays,
         shadeWeekends: this.plugin.data.shadeWeekends,
         excludeBlockWeekends: this.plugin.data.excludeMonthBlockWeekends,
         showWeeks: this.plugin.data.showMonthWeeks,

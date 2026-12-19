@@ -155,7 +155,7 @@ export class PlannerTaskLists {
     section.createEl("h3", { text: `Week ${weekNumber(this.context.displayedDays[0], this.context.plugin.data.weekStartsOn).week} tasks` });
     for (const day of this.context.displayedDays) {
       const group = section.createDiv({ cls: "tasktime-week-task-day" });
-      if (this.context.plugin.data.shadeWeekends && isWeekend(day)) group.addClass("tasktime-weekend");
+      if (this.context.plugin.data.shadeWeekends && isWeekend(day, this.context.plugin.data.weekendDays)) group.addClass("tasktime-weekend");
       this.drawTaskListHeader(group, day, moment(parseKey(day)).format("ddd, D MMM"));
       this.bindDayListTarget(group, day);
       this.drawAllDay(group, day);

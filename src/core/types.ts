@@ -25,7 +25,7 @@ export interface TaskTimeData {
   gridInterval: GridInterval;
   timeBlocksEnabled: boolean;
   hideTimeBlocks: Record<"day" | "week" | "month", boolean>;
-  weekBlockScope: "displayed" | "full-week";
+  weekBlockScope: "displayed" | "full-week" | "workweek";
   excludeMonthBlockWeekends: boolean;
   timeBlockCalculationRanges: Record<"day" | "week" | "month", BlockRange>;
   daySlicesEnabled: boolean;
@@ -61,6 +61,7 @@ export interface TaskTimeData {
   weekStartsOn: number;
   weekDaysShown: 1 | 2 | 3 | 4 | 5 | 6 | 7 | "workweek";
   mobileWeekDaysShown: TaskTimeData["weekDaysShown"];
+  weekendDays: number[];
   shadeWeekends: boolean;
   dayHoursEnabled: boolean;
   hideOutsideHours: boolean;

@@ -1,5 +1,6 @@
 import { repeatNotePath } from "./repeat-path";
 import { DEFAULT_SLICES, parseSlices } from "../domain/day-slices";
+import { DEFAULT_WEEKEND } from "../domain/weekly";
 import { DEFAULT_HOURS, validHours } from "../domain/hours";
 import type { BlockDuration, BlockRange, HeadingLevel, TaskTimeData } from "./types";
 import { DEFAULT_PRIORITY_TAGS } from "../domain/priority";
@@ -18,6 +19,12 @@ export function normalizeRepeatHeading(value: unknown): string {
 }
 export function normalizeHeadingLevel(level: unknown): HeadingLevel {
   return HEADING_LEVELS.find(value => value === level) ?? 2;
+}
+function normalizeWeekendDays(value: unknown): number[] {
+  if (!Array.isArray(value)) return [...DEFAULT_WEEKEND];
+  const days = [0, 1, 2, 3, 4, 5, 6].filter(day => value.includes(day));
+  // Workweek needs a date to anchor navigation and weekly note reads.
+  return days.length === 7 || (!days.length && value.length) ? [...DEFAULT_WEEKEND] : days;
 }
 export const WEEK_DAY_COUNTS = [7, 6, 5, 4, 3, 2, 1] as const;
 export function normalizeWeekDaysShown(value: unknown, fallback: 3 | 7 = 7): TaskTimeData["weekDaysShown"] {
@@ -51,7 +58,7 @@ export function configuration(raw: unknown): TaskTimeData {
       week: d.hideTimeBlocks?.week === true,
       month: d.hideTimeBlocks?.month === true,
     },
-    weekBlockScope: d.weekBlockScope === "full-week" ? "full-week" : "displayed",
+    weekBlockScope: d.weekBlockScope === "full-week" || d.weekBlockScope === "workweek" ? d.weekBlockScope : "displayed",
     excludeMonthBlockWeekends: d.excludeMonthBlockWeekends === true,
     timeBlockCalculationRanges: { day: range("day"), week: range("week"), month: range("month") },
     daySlicesEnabled: d.daySlicesEnabled === true,
@@ -90,6 +97,7 @@ export function configuration(raw: unknown): TaskTimeData {
     ...(validHours(d as TaskTimeData) ? { startHour: d.startHour!, endHour: d.endHour! } : DEFAULT_HOURS),
     weekDaysShown: normalizeWeekDaysShown(d.weekDaysShown),
     mobileWeekDaysShown: normalizeWeekDaysShown(d.mobileWeekDaysShown, 3),
+    weekendDays: normalizeWeekendDays(d.weekendDays),
     shadeWeekends: d.shadeWeekends === true,
     weekStartsOn: Number.isInteger(d.weekStartsOn) && d.weekStartsOn! >= 0 && d.weekStartsOn! <= 6 ? d.weekStartsOn! : 1,
     dayLayout: d.dayLayout === "vertical" ? d.dayLayout : "circle",

@@ -8,16 +8,17 @@ export function weekDays(key: string, first = 1): string[] {
   return Array.from({ length: 7 }, (_, i) => addDays(start, i));
 }
 
-export function isWeekend(date: string): boolean {
-  const day = parseKey(date).getDay();
-  return day === 0 || day === 6;
+export const DEFAULT_WEEKEND = [0, 6] as const;
+
+export function isWeekend(date: string, weekendDays: readonly number[] = DEFAULT_WEEKEND): boolean {
+  return weekendDays.includes(parseKey(date).getDay());
 }
 
 /** Filter the display only. Weekly notes and move validation retain the full week. */
-export function visibleWeekDays(date: string, settings: Pick<TaskTimeData, "weekStartsOn" | "weekDaysShown">): string[] {
+export function visibleWeekDays(date: string, settings: Pick<TaskTimeData, "weekStartsOn" | "weekDaysShown"> & { weekendDays?: readonly number[] }): string[] {
   const days = weekDays(date, settings.weekStartsOn);
   return settings.weekDaysShown === "workweek"
-    ? days.filter(day => !isWeekend(day))
+    ? days.filter(day => !isWeekend(day, settings.weekendDays))
     : days.slice(0, settings.weekDaysShown);
 }
 

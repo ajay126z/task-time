@@ -845,6 +845,12 @@
 .tasktime-week-block.tasktime-cursor-resize:not(.is-dragging) { cursor: ns-resize; }
 
 /* Shade calendar surfaces, keeping task colors and drop targets intact. */
+.setting-item-control.tasktime-weekend-picker { flex-wrap: wrap; gap: 4px; }
+.setting-item-control.tasktime-weekend-picker button { padding: 0 7px; }
+.setting-item-control.tasktime-weekend-picker button[aria-pressed="true"] {
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
 .tasktime-view .tasktime-weekend { --tasktime-weekend-bg: color-mix(in srgb, var(--background-primary) 82%, #888); }
 .tasktime-view .tasktime-week-day.tasktime-weekend:not(.is-today):not(:hover),
 .tasktime-view .tasktime-week-col.tasktime-weekend,

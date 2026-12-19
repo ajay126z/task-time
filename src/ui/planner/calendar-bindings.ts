@@ -18,6 +18,7 @@ export class PlannerCalendarBindings {
 
     drawWeek(root, {
       showDayHeaders: !singleDay,
+      weekendDays: this.context.plugin.data.weekendDays,
       shadeWeekends: !singleDay && this.context.plugin.data.shadeWeekends,
       gridInterval: this.context.plugin.data.gridInterval,
       zoom: this.context.zoom,

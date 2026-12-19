@@ -243,11 +243,44 @@ it("migrates the shared duration and persists independent view choices across ma
   expect(configuration(f.plugin.data).blockDurations).toEqual({ day: 10, week: 60, month: 0 });
 });
 
+it("selects weekend days in week order and saves them independently of shading", () => {
+  const f = fixture({ weekStartsOn: 1 });
+  expect(f.plugin.data.weekendDays).toEqual([0, 6]);
+  const buttons = new Map<string, { click: () => void; attrs: Record<string, string> }>();
+  const setting = {
+    controlEl: { addClass: vi.fn() },
+    addButton(build: (button: unknown) => void) {
+      const attrs: Record<string, string> = {};
+      build({
+        setButtonText: vi.fn(),
+        buttonEl: { setAttribute(key: string, value: string) { attrs[key] = value; } },
+        onClick(click: () => void) { buttons.set(attrs["aria-label"], { click, attrs }); },
+      });
+    },
+  };
+  f.definitions().find(row => row.name === "Weekend days")!.render!(setting as unknown as Setting, {} as never);
+  expect([...buttons.keys()][0]).toBe("Monday");
+  buttons.get("Sunday")!.click();
+  buttons.get("Friday")!.click();
+  expect(buttons.get("Friday")!.attrs["aria-pressed"]).toBe("true");
+  expect(buttons.get("Sunday")!.attrs["aria-pressed"]).toBe("false");
+  expect(configuration(f.plugin.data)).toMatchObject({ weekendDays: [5, 6], shadeWeekends: false });
+  expect(f.plugin.persist).toHaveBeenCalledTimes(2);
+});
+
+it("keeps at least one working day and validates stored weekend choices", () => {
+  expect(configuration({ weekendDays: [5, 6, 5, 8, "0"] }).weekendDays).toEqual([5, 6]);
+  expect(configuration({ weekendDays: [] }).weekendDays).toEqual([]);
+  expect(configuration({ weekendDays: [0, 1, 2, 3, 4, 5, 6] }).weekendDays).toEqual([0, 6]);
+});
+
 it("keeps the Week block scope when Week blocks are turned off and back on", async () => {
   const f = fixture({ timeBlocksEnabled: true });
   const name = "Week block calculation scope";
   expect(f.plugin.data.weekBlockScope).toBe("displayed");
   expect(configuration({ weekBlockScope: "invalid" }).weekBlockScope).toBe("displayed");
+  await f.render(name).change("workweek");
+  expect(configuration(f.plugin.data).weekBlockScope).toBe("workweek");
   await f.render(name).change("full-week");
   await f.render("Week blocks").change("0");
   expect(f.definitions().some(row => row.name === name)).toBe(false);

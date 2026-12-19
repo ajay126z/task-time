@@ -946,6 +946,45 @@ it("shows configured slices in Day layouts only and identifies the active time r
   } finally { vi.useRealTimers(); }
 });
 
+it("uses Friday and Saturday for Workweek, weekly totals, Month shading and availability", () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("document", { activeElement: null });
+  try {
+    const data = configuration({ timeBlocksEnabled: true, weekStartsOn: 0, weekendDays: [5, 6],
+      weekDaysShown: 7, weekLayout: "list", shadeWeekends: true, weekBlockScope: "workweek", excludeMonthBlockWeekends: true });
+    const plugin = { data, getAllDay: () => [], getPlan: (day: string) => ["2027-01-01", "2027-01-03", "2027-01-08"].includes(day)
+      ? [{ id: day, name: "Meeting", start: 840, duration: 60 }] : [] };
+    const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+    const render = (mode: string, day: number) => {
+      vi.setSystemTime(new Date(2027, 0, day, 12));
+      Object.assign(view, { contentEl: root, mode, date: "2027-01-0" + day });
+      view.refresh();
+      return root.querySelector(".tasktime-block-summary")?.children.map(child => child.textContent);
+    };
+    expect(render("week", 3)).toEqual(["Block 13/120", "", "10%", "107 free", "108 left · 60m"]);
+    expect(root.querySelectorAll(".tasktime-week-task-day").map(n => n.classList.contains("tasktime-weekend")))
+      .toEqual([false, false, false, false, false, true, true]);
+    expect(render("week", 8)).toEqual(["120 blocks", "", "100%", "0 free", "0 left · 60m"]);
+    data.weekBlockScope = "displayed";
+    data.weekDaysShown = "workweek";
+    expect(render("week", 3)?.[0]).toBe("Block 13/120");
+    expect(root.querySelectorAll(".tasktime-task-list-add").map(n => n.attrs["aria-label"]))
+      .toEqual([3, 4, 5, 6, 7].map(day => "Add task for 2027-01-0" + day));
+    data.weekBlockScope = "full-week";
+    expect(render("week", 3)?.[0]).toBe("Block 13/168");
+    expect(render("month", 1)?.[0]).toBe("504 blocks");
+    expect(root.querySelector(".is-selected")?.classList.contains("tasktime-weekend")).toBe(true);
+    expect(root.querySelector(".is-selected")?.attrs.title).toBeUndefined();
+    expect(render("month", 3)?.[0]).toBe("Block 13/504");
+    expect(root.querySelector(".is-selected")?.classList.contains("tasktime-weekend")).toBe(false);
+    expect(root.querySelector(".is-selected")?.attrs.title).toContain("11 free of 12");
+    data.shadeWeekends = false;
+    expect(render("month", 1)?.[0]).toBe("504 blocks");
+    data.excludeMonthBlockWeekends = false;
+    expect(render("month", 1)?.[0]).toBe("Block 13/744");
+  } finally { vi.useRealTimers(); }
+});
+
 it("counts hidden days and their timed entries only in full calendar week scope", () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 11, 9, 12, 0));

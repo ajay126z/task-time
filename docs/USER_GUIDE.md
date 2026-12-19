@@ -224,7 +224,15 @@ The resizable pane underneath shows the selected day’s tasks by default. Enabl
 
 ## Choosing which days to show in Week
 
-Under **Settings → TaskTime → Week view**, set **Days shown on desktop** and **Days shown on mobile** separately. Desktop keeps your previous choice and defaults to seven days. Mobile starts at three days. The device determines which setting applies, so narrowing the desktop sidebar keeps the desktop count. By default the Week calendar, task list and Time Blocks use the same visible dates. The Weekly Tasks menu is limited to dates in the first displayed calendar week. Choose 1–7 consecutive days starting on your configured first day, or **Workweek (Mon–Fri)** to skip Saturday and Sunday. For example, a Sunday start with four days shows Sunday through Wednesday. Workweek keeps your week boundary and displays only weekdays. **Shade weekends** adds a gray background to Saturdays and Sundays in the Week calendars, Week task lists and Month calendar. Shading leaves scheduling and block calculations unchanged. It starts off.
+Under **Settings → TaskTime → Week view**, set **Days shown on desktop** and **Days shown on mobile** separately. Desktop keeps your previous choice and defaults to seven days. Mobile starts at three days. The device determines which setting applies, so narrowing the desktop sidebar keeps the desktop count. By default the Week calendar, task list and Time Blocks use the same visible dates. The Weekly Tasks menu is limited to dates in the first displayed calendar week. Choose 1–7 consecutive days starting on your configured first day, or **Workweek** to hide your selected weekend days. For example, a Sunday start with four days shows Sunday through Wednesday.
+
+Under **Week view → Weekend days**, select any combination of days for both Week and Month. Saturday and Sunday are selected by default. You can clear all selections for a seven-day working week. Leave at least one working day so Workweek can display a date.
+
+For a Friday–Saturday weekend, deselect Sunday and select Friday. Set **Week starts on** to Sunday if you want Workweek to run Sunday through Thursday in that order. Changing weekend days leaves your week start, notes and repeat schedules intact.
+
+- **Shade weekends** adds a gray background to selected days in Week calendars, Week task lists and the Month calendar. It starts off.
+- **Workweek** hides those dates in Week. With **Displayed days**, the Week totals reflect that shorter view.
+- **Exclude weekends** under either block calculation scope skips those days even when they are visible and shading is off.
 
 These preferences apply to both Week calendars and the Week task lists. The arrows move by the selected number of days. For example, a three-day page showing Monday–Wednesday advances to Thursday–Saturday, then Sunday–Tuesday. The previous arrow reverses the same steps. Seven-day and Workweek views move by a full week.
 
@@ -392,6 +400,7 @@ The time strip shows the current block and total, elapsed progress, free blocks,
 Under **Settings → TaskTime → Time blocks**, choose a Week block duration to see **Week block calculation scope**.
 
 - **Displayed days** (default) counts the dates shown on the current page. Five full days give 120 hourly blocks.
+- **Exclude weekends** counts the working days in the calendar week containing the first displayed date, even on a short page. For a Friday–Saturday weekend, Sunday through Thursday count.
 - **Full calendar week** counts all seven days, including timed entries on hidden dates. The same five-day calendar now shows 168 hourly blocks, or 56 for 09:00–17:00 day hours. The calendar and task list still show five days.
 
 With **Displayed days** and 24-hour days, a Monday–Friday view at noon on Wednesday is 50% elapsed. At 30 minutes per block, 120 whole blocks remain. If you have one hour scheduled each evening from Wednesday through Friday, 114 are free.
@@ -402,16 +411,16 @@ If a page spans two weeks, the first displayed date determines the full week. Fo
 
 Under **Settings → TaskTime → Time blocks**, choose a Month block duration to see **Month block calculation scope**. Your previous weekend exclusion preference carries over.
 
-- **Full month** (default) counts every date, including shaded Saturdays and Sundays.
-- **Exclude weekends** counts Monday through Friday. On weekends, progress pauses, the strip shows the total without a current block and weekend dates omit availability tooltips.
+- **Full month** (default) counts every date, including your selected weekend days.
+- **Exclude weekends** skips the days selected under **Week view → Weekend days**. On weekends, progress pauses, the strip shows the total without a current block and weekend dates omit availability tooltips.
 
 Both options keep weekend tasks visible and editable. Use **Week view → Shade weekends** to change the background independently.
 
-December 2026 has 31 days and 23 weekdays. With hourly blocks, the full month has 744 blocks and excluding weekends gives 552. With 09:00–17:00 day hours, the counts are 248 and 184.
+With the default Saturday–Sunday weekend, December 2026 has 31 days and 23 working days. With hourly blocks, the full month has 744 blocks and excluding weekends gives 552. With 09:00–17:00 day hours, the counts are 248 and 184.
 
 ### When the period starts and ends
 
-Future periods start at 0%. The summary disappears when all included days have passed. If you exclude weekends and the current month ends on a weekend, the Month strip stays at 100% through the end of the month.
+Future periods start at 0%. The summary disappears when all included days have passed. With **Exclude weekends**, the Week or Month strip stays at 100% through any weekend days at the end of the period.
 
 ### Day slices
 

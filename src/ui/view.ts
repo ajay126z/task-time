@@ -214,6 +214,7 @@ export class TaskTimeView extends ItemView {
       const monthCells = drawMonth(upper, {
         hours: timeBlockHours(this.plugin.data, "month"),
         blockDuration: viewBlockDuration(this.plugin.data, "month"),
+        weekendDays: this.plugin.data.weekendDays,
         shadeWeekends: this.plugin.data.shadeWeekends,
         excludeBlockWeekends: this.plugin.data.excludeMonthBlockWeekends,
         showWeeks: this.plugin.data.showMonthWeeks, date: this.date, today, weekStartsOn: this.plugin.data.weekStartsOn,

@@ -412,17 +412,17 @@ it("cancels a live cross-day timed drag when its owning view closes", () => {
 });
 
 it.each(["vertical", "horizontal"] as const)("shades only weekend dates in %s Week calendars", layout => {
-  for (const shadeWeekends of [true, false]) {
+  for (const shadeWeekends of [true, false]) for (const weekendDays of [undefined, [5, 6]]) {
     const root = new Node(new Doc());
     drawWeek(root as unknown as HTMLElement, {
-      layout, shadeWeekends, days: ["2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07"], plans: {},
+      layout, shadeWeekends, weekendDays, days: ["2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07"], plans: {},
       clockFormat: "24h", todayKey: "2026-12-06", nowMin: 600,
       renderAllDay() {}, onNew() {}, onOpen() {}, onMove() {}, onOpenDay() {}, onBusy() {},
     });
     const surfaces = layout === "vertical" ? ["week-day", "week-col", "week-all-day-cell"] : ["week-row"];
     for (const surface of surfaces) {
       expect(root.querySelectorAll(".tasktime-" + surface).map(node => node.classList.contains("tasktime-weekend")))
-        .toEqual([false, shadeWeekends, shadeWeekends, false]);
+        .toEqual(weekendDays ? [shadeWeekends, shadeWeekends, false, false] : [false, shadeWeekends, shadeWeekends, false]);
     }
   }
 });

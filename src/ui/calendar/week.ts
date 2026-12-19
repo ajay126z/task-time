@@ -49,6 +49,7 @@ export interface WeekViewOptions {
   onLink?(date: string, target: string, newLeaf: boolean): void;
   days: string[]; // Visible date keys in display order
   showDayHeaders?: boolean;
+  weekendDays?: readonly number[];
   shadeWeekends?: boolean;
   plans: Record<string, Activity[]>;
   clockFormat: "24h" | "12h";
@@ -65,7 +66,7 @@ export interface WeekViewOptions {
 
 export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
   const { from, to } = visibleHours(o.hours);
-  const weekendClass = (day: string) => o.shadeWeekends && isWeekend(day) ? " tasktime-weekend" : "";
+  const weekendClass = (day: string) => o.shadeWeekends && isWeekend(day, o.weekendDays) ? " tasktime-weekend" : "";
   const zoom = clampZoom(o.zoom ?? 1);
   let hourPx = WEEK_HOUR_PX * zoom;
   let pxPerMin = PX_PER_MIN * zoom;
