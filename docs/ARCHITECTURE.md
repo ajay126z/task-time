@@ -6,23 +6,23 @@ TaskTime combines Daily Notes, optional Weekly Notes and an optional Markdown re
 
 The configuration allowlist persists `timedTaskFormat`, defaulting to `mixed`. The note parser derives `plainBullet` from the parent line and omits `done` for plain bullets. The task service filters timed entries in single-format modes. Mixed mode accepts both markers and resolves the write format from the explicit dialog choice, falling back to the existing entry. Context menu conversions use the same guarded daily and weekly edit methods as the dialog. For a type-only edit, `editedLines` changes only the parent checkbox in the guarded source line and preserves all child lines. New entries default to checkbox tasks. Overlap checks still inspect the full source. Changing the format invalidates cached entries and outstanding writes. Lists and Month use `completionCounts` to exclude bullets while calendar occupancy uses all timed entries.
 
-## Repeat metadata in the editor
-
-`ui/repeat-preview.ts` uses Obsidian’s CodeMirror view to replace valid repeat suffixes on visible task and event lines in Live Preview. It skips fenced examples and keeps trailing block IDs. The extension only changes rendering. The `hideRepeatMetadata` preference controls registration independently of repeat scheduling.
-
 ## Repeat storage
 
-The configuration allowlist contains only `repeatsEnabled` (default false) and `repeatNotePath` for this feature. An empty path means no selection. `ui/repeat-settings.ts` lists Markdown files only when the picker opens. `core/repeat-path.ts` validates relative paths. Vault rename events follow the selected note and its parent folders. No rule index is stored in plugin data.
+The configuration allowlist contains `repeatsEnabled` (default false), `repeatNotePath` and display and copy preferences. An empty path means no selection. `ui/repeat-settings.ts` lists Markdown files only when the picker opens. `core/repeat-path.ts` validates relative paths. Vault rename events follow the selected note and its parent folders. No rule index is stored in plugin data.
 
-`notes/repeat-rules.ts` reads fenced templates using the daily Markdown grammar. A malformed block or duplicate rule ID fails validation. `notes/repeat-link.ts` reads the pair of series ID and original date without changing transient task IDs. The note writer retains that pair when changing a parent line, including when repeats are disabled.
+`notes/repeat-rules.ts` reads fenced templates using the daily Markdown grammar. A malformed block or duplicate rule ID fails validation. The template ID and original date identify previews in memory. Generated Daily Note entries carry no repeat identifier.
 
-`application/repeat-storage.ts` owns confirmed creation and explicit read-only checks. It compares expected saved destinations with references found on the dates named in the rules, including skipped dates. Unrecorded links and missing or duplicate copies can indicate interrupted writes. There is no background vault scan, automatic repair or automatic note creation. A move to an unlisted date cannot be discovered by this bounded check.
+The rules note records generated and skipped dates. Checking the note validates those dates against the schedule without scanning any Daily Notes.
+
+`notes/repeat-insert.ts` places new and revised template blocks for the command, task editor and series editor. It reuses matching headings outside frontmatter and fences, inserts before the next heading, and validates the resulting rules. Calendar discovery still reads the whole rules note.
 
 ### Recurrence calendar
 
+Weekly schedules use the week containing the start date as the first active week. The recurrence calculator sorts weekday offsets from the start date and carries earlier weekdays into the next active week. The same offsets determine ordinal positions and dialog bounds. The template retains its original start while first-copy reservations use the first matching date. When an existing entry falls outside the schedule, saving it leaves that first date available.
+
 `domain/recurrence.ts` checks each requested local calendar date against the same cadence used for occurrence validation. It counts calendar days across daylight-saving changes and skips nonexistent monthly dates. The rule controls the week boundary independently of the visible Week page.
 
-`application/recurrence-service.ts` reads one rules snapshot per sync batch and merges each requested day on demand. The original series ID and date suppress saved, skipped, pending and already linked occurrences. A moved copy uses the actual Daily Note location and keeps its original identity. The display cache is invalidated on note reads and rule refreshes. Only real note entries enter the writable cache. The service checks occupied times against fresh rules before offering to create a missing note and again against the destination text before saving.
+`application/recurrence-service.ts` reads one rules snapshot per sync batch and merges each requested day on demand. The original series ID and date suppress generated, skipped and pending occurrences. The display cache is invalidated on note reads and rule refreshes. Only real note entries enter the writable cache. The service checks occupied times against fresh rules before offering to create a missing note and again against the destination text before saving.
 
 ```mermaid
 flowchart LR
@@ -39,29 +39,24 @@ flowchart LR
 
 `ui/series-manager.ts` groups earlier versions under the current rule. The editor uses the template and remaining count. `domain/recurrence.ts` calculates the calendar position independently of exceptions. `notes/repeat-pattern.ts` jumps to the requested period for previews and handles same-date and last-day monthly patterns.
 
-`notes/series.ts` closes the current rule with an exclusive `stop` and appends a successor with a new ID and a `previous` reference. The task service serializes both changes in one guarded rules-note update. A stale snapshot, malformed chain or pending recovery prevents the split. The parser rejects cycles and branches. Saved entries retain their original IDs. Later segments inherit suppressed original dates in memory. Restoring a skip updates its owner, so no duplicate list of exceptions needs to be synchronized. A split never writes Daily Notes.
+`notes/series.ts` closes the current rule with an exclusive `stop` and appends a successor with a new ID and a `previous` reference. The task service serializes both changes in one guarded rules-note update. A stale snapshot, malformed chain or pending recovery prevents the split. The parser rejects cycles and branches. Generated dates stay on their original segment. Later segments inherit suppressed original dates in memory. Restoring a skip updates its owner, so no duplicate list of exceptions needs to be synchronized. A split never writes Daily Notes.
 
 The reviewed today command uses individual guarded saves, excluding conflicts. Each entry commits independently. Cancellation keeps earlier commits.
 
 ### Repeat transaction boundary
 
-`ui/repeat-editor.ts` builds the schedule using `notes/repeat-pattern.ts`, which validates through the Markdown parser and previews the first dates. The task service attaches a new series to the first entry in place or creates it after confirmation. A pending first save carries a `new:` scope. Preview expansion pauses until the write commits or recovery confirms the outcome. If no linked first entry survived, confirmed recovery stops the unfinished series.
+At layout readiness and local date rollover, the plugin checks today’s templates. A debounced vault creation listener also checks when today’s Daily Note appears. Optional catch-up covers existing notes from the preceding seven days. The task service filters conflicts and uses the same serialized mutation path for automatic and manual copies.
 
-A planned occurrence carries the original date, series ID and a transient snapshot of the selected path, pattern and template. Before materializing it, the queue verifies that snapshot and checks for a conflicting saved, pending or skipped record. It writes only to the destination Daily Note. Skip, undo and stop use guarded rules-note updates. The exclusive `stop` cutoff affects projections while preserving the identity of saved copies. `notes/repeat-record.ts` validates the original date and edits the affected fence. `application/repeat-transaction.ts` checks identities, provider scope and source and destination references. Mutations and confirmed repairs use the same queue as ordinary note operations.
-
-1. Check the series ID and original date against the rule, existing saved or skipped dates, and any unfinished operation. Validate the source and destination against the current provider. Confirm any required note creation before writing linked data.
-2. Reserve a change using a temporary `pending` field in the rule. The field records the original date, intended destination or skip, provider, heading and encoded file paths. The existing saved entry retains the prior location.
-3. Write the destination first, then remove the source for a move. A deletion removes the source and records a skip. Validate exact text using Vault.process and compare the completed writes before finalizing the saved or skipped fields.
-4. On a known failure, reverse only writes that still match. Stop rollback on concurrent changes. An uncertain write outcome calls for inspection rather than destructive retry. A lost acknowledgement after final commit cannot create another instance with the same key.
-5. On startup, read the configured rules note if enabled and warn about unfinished operations. Review recovery compares actual linked copies, asks for confirmation, checks snapshots again and conditionally updates only the rule note.
+1. Validate the template version, original date, provider, destination and overlapping times. Reject previously generated or skipped dates. Prepare the complete destination Markdown in memory.
+2. Reserve the occurrence with a temporary `pending` field. Its scope includes provider information, file paths and SHA-256 fingerprints of the Daily Note before and after the write. A `new:` prefix suppresses a new template until its first copy commits.
+3. Write ordinary Markdown with an exact-text guard. Verify the result, clear the reservation and record the original date in `generated`. Subsequent moves, edits and deletes operate on the ordinary entry alone.
+4. Roll back known failures only if the latest contents still match. For uncertain writes, confirmed recovery compares both fingerprints, refuses ambiguous changes and updates only the rules note. An unfinished new template with no first copy is stopped.
 
 Writes are serialized locally. Obsidian Sync cannot supply a cross-device atomic transaction. Manual duplicates outside the checked paths are outside this guarantee. A newly created provider note can remain empty after failure. TaskTime never deletes that file during rollback.
 
-### Phase 0.1 verification
+### Verification
 
-Automated fault injection covers failures before each write, lost acknowledgements, changed snapshots, failed rollback, conflicting provider settings, skipped dates, duplicate retries and interrupted moves. See `tests/repeat-transactions.test.ts` and `tests/repeat-storage.test.ts`. The [live desktop checks](../tests/desktop/README.md) exercise both Daily Notes and Journals in isolated vaults, including a full app restart.
-
-An isolated Obsidian 1.15.1 desktop vault with core Daily Notes and Journals 3.8.0 exercised the storage service using synthetic checkboxes with nested items. The live harness interrupted moves from December 31 to January 1 and January 31 to February 1 by throwing after a successful source write. After restarting the app, the harness approved the recovery callback and verified the original key, destination and rejected duplicate retries for each provider. SHA-256 checks of the synthetic Daily Notes before and after the second restart matched. This verifies the desktop storage paths. The confirmation dialog itself and mobile UI were not exercised by the harness.
+Automated tests cover interrupted writes, lost acknowledgements, conflicting provider settings, duplicate retries and template revisions. The [live desktop checks](../tests/desktop/README.md) exercise Daily Notes and Journals in isolated vaults, including independent edits, automatic generation and a full app restart.
 
 ## Module map
 
@@ -185,7 +180,7 @@ sequenceDiagram
 
 The cancellation branch ends the operation before destination reads/writes. Creation may include provider-owned template/path prompts. Rollback is conditional and never overwrites an intervening external edit. The task and its nested content move together. TaskTime preserves Tasks metadata as text. Its own repeat engine reads the selected rules note and never invokes Tasks recurrence or completion-date automation.
 
-`ui/settings.ts` returns named, grouped settings definitions for Obsidian 1.13.4+ search indexing. Custom render callbacks preserve provider lookup, validation and configuration-only persistence. Building definitions has no write or provider-query side effects; async journal lookups start only when their rows render and ignore detached rows.
+`ui/settings.ts` returns three groups of native pages with dynamic summaries and searchable setting definitions for Obsidian 1.13.4+ search indexing. Custom render callbacks preserve provider lookup, validation and configuration-only persistence. Building definitions has no write or provider-query side effects; async journal lookups start only when their rows render and ignore detached rows.
 
 `ui/calendar/drag-lifecycle.ts` tracks active timed gestures. View disposal cancels them without committing a drop and removes document listeners. `ui/confirm-action.ts` provides destructive-action confirmation with cancellation on Escape or dismissal.
 

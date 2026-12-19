@@ -4,6 +4,18 @@ A minimal daily, weekly, and monthly planner with timed and all-day tasks. Daily
 
 This standalone TaskTime plugin uses the `tasktime` plugin ID and `.obsidian/plugins/tasktime/` folder. Its default Daily Note heading is `TaskTime`; choose any existing heading in settings to read tasks from your current notes.
 
+## Find a setting
+
+Open **Settings → TaskTime**. Each row opens a page and shows a current value, such as the grid interval or active day hours. Use Obsidian’s back button to return to the list, or search for a setting by name.
+
+| Group | Pages |
+| --- | --- |
+| Notes and tasks | Daily notes, Weekly notes, Repeating tasks and events, Priorities |
+| Calendar views | Toolbar and grid, Day view, Week view, Month view |
+| Time | Day hours, Time blocks |
+
+Turn on an optional feature to reveal its controls. For example, open **Weekly notes** and turn on **Enable Weekly Tasks** to choose a note source and heading.
+
 ## Open the planner
 
 Use the command palette: **TaskTime: Open weekly planner in main pane** opens a full workspace tab. The view header also has an **Open TaskTime in main pane** button. Repeating the command focuses the existing main-pane planner without resetting its selected date.
@@ -32,9 +44,37 @@ Timed repeats reserve their slots in Time Blocks. All-day tasks use no time. If 
 
 1. Go to **Settings → TaskTime → Repeating tasks and events** and turn on **Enable repeating tasks and events**. It starts off.
 2. Select **Choose note** to search existing Markdown files by name or folder. TaskTime shows the full path to distinguish identical titles. Selecting a file leaves its contents untouched.
-3. Alternatively, enter a vault-relative file path under **Create repeat rules note**. Keep `TaskTime Repeats.md` at the vault root or enter a path such as `Planning/TaskTime Repeats.md`. The extension is optional. Select **Create** and confirm the full path. TaskTime creates missing folders, refuses to overwrite existing files and selects the new note.
-4. Select **Open** to edit the note. The starter example is inside a longer code fence so it stays inactive. Copy only its inner three-backtick block to use it.
-5. Select **Check** to validate the selected note. If a note goes missing, choose it again or create another. TaskTime never recreates a missing note automatically. Turning repeats off keeps your selection.
+3. Alternatively, type in **Choose folder** to search existing folders, enter a new folder, or leave it blank for the vault root. Enter **Repeat note name** with or without the .md extension. **Create repeat rules note** previews the full path as you type, for example `Planning/TaskTime Repeats.md`. Select **Create** and confirm the full path. TaskTime creates missing folders, refuses to overwrite existing files and selects the new note.
+4. After you select a note, the creation form disappears. Under **Rules note**, the selected path appears beside **Open** and **Change**. Choose **Open** to edit the note or **Change** to select a different one. The starter example is inside a longer code fence so it stays inactive. Copy only its inner three-backtick block to use it.
+5. Under **Repeating tasks and events → Maintenance**, select **Check** to validate the selected note. If a note goes missing, TaskTime shows its path and offers to choose another note or create a new one at the missing path. The **Create** button starts a fresh note after confirmation. To recover previous rules, restore the original note from trash or a backup before creating a replacement. Turning repeats off keeps your selection.
+
+### Organize the rules note
+
+After selecting your note, open **Settings → TaskTime → Repeating tasks and events → Rules note**.
+
+- **Repeat heading** accepts a shared name such as `Meetings` or a pattern such as `Event – {title}`. For a meeting called Team sync, that pattern creates a heading named **Event – Team sync**. Leave the field blank to append at the end of the note.
+- **Repeat heading level** sets H1 through H6 for new headings. The default is H2. TaskTime reuses the first matching heading at its current level.
+- **Add divider before repeat rules** inserts `---` before a new heading or between templates. It also works with a blank heading. TaskTime avoids leading and duplicate dividers.
+
+Headings and dividers are optional and off by default. They apply to new rules and template revisions. Existing rules stay where they are, and TaskTime reads them throughout the file. Generated copies follow your Daily Note settings.
+
+### Automatic copies
+
+Open **Repeating tasks and events → Calendar and Daily Notes** to adjust the settings below. The main page shows **Automatic** or **Manual**. Turning off automatic copies hides the missing-note and catch-up settings while preserving their values.
+
+The rules note owns the schedule. Each generated task or event is an ordinary Markdown entry in a Daily Note. Edit, move, complete or delete it freely. A generated date stays recorded even if you delete the copy. This prevents TaskTime from silently bringing it back.
+
+| Setting | Default | Behavior |
+| --- | --- | --- |
+| Show future previews | On | Upcoming entries appear with a dashed edge. Hidden previews still reserve their time when saving. |
+| Automatically generate today’s copies | On | With repeats enabled and a rules note selected, TaskTime checks at startup, on a local date change and when today’s note is created. Conflicts stay planned. |
+| Generate repeats in new future Daily Notes | Off | Create matching copies when a new future note is recognized by the selected Daily Notes or Journals provider. This works independently of today’s automation and preview visibility. |
+| Ask to create missing Daily Notes | On | Approve creation through your daily provider or cancel. Turning this off waits for an existing note. |
+| Generate missed occurrences | Off | At startup and on date changes, also fill existing notes from the previous seven days. This never creates missing past notes. |
+
+For advance planning, enable **Generate repeats in new future Daily Notes**. Create the note through Journals or manually using your configured Daily Notes folder and date format. When creating an untitled note manually, give it its date within a minute. TaskTime only fills the new note. It does not create future notes, scan existing ones for copies, or fill dates just because you browse them. Skipped dates, previously generated copies and conflicting times are excluded.
+
+To copy something immediately, open the preview menu and choose **Create copy**. Use **Add today’s repeats to Daily Note** for a reviewed batch. Browsing future dates never triggers generation.
 
 ### Create a rule without saving the first entry
 
@@ -42,9 +82,9 @@ Run **TaskTime: Create repeat rule** from the command palette. The dialog shows 
 
 1. Enter **Team meeting** as the name. Leave **Rule ID** blank to use the suggested `team-meeting`, or enter a unique ID.
 2. Set **Start date** to a Monday, such as 2026-12-14. Choose **Event (plain bullet)** and set the time to 09:00–09:30.
-3. Set **Every** to **1 Weeks** and **Week starts on** to **MO**. Select **MO**, **WE** and **FR**. The start weekday must be included.
-4. Leave **Ends** at **Never** or choose a limit. Check the first dates, then use **+ Bullet** to add **Review agenda**.
-5. Choose **Create rule**. TaskTime appends a `tasktime-repeat` block to your selected Markdown note. Even the first occurrence stays planned until you save or change it.
+3. Set **Every** to **1 Weeks** and **Week starts on** to **MO**. Select **MO**, **WE** and **FR**. You can start on any day. Only selected weekdays count.
+4. Leave **Ends** at **Never** or choose a limit. Check **First occurrence** and **Last occurrence**, then use **+ Bullet** to add **Review agenda**.
+5. Choose **Create rule**. TaskTime adds a `tasktime-repeat` block to your selected Markdown note. The command itself writes only the template. Automatic generation or a manual action can create the first copy.
 
 The dialog also supports daily, monthly, timed checkbox and all-day schedules. Your timed entry format determines which events and tasks appear on the calendar.
 
@@ -52,17 +92,23 @@ The dialog also supports daily, monthly, timed checkbox and all-day schedules. Y
 
 Open a new or existing daily task or event. For a weekly backlog task, schedule it on a date first. To start an existing entry on another day, move it before setting the repeat.
 
-1. Choose **Repeat** and select **Daily**, **Weekdays**, **Weekly**, **Monthly** or **Custom**. Custom supports intervals and weekday selection. Include the start weekday in a weekly schedule.
-2. Choose **Never**, **On date** or **After occurrences** under **Ends**. A count includes the first entry. Review the first three matching dates, or fewer for a short series.
-3. Save. TaskTime adds the rule to the chosen rules note and saves the first entry in its Daily Note. Existing entries are linked in place. If the Daily Note is missing, you can cancel the creation prompt without starting a series.
+1. Choose **Repeat** and select **Daily**, **Weekdays**, **Weekly**, **Monthly** or **Custom**. Choose **Custom → Weeks** to select different weekdays from the start date.
+2. Choose **Never**, **On date** or **After occurrences** under **Ends**. The first and last scheduled dates update as you change the pattern. **Never** shows **No end date**.
+3. Save. For a new entry, TaskTime writes the template and saves a copy in the first matching day’s Daily Note. An existing entry stays in place. If its weekday is outside the schedule, it remains independent and the first matching occurrence stays planned. If the Daily Note is missing, you can cancel the creation prompt without starting a series.
+
+### Weekly start dates
+
+The start date is the earliest eligible date. For example, set **Start date** to Friday, December 18, 2026, select only **TU**, and choose **After occurrences → 10**. The first meeting is Tuesday, December 22, 2026. The tenth is Tuesday, February 23, 2027. If you instead end on Monday, February 22, the last meeting is Tuesday, February 16. The end date is inclusive. A date range must contain at least one matching weekday.
+
+For intervals longer than one week, **Week starts on** determines the first active week containing the start date. With a Monday week start and the same Friday start, every two weeks on Tuesdays begins on December 29. December 22 falls in the intervening week.
 
 ### Change one occurrence
 
-- Use the task menu or right-click and choose **Add to Daily Note** to save a planned entry as it is.
+- Use the task menu or right-click and choose **Create copy** to save a planned entry as it is.
 - Edit, drag, resize or complete an occurrence to save that change on its own date. Moving it saves it on the destination date and suppresses the original. A scheduled entry already on the destination date keeps its own slot. Pick another time if they overlap.
 - A task and its checklist start unchecked on each new date. Events have no completion status, but their checklist items can be completed.
 - Choose **Skip this occurrence** for a planned entry, or **Skip** in its dialog. Only the rules note changes. The notice offers **Undo skip** for 12 seconds.
-- For an already saved entry, **Delete this occurrence** asks before removing it and its children from the Daily Note. Its original date stays skipped.
+- Delete a generated copy like any task or event. Its original date remains recorded as generated.
 - **Stop repeating** ends planned entries from the selected original date onward. All saved entries remain, including future ones. The rules note records this cutoff in the `stop` field.
 
 ### Manage a series
@@ -70,14 +116,14 @@ Open a new or existing daily task or event. For a weekly backlog task, schedule 
 Run **TaskTime: Manage repeats** or use **Settings → TaskTime → Repeating tasks and events → Manage**. The commands become available after you enable repeats and select a rules note. Each series shows its current template, frequency, status and next unsaved date.
 
 - Pick an occurrence date and choose **Edit from here**, **Skip** or **Stop**. The date must match the schedule.
-- Expand **Exceptions** to see saved copies, moved destinations, skipped dates and past versions. **Edit entry** changes just the saved copy. **Open note** opens the actual destination of a moved copy.
+- Expand **Exceptions** to see generated dates, skipped dates and past versions. Independent copies have no tracking ID, so the manager cannot locate them after a move.
 - Choose **Restore** to undo a skip, including after a restart. A date outside the current schedule stays in history. Restoring a date puts the template back on the calendar without creating a Daily Note. It cannot recover deleted Markdown or custom edits.
 
 ### Edit this and following occurrences
 
-Use the entry menu or task dialog and select **Edit this and following**. The editor starts from the series template. It shows how many saved and skipped dates will stay unchanged. Change the title, time, checklist or schedule and review the first matching dates before choosing **Update series**. A new start date may be later than the selected date. Dates in the gap will have no planned entries.
+On a preview, select **Edit repeating template** in its menu or **Edit this and following** in its dialog. The editor starts from the series template. It shows how many saved and skipped dates will stay unchanged. Change the title, time, checklist or schedule and review the first matching dates before choosing **Update series**. A new start date may be later than the selected date. Dates in the gap will have no planned entries.
 
-For example, changing a Monday meeting from 09:00 to 10:00 starting next Monday leaves earlier meetings at 09:00. A saved meeting keeps its own time. If a meeting moved to Tuesday, its original Monday stays suppressed. To change that copy too, select **Edit entry** in the manager.
+For example, changing a Monday meeting from 09:00 to 10:00 starting next Monday leaves earlier meetings at 09:00. A saved meeting keeps its own time. If a meeting moved to Tuesday, its original Monday stays suppressed. To change that copy too, edit it directly in the calendar or its Daily Note.
 
 A count-based schedule starts the editor with its remaining count, including the selected date. For monthly repeats choose **Same date** to skip missing dates or **Last day of month** to include February 28 or 29. The first date for the latter must be a month end.
 
@@ -116,38 +162,31 @@ skipped: 2026-12-25
 Each block needs a unique `id`, a `start` date, a `frequency` of `daily`, `weekly` or `monthly`, a blank line, and one template. Use an unchecked timed or all-day task, or a timed event. Indented checklists and bullets are allowed. Leave Tasks-managed recurring entries out of these blocks.
 
 - `interval` defaults to 1. Optionally set `until` to an inclusive date or `count` to a positive integer.
-- Weekly rules use two-letter weekdays from `MO` through `SU`. The start date must match a selected weekday. Omit `days` for the start weekday alone. The default week starts on Monday.
+- Weekly rules use two-letter weekdays from `MO` through `SU`. Any start date is valid. TaskTime counts only matching weekdays on or after that date. Omit `days` for the start weekday alone. The default week starts on Monday.
 - Monthly rules use the original day of the month. A series starting on January 31 skips February without using an occurrence from `count`. A skipped or moved occurrence still counts toward the limit.
 - `monthly: last` selects the last day of each month. Omit it for the original day number.
 - `previous` links a revised schedule to its earlier version. Keep earlier blocks and their IDs so saved copies and skips stay linked.
-- `skipped` and `saved` are optional comma-separated original dates. For a moved copy, use `saved: 2026-12-14->2026-12-15`. A date cannot be both saved and skipped.
+- `generated` lists original dates already copied, for example `generated: 2026-12-14,2026-12-16`. Keep these dates even when moving or deleting a copy.
+- `skipped` lists omitted dates. The same date cannot appear twice.
 
-**Settings → TaskTime → Repeating tasks and events → Hide repeat metadata in Live Preview** is on by default. Turn it off to see the comments in Live Preview, or switch to Source mode to inspect them. The setting works even when repeats are disabled. Leave the comments in Markdown so TaskTime can track saved occurrences.
-
-**Check** reads only the selected rules note and the start, saved, moved-to and skipped dates through your configured daily provider. A linked copy has a comment such as `<!-- tasktime:repeat=exercise;date=2026-12-14 -->` after the title and before any trailing block ID. Keep the original date in the comment when moving a copy. The check reports missing, duplicate and unexpected references on the dates checked. It does not repair files or search unrelated dates. It checks each original date against the rule's weekday, interval, count and end date without generating a schedule.
+**Check** validates templates and checks generated and skipped dates against each schedule. It reads only the selected rules note. It never needs to find or inspect an independent copy.
 
 ### Recover an interrupted repeat save
-
-Moving a linked entry updates the saved destination while retaining the original date in its comment. Deleting a linked entry records the original date as skipped. Keep repeats enabled for these changes. TaskTime supports linked copies in Daily Notes only. Ordinary entries are unaffected.
 
 If TaskTime finds an unfinished save at startup, it displays a notice. Open **Settings → TaskTime → Repeating tasks and events → Review recovery**. Check the original date and proposed action before confirming. Recovery writes only to the selected rules note. Cancel leaves the notes unchanged.
 
 | What you find | What to do |
 | --- | --- |
-| Only the destination copy remains | Confirm its location to finish recording the move. |
-| Only the original copy remains | Confirm cancellation of the interrupted move. |
-| Both copies remain | Compare the two notes, preserve any unique edits, keep one copy and review again. TaskTime never chooses a copy to delete. |
-| Neither copy remains after a move | Restore a copy from file history and review again. |
-| A linked deletion was interrupted | Verify whether the original is present. Review proposes a skip only if the copy is gone. |
+| Copy creation was interrupted | Review the proposed change. TaskTime compares the Daily Note with its before and after fingerprints. If neither matches, compare file history and restore the intended version before retrying. |
 | The provider, heading or file path changed | Restore the original settings and paths before retrying. |
 
-Run **Check** again after each repair. Review handles one pending operation at a time. When check reports issues without a pending operation, compare the dates and occurrence markers manually. Avoid editing the same schedule on two devices during recovery.
+Run **Check** again after each repair. Review handles one pending operation at a time. Avoid editing the same schedule on two devices during recovery.
 
 ## Planning
 
 Use the **Day**, **Week** and **Month** buttons to switch views. The arrows move one day in Day and one month in Month. In Week they move by the number of days shown, except that Workweek moves by a full week. Click the center button (**Mon**, **W51** or **Dec**, for example) to return to today. The date picker beside the arrows shows `YYYY-MM-DD`. Click it to jump to a different date.
 
-In **Settings → TaskTime → Toolbar → Desktop view options**, choose how Day, Week and Month display their visibility controls. **Automatic** (default) uses a menu in panes up to 400 px wide and individual buttons in wider panes. Choose **Dropdown menu** or **Individual buttons** to keep one style at every desktop width. Mobile always uses the menu. Switching styles preserves your visibility preferences.
+In **Settings → TaskTime → Toolbar and grid → Desktop view options**, choose how Day, Week and Month display their visibility controls. **Automatic** (default) uses a menu in panes up to 400 px wide and individual buttons in wider panes. Choose **Dropdown menu** or **Individual buttons** to keep one style at every desktop width. Mobile always uses the menu. Switching styles preserves your visibility preferences.
 
 Open **View options** with the eye icon. A checkmark shows what is active. Select an item to toggle it. The menu includes only options available in the current layout, such as Weekly Tasks, All-day tasks, Tasks list, Day hours only and Time blocks. When no options apply, the eye is hidden. Open note and Add task stay on the toolbar when available.
 
@@ -171,7 +210,7 @@ Choose **Month** in the toolbar. The six-week calendar follows your configured w
 
 Dates with tasks show a completed/total count. Narrow panes show a progress bar below the count. Wider panes show the first two tasks, with unfinished tasks first, and a count of any additional tasks. Tinted labels identify all-day tasks. Timed tasks have an accent line and show their start time when space permits. The toolbar’s note and add buttons follow the selected date, including when you scroll the continuous agenda.
 
-The resizable pane underneath shows the selected day’s tasks by default. Enable **Settings → Continuous Month agenda** to scroll through all days in the displayed month. Existing explicit preferences are retained. Hide the week-number column and its Week links with **Show week numbers in Month**. The preference is saved across restarts. Click a calendar date to jump to its section. Scrolling the agenda updates the selected calendar date without rebuilding the list; date headings remain visible while scrolling. Use **Add task**, completion checkboxes, nested checklists, and task menus there. The **Open day** calendar icon switches to that date's detailed schedule. Drag a task title in a month cell, or its grip in the task pane, onto another date. Dropping onto a calendar date retains timed tasks’ time and duration; all-day tasks stay untimed. Drop a timed task onto an agenda day’s **All-day** section to remove its time and move it to that Daily Note, keeping tags and children. Tags and nested items move to the destination Daily Note, with confirmation before creating a missing note. Occupied timed destinations are rejected.
+The resizable pane underneath shows the selected day’s tasks by default. Enable **Settings → TaskTime → Month view → Continuous Month agenda** to scroll through all days in the displayed month. Existing explicit preferences are retained. Hide the week-number column and its Week links with **Show week numbers in Month**. The preference is saved across restarts. Click a calendar date to jump to its section. Scrolling the agenda updates the selected calendar date without rebuilding the list; date headings remain visible while scrolling. Use **Add task**, completion checkboxes, nested checklists, and task menus there. The **Open day** calendar icon switches to that date's detailed schedule. Drag a task title in a month cell, or its grip in the task pane, onto another date. Dropping onto a calendar date retains timed tasks’ time and duration; all-day tasks stay untimed. Drop a timed task onto an agenda day’s **All-day** section to remove its time and move it to that Daily Note, keeping tags and children. Tags and nested items move to the destination Daily Note, with confirmation before creating a missing note. Occupied timed destinations are rejected.
 
 ## Choosing which days to show in Week
 
@@ -197,7 +236,7 @@ On touchscreens, these gestures work on the Clock and on vertical and horizontal
 
 Hover over a free arc to preview a new task’s start and end, then click to open the dialog. Dragging a block or its edges updates the center with the proposed times. Use Tab to focus an arc and Enter or Space to edit a task or add one at the start of a free interval.
 
-Both Day layouts show the date once, beside the abbreviated weekday. Click the time at the upper left of the clock to jump to now. On other dates this button reads **Now**. It returns to today, selects the current AM/PM half, and reveals the timeline. In Day Vertical, click the abbreviated weekday to return to today and center the current time. The clock always shows 10-minute ticks, with longer half-hour and hour marks. Use **Settings → Day view → Show horizontal timeline in Day** to hide the timeline, or **Settings → Week view → Enable horizontal Week view** to remove that layout. Both are enabled by default. Turning off Week Horizontal switches it to Vertical. Hover over or focus a Clock or horizontal task for a styled popup with its name, time, priority (when enabled), completion, subtasks, and bullets. Long lists show the first ten items with a remaining count; open the task for the full list.
+Both Day layouts show the date once, beside the abbreviated weekday. Click the time at the upper left of the clock to jump to now. On other dates this button reads **Now**. It returns to today, selects the current AM/PM half, and reveals the timeline. In Day Vertical, click the abbreviated weekday to return to today and center the current time. The clock always shows 10-minute ticks, with longer half-hour and hour marks. Use **Settings → TaskTime → Day view → Show horizontal timeline in Day** to hide the timeline, or **Settings → TaskTime → Week view → Enable horizontal Week view** to remove that layout. Both are enabled by default. Turning off Week Horizontal switches it to Vertical. Hover over or focus a Clock or horizontal task for a styled popup with its name, time, priority (when enabled), completion, subtasks, and bullets. Long lists show the first ten items with a remaining count; open the task for the full list.
 
 Timed tasks whose end time has passed, including tasks on previous dates, appear faded in calendar blocks and task lists. Current and future tasks keep their normal emphasis. All-day tasks are not faded based on time. This is display-only; notes and completion status are unchanged.
 
@@ -355,7 +394,7 @@ Slice names do not reserve time or create tasks. To reserve time, schedule a tim
 
 **Enable day hours** is off by default, including when upgrading from a version without this switch. All times are available without shading or clipping. The timer button is hidden in both the sidebar and main pane. The start, end, save and hide-outside-hours settings appear only when day hours are enabled. Turning day hours off keeps your saved range and timer preference.
 
-To use a time range, turn on **Settings → TaskTime → Time range → Enable day hours**. Choose **Start hour** and **End hour**, then **Save day hours**. The initial range is 09:00–17:00. The end must follow the start. Use 24:00 for midnight at the end of the day.
+To use a time range, turn on **Settings → TaskTime → Day hours → Enable day hours**. Choose **Start hour** and **End hour**, then **Save day hours**. The initial range is 09:00–17:00. The end must follow the start. Use 24:00 for midnight at the end of the day.
 
 Use the timer icon beside the all-day and task-list controls in Day or Week to switch between the full day and your configured hours. The icon is highlighted when only day hours are visible. The choice is shared across layouts and saved across restarts. The Week task list has no timer.
 
@@ -367,7 +406,7 @@ With day hours enabled, times outside the range are shaded grey unless you hide 
 
 Use **− / percentage / +** to zoom. Day starts at 100% (the previous 50% size) and goes up to 800%. Week retains its 50–400% range. Day and Week remember separate zoom levels across Obsidian restarts. New panes use the most recent zoom for each view in this vault on this device. Click the percentage to reset the current view to 100% and save that choice. Pinch on a trackpad or touchscreen, or use Ctrl/Command + mouse wheel over the calendar. Ordinary wheel scrolling remains native. On touchscreens, drag blank calendar space to pan; a second finger starts zooming and cancels any task drag.
 
-Timeline axes expand with zoom and display finer time marks. Clock view enlarges the ring; scroll or pan to reach its edges. Scroll positions and draft selections stay local to the open pane. Zoom is stored in Obsidian’s local storage for this vault, so you can use different zoom levels on desktop and mobile. At 100%, horizontal calendars fit the visible time range to the available pane width, including cropped day hours. Zoom expands relative to that fitted size; labels thin out in narrow panes. Vertical columns stretch to the pane width, and Clock scales to the available width and viewport height rather than a fixed 300px cap. Resizing the pane recalculates the fit. In **Settings → Calendar grid**, choose 10, 15, 30, or 60-minute grid divisions for Day and Week horizontal/vertical calendars. Separate **Light mode line visibility** and **Dark mode line visibility** sliders control contrast from 0 (hidden) to 100 (maximum). Hour lines remain stronger than minor divisions; labels adapt separately to available space. The default grid interval is 30 minutes, with light and dark contrast set to 34 and 40 respectively. Preferences persist across restarts and do not change task times, drag snapping, or Clock tick spacing.
+Timeline axes expand with zoom and display finer time marks. Clock view enlarges the ring; scroll or pan to reach its edges. Scroll positions and draft selections stay local to the open pane. Zoom is stored in Obsidian’s local storage for this vault, so you can use different zoom levels on desktop and mobile. At 100%, horizontal calendars fit the visible time range to the available pane width, including cropped day hours. Zoom expands relative to that fitted size; labels thin out in narrow panes. Vertical columns stretch to the pane width, and Clock scales to the available width and viewport height rather than a fixed 300px cap. Resizing the pane recalculates the fit. In **Settings → TaskTime → Toolbar and grid**, choose 10, 15, 30, or 60-minute grid divisions for Day and Week horizontal/vertical calendars. Separate **Light mode line visibility** and **Dark mode line visibility** sliders control contrast from 0 (hidden) to 100 (maximum). Hour lines remain stronger than minor divisions; labels adapt separately to available space. The default grid interval is 30 minutes, with light and dark contrast set to 34 and 40 respectively. Preferences persist across restarts and do not change task times, drag snapping, or Clock tick spacing.
 
 Day and Week grids fill the available space when you zoom out. Zooming in enables scrolling once the grid exceeds the pane. With **Hide hours outside day hours** on, the visible range stretches to fit. The calendar adjusts when you resize a pane or drag its divider.
 
@@ -417,7 +456,7 @@ Edits are serialized and re-read the source and destination. Changed or ambiguou
 
 When Weekly Tasks is enabled, the calendar-check icon immediately to the left of the sun in Week hides or shows the entire section in any Week layout. The sidebar and main pane share this choice, and TaskTime remembers it across restarts. The section heading still folds just the task rows. Show the section again to drop tasks there or add a weekly task.
 
-Enable **Settings → Weekly notes → Enable Weekly Tasks**, choose **Periodic Notes / Calendar** or **Journals**, and select a weekly journal when using Journals. Configure **Weekly tasks heading** (default: `Tasks`). The provider’s week boundaries must match TaskTime’s configured week start; a mismatch is reported instead of reading the wrong week.
+Enable **Settings → TaskTime → Weekly notes → Enable Weekly Tasks**, choose **Periodic Notes / Calendar** or **Journals**, and select a weekly journal when using Journals. Configure **Weekly tasks heading** (default: `Tasks`). The provider’s week boundaries must match TaskTime’s configured week start; a mismatch is reported instead of reading the wrong week.
 
 ```markdown
 ## Tasks
@@ -442,11 +481,11 @@ Weekly-note planning is disabled by default. Disabling it hides the section with
 
 In the Name field or nested-item editor of any daily or weekly task dialog, type `[[` to show vault Markdown notes, then type part of a note name or folder to filter. Use Up/Down and Enter or Tab to insert a link, or click a suggestion. Escape dismisses suggestions; existing text and tags stay intact. Suggestions show paths for context, but insert `[[ProjectName]]` when that name is unique in the vault. Duplicate names insert `[[Folder/ProjectName]]` for reliable resolution. You can also type a link to a note that does not exist yet; suggestions do not create notes.
 
-Settings are grouped into Daily notes, Weekly notes, Repeating tasks and events, Toolbar, Day view, Week view, Month view, Time blocks, Calendar grid, Time range, and Priorities. To open a Daily Note from Week, use the task menu or open the day and use the document icon.
+To open a Daily Note from Week, use the task menu or open the day and use the document icon.
 
 ## Configuration and upgrade
 
-`data.json` stores settings only. For repeats, it stores whether the feature is enabled and the path of the rules note. TaskTime rebuilds planned occurrences from Markdown. Removing TaskTime leaves daily, weekly and repeat rules notes intact. Back up the rules note along with your saved entries to preserve future schedules and exceptions.
+`data.json` stores settings only. For repeats, it stores the rules note path and display and generation preferences. TaskTime rebuilds planned occurrences from Markdown. Removing TaskTime leaves daily, weekly and repeat rules notes intact. Back up the rules note along with your saved entries to preserve future schedules and exceptions.
 
 On upgrading from the earlier task database, TaskTime first writes **TaskTime legacy recovery.md** in the vault root (using a numbered name if necessary). It preserves the old tasks, blocks, snapshots, and category information as a one-time recovery document. Only after that succeeds is `data.json` replaced with configuration. The recovery file is not an active task store or imported automatically. Copy any plugin-only entries you still need into Daily Notes. Existing historical JSON backups are left untouched.
 
@@ -454,7 +493,7 @@ Inbox, projects, Someday, backlog, logbook, carry-over, split/cut, categories, c
 
 ## Priority tags
 
-**Priorities are off by default.** Enable **Settings → Priorities → Enable priorities** to show priority selectors in daily/weekly task dialogs and priority labels in the planner. When disabled, the selector is omitted; existing tags remain ordinary note text and are preserved on save.
+**Priorities are off by default.** Enable **Settings → TaskTime → Priorities → Enable priorities** to show priority selectors in daily/weekly task dialogs and priority labels in the planner. When disabled, the selector is omitted; existing tags remain ordinary note text and are preserved on save.
 
 Default mappings: `#priority/high`, `#priority/medium`, `#priority/low`. Change or disable each mapping in settings after enabling priorities. Exact tags match; High wins when several match. Disabling the feature retains your mappings for later use.
 

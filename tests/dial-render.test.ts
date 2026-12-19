@@ -287,7 +287,7 @@ it("opens occurrence editing and menus from preview arcs", () => {
   try {
     const parent = new Node("div");
     drawDial(parent as unknown as HTMLElement, {
-      plan: [{ id: "r", name: "Lunch", start: 540, duration: 30, repeat: { projected: true, description: "Daily" } }],
+      plan: [{ id: "r", name: "Lunch", start: 540, duration: 30, repeat: { description: "Daily" } }],
       clockFormat: "24h", half: 0, ringHours: 12, nowMin: null,
       onMenu() {}, onOpen() {}, onNew() {}, onMove() {}, onHalf() {}, onBusy() {},
     });

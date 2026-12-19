@@ -122,7 +122,7 @@ export class ActivityModal extends Modal {
       if (this.series) {
         const { rule, snapshot, date } = this.series;
         const chain = history(snapshot.rules, rule);
-        const saved = chain.flatMap(r => [...r.saved.keys()]).filter(d => d >= date).length;
+        const saved = chain.flatMap(r => [...r.generated]).filter(d => d >= date).length;
         const skips = chain.flatMap(r => [...r.skipped]).filter(d => d >= date).length;
         contentEl.createEl("p", { cls: "tasktime-hint", text: "Replace the schedule from " + date + " · " + saved + " saved and " + skips + " skipped dates will stay unchanged." });
         this.repeats = new RepeatEditor(contentEl, () => this.selectedDate, dayCodes.indexOf(rule.weekStart), remainingPattern(rule, date));
@@ -134,7 +134,7 @@ export class ActivityModal extends Modal {
             void this.switchScope(occurrence);
           }));
       } else if (this.plugin.data.repeatNotePath) {
-        this.repeats = new RepeatEditor(contentEl, () => this.selectedDate, this.plugin.data.weekStartsOn);
+        this.repeats = new RepeatEditor(contentEl, () => this.selectedDate, this.plugin.data.weekStartsOn, undefined, false, !!this.existing);
       } else contentEl.createEl("p", { cls: "tasktime-hint", text: "To repeat, choose or create a rules note in TaskTime settings." });
     }
     const canChooseType = this.existing ? !this.allDay : !this.weekly;
@@ -157,7 +157,7 @@ export class ActivityModal extends Modal {
     this.nestedEditor = new NestedEditor(this.app, contentEl.createDiv({ cls: "tasktime-nested-editor" }), this.nested, value => { this.nested = value; });
 
     const row = new Setting(contentEl);
-    if (this.existing && !this.series) row.addButton((b) => b.setButtonText(this.existing?.repeat?.projected ? "Skip" : this.existing?.repeat ? "Delete occurrence" : "Delete").setDestructive().onClick(() => void this.remove()));
+    if (this.existing && !this.series) row.addButton((b) => b.setButtonText(this.existing?.repeat ? "Skip" : "Delete").setDestructive().onClick(() => void this.remove()));
     row.addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()));
     row.addButton(b => { submit = b.setCta().onClick(() => void this.save()); });
     updateType();
@@ -187,7 +187,7 @@ export class ActivityModal extends Modal {
     await this.plugin.editFollowing(item);
   }
 
-  private build(): Omit<Activity, "id"> | null {
+  private build(copyDate: string): Omit<Activity, "id"> | null {
     if (!validActivityInput(this.selectedDate, 0, 10)) {
       new Notice("Choose a valid date."); return null;
     }
@@ -202,7 +202,7 @@ export class ActivityModal extends Modal {
     }
     const sameSlot = this.selectedDate === this.date && this.existing?.start === start && this.existing.duration === duration;
     if (!this.series && !this.weekly && !sameSlot) {
-      const clash = findOverlap(this.plugin.getPlan(this.selectedDate), start, duration, this.selectedDate === this.date ? this.existing?.id : undefined);
+      const clash = findOverlap(this.plugin.getPlan(copyDate), start, duration, copyDate === this.date ? this.existing?.id : undefined);
       if (clash) { new Notice(`Overlaps with “${clash.name}”. Choose another time.`); return null; }
     }
     return { name, start, duration, allDay: false, ...(this.event || this.existing ? { plainBullet: this.event } : {}) };
@@ -210,11 +210,11 @@ export class ActivityModal extends Modal {
 
   private async save() {
     if (this.saving) return;
-    const built = this.build();
-    if (!built) return;
     let pattern;
     try { pattern = this.repeats?.pattern(); }
     catch (error) { new Notice(error instanceof Error ? error.message : String(error)); return; }
+    const built = this.build(pattern && !this.existing ? pattern.firstDate : this.selectedDate);
+    if (!built) return;
     if (!this.series && pattern && this.existing && this.date !== this.selectedDate) {
       new Notice("Move this entry to its new date before making it repeat."); return;
     }
@@ -243,12 +243,12 @@ export class ActivityModal extends Modal {
     if (this.saving || !this.existing) return;
     this.saving = true;
     try {
-      if (this.existing.repeat?.projected) {
+      if (this.existing.repeat) {
         if (await this.plugin.skipOccurrence(this.existing)) this.close();
         return;
       }
       const kind = this.existing.plainBullet ? "event" : "task";
-      if (!await confirmAction(this.app, `Delete ${kind}?`, `Delete this ${kind} and its nested items from its ${this.weekly ? "weekly" : "daily"} note?${this.existing.repeat ? " Its original date will be skipped." : ""}`)) return;
+      if (!await confirmAction(this.app, `Delete ${kind}?`, `Delete this ${kind} and its nested items from its ${this.weekly ? "weekly" : "daily"} note?`)) return;
       const ok = this.weekly ? await this.plugin.deleteWeeklyTask(this.date, this.existing.id) : await this.plugin.deleteActivity(this.date, this.existing.id);
       if (ok) this.close();
     } finally { this.saving = false; }

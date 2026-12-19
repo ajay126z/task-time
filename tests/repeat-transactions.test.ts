@@ -38,7 +38,7 @@ function fixture() {
   const app = { vault: { process, getFileByPath: file, read: async (f: TFile) => files.get(f.path)! } } as unknown as App;
   const restart = () => new TaskService({ getApp: () => app, getData: () => data, onChange() {} });
   const service = restart();
-  const check = () => checkRepeatNote(app.vault, file(path), data.noteHeading, lookup);
+  const check = () => checkRepeatNote(app.vault, file(path));
   const save = () => service.saveRepeatCopy(ref, start, task, "- [ ] Boots");
   const move = () => service.moveTaskToDate(start, service.getAllDay(start)[0].id, next);
   return { data, files, fault, process, restart, service, save, move, check };
@@ -48,7 +48,7 @@ it("serializes concurrent retries and rejects a moved or skipped original after 
   const f = fixture();
   expect(await Promise.all([f.save(), f.save()])).toEqual([true, false]);
   expect(await f.move()).toBe(true);
-  expect(f.files.get(path)).toContain("saved: " + start + "->" + next + "\r\n\r\n");
+  expect(f.files.get(path)).toContain("generated: " + start);
   expect(f.files.get(next)).toContain("[[Park]] #out");
   expect(f.files.get(next)).toContain("  - [ ] Boots");
   expect((await f.check()).issues).toEqual([]);
@@ -56,7 +56,7 @@ it("serializes concurrent retries and rejects a moved or skipped original after 
   expect(await again.saveRepeatCopy(ref, start, task)).toBe(false);
   await again.syncDay(next);
   expect(await again.deleteActivity(next, again.getAllDay(next)[0].id)).toBe(true);
-  expect(f.files.get(path)).toBe(template.replace("frequency: daily", "frequency: daily\r\nskipped: " + start));
+  expect(f.files.get(path)).toBe(template.replace("frequency: daily", "frequency: daily\r\ngenerated: " + start));
   expect(await f.restart().saveRepeatCopy(ref, start, task)).toBe(false);
   expect((await f.check()).issues).toEqual([]);
 });
@@ -68,15 +68,6 @@ it.each([1, 2, 3])("rolls back an interrupted new save at write %i", async step 
   expect(await f.save()).toBe(false);
   expect(f.files).toEqual(before);
   expect(await f.save()).toBe(true);
-});
-it.each([1, 2, 3, 4])("rolls back an interrupted cross-year move at write %i", async step => {
-  const f = fixture();
-  await f.save();
-  const before = new Map(f.files);
-  f.fault.before = 3 + step;
-  expect(await f.move()).toBe(false);
-  expect(f.files).toEqual(before);
-  expect(await f.move()).toBe(true);
 });
 it.each([1, 2])("recovers new saves after losing acknowledgement at write %i", async step => {
   const f = fixture();
@@ -91,42 +82,6 @@ it.each([1, 2])("recovers new saves after losing acknowledgement at write %i", a
   expect(f.files.get(path)).not.toContain("pending:");
   expect(f.files.get(start)).toBe(staged.get(start));
   expect(await again.saveRepeatCopy(ref, start, task)).toBe(step === 1);
-  expect((await f.check()).issues).toEqual([]);
-});
-it("retains both copies for review after an interruption between destination and source writes", async () => {
-  const f = fixture(); await f.save();
-  f.fault.after = 5;
-  await f.move();
-  const staged = new Map(f.files);
-  await expect(f.restart().recoverRepeat(yes)).rejects.toThrow("Both notes");
-  expect(f.files).toEqual(staged);
-  expect(await f.save()).toBe(false);
-  f.files.set(start, "# Original\n"); // explicit manual choice
-  await f.restart().recoverRepeat(yes);
-  expect((await f.check()).issues).toEqual([]);
-  expect(f.files.get(path)).toContain(start + "->" + next);
-});
-it("requires the same provider, refuses changed snapshots and recovers only the surviving destination", async () => {
-  const f = fixture(); await f.save();
-  f.fault.after = 6;
-  await f.move();
-  f.data.noteSource = "journals";
-  await expect(f.restart().recoverRepeat(yes)).rejects.toThrow("Provider");
-  f.data.noteSource = "daily";
-  await expect(f.restart().recoverRepeat(async () => {
-    f.files.set(next, f.files.get(next)! + "External edit\n"); return true;
-  })).rejects.toThrow("changed");
-  expect(f.files.get(path)).toContain("pending:");
-  await f.restart().recoverRepeat(yes);
-  expect(f.files.get(next)).toContain("External edit");
-  expect((await f.check()).issues).toEqual([]);
-});
-it("preserves synced edits and the original on conflicts", async () => {
-  const f = fixture(); await f.save();
-  f.fault.concurrent = 6;
-  expect(await f.move()).toBe(false);
-  expect(f.files.get(start)).toContain("External change");
-  expect(f.files.get(next)).toBe("# Destination\n");
   expect((await f.check()).issues).toEqual([]);
 });
 it("never creates a missing day after cancellation or while disabled", async () => {
@@ -151,58 +106,11 @@ it("validates single occurrence identities across sparse months and anchored wee
   expect(validOccurrence(week, "2027-01-14")).toBe(false);
 });
 
-it("refuses an unregistered copy on either endpoint and conflicting identities", async () => {
-  const f = fixture();
-  const marker = "- [ ] Walk <!-- tasktime:repeat=walk;date=2026-12-31 -->\n";
-  f.files.set(start, marker);
-  expect(await f.save()).toBe(false);
-  expect(await f.service.saveRepeatCopy(ref, next, task)).toBe(false);
-  expect(await f.service.saveRepeatCopy({ ...ref, id: "other" }, next, task)).toBe(false);
-  expect(f.process).not.toHaveBeenCalled();
-});
-
-it("recovers deletion as a skip after a restart without resurrecting the entry", async () => {
-  const f = fixture(); await f.save();
-  f.fault.after = 5;
-  await f.service.deleteActivity(start, f.service.getAllDay(start)[0].id);
-  expect(f.files.get(path)).toContain("pending:");
-  await f.restart().recoverRepeat(yes);
-  expect(f.files.get(path)).toContain("skipped: " + start);
-  expect(await f.save()).toBe(false);
-  expect((await f.check()).issues).toEqual([]);
-});
-
-it("does not retry a moved copy into a missing note or overwrite a changed rule", async () => {
-  const f = fixture(); await f.save();
-  expect(await f.service.saveRepeatCopy(ref, "2027-02-01", task)).toBe(false);
-  expect(daily.confirm).not.toHaveBeenCalled();
-  f.fault.concurrent = 7;
-  expect(await f.move()).toBe(false);
-  expect(f.files.get(path)).toContain("External change");
-  expect(f.files.get(start)).toContain("Boots");
-  expect(f.files.get(next)).toBe("# Destination\n");
-  await f.restart().recoverRepeat(yes);
-  expect(f.files.get(path)).toContain("External change");
-  expect((await f.check()).issues).toEqual([]);
-});
-
-it("does not lose the only surviving copy if restoring the source fails", async () => {
-  const f = fixture(); await f.save();
-  f.fault.before = 7;
-  f.fault.concurrent = 8;
-  expect(await f.move()).toBe(false);
-  expect(f.files.get(next)).toContain("Boots");
-  expect(f.files.get(start)).toContain("External change");
-  expect(f.files.get(path)).toContain("pending:");
-  await f.restart().recoverRepeat(yes);
-  expect((await f.check()).issues).toEqual([]);
-});
-
 it("keeps the committed record after an acknowledgement failure on the final write", async () => {
   const f = fixture();
   f.fault.after = 3;
   await f.save();
-  expect(f.files.get(path)).toContain("saved: " + start);
+  expect(f.files.get(path)).toContain("generated: " + start);
   expect(await f.restart().saveRepeatCopy(ref, start, task)).toBe(false);
   expect((await f.check()).issues).toEqual([]);
 });
@@ -230,21 +138,8 @@ it("preserves a timed event's identity, metadata and nested items during a cross
   expect(again.getPlan(start)).toEqual([]);
   expect(again.getPlan(next)).toHaveLength(1);
   expect(again.getPlan(next)[0]).toMatchObject({ ...event, children: [{ checked: true }] });
-  expect(f.files.get(next)).toContain("date=" + start);
+  expect(f.files.get(next)).not.toContain("tasktime:repeat=");
   expect((await f.check()).issues).toEqual([]);
-});
-
-it("refuses to infer a destination if neither copy survives or the provider loses a note", async () => {
-  const f = fixture(); await f.save();
-  f.fault.after = 6;
-  await f.move();
-  f.files.set(next, "# Empty\n");
-  const confirm = vi.fn(yes);
-  await expect(f.restart().recoverRepeat(confirm)).rejects.toThrow("Neither note");
-  f.files.delete(start);
-  await expect(f.restart().recoverRepeat(confirm)).rejects.toThrow("Provider");
-  expect(confirm).not.toHaveBeenCalled();
-  expect(f.files.get(path)).toContain("pending:");
 });
 
 it("does not overwrite the rule note if another editor changes it during confirmation", async () => {
@@ -278,7 +173,7 @@ it.each(["daily", "journals"] as const)("browses a month and overlapping short w
   const month = days.flatMap(day => f.service.getPlan(day));
   expect(month).toHaveLength(21);
   expect(new Set(month.map(item => item.id)).size).toBe(21);
-  expect(month[0]).toMatchObject({ plainBullet: true, name: task.name, start: 540, repeat: { projected: true } });
+  expect(month[0]).toMatchObject({ plainBullet: true, name: task.name, start: 540, repeat: { occurrence: { id: "walk" } } });
   expect(await f.service.markBlockDone(next, month[0].id)).toBe(false);
   expect(f.files).toEqual(before);
   expect(f.process).not.toHaveBeenCalled();
@@ -288,14 +183,14 @@ it.each(["daily", "journals"] as const)("browses a month and overlapping short w
 
 it("keeps an independently unchecked checklist, suppresses a moved original across restarts and respects disable", async () => {
   const f = fixture();
-  await f.save();
+  expect(await f.save()).toBe(true);
   await f.move();
   const service = f.restart();
   await service.syncDays([start, next]);
   expect(service.getAllDay(start)).toEqual([]);
   const [saved, planned] = service.getAllDay(next);
-  expect(saved.repeat?.projected).toBe(false);
-  expect(planned.repeat?.projected).toBe(true);
+  expect(saved.repeat).toBeUndefined();
+  expect(planned.repeat).toBeDefined();
   expect(await service.markBlockDone(next, planned.id)).toBe(true);
   expect(await service.markChildDone(next, saved.id, 1, true)).toBe(true);
   expect(service.getAllDay(next).map(a => a.children?.[0].checked)).toEqual([true, false]);
@@ -336,7 +231,7 @@ it("creates a series with one saved event and moves and resizes just the next oc
   f.files.set(path, "# Existing text\r\n");
   expect(await f.service.startSeries(start, meeting, dailyPattern, "- [x] Notes")).toBe(true);
   const [rule] = parseRepeatRules(f.files.get(path)!);
-  expect(rule.saved.get(start)).toBe(start);
+  expect(rule.generated.has(start)).toBe(true);
   expect(f.files.get(start)).toContain("- [x] Notes");
   expect(f.files.get(next)).toBe("# Destination\n");
   const third = "2027-01-02";
@@ -347,14 +242,15 @@ it("creates a series with one saved event and moves and resizes just the next oc
   expect(await f.service.moveActivityToDay(next, event.id, third, 660, 45)).toBe(true);
   expect(f.service.getPlan(next)).toEqual([]);
   const moved = f.service.getPlan(third)[1];
-  expect(moved).toMatchObject({ name: meeting.name, plainBullet: true, start: 660, duration: 45, repeat: { projected: false } });
+  expect(moved).toMatchObject({ name: meeting.name, plainBullet: true, start: 660, duration: 45 });
+  expect(moved.repeat).toBeUndefined();
   expect(await f.service.moveActivity(third, moved.id, 660, 60)).toBe(true);
   const again = f.restart();
   await again.syncDays([start, next, third, "2027-01-03"]);
   expect(again.getPlan(third).map(a => a.duration)).toEqual([30, 60]);
   expect(again.getPlan(next)).toHaveLength(0);
   expect(again.getPlan("2027-01-03")).toHaveLength(0);
-  expect(f.files.get(third)).toContain("date=" + next);
+  expect(f.files.get(third)).not.toContain("tasktime:repeat=");
   expect((await f.check()).issues).toEqual([]);
 });
 
@@ -365,7 +261,7 @@ it("turns an existing task into the first saved occurrence in place", async () =
   await f.service.syncDay(start);
   expect(await f.service.startSeries(start, f.service.getAllDay(start)[0], dailyPattern)).toBe(true);
   expect(f.service.getAllDay(start)).toHaveLength(1);
-  expect(f.files.get(start)).toContain(" --> ^ref");
+  expect(f.files.get(start)).toBe("Keep\n- [x] Review ^ref\n  - [x] Notes\n");
   expect(f.files.get(path)).not.toContain("^ref");
   await f.service.syncDay(next);
   const [planned] = f.service.getAllDay(next);
@@ -377,7 +273,7 @@ it("turns an existing task into the first saved occurrence in place", async () =
 
 it("skips without a Daily Note, undoes once, and stops future previews while retaining saved history", async () => {
   const f = fixture();
-  await f.save();
+  expect(await f.save()).toBe(true);
   f.files.delete(next);
   await f.service.syncDay(next);
   const [planned] = f.service.getAllDay(next);
@@ -449,7 +345,7 @@ it("saves a planned event without changing future titles, times or checklist sta
   const [event] = f.service.getPlan(start);
   expect(await f.service.saveActivityEdit(start, start, event)).toBe(true);
   const [saved] = f.service.getPlan(start);
-  expect(saved.repeat?.projected).toBe(false);
+  expect(saved.repeat).toBeUndefined();
   expect(await f.service.saveActivityEdit(start, start, { ...saved, name: "Changed", duration: 60 }, "- [x] Ready")).toBe(true);
   expect(f.service.getPlan(next)[0]).toMatchObject({ name: task.name, duration: 30, children: [{ checked: false }] });
   expect(f.service.getPlan(start)[0]).toMatchObject({ name: "Changed", duration: 60, children: [{ checked: true }] });
@@ -513,14 +409,14 @@ it("refuses a stale series editor and leaves changed Markdown untouched", async 
 
 it("keeps saved copies when moving the schedule to a new weekday", async () => {
   const f = fixture();
-  await f.save();
+  expect(await f.save()).toBe(true);
   const snapshot = await f.service.seriesSnapshot();
   const rule = snapshot.rules[0];
   const edit = { snapshot, rule, date: start };
   expect(await f.service.reviseSeries(edit, next, { ...dailyPattern, frequency: "weekly", days: ["FR"] },
     { ...rule.template, name: "Friday" })).toBe(true);
   await f.service.syncDays([start, next, "2027-01-02"]);
-  expect(f.service.getAllDay(start)[0].repeat?.projected).toBe(false);
+  expect(f.service.getAllDay(start)[0].repeat).toBeUndefined();
   expect(f.service.getAllDay(next)[0].name).toBe("Friday");
   expect(f.service.getAllDay("2027-01-02")).toEqual([]);
   expect(await f.service.markBlockDone(start, f.service.getAllDay(start)[0].id)).toBe(true);
@@ -561,7 +457,7 @@ it("appends the weekly team meeting block without saving the first occurrence", 
   expect(daily.confirm).not.toHaveBeenCalled();
   expect(daily.create).not.toHaveBeenCalled();
   await f.service.syncDays([link.date, "2026-12-15", "2026-12-16"]);
-  expect(f.service.getPlan(link.date)[0].repeat?.projected).toBe(true);
+  expect(f.service.getPlan(link.date)[0].repeat).toBeDefined();
   expect(f.service.getPlan("2026-12-15")).toEqual([]);
   expect(f.service.getPlan("2026-12-16")[0].name).toBe("Team meeting");
 });
@@ -597,4 +493,186 @@ it("protects the rules note against unclosed Markdown fences", async () => {
     expect(await f.service.appendRepeatRule(snapshot, { id: "new", date: start }, dailyPattern, task, "")).toBe(false);
     expect(f.files.get(path)).toBe(changed);
   }
+});
+
+it("does not guess after a concurrent edit to a pending independent copy", async () => {
+  const f = fixture();
+  f.fault.after = 2;
+  await f.save();
+  f.files.set(start, f.files.get(start)! + "Manual revision");
+  const before = new Map(f.files);
+  await expect(f.restart().recoverRepeat(yes)).rejects.toThrow("Daily Note changed");
+  expect(f.files).toEqual(before);
+});
+
+it("suppresses a generated date after moving, deleting and regenerating an ordinary copy", async () => {
+  const f = fixture();
+  await f.service.generateDay(start, true, () => true);
+  const rules = f.files.get(path);
+  expect(rules).toContain("generated: " + start);
+  expect(f.files.get(start)).not.toContain("tasktime:repeat=");
+  expect(await f.move()).toBe(true);
+  expect(await f.service.deleteActivity(next, f.service.getAllDay(next)[0].id)).toBe(true);
+  await f.restart().generateDay(start, true, () => true);
+  expect(f.files.get(path)).toBe(rules);
+  expect(f.files.get(start)).not.toContain("Walk");
+  expect(f.files.get(next)).not.toContain("Walk");
+});
+
+it("rejects duplicate or conflicting generated dates", () => {
+  for (const field of ["generated: " + start, "skipped: " + start, "saved: " + start]) {
+    expect(() => parseRepeatRules(template.replace("frequency: daily", "frequency: daily\ngenerated: " + start + "\n" + field))).toThrow();
+  }
+});
+
+it("can hide future previews while retaining ordinary entries", async () => {
+  const f = fixture();
+  f.data.showFutureRepeats = false;
+  const day = "2099-01-01";
+  f.files.set(day, "- [ ] Personal");
+  await f.service.syncDay(day);
+  expect(f.service.getAllDay(day).map(a => a.name)).toEqual(["Personal"]);
+  f.data.showFutureRepeats = true;
+  expect(f.service.getAllDay(day)).toHaveLength(2);
+});
+
+it("stops automatic generation on an unsupported rules field without touching any notes", async () => {
+  const f = fixture();
+  f.files.set(path, template.replace("frequency: daily", "frequency: daily\r\nsaved: " + start));
+  const before = new Map(f.files);
+  await expect(f.service.generateDay(start, true, () => true)).rejects.toThrow("Unsupported repeat field");
+  expect(f.files).toEqual(before);
+  expect(f.process).not.toHaveBeenCalled();
+});
+
+it("requires the original provider and unchanged Daily Note for confirmed copy recovery", async () => {
+  const f = fixture();
+  f.fault.after = 2;
+  await f.save();
+  f.data.noteSource = "journals";
+  await expect(f.restart().recoverRepeat(yes)).rejects.toThrow("Provider");
+  f.data.noteSource = "daily";
+  await expect(f.restart().recoverRepeat(async () => {
+    f.files.set(start, f.files.get(start)! + "External edit\n");
+    return true;
+  })).rejects.toThrow("changed");
+  expect(f.files.get(path)).toContain("pending:");
+});
+
+it("rolls back the reservation if the destination changes before writing", async () => {
+  const f = fixture();
+  f.fault.concurrent = 2;
+  expect(await f.save()).toBe(false);
+  expect(f.files.get(start)).toContain("External change");
+  expect(f.files.get(path)).toBe(template);
+});
+
+it("inserts into a shared heading before later templates and preserves examples and frontmatter", async () => {
+  const f = fixture();
+  Object.assign(f.data, { repeatHeading: "Meetings", repeatHeadingLevel: 4, repeatHeadingSeparator: true });
+  const prefix = "---\r\n# Meetings\r\n---\r\n~~~md\r\n## Meetings\r\n~~~\r\n## Meetings\r\n";
+  const tail = "\n---\n\n### Other\n" + template;
+  f.files.set(path, prefix + tail);
+  for (const id of ["one", "two"]) {
+    expect(await f.service.appendRepeatRule(await f.service.seriesSnapshot(), { id, date: start }, dailyPattern, meeting, "")).toBe(true);
+  }
+  const text = f.files.get(path)!;
+  expect(text.startsWith(prefix + "\r\n```tasktime-repeat")).toBe(true);
+  expect(text.endsWith(tail)).toBe(true);
+  expect(text).toContain("```\r\n\r\n---\r\n\r\n```tasktime-repeat\r\nid: two");
+  expect(parseRepeatRules(text).map(r => r.id)).toEqual(["one", "two", "walk"]);
+  expect(text).not.toContain("#### Meetings");
+});
+
+it("formats first and revised templates using the title without adding headings to Daily Notes", async () => {
+  const f = fixture();
+  Object.assign(f.data, { repeatHeading: "Event · {title}", repeatHeadingLevel: 3, repeatHeadingSeparator: true });
+  f.files.set(path, "---\ntags: meetings\n---\n");
+  expect(await f.service.startSeries(start, { ...meeting, name: "Sync" }, dailyPattern)).toBe(true);
+  expect(f.files.get(path)).toContain("tags: meetings\n---\n\n### Event · Sync\n\n```tasktime-repeat");
+  expect(f.files.get(start)).not.toContain("### Event");
+  const snapshot = await f.service.seriesSnapshot();
+  expect(await f.service.reviseSeries({snapshot, rule: snapshot.rules[0], date: next}, next, dailyPattern,
+    { ...meeting, name: "Check-in" })).toBe(true);
+  expect(f.files.get(path)).toContain("\n\n---\n\n### Event · Check-in\n\n```tasktime-repeat");
+  expect(parseRepeatRules(f.files.get(path)!)).toHaveLength(2);
+});
+
+it.each(["", "Intro\n", "Intro\n\n---\n"])("adds a standalone divider only when needed after %j", async before => {
+  const f = fixture();
+  f.data.repeatHeadingSeparator = true;
+  f.files.set(path, before);
+  expect(await f.service.appendRepeatRule(await f.service.seriesSnapshot(), ref, dailyPattern, task, "")).toBe(true);
+  expect(f.files.get(path)!.split("```tasktime-repeat")[0]).toBe(before ? "Intro\n\n---\n\n" : "");
+});
+
+const tuesdays = { ...dailyPattern, frequency: "weekly" as const, days: ["TU"], count: 10 };
+const friday = "2026-12-18", tuesday = "2026-12-22";
+it("creates the first event on Tuesday and keeps the earlier start in Markdown", async () => {
+  const f = fixture();
+  f.files.set(path, "");
+  f.files.set(tuesday, "");
+  expect(await f.service.startSeries(friday, meeting, tuesdays)).toBe(true);
+  expect(f.files.has(friday)).toBe(false);
+  expect(f.files.get(tuesday)).toContain(meeting.name);
+  expect(f.files.get(path)).toContain("start: " + friday);
+  expect(f.files.get(path)).toContain("generated: " + tuesday);
+  await f.service.syncDays([friday, tuesday, "2027-02-23", "2027-03-02"]);
+  expect(f.service.getPlan(friday)).toEqual([]);
+  expect(f.service.getPlan(tuesday)).toHaveLength(1);
+  expect(f.service.getPlan("2027-02-23")).toHaveLength(1);
+  expect(f.service.getPlan("2027-03-02")).toHaveLength(0);
+});
+
+it("keeps an existing Friday entry independent and leaves all ten Tuesdays planned", async () => {
+  const f = fixture();
+  f.files.set(path, "");
+  f.files.set(friday, "- [ ] Original");
+  await f.service.syncDay(friday);
+  expect(await f.service.startSeries(friday, { ...f.service.getAllDay(friday)[0], name: "Updated" }, tuesdays)).toBe(true);
+  expect(f.files.get(friday)).toContain("- [ ] Updated");
+  expect(f.files.has(tuesday)).toBe(false);
+  expect(f.files.get(path)).not.toContain("generated:");
+  await f.service.syncDays([friday, tuesday, "2027-02-23"]);
+  expect(f.service.getAllDay(friday)).toHaveLength(1);
+  expect(f.service.getAllDay(tuesday)).toHaveLength(1);
+  expect(f.service.getAllDay("2027-02-23")).toHaveLength(1);
+});
+
+it.each([1, 2])("recovers a first copy scheduled after the anchor at step %i", async step => {
+  const f = fixture();
+  f.files.set(path, "");
+  f.files.set(tuesday, "");
+  f.fault.after = step;
+  expect(await f.service.startSeries(friday, meeting, tuesdays)).toBe(false);
+  await f.restart().recoverRepeat(yes);
+  expect(f.files.get(path)).toContain((step === 1 ? "stop: " : "generated: ") + tuesday);
+  expect(f.files.get(path)).not.toContain("pending:");
+  expect(f.files.has(friday)).toBe(false);
+});
+
+it("only fills the exact new provider file, even if its date resolves to another file during generation", async () => {
+  const f = fixture();
+  const created = { path: start } as TFile;
+  await f.service.generateDay(start, true, () => true, created);
+  expect(f.process).not.toHaveBeenCalled();
+  daily.lookup.mockResolvedValueOnce(created);
+  await f.service.generateDay(start, true, () => true, created);
+  expect(f.process).not.toHaveBeenCalled();
+  expect(daily.create).not.toHaveBeenCalled();
+  expect(daily.confirm).not.toHaveBeenCalled();
+});
+
+it("generates once with hidden previews while respecting conflicts and skips", async () => {
+  const f = fixture();
+  const day = "2037-02-02";
+  f.data.showFutureRepeats = false;
+  f.files.set(day, "## TaskTime\n- [ ] 09:00 - 10:00 Reserved\n");
+  f.files.set(path, template + template.replace("id: walk", "id: skip\r\nskipped: " + day).replace("Walk", "Skip me")
+    + template.replace("id: walk", "id: busy").replace("[ ] Walk", "09:30 - 10:00 Overlap"));
+  await f.service.generateDay(day, true, () => true);
+  await f.restart().generateDay(day, true, () => true);
+  expect(f.files.get(day)?.match(/Walk/g)).toHaveLength(1);
+  expect(f.files.get(day)).not.toMatch(/Skip me|Overlap/);
+  expect(f.files.get(day)).toContain("Reserved");
 });

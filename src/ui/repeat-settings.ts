@@ -1,31 +1,61 @@
-import { FuzzySuggestModal, Notice, type Setting, type TFile } from "obsidian";
+import { AbstractInputSuggest, FuzzySuggestModal, Notice, type Setting, type SettingDefinitionGroup, type SettingGroupItem, type TFile } from "obsidian";
 import type TaskTimePlugin from "../main";
+import { HEADING_LEVELS, normalizeHeadingLevel, normalizeRepeatHeading } from "../core/config";
 import { DEFAULT_REPEAT_NOTE, repeatNotePath } from "../core/repeat-path";
 import { checkRepeatNote, createRepeatNote } from "../application/repeat-storage";
-import { findDailyNote } from "../integrations/daily";
 import { confirmAction } from "./confirm-action";
 
-type Row = (name: string, desc: string, render: (setting: Setting) => void) => void;
+function rows(items: SettingGroupItem[]) {
+  return (name: string, desc: string, render: (setting: Setting) => void) => {
+    items.push({ name, desc, render });
+  };
+}
 
-export function repeatSettings(plugin: TaskTimePlugin, row: Row, update: () => void) {
+export function repeatSettings(plugin: TaskTimePlugin, update: () => void): SettingDefinitionGroup[] {
   const data = plugin.data;
-  row("Enable repeating tasks and events", "Preview Markdown rules in Day, Week and Month without creating Daily Notes. Only saving or changing an occurrence writes it to a Daily Note.", setting => {
+  const main: SettingGroupItem[] = [];
+  const options: SettingDefinitionGroup[] = [{ type: "group", heading: "Repeats", items: main }];
+  const row = rows(main);
+  row("Enable repeating tasks and events", "Use templates to create independent copies in Daily Notes.", setting => {
     setting.addToggle(toggle => toggle.setValue(data.repeatsEnabled).onChange(async enabled => {
       data.repeatsEnabled = enabled;
       await plugin.persist();
       update();
     }));
   });
-  row("Hide repeat metadata in Live Preview", "Keep repeat comments in Markdown. Switch to Source mode to inspect them.", setting => {
-    setting.addToggle(toggle => toggle.setValue(data.hideRepeatMetadata).onChange(async hidden => {
-      data.hideRepeatMetadata = hidden;
-      plugin.updateRepeatPreview();
-      await plugin.persist();
-    }));
-  });
-  if (!data.repeatsEnabled) return;
+  if (!data.repeatsEnabled) return options;
+
   const { app } = plugin;
   const selected = data.repeatNotePath;
+  const available = !!selected && !!app.vault.getFileByPath(selected);
+  if (available) row("Manage repeats", "Edit templates, skip dates and restore occurrences.", setting => {
+    setting.addButton(button => button.setButtonText("Manage").onClick(() => void plugin.manageRepeats()));
+  });
+
+  const section = (heading: string) => {
+    const items: SettingGroupItem[] = [];
+    options.push({ type: "group", heading, items });
+    return rows(items);
+  };
+  const preference = section("Calendar and Daily Notes");
+  const toggleOption = (key: "showFutureRepeats" | "autoGenerateRepeats" | "askForRepeatNote" | "generateMissedRepeats" | "generateFutureRepeats", name: string, desc: string) => {
+    preference(name, desc, setting => {
+      setting.addToggle(toggle => toggle.setValue(data[key]).onChange(async value => {
+        data[key] = value;
+        await plugin.persist();
+        update();
+      }));
+    });
+  };
+  toggleOption("showFutureRepeats", "Show future previews", "Show upcoming occurrences on the calendar. Hidden previews still reserve time.");
+  toggleOption("autoGenerateRepeats", "Automatically generate today’s copies", "Create independent entries at startup, when the day changes or when today’s Daily Note appears. Conflicts stay in preview.");
+  if (data.autoGenerateRepeats) {
+    toggleOption("askForRepeatNote", "Ask to create missing Daily Notes", "When off, automatic copies wait for an existing Daily Note.");
+    toggleOption("generateMissedRepeats", "Generate missed occurrences", "Also fill existing Daily Notes from the previous seven days at startup and on day changes.");
+  }
+  toggleOption("generateFutureRepeats", "Generate repeats in new future Daily Notes",
+    "Copy matching tasks and events when you create a future Daily Note. Works even with previews hidden. Existing notes stay unchanged.");
+  const setup = available ? section("Rules note") : row;
   const current = () => data.repeatsEnabled && selected === data.repeatNotePath;
   const run = async (action: () => Promise<void>) => {
     try { if (current()) await action(); }
@@ -43,8 +73,12 @@ export function repeatSettings(plugin: TaskTimePlugin, row: Row, update: () => v
     if (!file) throw new Error("Rules note missing. Choose another note or create a new one.");
     return file;
   };
-  row("Repeat rules note", selected || "Choose an existing Markdown note or create one below.", setting => {
-    setting.addButton(button => button.setButtonText("Choose note").onClick(() => {
+  const description = available ? selected : selected ? "Missing note · " + selected + ". Restore it from trash or a backup to recover previous rules." : "Choose an existing note or create one below.";
+  setup("Repeat rules note", description, setting => {
+    if (available) setting.addButton(button => button.setButtonText("Open").onClick(() => run(async () => {
+      await app.workspace.getLeaf(false).openFile(resolve());
+    })));
+    setting.addButton(button => button.setButtonText(available ? "Change" : "Choose note").onClick(() => {
       class NotePicker extends FuzzySuggestModal<TFile> {
         getItems() { return app.vault.getMarkdownFiles(); }
         getItemText(file: TFile) { return file.path; }
@@ -54,42 +88,102 @@ export function repeatSettings(plugin: TaskTimePlugin, row: Row, update: () => v
       picker.setPlaceholder("Find a repeat rules note by name or folder");
       picker.open();
     }));
-    if (selected) setting.addButton(button => button.setButtonText("Open").onClick(() => run(async () => {
-      await app.workspace.getLeaf(false).openFile(resolve());
-    })));
   });
-  if (selected) row("Manage repeats", "Edit future dates, restore skips and review saved or moved entries.", setting => {
-    setting.addButton(button => button.setButtonText("Manage").onClick(() => void plugin.manageRepeats()));
-  });
-  if (selected) row("Check repeat rules", "Validate rules and linked copies on the listed dates. No notes are changed.", setting => {
-    setting.addButton(button => button.setButtonText("Check").onClick(() => run(async () => {
-      const context = { app, noteSource: data.noteSource, journalName: data.journalName };
-      const result = await checkRepeatNote(app.vault, resolve(), data.noteHeading, date => {
-        if (!current()) throw new Error("Repeat settings changed. Run the check again.");
-        return findDailyNote(date, context);
+  if (!available) {
+    const initial = selected || DEFAULT_REPEAT_NOTE;
+    const split = initial.lastIndexOf("/");
+    let folder = split < 0 ? "" : initial.slice(0, split);
+    let name = initial.slice(split + 1).replace(/\.md$/i, "");
+    let preview: Setting | undefined;
+    const destination = () => {
+      const base = name.trim();
+      if (!base || base.includes("/")) return "";
+      const prefix = folder.trim().replace(/\/$/, "");
+      const filename = /\.md$/i.test(base) ? base : base + ".md";
+      return repeatNotePath(prefix ? prefix + "/" + filename : filename);
+    };
+    const describe = () => destination() || "Enter a valid folder and note name.";
+    const refreshPreview = () => preview?.setDesc(describe());
+
+    setup("Choose folder", "Search vault folders or type a new folder. Leave blank for the vault root.", setting => {
+      setting.addText(text => {
+        const change = (value: string) => { folder = value; refreshPreview(); };
+        text.setPlaceholder("Vault root").setValue(folder).onChange(change);
+        class FolderSuggest extends AbstractInputSuggest<string> {
+          getSuggestions(query: string) {
+            const search = query.trim().toLowerCase();
+            return app.vault.getAllFolders(false).map(item => item.path)
+              .filter(path => path.toLowerCase().includes(search))
+              .sort((a, b) => a.localeCompare(b));
+          }
+          renderSuggestion(path: string, el: HTMLElement) { el.setText(path); }
+        }
+        new FolderSuggest(app, text.inputEl).onSelect(path => {
+          text.setValue(path);
+          change(path);
+        });
       });
-      if (!current()) return;
-      const message = result.issues.length ? result.issues.length + (result.issues.length === 1 ? " issue. " : " issues. ") + result.issues.slice(0, 3).join(" · ")
-        : result.rules ? "Valid rules: " + result.rules + ". Verified copies: " + result.saved + "."
-          : "No rules found. Add a tasktime-repeat block to this note.";
-      setting.setDesc(message);
-      new Notice(message, 9000);
-    })));
-  });
-  if (selected) row("Review recovery", "Inspect an interrupted save. Confirm a rules-only repair when the surviving copy is unambiguous.", setting => {
-    setting.addButton(button => button.setButtonText("Review").onClick(() => run(async () => {
-      const message = await plugin.recoverRepeat();
-      setting.setDesc(message);
-      new Notice(message);
-    })));
-  });
-  row("Create repeat rules note", "Enter a vault-relative path. Missing folders will be created after confirmation.", setting => {
-    let path = DEFAULT_REPEAT_NOTE;
-    setting.addText(text => text.setPlaceholder(DEFAULT_REPEAT_NOTE).setValue(path).onChange(value => { path = value; }));
-    setting.addButton(button => button.setButtonText("Create").onClick(() => run(async () => {
-      const file = await createRepeatNote(app.vault, path, async target =>
-        await confirmAction(app, "Create repeat rules note?", "Create “" + target + "” and select it as your rules note?", "Create and select") && current());
-      if (file) await select(file);
-    })));
-  });
+    });
+    setup("Repeat note name", "The .md extension is optional.", setting => {
+      setting.addText(text => text.setPlaceholder("Note name").setValue(name).onChange(value => {
+        name = value;
+        refreshPreview();
+      }));
+    });
+    setup("Create repeat rules note", describe(), setting => {
+      preview = setting;
+      setting.setDesc(describe());
+      setting.addButton(button => button.setButtonText("Create").onClick(() => run(async () => {
+        const path = destination();
+        if (!path) throw new Error(describe());
+        const file = await createRepeatNote(app.vault, path, async target =>
+          await confirmAction(app, "Create repeat rules note?", "Create “" + target + "” and any missing folders? This starts a fresh rules note.", "Create and select") && current());
+        if (file) await select(file);
+      })));
+    });
+  }
+
+  if (available) {
+    setup("Repeat heading", "Leave blank to append at the end. Use {title} for the task or event name.", setting => {
+      setting.addText(text => text.setPlaceholder("Repeating entries").setValue(data.repeatHeading).onChange(async value => {
+        data.repeatHeading = normalizeRepeatHeading(value);
+        await plugin.persist();
+      }));
+    });
+    setup("Repeat heading level", "Only used when creating a heading.", setting => {
+      setting.addDropdown(dd => {
+        for (const n of HEADING_LEVELS) dd.addOption(String(n), "H" + n + " (" + "#".repeat(n) + ")");
+        dd.setValue(String(data.repeatHeadingLevel)).onChange(async value => {
+          data.repeatHeadingLevel = normalizeHeadingLevel(Number(value));
+          await plugin.persist();
+        });
+      });
+    });
+    setup("Add divider before repeat rules", "Separate new templates with --- even without a heading.", setting => {
+      setting.addToggle(toggle => toggle.setValue(data.repeatHeadingSeparator).onChange(async value => {
+        data.repeatHeadingSeparator = value;
+        await plugin.persist();
+      }));
+    });
+    const tool = section("Maintenance");
+    tool("Check repeat rules", "Check templates, generated dates and skips without changing notes.", setting => {
+      setting.addButton(button => button.setButtonText("Check").onClick(() => run(async () => {
+        const result = await checkRepeatNote(app.vault, resolve());
+        if (!current()) return;
+        const message = result.issues.length ? result.issues.length + (result.issues.length === 1 ? " issue. " : " issues. ") + result.issues.slice(0, 3).join(" · ")
+          : result.rules ? "Valid rules: " + result.rules + ". Generated dates: " + result.generated + "."
+            : "No rules found. Add a tasktime-repeat block to this note.";
+        setting.setDesc(message);
+        new Notice(message, 9000);
+      })));
+    });
+    tool("Review recovery", "Review an interrupted copy before repairing the rules note.", setting => {
+      setting.addButton(button => button.setButtonText("Review").onClick(() => run(async () => {
+        const message = await plugin.recoverRepeat();
+        setting.setDesc(message);
+        new Notice(message);
+      })));
+    });
+  }
+  return options;
 }

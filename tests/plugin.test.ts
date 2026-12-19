@@ -13,7 +13,7 @@ vi.mock("obsidian", () => ({ Plugin: class {}, Modal: class {}, Notice: vi.fn(),
   showAtPosition(point: unknown) { menuState.point = point as object; }
 } }));
 vi.mock("../src/ui/view", () => ({ TaskTimeView: class {}, VIEW_TYPE: "tasktime-view" }));
-vi.mock("../src/ui/settings", () => ({ TaskTimeSettingTab: class {} }));
+vi.mock("../src/ui/settings", () => ({ TaskTimeSettingTab: class { update = vi.fn(); } }));
 vi.mock("../src/ui/modal", () => ({ ActivityModal: class {} }));
 vi.mock("../src/integrations/daily", () => ({ findDailyNote: vi.fn(), createNoteFor: vi.fn(), invalidateDailyNotes: vi.fn() }));
 vi.mock("../src/ui/confirm-note", () => ({ confirmDailyNoteCreation: vi.fn() }));
@@ -141,7 +141,7 @@ function upgradeFixture(failArchive = false) {
   Object.assign(plugin, {
     loadData: vi.fn(async () => old),
     saveData: vi.fn(async () => { events.push("config"); }),
-    registerEditorExtension: vi.fn(), registerView: vi.fn(), addRibbonIcon: vi.fn(), addCommand: vi.fn(), addSettingTab: vi.fn(), registerEvent: vi.fn(),
+    registerView: vi.fn(), addRibbonIcon: vi.fn(), addCommand: vi.fn(), addSettingTab: vi.fn(), registerEvent: vi.fn(),
   });
   Object.assign(plugin.app.vault, {
     adapter: { exists: async (path: string) => archives.has(path), read: async (path: string) => archives.get(path) },
@@ -868,8 +868,81 @@ it("reviews today's repeats, excludes conflicts, and saves each selected entry o
   expect(confirmDailyNoteCreation).not.toHaveBeenCalled();
   await plugin.addTodaysRepeats();
   expect(confirmDailyNoteCreation).toHaveBeenCalledOnce();
-  expect([...notes.values()].join("\n").match(/<!-- tasktime:repeat=check;/g)).toHaveLength(1);
+  expect(notes.get("Plan.md")?.match(/generated:/g)).toHaveLength(1);
+  expect([...notes.values()].join("\n")).not.toContain("tasktime:repeat=");
   expect([...notes.values()].join("\n")).not.toContain("<!-- tasktime:repeat=busy;");
   await plugin.addTodaysRepeats();
   expect(confirmAction).toHaveBeenCalledTimes(2);
+});
+
+it("generates today's copies once, honors missing-note settings and limits optional catch-up", async () => {
+  const { dateKey, addDays } = await import("../src/domain/plan");
+  const today = dateKey(new Date()), yesterday = addDays(today, -1), old = addDays(today, -8);
+  const { plugin, notes, process } = fixture();
+  notes.clear();
+  Object.assign(plugin.data, { repeatsEnabled: true, repeatNotePath: "Plan.md", askForRepeatNote: false });
+  Object.assign(plugin.app.vault, { getFileByPath: (path: string) => ({ path }) });
+  notes.set("Plan.md", ["```tasktime-repeat","id: work","frequency: daily","start: " + old,"","- [ ] Work","```"].join("\n"));
+  notes.set(yesterday, "");
+  notes.set(old, "");
+  await plugin.generateRepeats();
+  expect(process).not.toHaveBeenCalled();
+  expect(confirmDailyNoteCreation).not.toHaveBeenCalled();
+  notes.set(today, "");
+  plugin.data.autoGenerateRepeats = false;
+  await plugin.generateRepeats();
+  expect(process).not.toHaveBeenCalled();
+  plugin.data.autoGenerateRepeats = true;
+  await Promise.all([plugin.generateRepeats(), plugin.generateRepeats()]);
+  expect(notes.get(today)).toContain("- [ ] Work");
+  expect(notes.get(yesterday)).toBe("");
+  plugin.data.generateMissedRepeats = true;
+  await plugin.generateRepeats();
+  expect(notes.get(today)?.match(/Work/g)).toHaveLength(1);
+  expect(notes.get(yesterday)).toContain("- [ ] Work");
+  expect(notes.get(old)).toBe("");
+  expect(confirmDailyNoteCreation).not.toHaveBeenCalled();
+});
+
+it("checks at local day rollover and when today's Daily Note appears", async () => {
+  const { plugin } = upgradeFixture();
+  const generate = vi.spyOn(plugin, "generateRepeats").mockResolvedValue(undefined);
+  const creates: ((file: { path: string }) => void)[] = [];
+  Object.assign(plugin.app.vault, { on: (name: string, callback: typeof creates[number]) => {
+    if (name === "create") creates.push(callback);
+  } });
+  Object.assign(plugin.app.workspace, { detachLeavesOfType: vi.fn() });
+  Object.assign(plugin, { registerInterval: vi.fn() });
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2030, 3, 5, 23, 59, 30));
+  vi.stubGlobal("window", { setTimeout, clearTimeout, setInterval });
+  try {
+    await plugin.onload();
+    vi.mocked(plugin.app.workspace.onLayoutReady).mock.calls[0][0]();
+    Object.assign(plugin.data, { repeatsEnabled: true, repeatNotePath: "Rules.md" });
+    await vi.advanceTimersByTimeAsync(120000);
+    expect(generate).toHaveBeenCalledTimes(2);
+    vi.mocked(findDailyNote).mockResolvedValue({ path: "Today.md" } as never);
+    creates.forEach(callback => callback({ path: "Unrelated.md" }));
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(generate).toHaveBeenCalledTimes(2);
+    creates.forEach(callback => callback({ path: "Today.md" }));
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(generate).toHaveBeenLastCalledWith(true);
+    expect(generate).toHaveBeenCalledTimes(3);
+  } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
+});
+
+it("asks once for a missing note and leaves all due copies planned on cancellation", async () => {
+  const { plugin, notes, process } = fixture();
+  Object.assign(plugin.data, { repeatsEnabled: true, repeatNotePath: "Plan.md" });
+  Object.assign(plugin.app.vault, { getFileByPath: (path: string) => ({ path }) });
+  const rule = (id: string) => ["```tasktime-repeat", "id: " + id, "frequency: daily", "start: 2020-01-01", "", "- [ ] " + id, "```"].join("\n");
+  notes.clear();
+  notes.set("Plan.md", rule("one") + "\n" + rule("two"));
+  vi.mocked(confirmDailyNoteCreation).mockResolvedValue(false);
+  await plugin.generateRepeats();
+  expect(confirmDailyNoteCreation).toHaveBeenCalledOnce();
+  expect(process).not.toHaveBeenCalled();
+  expect(createNoteFor).not.toHaveBeenCalled();
 });

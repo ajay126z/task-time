@@ -1353,7 +1353,7 @@ it("opens the weekly note menu on right-click of a timed weekly row", () => {
 it.each(["day", "week", "month"])("shows planned repeats with individual actions in the %s agenda", mode => {
   vi.stubGlobal("document", { activeElement: null });
   const date = "2026-12-31";
-  const task = { id: "repeat:a", name: "Plan", start: 540, duration: 30, repeat: { projected: true, description: "Planned" } };
+  const task = { id: "repeat:a", name: "Plan", start: 540, duration: 30, repeat: { description: "Planned" } };
   const plugin = { data: configuration({ showMonthTasks: true, showDayTasks: true, showWeekTasks: true }),
     getAllDay: (day: string) => day === date ? [{ ...task, id: "repeat:b", allDay: true }] : [],
     getPlan: (day: string) => day === date ? [task] : [] };

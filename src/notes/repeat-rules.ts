@@ -1,7 +1,8 @@
 import { validActivityInput } from "../domain/activity-input";
+import { firstOccurrence } from "../domain/recurrence";
 import { parseKey } from "../domain/plan";
 import { readAllEntries, type NoteEntry } from "./note-store";
-import { isRepeatDate, ruleId } from "./repeat-link";
+import { isRepeatDate, ruleId } from "./occurrence";
 import { splitEol } from "./note";
 
 export interface RepeatRule {
@@ -9,7 +10,7 @@ export interface RepeatRule {
   previous?: string;
   lastDay?: boolean;
   inherited?: Set<string>;
-  pending?: { date: string; target: string; scope: string };
+  pending?: { date: string; target: string; creating: boolean; before: string; after: string; scope: string };
   id: string;
   start: string;
   frequency: "daily" | "weekly" | "monthly";
@@ -20,12 +21,12 @@ export interface RepeatRule {
   until?: string;
   count?: number;
   template: NoteEntry;
-  saved: Map<string, string>;
+  generated: Set<string>;
   skipped: Set<string>;
 }
 
 const weekdays = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
-const fields = new Set(["previous", "monthly", "id", "start", "frequency", "interval", "days", "week-start", "until", "count", "stop", "saved", "skipped", "pending"]);
+const fields = new Set(["previous", "monthly", "id", "start", "frequency", "interval", "days", "week-start", "until", "count", "stop", "generated", "skipped", "pending"]);
 const list = (value?: string) => value ? value.split(",").map(item => item.trim()) : [];
 
 function positive(value: string) {
@@ -38,7 +39,8 @@ function parseRule(lines: string[], fieldStart: number): RepeatRule {
   let i = 0;
   for (; i < lines.length && lines[i].trim(); i++) {
     const pair = lines[i].match(/^([\w-]+):\s*(.+)$/);
-    if (!pair || !fields.has(pair[1]) || !pair[2].trim()) throw new Error("Expected a rule field or a blank line before the template.");
+    if (pair && !fields.has(pair[1])) throw new Error("Unsupported repeat field “" + pair[1] + "”. Check the template format.");
+    if (!pair || !pair[2].trim()) throw new Error("Expected a rule field or a blank line before the template.");
     if (values.has(pair[1])) throw new Error("Duplicate field " + pair[1]);
     values.set(pair[1], pair[2].trim());
   }
@@ -63,19 +65,16 @@ function parseRule(lines: string[], fieldStart: number): RepeatRule {
   const first = weekdays[parseKey(start).getDay()];
   if (frequency !== "weekly" && (days.length || values.has("week-start"))) throw new Error("Day selections require weekly frequency.");
   if (frequency === "weekly" && !days.length) days.push(first);
-  if (!weekdays.includes(weekStart) || days.some(day => !weekdays.includes(day)) || new Set(days).size !== days.length ||
-    (days.length && !days.includes(first))) throw new Error("Invalid or duplicate weekday, or start day missing from days.");
-  const saved = new Map<string, string>(), skipped = new Set<string>();
-  for (const field of ["saved", "skipped"]) {
-    for (const item of list(values.get(field))) {
-      const parts = item.split("->").map(value => value.trim());
-      const [date, destination = date] = parts;
-      if (parts.length > (field === "saved" ? 2 : 1) || !isRepeatDate(date) || !isRepeatDate(destination) ||
-        date < start || (until && date > until) || saved.has(date) || skipped.has(date)) {
-        throw new Error("Invalid or conflicting exception " + item);
+  if (!weekdays.includes(weekStart) || days.some(day => !weekdays.includes(day)) || new Set(days).size !== days.length) {
+    throw new Error("Invalid or duplicate weekday.");
+  }
+  const generated = new Set<string>(), skipped = new Set<string>();
+  for (const field of ["generated", "skipped"]) {
+    for (const date of list(values.get(field))) {
+      if (!isRepeatDate(date) || date < start || (until && date > until) || generated.has(date) || skipped.has(date)) {
+        throw new Error("Invalid or conflicting exception " + date);
       }
-      if (field === "saved") saved.set(date, destination);
-      else skipped.add(date);
+      (field === "generated" ? generated : skipped).add(date);
     }
   }
   const body = lines.slice(i).join("\n").replace(/^\s*\n/, "").trimEnd();
@@ -85,16 +84,16 @@ function parseRule(lines: string[], fieldStart: number): RepeatRule {
     (!template.allDay && !validActivityInput(start, template.start, template.duration))) {
     throw new Error("Provide one unchecked task or timed event with optional indented items.");
   }
-  if (/🔁|<!--\s*tasktime:repeat=/.test(body)) throw new Error("Remove existing recurrence markers from this template.");
-  const rule: RepeatRule = { id, fieldStart, previous, lastDay, start, stop, frequency, interval, days, weekStart, count, until, saved, skipped, template };
+  if (body.includes("🔁")) throw new Error("Remove existing recurrence markers from this template.");
+  const rule: RepeatRule = { id, fieldStart, previous, lastDay, start, stop, frequency, interval, days, weekStart, count, until, generated, skipped, template };
+  const firstDate = firstOccurrence(rule);
   if (values.has("pending")) {
-    const parts = values.get("pending")!.split(" ");
-    const [date, target, scope] = parts;
-    if (parts.length !== 3 || !scope || !isRepeatDate(date) || (target !== "skip" && !isRepeatDate(target)) ||
-      skipped.has(date) || saved.get(date) === target || (target === "skip" && !saved.has(date))) {
-      throw new Error("Invalid pending operation. Review the original and destination notes.");
-    }
-    rule.pending = { date, target, scope };
+    const parts = values.get("pending")!.match(/^(\S+) (\S+) (new:)?copy:([a-f0-9]{64}):([a-f0-9]{64}):(\S+)$/);
+    if (!parts) throw new Error("Invalid pending copy. Review the rules note.");
+    const [, date, target, creating, before, after, scope] = parts;
+    if (!isRepeatDate(date) || !isRepeatDate(target) || generated.has(date) || skipped.has(date) ||
+        (creating && (date !== firstDate || (target !== firstDate && target !== start)))) throw new Error("Invalid pending copy date.");
+    rule.pending = { date, target, creating: !!creating, before, after, scope };
   }
   return rule;
 }
@@ -128,7 +127,7 @@ export function parseRepeatRules(text: string): RepeatRule[] {
       throw new Error("Line " + (first + 1) + " · " + (error instanceof Error ? error.message : String(error)));
     }
   }
-  // Keep saved copies on the segment that owns their Markdown identity.
+  // Carry generated and skipped dates forward across template revisions.
   const byId = new Map(result.map(rule => [rule.id, rule]));
   const parents = new Set<string>();
   for (const rule of result) {
@@ -142,13 +141,13 @@ export function parseRepeatRules(text: string): RepeatRule[] {
       const parent = byId.get(child.previous);
       if (!parent?.stop || parent.stop > child.start || visited.has(parent.id)) throw new Error("Invalid repeat history for " + rule.id);
       visited.add(parent.id);
-      for (const date of [...parent.saved.keys(), ...parent.skipped]) {
+      for (const date of [...parent.generated, ...parent.skipped]) {
         if (date >= rule.start) inherited.add(date);
       }
       child = parent;
     }
     for (const date of inherited) {
-      if (rule.saved.has(date) || rule.skipped.has(date)) throw new Error("Duplicate exception across repeat segments on " + date);
+      if (rule.generated.has(date) || rule.skipped.has(date)) throw new Error("Duplicate exception across repeat segments on " + date);
     }
     rule.inherited = inherited;
   }

@@ -1,10 +1,11 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import type { Setting, SettingDefinition, SettingDefinitionGroup } from "obsidian";
+import type { Setting, SettingDefinition, SettingDefinitionGroup, SettingDefinitionPage, SettingDefinitionItem } from "obsidian";
 vi.mock("../src/integrations/daily", () => ({ findDailyNote: vi.fn() }));
 vi.mock("../src/ui/confirm-action", () => ({ confirmAction: vi.fn() }));
 vi.mock("obsidian", () => ({
   PluginSettingTab: class { constructor(public app: unknown) {} update = vi.fn(); },
   Notice: vi.fn(),
+  AbstractInputSuggest: class { onSelect() {} },
   FuzzySuggestModal: class {
     setPlaceholder() {}
     open() {
@@ -21,10 +22,12 @@ import { TaskTimeSettingTab } from "../src/ui/settings";
 import { configuration } from "../src/core/config";
 
 function fixture(saved: unknown = null, app = {}) {
-  const plugin = { app, updateRepeatPreview: vi.fn(), data: configuration(saved), resetNoteCache: vi.fn(), persist: vi.fn(async () => {}), syncAll: vi.fn(async () => {}) };
+  const plugin = { app, data: configuration(saved), resetNoteCache: vi.fn(), persist: vi.fn(async () => {}), syncAll: vi.fn(async () => {}) };
   const tab = new TaskTimeSettingTab({} as never, plugin as never);
-  const definitions = () => (tab.getSettingDefinitions() as SettingDefinitionGroup[]).flatMap(group => group.items ?? []) as SettingDefinition[];
-  const render = (name: string) => {
+  const flatten = (items: SettingDefinitionItem[]): SettingDefinition[] =>
+    items.flatMap(item => "items" in item ? flatten(item.items ?? []) : [item as SettingDefinition]);
+  const definitions = () => flatten(tab.getSettingDefinitions());
+  const render = (name: string, items = definitions()) => {
     let change: (value: any) => unknown = () => {}, click: () => unknown = () => {};
     const control = {
       inputEl: { rows: 0, setAttribute: vi.fn() },
@@ -33,7 +36,7 @@ function fixture(saved: unknown = null, app = {}) {
     };
     const build = (fn: (c: typeof control) => void) => { fn(control); return setting; };
     const setting = { settingEl: { isConnected: true }, setDesc: vi.fn(), addTextArea: build, addDropdown: build, addToggle: build, addText: build, addSlider: build, addButton: build };
-    definitions().find(def => def.name === name)!.render!(setting as unknown as Setting, {} as never);
+    items.find(def => def.name === name)!.render!(setting as unknown as Setting, {} as never);
     return { change: (value: unknown) => change(value), click: () => click(), setting };
   };
   return { plugin, tab, definitions, render };
@@ -45,13 +48,15 @@ it("exposes searchable settings without writes or journal queries during indexin
   expect(f.definitions().some(d => d.name === "High priority")).toBe(false);
   expect(f.plugin.persist).not.toHaveBeenCalled(); expect(dailyJournals).not.toHaveBeenCalled();
 });
-it("hides repeat metadata by default and persists the Live Preview preference independently", async () => {
-  const f = fixture();
-  expect(f.plugin.data.hideRepeatMetadata).toBe(true);
-  await f.render("Hide repeat metadata in Live Preview").change(false);
-  expect(configuration(f.plugin.data).hideRepeatMetadata).toBe(false);
-  expect(f.plugin.updateRepeatPreview).toHaveBeenCalledOnce();
-  expect(f.plugin.persist).toHaveBeenCalledOnce();
+it("persists independent copy preferences and hides catch-up when generation is off", async () => {
+  const f = fixture({ repeatsEnabled: true });
+  expect(f.plugin.data.generateFutureRepeats).toBe(false);
+  await f.render("Generate missed occurrences").change(true);
+  expect(configuration(f.plugin.data).generateMissedRepeats).toBe(true);
+  await f.render("Automatically generate today’s copies").change(false);
+  await f.render("Generate repeats in new future Daily Notes").change(true);
+  expect(configuration(f.plugin.data).generateFutureRepeats).toBe(true);
+  expect(f.definitions().map(d => d.name)).not.toContain("Generate missed occurrences");
 });
 
 it("persists source changes and rebuilds conditional definitions", async () => {
@@ -252,6 +257,41 @@ it("remembers Mixed mode and refreshes the planner", async () => {
   expect(f.plugin.persist).toHaveBeenCalledOnce();
 });
 
+it("groups settings into native pages with live summaries and no nested navigation", () => {
+  const f = fixture(null, { vault: { getFileByPath: (path: string) => ({ path }) } });
+  const groups = f.tab.getSettingDefinitions() as SettingDefinitionGroup[];
+  expect(groups.map(g => g.heading)).toEqual(["Notes and tasks", "Calendar views", "Time"]);
+  const pages = groups.flatMap(g => g.items as SettingDefinitionPage[]);
+  expect(pages.map(page => page.name)).toEqual([
+    "Daily notes", "Weekly notes", "Repeating tasks and events", "Priorities",
+    "Toolbar and grid", "Day view", "Week view", "Month view", "Day hours", "Time blocks",
+  ]);
+  for (const page of pages) {
+    expect(page.type).toBe("page");
+    expect(page.items?.length).toBeGreaterThan(0);
+    for (const group of page.items as SettingDefinitionGroup[]) {
+      expect(group.type).toBe("group");
+      expect(group.items?.every(item => "render" in item)).toBe(true);
+    }
+  }
+  const summary = (name: string) => {
+    const value = pages.find(page => page.name === name)!.displayValue;
+    return typeof value === "function" ? value() : value;
+  };
+  expect(summary("Day hours")).toBe("All hours");
+  Object.assign(f.plugin.data, { dayHoursEnabled: true, startHour: 8, endHour: 17 });
+  expect(summary("Day hours")).toBe("08:00–17:00");
+  expect(summary("Repeating tasks and events")).toBe("Off");
+  f.plugin.data.repeatsEnabled = true;
+  expect(summary("Repeating tasks and events")).toBe("Choose note");
+  f.plugin.data.repeatNotePath = "Plan.md";
+  expect(summary("Repeating tasks and events")).toBe("Automatic");
+  f.plugin.data.autoGenerateRepeats = false;
+  expect(summary("Repeating tasks and events")).toBe("Manual");
+  expect(f.definitions().map(d => d.name)).toEqual(expect.arrayContaining(["Review recovery", "Manage repeats", "Repeat heading"]));
+  expect(f.plugin.persist).not.toHaveBeenCalled();
+});
+
 it("hides rule setup until enabled, chooses by full path and retains the path when disabled", async () => {
   const files = [{ path: "A/Rules.md" }, { path: "B/Rules.md" }];
   const vault = { getMarkdownFiles: vi.fn(() => files), getFileByPath: (name: string) => files.find(file => file.path === name), create: vi.fn() };
@@ -265,6 +305,14 @@ it("hides rule setup until enabled, chooses by full path and retains the path wh
   await Promise.resolve();
   expect(f.plugin.data.repeatNotePath).toBe("B/Rules.md");
   expect(names()).toContain("Check repeat rules");
+  expect(names()).not.toContain("Create repeat rules note");
+  files.pop();
+  expect(names()).toContain("Create repeat rules note");
+  expect(names()).not.toContain("Manage repeats");
+  expect(names()).not.toContain("Review recovery");
+  expect(f.definitions().find(row => row.name === "Repeat rules note")?.desc).toContain("Missing note · B/Rules.md");
+  files.push({ path: "B/Rules.md" });
+  expect(names()).not.toContain("Create repeat rules note");
   await f.render("Enable repeating tasks and events").change(false);
   expect(names()).not.toContain("Check repeat rules");
   expect(configuration(f.plugin.data).repeatNotePath).toBe("B/Rules.md");
@@ -281,8 +329,17 @@ it("creates the confirmed custom path, selects it and checks the starter note wi
   };
   const f = fixture({ repeatsEnabled: true }, { vault });
   vi.mocked(confirmAction).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-  const create = f.render("Create repeat rules note");
-  await create.change("Planning/Repeats");
+  const items = f.definitions();
+  const folder = f.render("Choose folder", items);
+  const name = f.render("Repeat note name", items);
+  const create = f.render("Create repeat rules note", items);
+  expect(create.setting.setDesc).toHaveBeenLastCalledWith("TaskTime Repeats.md");
+  await folder.change("Planning/");
+  await name.change("Invalid/Name");
+  await create.click();
+  expect(confirmAction).not.toHaveBeenCalled();
+  await name.change("Repeats.md");
+  expect(create.setting.setDesc).toHaveBeenLastCalledWith("Planning/Repeats.md");
   await create.click();
   expect(vault.createFolder).not.toHaveBeenCalled();
   expect(f.plugin.data.repeatNotePath).toBe("");
@@ -290,8 +347,19 @@ it("creates the confirmed custom path, selects it and checks the starter note wi
   expect(vault.createFolder).toHaveBeenCalledWith("Planning");
   expect(vault.create).toHaveBeenCalledOnce();
   expect(f.plugin.data.repeatNotePath).toBe("Planning/Repeats.md");
+  expect(f.definitions().map(row => row.name)).not.toContain("Create repeat rules note");
   const check = f.render("Check repeat rules");
   await check.click();
   expect(check.setting.setDesc).toHaveBeenCalledWith(expect.stringContaining("No rules found"));
   expect(vault.create).toHaveBeenCalledOnce();
+});
+
+it("persists optional repeat formatting independently of daily and weekly headings", async () => {
+  const f = fixture({ repeatsEnabled: true, repeatNotePath: "Rules.md" }, { vault: { getFileByPath: () => ({ path: "Rules.md" }) } });
+  expect(f.plugin.data).toMatchObject({ repeatHeading: "", repeatHeadingLevel: 2, repeatHeadingSeparator: false });
+  await f.render("Repeat heading").change("### Meetings");
+  await f.render("Repeat heading level").change("4");
+  await f.render("Add divider before repeat rules").change(true);
+  expect(configuration(f.plugin.data)).toMatchObject({ repeatHeading: "Meetings", repeatHeadingLevel: 4,
+    repeatHeadingSeparator: true, dailyHeadingLevel: 2, weeklyHeadingLevel: 2 });
 });

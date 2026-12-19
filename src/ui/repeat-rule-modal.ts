@@ -2,13 +2,13 @@ import { App, Modal, Notice, Setting } from "obsidian";
 import type { Activity } from "../core/types";
 import { dateKey, toMinutes } from "../domain/plan";
 import { validActivityInput } from "../domain/activity-input";
-import { ruleId, type RepeatLink } from "../notes/repeat-link";
+import { ruleId, type OccurrenceRef } from "../notes/occurrence";
 import type { Pattern } from "../notes/repeat-pattern";
 import { NestedEditor } from "./nested-editor";
 import { NoteLinkSuggest } from "./note-link-suggest";
 import { RepeatEditor } from "./repeat-editor";
 
-type SaveRule = (link: RepeatLink, pattern: Pattern, item: Omit<Activity, "id">, nested: string) => Promise<boolean>;
+type SaveRule = (link: OccurrenceRef, pattern: Pattern, item: Omit<Activity, "id">, nested: string) => Promise<boolean>;
 
 /** Create a Markdown template without materializing even the first occurrence. */
 export class RepeatRuleModal extends Modal {

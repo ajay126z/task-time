@@ -1,4 +1,5 @@
 import { Setting } from "obsidian";
+import { firstOccurrence, lastOccurrence } from "../domain/recurrence";
 import { parseKey } from "../domain/plan";
 import { dayCodes, previewDates, seriesBlock, type Pattern } from "../notes/repeat-pattern";
 
@@ -16,7 +17,7 @@ export class RepeatEditor {
 
   private lastDay = false;
   private daysTouched = false;
-  constructor(root: HTMLElement, private date: () => string, private first: number, private initial?: Pattern, private ruleOnly = false) {
+  constructor(root: HTMLElement, private date: () => string, private first: number, private initial?: Pattern, private ruleOnly = false, private existing = false) {
     if (initial) {
       this.preset = "custom";
       this.frequency = initial.frequency;
@@ -35,7 +36,7 @@ export class RepeatEditor {
         .setValue(this.preset).onChange(value => { this.preset = value; this.render(); });
     });
     this.controls = root.createDiv({ cls: "tasktime-repeat-options" });
-    this.summary = root.createDiv({ cls: "tasktime-hint" });
+    this.summary = root.createDiv({ cls: "tasktime-hint tasktime-repeat-summary" });
     if (initial || ruleOnly) this.render(); else this.refresh();
   }
 
@@ -46,11 +47,12 @@ export class RepeatEditor {
     const start = dayCodes[parseKey(this.date()).getDay()];
     const ordered = Array.from({ length: 7 }, (_, i) => dayCodes[(this.first + i) % 7]);
     const days = this.preset === "weekdays" ? dayCodes.slice(1, 6) : custom ? ordered.filter(day => this.selected.has(day)) : [start];
-    if (frequency === "weekly" && (!start || !days.includes(start))) throw new Error("Choose a start date on a selected weekday.");
+    if (frequency === "weekly" && !days.length) throw new Error("Select at least one weekday.");
     const pattern = { frequency, lastDay: frequency === "monthly" && this.lastDay, interval: custom ? this.interval : 1, days: frequency === "weekly" ? days : [],
       weekStart: dayCodes[this.first], until: this.end === "until" ? this.until : undefined,
       count: this.end === "count" ? this.count : undefined };
-    return seriesBlock(pattern, { id: "preview", date: this.date() }, ["- [ ] Preview"]).rule;
+    const { rule } = seriesBlock(pattern, { id: "preview", date: this.date() }, ["- [ ] Preview"]);
+    return { ...rule, firstDate: firstOccurrence(rule), lastDate: lastOccurrence(rule) };
   }
 
   refresh() {
@@ -67,7 +69,16 @@ export class RepeatEditor {
     try {
       const rule = this.pattern();
       if (!rule) return;
-      this.summary.setText("First dates · " + previewDates(rule).join(" · ") + (this.ruleOnly ? "" : this.initial ? ". Saved and skipped dates stay fixed." : ". Only the first entry is saved now."));
+      const format = (date: string) => parseKey(date).toLocaleDateString(undefined, { weekday: "short" }) + " " + date;
+      const lines = ["First occurrence · " + format(rule.firstDate),
+        "Last occurrence · " + (rule.lastDate ? format(rule.lastDate) : "No end date")];
+      const next = previewDates(rule).slice(1).filter(date => date !== rule.lastDate);
+      if (next.length) lines.push("Next · " + next.join(" · "));
+      if (this.initial) lines.push("Saved and skipped dates stay fixed.");
+      else if (!this.ruleOnly) lines.push(this.existing && rule.firstDate !== rule.start
+        ? "This entry stays on its date and does not count toward the schedule."
+        : "Only the first occurrence is saved now.");
+      this.summary.setText(lines.join("\n"));
     } catch (error) { this.summary.setText(error instanceof Error ? error.message : String(error)); }
   }
 

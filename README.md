@@ -6,6 +6,8 @@ Requires Obsidian 1.13.4 or later. TaskTime 0.7.23 was tested on desktop and mob
 
 [What’s new in 0.7.23](docs/releases/0.7.23.md) · [User guide](docs/USER_GUIDE.md) · [Download](https://github.com/ajay126z/task-time/releases/latest)
 
+Open **Settings → TaskTime** to browse [settings by topic](docs/USER_GUIDE.md#find-a-setting) or search by name.
+
 ## Plan your first day
 
 1. Enable **Daily Notes** in Obsidian, or use your existing Periodic Notes or Journals setup.
@@ -64,13 +66,15 @@ Moving a task between dates transfers it between Daily Notes with its links, tag
 
 ## Repeat tasks and events
 
-Repeats are available on the development branch and are off by default. Under **Settings → TaskTime → Repeating tasks and events**, enable repeats to choose an existing Markdown note or create `TaskTime Repeats.md` in a folder you choose. **Check** validates the rules and linked copies without writing to your Daily Notes. If a linked save is interrupted, use **Review recovery** to inspect the surviving copy before updating the rules note.
+Repeats are available on the development branch and are off by default. Under **Settings → TaskTime → Repeating tasks and events**, enable repeats to choose an existing Markdown note or create `TaskTime Repeats.md` in a folder you choose. TaskTime automatically copies due entries into today’s Daily Note at startup or when the day changes. If the note is missing, TaskTime asks first. Use the same page to turn automatic copies off, change the rules note or check your templates.
 
-To create a schedule without writing any Daily Notes, run **TaskTime: Create repeat rule** from the command palette. [See the weekly meeting example](docs/USER_GUIDE.md#create-a-rule-without-saving-the-first-entry).
+To create a schedule without writing any Daily Notes, run **TaskTime: Create repeat rule** from the command palette. Under **Repeating tasks and events → Rules note**, you can [organize templates with headings and dividers](docs/USER_GUIDE.md#organize-the-rules-note). [See the weekly meeting example](docs/USER_GUIDE.md#create-a-rule-without-saving-the-first-entry).
 
-In a daily task or event dialog, choose **Repeat** and a schedule. TaskTime saves the first entry and shows future dates with a dashed edge. Browsing never creates future notes. Complete, move, resize or edit one occurrence to save it independently. Use **Skip this occurrence** to leave a date out without creating its note.
+In a daily task or event dialog, choose **Repeat** and a schedule. Weekly schedules can start on any date. The dialog previews the first and last matching dates. New entries are saved on the first matching day, with future dates shown dashed. Browsing never creates future notes. Choose **Create copy** on a preview or complete, move, resize or edit it. Each copy is an ordinary Markdown entry with no repeat comment. Moving or deleting a copy leaves the template alone. Use **Skip this occurrence** to leave a date out without creating its note.
 
-Run **TaskTime: Manage repeats** to review saved and moved entries, restore skipped dates, or change a schedule. **Edit this and following** keeps earlier dates and saved copies intact. **Add today’s repeats to Daily Note** lets you review today’s planned entries before saving them. Monthly schedules support the same date or the last day of each month.
+For advance planning, turn on **Generate repeats in new future Daily Notes** in repeat settings. When you create a future Daily Note manually or through Journals, TaskTime adds matching tasks and events to it. This option is off by default and leaves existing notes alone.
+
+Run **TaskTime: Manage repeats** to review generated dates, restore skipped dates, or change a schedule. **Edit repeating template** keeps earlier dates and generated copies intact. **Add today’s repeats to Daily Note** lets you review today’s planned entries before saving them. Monthly schedules support the same date or the last day of each month.
 
 See [repeat rule examples](docs/USER_GUIDE.md#markdown-examples).
 

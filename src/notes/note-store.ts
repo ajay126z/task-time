@@ -1,4 +1,3 @@
-import { repeatLink, withoutRepeatLink, withRepeatLink } from "./repeat-link";
 import { readChildItems } from "./children";
 import type { Activity, HeadingLevel, TimedTaskFormat } from "../core/types";
 import { fencedLines, formatNoteRange, parseNoteBlock, sectionLines, serializeNoteBlock, splitEol } from "./note";
@@ -29,7 +28,7 @@ export function readAllEntries(text: string, heading: string): NoteEntry[] {
     // Indented content belongs to the parent Markdown item, never a second task.
     if (fenced.has(i) || /^\s/.test(lines[i])) continue;
     const timed = parseNoteBlock(lines[i]);
-    const checkbox = withoutRepeatLink(lines[i]).match(/^(?:[-*+]|\d+[.)])\s+\[([ xX])\]\s+(.+?)\s*$/);
+    const checkbox = lines[i].match(/^(?:[-*+]|\d+[.)])\s+\[([ xX])\]\s+(.+?)\s*$/);
     // An unsupported or invalid timed line is not silently reclassified as all-day.
     const timedPrefix = checkbox && /^(?:#[\p{L}\p{N}_/-]+\s+)*\d{1,2}:\d{2}/u.test(checkbox[2]);
     const parsed = timed && section && i > section.start && i < section.end ? timed
@@ -82,8 +81,6 @@ export function editedLines(entry: NoteEntry, change: Activity, fmt: ClockFormat
       line = line.replace(/^((?:[-*+]|\d+[.)])\s+)(?:\[[ xX]\]\s+)?/, `$1${marker}`);
     }
   }
-  const link = repeatLink(entry.raw[0]);
-  if (link && !repeatLink(line)) line = withRepeatLink(line, link);
   return [line, ...entry.raw.slice(1)];
 }
 export function appendEntry(text: string, heading: string, raw: string[],

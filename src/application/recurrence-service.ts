@@ -4,7 +4,7 @@ import { nestedDraft } from "../notes/children";
 import { validOccurrence } from "../domain/recurrence";
 import { findOverlap } from "../domain/plan";
 import type { NoteEntry } from "../notes/note-store";
-import { occurrenceKey, repeatLink } from "../notes/repeat-link";
+import { occurrenceKey } from "../notes/occurrence";
 import { parseRepeatRules, type RepeatRule } from "../notes/repeat-rules";
 import { ruleFile } from "./repeat-transaction";
 
@@ -13,44 +13,28 @@ export function ruleVersion(rule: RepeatRule, path: string) {
     rule.until, rule.count, rule.stop, rule.previous, rule.lastDay, rule.template.raw]);
 }
 
-function describe(rule: RepeatRule, projected: boolean, date: string, path: string) {
+function describe(rule: RepeatRule, date: string, path: string) {
   const unit = { daily: "day", weekly: "week", monthly: "month" }[rule.frequency];
   const cadence = rule.interval === 1 ? "Every " + unit : `Every ${rule.interval} ${unit}s`;
   const days = rule.lastDay ? " · last day" : rule.days.length ? " · " + rule.days.join(", ") : "";
-  const state = projected ? "Planned · not in Daily Note yet" : "Saved in Daily Note";
   const template = rule.template.raw.map((line, i) => rule.template.children?.some(c => c.line === i && c.checked)
     ? line.replace(/\[[xX]\]/, "[ ]") : line);
-  return { projected, link: { id: rule.id, date }, version: ruleVersion(rule, path),
-    nested: projected ? nestedDraft(template) : undefined, description: cadence + days + " · " + state };
+  return { occurrence: { id: rule.id, date }, version: ruleVersion(rule, path),
+    nested: nestedDraft(template), description: cadence + days + " · Planned · not in Daily Note yet" };
 }
 
 /** Expand only the requested calendar date. Never expose template line numbers or raw Markdown as an editable entry. */
 export function mergeDay(date: string, entries: NoteEntry[], rules: RepeatRule[], path = ""): Activity[] {
   if (!rules.length) return entries;
-  const seen = new Set<string>();
-  const items: Activity[] = entries.map(entry => {
-    const link = repeatLink(entry.raw[0]);
-    if (!link) return entry;
-    seen.add(occurrenceKey(link));
-    // Also suppress an unregistered local copy carrying an earlier segment ID.
-    let owner = link.id;
-    for (let i = 0; i < rules.length; i++) {
-      const successor = rules.find(r => r.previous === owner);
-      if (!successor) break;
-      owner = successor.id;
-      seen.add(occurrenceKey({ id: owner, date: link.date }));
-    }
-    const rule = rules.find(r => r.id === link.id);
-    return rule ? { ...entry, repeat: describe(rule, false, link.date, path) } : entry;
-  });
+  const items: Activity[] = [...entries];
   for (const rule of rules) {
     const key = occurrenceKey({ id: rule.id, date });
-    if (rule.pending?.scope.startsWith("new:") || (rule.stop && date >= rule.stop) || seen.has(key) || rule.inherited?.has(date) || rule.saved.has(date) || rule.skipped.has(date) ||
+    if (rule.pending?.creating || (rule.stop && date >= rule.stop) || rule.generated.has(date) || rule.inherited?.has(date) || rule.skipped.has(date) ||
         rule.pending?.date === date || !validOccurrence(rule, date)) continue;
     const { name, start, duration, allDay, plainBullet, children } = rule.template;
     items.push({
       id: "repeat:" + key, name, start, duration, allDay, plainBullet,
-      done: plainBullet ? undefined : false, repeat: describe(rule, true, date, path),
+      done: plainBullet ? undefined : false, repeat: describe(rule, date, path),
       children: children?.map(item => item.checked === undefined ? { ...item } : { ...item, checked: false })
     });
   }

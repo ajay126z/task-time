@@ -64,25 +64,17 @@ export class SeriesManager extends Modal {
         .addButton(b => b.setButtonText("Skip").onClick(() => void act("skip")))
         .addButton(b => b.setButtonText("Stop…").onClick(() => void act("stop")));
     }
-    const entries = chain.flatMap(owner => [...owner.saved.keys(), ...owner.skipped].map(date => ({ owner, date })))
+    const entries = chain.flatMap(owner => [...owner.generated, ...owner.skipped].map(date => ({ owner, date })))
       .sort((a, b) => a.date.localeCompare(b.date));
     const details = box.createEl("details");
     details.createEl("summary", { text: "Exceptions (" + entries.length + ") · History (" + chain.length + ")" });
     details.ontoggle = () => {
       if (!details.open || details.childElementCount > 1) return;
       for (const { owner, date } of entries) {
-        const target = owner.saved.get(date);
         const active = activeSegment(rules, owner, date);
-        const desc = target ? target === date ? "Saved" : "Moved to " + target : active ? "Skipped" : "Skipped · outside current schedule";
+        const desc = owner.generated.has(date) ? "Independent copy created" : active ? "Skipped" : "Skipped · outside current schedule";
         const row = new Setting(details).setName(date).setDesc(desc);
-        if (target) {
-          if (!pending) row.addButton(b => b.setButtonText("Edit entry").onClick(() => {
-            this.close(); void this.plugin.editException(this.snapshot, owner.id, date, target);
-          }));
-          row.addButton(b => b.setButtonText("Open note").onClick(() => {
-            this.close(); void this.plugin.openDailyNote(target);
-          }));
-        } else if (active && !pending) row.addButton(b => b.setButtonText("Restore").onClick(() => {
+        if (owner.skipped.has(date) && active && !pending) row.addButton(b => b.setButtonText("Restore").onClick(() => {
           void this.plugin.manageDate({ snapshot: this.snapshot, rule: owner, date }, "undo").then(ok => { if (ok) this.reload(); });
         }));
       }

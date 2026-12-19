@@ -1,4 +1,4 @@
-import { ruleId, type RepeatLink } from "./repeat-link";
+import { ruleId, type OccurrenceRef } from "./occurrence";
 import { parseRepeatRules, type RepeatRule } from "./repeat-rules";
 import { addDays, dateKey, parseKey } from "../domain/plan";
 import { validOccurrence } from "../domain/recurrence";
@@ -6,7 +6,7 @@ import { validOccurrence } from "../domain/recurrence";
 export type Pattern = Pick<RepeatRule, "lastDay" | "frequency" | "days" | "interval" | "weekStart" | "until" | "count">;
 export const dayCodes = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 
-export function seriesBlock(pattern: Pattern, link: RepeatLink, raw: string[]) {
+export function seriesBlock(pattern: Pattern, link: OccurrenceRef, raw: string[]) {
   if (!ruleId.test(link.id)) throw new Error("Enter a valid rule ID using letters, digits, underscores or hyphens.");
   const fields = ["id: " + link.id, "start: " + link.date, "frequency: " + pattern.frequency, "interval: " + pattern.interval];
   if (pattern.lastDay) fields.push("monthly: last");
@@ -36,7 +36,7 @@ export function previewDates(rule: RepeatRule, from = rule.start, limit = 3, pla
     ? (cursor.getFullYear() - start.getFullYear()) * 12 + cursor.getMonth() - start.getMonth()
     : (elapsed + (width === 7 ? offset : 0)) / width;
   const first = Math.max(0, Math.floor(units / rule.interval));
-  const exceptions = rule.saved.size + rule.skipped.size + (rule.inherited?.size ?? 0);
+  const exceptions = rule.generated.size + rule.skipped.size + (rule.inherited?.size ?? 0);
   // Allow for missing month ends, including the leap-year gap around a century.
   const bound = first + 10 * (limit + exceptions + 2);
   for (let n = first; n < bound && dates.length < limit; n++) {
@@ -58,7 +58,7 @@ export function previewDates(rule: RepeatRule, from = rule.start, limit = 3, pla
         if (rule.frequency !== "weekly" || rule.days.includes(dayCodes[parseKey(date).getDay()])) return dates;
         continue;
       }
-      if (plannedOnly && (rule.inherited?.has(date) || rule.saved.has(date) || rule.skipped.has(date) || rule.pending?.date === date)) continue;
+      if (plannedOnly && (rule.generated.has(date) || rule.inherited?.has(date) || rule.skipped.has(date) || rule.pending?.date === date)) continue;
       dates.push(date);
     }
   }

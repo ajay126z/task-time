@@ -1,4 +1,3 @@
-import { withoutRepeatLink } from "./repeat-link";
 import type { Activity, TimedTaskFormat } from "../core/types";
 import { formatClock, toTime } from "../domain/plan";
 export const DEFAULT_NOTE_HEADING = "TaskTime";
@@ -28,7 +27,7 @@ function parseClock(token: string): number | null {
 }
 
 export function parseNoteBlock(line: string): NoteBlock | null {
-  const item = withoutRepeatLink(line).match(ITEM_RE);
+  const item = line.match(ITEM_RE);
   if (!item) return null;
   const done = item[1] === "x" || item[1] === "X";
   let rest = item[2];
@@ -43,7 +42,7 @@ export function parseNoteBlock(line: string): NoteBlock | null {
 
   rest = (prefix ? `${prefix.trim()} ` : "") + range[3];
 
-  rest = rest.replace(/\s*<!--\s*tasktime:(?!repeat=)(?:(?!-->).)*-->\s*$/, "");
+  rest = rest.replace(/\s*<!--\s*tasktime:(?:(?!-->).)*-->\s*$/, "");
 
   const name = rest.trim();
   if (!name) return null;
@@ -86,7 +85,7 @@ export function splitEol(text: string): { lines: string[]; eol: string } {
 }
 
 /** Lines of the managed section body (excluding heading), or null. */
-export function sectionLines(lines: string[], heading: string): { start: number; end: number } | null {
+export function sectionLines(lines: string[], heading: string, includeSubheadings = true): { start: number; end: number } | null {
   const code = fencedLines(lines);
   const i = lines.findIndex((l, index) => !code.has(index) && isHeading(l, heading));
   if (i === -1) return null;
@@ -95,7 +94,7 @@ export function sectionLines(lines: string[], heading: string): { start: number;
   for (let j = i + 1; j < lines.length; j++) {
     if (code.has(j)) continue;
     const l = headingLevel(lines[j]);
-    if (l && l <= level) { end = j; break; }
+    if (l && (!includeSubheadings || l <= level)) { end = j; break; }
   }
   return { start: i, end };
 }

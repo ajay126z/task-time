@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { previewDates, seriesBlock } from "../src/notes/repeat-pattern";
 import { parseRepeatRules } from "../src/notes/repeat-rules";
 import { remainingPattern } from "../src/notes/series";
-import { validOccurrence } from "../src/domain/recurrence";
+import { firstOccurrence, lastOccurrence, validOccurrence } from "../src/domain/recurrence";
 
 const pattern = { frequency: "monthly" as const, days: [], weekStart: "MO", interval: 1, count: 4 };
 const ref = { id: "demo", date: "2028-01-31" };
@@ -24,7 +24,7 @@ it("previews leap and non-leap month ends separately from same calendar dates", 
 it("jumps to the next unsaved weekday across years and preserves remaining counts", () => {
   const rule = seriesBlock({ ...pattern, frequency: "weekly", days: ["MO", "WE"], count: 10 }, ref, raw).rule;
   rule.skipped.add("2028-02-02");
-  rule.saved.set("2028-02-07", "2028-02-08");
+  rule.generated.add("2028-02-07");
   expect(previewDates(rule, "2028-02-01", 1, true)).toEqual(["2028-02-09"]);
   expect(remainingPattern(rule, "2028-02-09").count).toBe(7);
   expect(previewDates(rule, "2040-01-01")).toEqual([]);
@@ -37,4 +37,40 @@ it("rejects broken or branching series histories", () => {
   expect(() => parseRepeatRules([block, child].join("\n"))).toThrow();
   const parent = block.replace("id: demo", "id: demo\nstop: 2028-01-31");
   expect(() => parseRepeatRules([parent, child, child.replace("id: child", "id: other")].join("\n"))).toThrow();
+});
+
+const weekly = { frequency: "weekly" as const, weekStart: "MO", days: ["TU"], interval: 1 };
+const friday = { id: "hsi-meeting", date: "2026-12-18" };
+
+it("counts ten Tuesdays starting from a Friday lower bound", () => {
+  const { rule, block } = seriesBlock({ ...weekly, count: 10 }, friday, raw);
+  expect(block).toContain("start: 2026-12-18");
+  expect(firstOccurrence(rule)).toBe("2026-12-22");
+  expect(lastOccurrence(rule)).toBe("2027-02-23");
+  const dates = previewDates(rule, friday.date, 15);
+  expect(dates).toHaveLength(10);
+  expect(dates[0]).toBe(firstOccurrence(rule));
+  expect(dates.at(-1)).toBe(lastOccurrence(rule));
+  expect(remainingPattern(rule, "2026-12-29").count).toBe(9);
+  for (const day of ["2026-12-15", friday.date, "2027-03-02"]) expect(validOccurrence(rule, day)).toBe(false);
+});
+
+it("anchors multiweek intervals to week-start and handles a partial first week", () => {
+  const { rule } = seriesBlock({ ...weekly, days: ["TU", "SU"], interval: 2, count: 4 }, friday, raw);
+  expect(previewDates(rule, friday.date, 5)).toEqual(["2026-12-20", "2026-12-29", "2027-01-03", "2027-01-12"]);
+  expect(lastOccurrence(rule)).toBe("2027-01-12");
+  const sunday = { ...rule, weekStart: "SU" };
+  expect(firstOccurrence(sunday)).toBe("2026-12-27");
+  expect(previewDates(sunday, friday.date, 5)).toEqual(["2026-12-27", "2026-12-29", "2027-01-10", "2027-01-12"]);
+});
+
+it("calculates inclusive limits and rejects date ranges with no scheduled day", () => {
+  const until = (date: string) => seriesBlock({ ...weekly, until: date }, friday, raw).rule;
+  expect(lastOccurrence(until("2026-12-22"))).toBe("2026-12-22");
+  expect(lastOccurrence(until("2026-12-28"))).toBe("2026-12-22");
+  expect(lastOccurrence(until("2026-12-29"))).toBe("2026-12-29");
+  expect(() => until("2026-12-21")).toThrow("No selected weekday");
+  expect(lastOccurrence(seriesBlock(weekly, friday, raw).rule)).toBeUndefined();
+  expect(lastOccurrence(seriesBlock({ ...pattern, count: 3 }, ref, raw).rule)).toBe("2028-05-31");
+  expect(lastOccurrence(seriesBlock({ ...pattern, lastDay: true, count: 2 }, ref, raw).rule)).toBe("2028-02-29");
 });

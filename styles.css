@@ -967,6 +967,7 @@
 .tasktime-repeat-days { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
 .tasktime-repeat-days button { padding-inline: 7px; }
 .tasktime-repeat-days button[aria-pressed="true"] { background: var(--interactive-accent); color: var(--text-on-accent); }
+.tasktime-repeat-summary { white-space: pre-line; font-variant-numeric: tabular-nums; }
 .tasktime-repeat-options input[type="number"] { width: 5em; }
 .tasktime-repeat-options .setting-item-control { flex-wrap: wrap; }
 .tasktime-bar.is-projected, .tasktime-week-block.is-projected,

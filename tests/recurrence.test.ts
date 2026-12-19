@@ -23,11 +23,13 @@ it.each([
   for (const day of excluded) expect(mergeDay(day, [], series)).toEqual([]);
 });
 
-it("suppresses exceptions, pending saves and unregistered copies without extending count", () => {
-  const series = rules("2027-01-01", "daily\ncount: 4\nskipped: 2027-01-01\nsaved: 2027-01-02->2027-02-01\npending: 2027-01-03 2027-01-03 scope");
+it("suppresses generated, pending and skipped dates without extending the count", () => {
+  const scope = "copy:" + "a".repeat(64) + ":" + "b".repeat(64) + ":daily|||Note.md";
+  const series = rules("2027-01-01", "daily\ncount: 4\nskipped: 2027-01-01\ngenerated: 2027-01-02\npending: 2027-01-03 2027-01-03 " + scope);
   for (const day of ["01", "02", "03", "05"]) expect(mergeDay("2027-01-" + day, [], series)).toEqual([]);
-  const saved = readAllEntries("## Plan\n- [x] 10:00 - 11:00 Edited <!-- tasktime:repeat=meet;date=2027-01-04 -->", "Plan");
-  expect(mergeDay("2027-01-04", saved, series)).toMatchObject([{ name: "Edited", done: true, repeat: { projected: false } }]);
+  const entries = readAllEntries("## Plan\n- [x] 10:00 - 11:00 Edited", "Plan");
+  expect(mergeDay("2027-01-02", entries, series)).toEqual(entries);
+  expect(mergeDay("2027-01-04", [], series)).toHaveLength(1);
 });
 
 it("shows a collision without charging overlapping minutes twice", () => {

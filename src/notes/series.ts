@@ -1,11 +1,11 @@
 import type { Activity } from "../core/types";
 import { validOccurrence, occurrenceNumber } from "../domain/recurrence";
 import { nestedLines } from "./children";
-import { splitEol } from "./note";
+import { insertRepeatRule, type RepeatFormat } from "./repeat-insert";
 import { editedLines } from "./note-store";
 import { seriesBlock, type Pattern } from "./repeat-pattern";
 import { changeSchedule } from "./repeat-record";
-import { parseRepeatRules, type RepeatRule } from "./repeat-rules";
+import type { RepeatRule } from "./repeat-rules";
 
 export interface SeriesSnapshot { path: string; text: string; rules: RepeatRule[] }
 export interface SeriesEdit { snapshot: SeriesSnapshot; rule: RepeatRule; date: string }
@@ -36,7 +36,7 @@ export function remainingPattern(rule: RepeatRule, date: string): Pattern {
   return { ...rule, count: rule.count ? rule.count - occurrenceNumber(rule, date) + 1 : undefined };
 }
 
-export function splitSeries(edit: SeriesEdit, start: string, pattern: Pattern, task: Activity, nested?: string) {
+export function splitSeries(edit: SeriesEdit, start: string, pattern: Pattern, task: Activity, format: RepeatFormat, nested?: string) {
   const { snapshot, date, rule } = edit;
   const chain = history(snapshot.rules, rule);
   if (chain.some(r => r.pending)) throw new Error("Review recovery before editing this series.");
@@ -45,12 +45,8 @@ export function splitSeries(edit: SeriesEdit, start: string, pattern: Pattern, t
   const raw = editedLines(rule.template, { ...task, done: false }, "24h", task.plainBullet ? "bullet" : "checkbox");
   if (nested !== undefined) raw.splice(1, raw.length - 1, ...nestedLines(nested));
   const id = crypto.randomUUID();
-  const { block } = seriesBlock(pattern, { id, date: start }, raw);
+  const { block, rule: successor } = seriesBlock(pattern, { id, date: start }, raw);
   const closed = changeSchedule(snapshot.text, { id: rule.id, date }, "stop");
-  const { eol } = splitEol(closed);
   const linked = block.replace("\nstart:", "\nprevious: " + rule.id + "\nstart:");
-  const after = closed + eol + eol + linked.replaceAll("\n", eol) + eol;
-  const parsed = parseRepeatRules(after);
-  if (!parsed.some(r => r.id === id && r.previous === rule.id)) throw new Error("Check the Markdown fences in the rules note.");
-  return after;
+  return insertRepeatRule(closed, linked, successor, format);
 }

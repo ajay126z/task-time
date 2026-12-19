@@ -14,7 +14,7 @@ export interface Activity {
   plainBullet?: boolean;
   allDay?: boolean;
   children?: ChildItem[];
-  repeat?: { link?: { id: string; date: string }; version?: string; nested?: string; projected: boolean; description: string; conflict?: boolean };
+  repeat?: { occurrence?: { id: string; date: string }; version?: string; nested?: string; description: string; conflict?: boolean };
 }
 export type Slot = Activity & { empty?: boolean };
 /** The only values written to data.json. */
@@ -41,8 +41,15 @@ export interface TaskTimeData {
   showDayTimeline: boolean;
   enableWeekHorizontal: boolean;
   repeatsEnabled: boolean;
-  hideRepeatMetadata: boolean;
+  showFutureRepeats: boolean;
+  autoGenerateRepeats: boolean;
+  generateFutureRepeats: boolean;
+  askForRepeatNote: boolean;
+  generateMissedRepeats: boolean;
   repeatNotePath: string;
+  repeatHeading: string;
+  repeatHeadingLevel: HeadingLevel;
+  repeatHeadingSeparator: boolean;
   weeklyTasksEnabled: boolean;
   weeklyNoteSource: "periodic" | "journals";
   weeklyJournalName: string;

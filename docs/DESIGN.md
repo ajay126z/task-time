@@ -6,19 +6,21 @@ TaskTime provides a compact calendar over tasks that remain readable and editabl
 
 ## Managing repeats
 
-Live Preview hides repeat comments by default to keep event titles readable. The preference applies immediately to open editors. Source mode keeps the full link available for inspection and repair.
+A template provides future previews. **Create copy** turns a preview into an ordinary entry and records the original date in the template. Once copied, tasks and events use the standard editor and menu. The manager shows generated dates without offering to locate or modify an independent copy.
 
-The command palette, settings and occurrence menus open the same manager. Each card groups past versions with the current schedule. Expand exceptions to restore skips or open a moved entry on its destination date. Saved entries keep their own content. The series editor starts from the template and shows the number of affected exceptions. Confirmation protects an unsaved occurrence draft when switching scope. No extra controls occupy the calendar toolbar.
+The command palette, settings and occurrence menus open the same manager. Each card groups past versions with the current schedule. Expand exceptions to restore skips or review generated dates. Saved entries keep their own content. The series editor starts from the template and shows the number of affected exceptions. Confirmation protects an unsaved occurrence draft when switching scope. No extra controls occupy the calendar toolbar.
 
 ## Repeat rule setup
 
-Repeating tasks and events are off by default. Enabling it reveals a searchable note picker and a separate create action. Creating a note requires confirmation of the exact path. Selecting one never adds boilerplate. The starter example stays inside an outer fence. Checking is explicit and read-only, so it can be repeated after fixing errors. A startup notice directs users to Review recovery when a pending record exists. Recovery asks before reconciling the rules note, and stops for manual review if the evidence is ambiguous. Day, Week and Month share the same planned occurrences. A dashed edge marks an unsaved occurrence. A repeat arrow identifies the series where space permits. Clock arcs use the dashed outline and accessible description to keep short events legible. The agenda flags time conflicts beside the repeat arrow. Projected rows allow navigation to linked notes and checklist expansion. Editing, completion, scheduling, dragging and resizing save just the selected occurrence. The dialog shows the repeat pattern and scope when editing a linked item. Skipping an unsaved occurrence has an undo action. Deleting a saved entry requires confirmation.
+Repeating tasks and events are off by default. During setup, enabling repeats reveals a searchable note picker and a separate create action. An available rules note shows its path once with Open and Change. The creation form appears only during setup or when the selected file is missing. A missing file keeps its configured path for confirmed recreation. The Repeating tasks and events page keeps calendar preferences, rules note actions and maintenance together. Its summary on the settings home shows whether copies are automatic or manual. Creating a note requires confirmation of the exact path. Selecting one never adds boilerplate. The starter example stays inside an outer fence. Checking is explicit and read-only, so it can be repeated after fixing errors. A startup notice directs users to Review recovery when a pending record exists. Recovery asks before reconciling the rules note, and stops for manual review if the evidence is ambiguous. Day, Week and Month share the same planned occurrences. A dashed edge marks an unsaved occurrence. A repeat arrow identifies the series where space permits. Clock arcs use the dashed outline and accessible description to keep short events legible. The agenda flags time conflicts beside the repeat arrow. Projected rows allow navigation to linked notes and checklist expansion. Editing, completion, scheduling, dragging and resizing save just the selected occurrence. The dialog shows the repeat pattern and scope when editing a preview. Skipping an unsaved occurrence has an undo action. Deleting a saved entry requires confirmation.
 
-The daily entry dialog defaults to a one-off entry. Choosing a preset reveals end controls, and Custom adds interval and weekday controls. The first three dates give immediate feedback before saving. Weekly backlog entries need a calendar date first.
+The daily entry dialog defaults to a one-off entry. Choosing a preset reveals end controls, and Custom adds interval and weekday controls. The repeat dialog updates the first and last occurrence as the pattern changes. It shows upcoming dates and explains when an existing entry falls outside the selected weekdays. Weekly backlog entries need a calendar date first.
 
 ## Note formatting
 
 A timed bullet is a scheduled event without a completion state. Its checkbox children remain actionable. The planner uses the Markdown marker to decide whether to show completion controls. Mixed mode is the default. A teal diamond identifies events even when the user cannot distinguish the accent colors. In compact Month cells the diamond indicates that the date includes an event. Mixed mode displays both types and offers a Type selector when creating or editing timed entries. Choosing Event hides the Completed toggle and warns if the saved task was complete. Switching back before saving restores the draft checkbox state. The context menu offers the opposite type directly and asks for confirmation before removing a completed checkbox. Single-format modes and untimed entries omit both conversion controls. Switching formats leaves existing notes untouched.
+
+Repeat templates have optional headings and dividers under **Repeating tasks and events → Rules note**. A shared heading groups templates, while `{title}` uses the entry name. These preferences leave existing templates and Daily Note copies untouched.
 
 Daily and weekly task sections have separate heading controls. Defaults preserve the existing H2 layout. Formatting applies only when a write creates a missing section, so a template’s heading hierarchy takes precedence. The optional horizontal rule separates a new task section from previous content.
 
@@ -64,7 +66,7 @@ The dialog supports editable nested rows, checkboxes/bullets, Enter-to-add, nest
 
 ### Optional priorities
 
-**Settings → Priorities → Enable priorities** is off by default. When off:
+**Settings → TaskTime → Priorities → Enable priorities** is off by default. When off:
 
 - Daily and weekly task dialogs omit the Priority field.
 - Calendar/list presentation does not infer priority badges or tooltip priority labels.
@@ -129,6 +131,6 @@ TaskTime calculates recurring dates from Markdown rules. Schedules, saved destin
 
 ## Community release controls
 
-Obsidian 1.13.4 is the minimum supported version. Settings use named definitions so Obsidian can index their names and descriptions. Custom render callbacks retain conditional provider and priority rows and validate day hours before saving them together.
+Obsidian 1.13.4 is the minimum supported version. The settings home groups ten native pages under Notes and tasks, Calendar views and Time. Each page shows its current state on the home screen and keeps related controls one level deep. Settings use named definitions so Obsidian can index their names and descriptions. Custom render callbacks retain conditional provider and priority rows and validate day hours before saving them together.
 
 Delete and nested-item removal use Obsidian confirmation dialogs; dismissal cancels the action. Closing a planner while dragging cancels the gesture rather than saving a partial move. Disabling or updating the plugin leaves pane restoration to Obsidian.

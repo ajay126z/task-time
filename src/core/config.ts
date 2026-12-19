@@ -10,6 +10,9 @@ export function normalizeBlockDuration(value: unknown): BlockDuration {
   return BLOCK_DURATIONS.find(duration => duration === value) ?? 10;
 }
 export const HEADING_LEVELS = [1, 2, 3, 4, 5, 6] as const;
+export function normalizeRepeatHeading(value: unknown): string {
+  return typeof value === "string" ? value.replace(/[\r\n]+/g, " ").trim().replace(/^#+\s*/, "").trim() : "";
+}
 export function normalizeHeadingLevel(level: unknown): HeadingLevel {
   return HEADING_LEVELS.find(value => value === level) ?? 2;
 }
@@ -60,8 +63,15 @@ export function configuration(raw: unknown): TaskTimeData {
     enableWeekHorizontal: d.enableWeekHorizontal !== false,
     showMonthWeeks: d.showMonthWeeks !== false,
     repeatsEnabled: d.repeatsEnabled === true,
-    hideRepeatMetadata: d.hideRepeatMetadata !== false,
+    showFutureRepeats: d.showFutureRepeats !== false,
+    autoGenerateRepeats: d.autoGenerateRepeats !== false,
+    generateFutureRepeats: d.generateFutureRepeats === true,
+    askForRepeatNote: d.askForRepeatNote !== false,
+    generateMissedRepeats: d.generateMissedRepeats === true,
     repeatNotePath: repeatNotePath(d.repeatNotePath),
+    repeatHeading: normalizeRepeatHeading(d.repeatHeading),
+    repeatHeadingLevel: normalizeHeadingLevel(d.repeatHeadingLevel),
+    repeatHeadingSeparator: d.repeatHeadingSeparator === true,
     weeklyTasksEnabled: d.weeklyTasksEnabled === true,
     weeklyNoteSource: d.weeklyNoteSource === "journals" || (!d.weeklyNoteSource && d.noteSource === "journals") ? "journals" : "periodic",
     weeklyJournalName: typeof d.weeklyJournalName === "string" ? d.weeklyJournalName : "",

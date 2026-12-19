@@ -462,7 +462,7 @@ it.each(["horizontal", "vertical"] as const)("marks only event blocks in the %s 
 
 it.each(["horizontal", "vertical"] as const)("enables drag and resize controls on %s previews", layout => {
   const root = new Node(new Doc());
-  const task = { ...source, repeat: { projected: true, description: "Daily" } };
+  const task = { ...source, repeat: { description: "Daily" } };
   drawWeek(root as unknown as HTMLElement, {
     layout, days: ["2026-12-05"], plans: { "2026-12-05": [task] }, clockFormat: "24h",
     todayKey: "2026-12-06", nowMin: null, onNew() {}, onOpen() {}, onMove() {}, onOpenDay() {}, onBusy() {},

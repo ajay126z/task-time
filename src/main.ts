@@ -1,15 +1,15 @@
 import { SeriesManager } from "./ui/series-manager";
 import { activeSegment, type SeriesEdit } from "./notes/series";
-import { dateKey } from "./domain/plan";
+import { addDays, dateKey } from "./domain/plan";
 import { ruleVersion } from "./application/recurrence-service";
 import type { Pattern } from "./notes/repeat-pattern";
 import { activeDayHours, DEFAULT_HOURS } from "./domain/hours";
 import { confirmAction } from "./ui/confirm-action";
-import { Menu, Notice, Plugin } from "obsidian";
+import { Menu, Notice, Plugin, type TAbstractFile } from "obsidian";
 import { registerPlannerCommands } from "./application/commands";
 import { parseRepeatRules } from "./notes/repeat-rules";
+import { FutureRepeats } from "./application/future-repeats";
 import { TaskService } from "./application/task-service";
-import { repeatPreview } from "./ui/repeat-preview";
 import { repeatNotePath } from "./core/repeat-path";
 import { configuration, legacyArchive } from "./core/config";
 import type { Activity, TaskTimeData } from "./core/types";
@@ -30,12 +30,30 @@ export default class TaskTimePlugin extends Plugin {
   });
 
   private refreshTimer?: number;
-  private readonly repeatExtensions: typeof repeatPreview[] = [];
+  private generationTimer?: number;
+  private futureRepeats?: FutureRepeats;
+  private stopped = false;
+  private generating = false;
+  private lastDay = "";
 
-  updateRepeatPreview() {
-    this.repeatExtensions.length = 0;
-    if (this.data.hideRepeatMetadata) this.repeatExtensions.push(repeatPreview);
-    this.app.workspace.updateOptions();
+  async generateRepeats(existingOnly = false) {
+    const today = dateKey(new Date());
+    const { repeatNotePath, noteSource, journalName, noteHeading } = this.data;
+    const active = () => !this.stopped && this.data.repeatsEnabled && this.data.autoGenerateRepeats &&
+      !!repeatNotePath && this.data.repeatNotePath === repeatNotePath && this.data.noteSource === noteSource &&
+      this.data.journalName === journalName && this.data.noteHeading === noteHeading && today === dateKey(new Date());
+    if (this.generating || !active()) return;
+    this.generating = true;
+    try {
+      const ask = !existingOnly && this.data.askForRepeatNote;
+      await this.tasks.generateDay(today, !ask, () => active() && (!ask || this.data.askForRepeatNote));
+      if (!existingOnly && this.data.generateMissedRepeats) {
+        for (let n = 1; n <= 7; n++) {
+          await this.tasks.generateDay(addDays(today, -n), true, () => active() && this.data.generateMissedRepeats);
+        }
+      }
+    } catch (error) { this.report(error); }
+    finally { this.generating = false; }
   }
 
   async onload() {
@@ -55,33 +73,65 @@ export default class TaskTimePlugin extends Plugin {
     }
     await this.saveData(configuration(this.data));
     this.app.workspace.onLayoutReady(() => {
+      const tick = () => {
+        const today = dateKey(new Date());
+        if (this.lastDay === today || this.generating) return;
+        this.lastDay = today;
+        void this.generateRepeats();
+      };
+      tick();
+      this.registerInterval(window.setInterval(tick, 60000));
+      const future = new FutureRepeats(this.app, () => this.data, this.tasks, error => this.report(error));
+      this.futureRepeats = future;
+      this.registerEvent(this.app.vault.on("rename", file => future.schedule(file)));
+      const created = new Set<string>();
+      this.registerEvent(this.app.vault.on("create", file => {
+        future.created(file);
+        if (!this.data.repeatsEnabled || !this.data.repeatNotePath || !this.data.autoGenerateRepeats || !file.path.endsWith(".md")) return;
+        created.add(file.path);
+        window.clearTimeout(this.generationTimer);
+        this.generationTimer = window.setTimeout(() => {
+          const paths = new Set(created);
+          created.clear();
+          void findDailyNote(dateKey(new Date()), this.context()).then(note => {
+            if (note && paths.has(note.path)) return this.generateRepeats(true);
+          }).catch(error => this.report(error));
+        }, 1000);
+      }));
       if (this.data.repeatsEnabled && this.data.repeatNotePath) void this.checkPendingRepeats();
       this.app.workspace.detachLeavesOfType("tasktime-planner-view");
       this.app.workspace.detachLeavesOfType("tasktime-logbook-view");
     });
-    if (this.data.hideRepeatMetadata) this.repeatExtensions.push(repeatPreview);
-    this.registerEditorExtension(this.repeatExtensions);
     this.registerView(VIEW_TYPE, (leaf) => new TaskTimeView(leaf, this));
     registerPlannerCommands(this, () => this.activateView());
-    this.addSettingTab(new TaskTimeSettingTab(this.app, this));
+    const settings = new TaskTimeSettingTab(this.app, this);
+    this.addSettingTab(settings);
     const refresh = () => {
       invalidateDailyNotes();
       if (this.refreshTimer !== undefined) window.clearTimeout(this.refreshTimer);
       this.refreshTimer = window.setTimeout(() => { this.refreshTimer = undefined; void this.syncAll(); }, 300);
     };
     this.registerEvent(this.app.vault.on("modify", refresh));
-    this.registerEvent(this.app.vault.on("create", refresh));
-    this.registerEvent(this.app.vault.on("delete", refresh));
-    this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
+    const refreshPath = (file: TAbstractFile) => {
       refresh();
+      const selected = this.data.repeatNotePath;
+      if (selected && (selected === file.path || selected.startsWith(file.path + "/"))) settings.update();
+    };
+    this.registerEvent(this.app.vault.on("create", refreshPath));
+    this.registerEvent(this.app.vault.on("delete", refreshPath));
+    this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
       const selected = this.data.repeatNotePath;
       if (selected && (selected === oldPath || selected.startsWith(oldPath + "/"))) {
         this.data.repeatNotePath = repeatNotePath(file.path + selected.slice(oldPath.length));
         void this.saveData(configuration(this.data)).catch(error => this.report(error));
       }
+      refreshPath(file);
     }));
   }
   onunload() {
+    this.stopped = true;
+    this.futureRepeats?.stop();
+    if (this.generationTimer !== undefined) window.clearTimeout(this.generationTimer);
     if (this.refreshTimer !== undefined) window.clearTimeout(this.refreshTimer);
   }
   getPlan(date: string): Activity[] { return this.tasks.getPlan(date); }
@@ -103,7 +153,7 @@ export default class TaskTimePlugin extends Plugin {
       if (!file) throw new Error("Repeat rules note missing. Check the selected path in settings.");
       const rules = parseRepeatRules(await this.app.vault.read(file));
       if (this.data.repeatsEnabled && this.data.repeatNotePath === path && rules.some(rule => rule.pending)) {
-        new Notice("TaskTime: unfinished repeat save. Open Settings → TaskTime → Review recovery.", 12000);
+        new Notice("TaskTime: unfinished repeat save. Open Settings → TaskTime → Repeating tasks and events → Review recovery.", 12000);
       }
     } catch (error) { this.report(error); }
   }
@@ -214,23 +264,9 @@ export default class TaskTimePlugin extends Plugin {
     new ActivityModal(this.app, this, edit.date, edit.rule.template, undefined, undefined, undefined, false, edit).open();
   }
 
-  async editException(snapshot: SeriesEdit["snapshot"], id: string, date: string, target: string) {
-    try {
-      const latest = await this.tasks.seriesSnapshot();
-      if (latest.path !== snapshot.path || latest.text !== snapshot.text) throw new Error("Rules changed. Reopen Manage repeats.");
-      await this.syncDay(target);
-      const matches = [...this.getPlan(target), ...this.getAllDay(target)].filter(item => {
-        const link = item.repeat?.link;
-        return !item.repeat?.projected && link?.id === id && link.date === date;
-      });
-      if (matches.length !== 1) throw new Error("Cannot identify one visible saved entry. Check your timed format and repeat rules.");
-      this.openActivityModal(target, matches[0]);
-    } catch (error) { this.report(error); }
-  }
-
   private async followingEdit(task: Activity): Promise<SeriesEdit | undefined> {
     try {
-      const ref = task.repeat?.link;
+      const ref = task.repeat?.occurrence;
       if (!ref) return;
       const snapshot = await this.tasks.seriesSnapshot();
       const owner = snapshot.rules.find(r => r.id === ref.id);
@@ -252,7 +288,7 @@ export default class TaskTimePlugin extends Plugin {
       const snapshot = await this.tasks.seriesSnapshot();
       if (snapshot.rules.some(rule => rule.pending)) throw new Error("Review recovery before adding today’s repeats.");
       await this.syncDay(today);
-      const planned = [...this.getAllDay(today), ...this.getPlan(today)].filter(a => a.repeat?.projected);
+      const planned = [...this.getAllDay(today), ...this.getPlan(today)].filter(a => a.repeat);
       const ready = planned.filter(a => !a.repeat?.conflict);
       const clashes = planned.filter(a => a.repeat?.conflict);
       if (!ready.length) { new Notice(clashes.length ? "All remaining repeats have time conflicts." : "No planned repeats to save today."); return; }
@@ -289,12 +325,10 @@ export default class TaskTimePlugin extends Plugin {
   showTaskMenu(point: TaskMenuPoint, date: string, task: Activity) {
     const menu = new Menu();
     menu.addItem((item) => item.setTitle(task.plainBullet ? "Edit event…" : "Edit task…").setIcon("pencil").onClick(() => this.openActivityModal(date, task)));
-    if (task.repeat?.projected) {
-      menu.addItem(item => item.setTitle("Add to Daily Note").setIcon("file-plus").onClick(() => { void this.saveActivityEdit(date, date, task); }));
-      menu.addItem(item => item.setTitle("Skip this occurrence").setIcon("skip-forward").onClick(() => { void this.skipOccurrence(task); }));
-    }
     if (task.repeat) {
-      menu.addItem(item => item.setTitle("Edit this and following…").setIcon("repeat").onClick(() => { void this.editFollowing(task); }));
+      menu.addItem(item => item.setTitle("Create copy").setIcon("file-plus").onClick(() => { void this.saveActivityEdit(date, date, task); }));
+      menu.addItem(item => item.setTitle("Skip this occurrence").setIcon("skip-forward").onClick(() => { void this.skipOccurrence(task); }));
+      menu.addItem(item => item.setTitle("Edit repeating template…").setIcon("repeat").onClick(() => { void this.editFollowing(task); }));
       menu.addItem(item => item.setTitle("Manage repeats…").setIcon("list").onClick(() => { void this.manageRepeats(); }));
     }
     if (task.repeat) menu.addItem(item => item.setTitle("Stop repeating…").setIcon("circle-stop").onClick(() => { void this.stopSeries(task); }));
@@ -306,14 +340,14 @@ export default class TaskTimePlugin extends Plugin {
     if (this.data.weeklyTasksEnabled && !task.repeat) menu.addItem(item => item.setTitle("Move to weekly note").setIcon("calendar-range").onClick(() => {
       void this.transferWeekly(weekStart(date, this.data.weekStartsOn), false, task.id, date);
     }));
-    if (!task.repeat?.projected) menu.addSeparator();
-    if (!task.repeat?.projected) menu.addItem((item) => item.setTitle(task.repeat ? "Delete this occurrence…" : task.plainBullet ? "Delete event…" : "Delete task…").setIcon("trash").onClick(() => {
+    if (!task.repeat) menu.addSeparator();
+    if (!task.repeat) menu.addItem((item) => item.setTitle(task.plainBullet ? "Delete event…" : "Delete task…").setIcon("trash").onClick(() => {
       void this.confirmDeleteTask(date, task);
     }));
     menu.showAtPosition(point);
   }
   private async confirmDeleteTask(date: string, task: Activity) {
-    if (await confirmAction(this.app, task.plainBullet ? "Delete event?" : "Delete task?", `Delete “${task.name}” and its child items from the daily note?${task.repeat ? " Its original date will be skipped." : ""}`)) {
+    if (await confirmAction(this.app, task.plainBullet ? "Delete event?" : "Delete task?", `Delete “${task.name}” and its child items from the daily note?`)) {
       await this.deleteActivity(date, task.id);
     }
   }

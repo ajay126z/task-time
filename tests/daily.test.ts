@@ -1,4 +1,3 @@
-import { checkRepeatNote } from "../src/application/repeat-storage";
 import { expect, it, vi } from "vitest";
 import type { App, TFile } from "obsidian";
 vi.mock("obsidian", () => ({ TFile: class {}, moment: vi.fn(() => ({})) }));
@@ -31,28 +30,4 @@ it("keeps the Daily Notes / Periodic Notes adapter available", async () => {
   vi.mocked(getDailyNote).mockReturnValue(file);
   expect(await findDailyNote("2026-11-29", context)).toBe(file);
   expect(journalFile).not.toHaveBeenCalled();
-});
-
-it.each(["daily", "journals"] as const)("checks saved references through %s without creating notes", async noteSource => {
-  vi.clearAllMocks();
-  const file = { path: "Day.md" } as TFile;
-  const rules = { path: "TaskTime Repeats.md" } as TFile;
-  const day = "2026-12-14";
-  const read = vi.fn(async (target: TFile) => target === rules
-    ? ["```tasktime-repeat", "id: exercise", "start: " + day, "frequency: daily", "saved: " + day, "", "- [ ] Exercise", "```"].join("\n")
-    : "- [x] Exercise <!-- tasktime:repeat=exercise;date=2026-12-14 -->");
-  const app = { vault: { read } } as unknown as App;
-  vi.mocked(journalFile).mockResolvedValue(file);
-  vi.mocked(getDailyNote).mockReturnValue(file);
-  const context = { app, noteSource, journalName: "Personal" };
-  const result = await checkRepeatNote(app.vault, rules, "Schedule", date => findDailyNote(date, context));
-  expect(result).toEqual({ rules: 1, saved: 1, issues: [] });
-  if (noteSource === "journals") {
-    expect(journalFile).toHaveBeenCalledWith(app, "Personal", day);
-    expect(getDailyNote).not.toHaveBeenCalled();
-  } else {
-    expect(getDailyNote).toHaveBeenCalledOnce();
-    expect(journalFile).not.toHaveBeenCalled();
-  }
-  expect(createDailyNote).not.toHaveBeenCalled();
 });

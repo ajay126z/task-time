@@ -4,7 +4,7 @@ import { completionLabel } from "../domain/task-details";
 export function markRepeat(host: Element, task: Activity) {
   if (!task.repeat) return;
   host.classList.toggle("is-repeat", true);
-  host.classList.toggle("is-projected", task.repeat.projected);
+  host.classList.toggle("is-projected", true);
   host.classList.toggle("has-repeat-conflict", !!task.repeat.conflict);
   host.setAttribute("aria-description", task.repeat.description);
 
