@@ -90,7 +90,7 @@ export function drawMonth(root: HTMLElement, options: {
     }
     bindAllDayTarget(cell, () => ({ date: day, preserveTime: true }), (task, target) => options.move(task.date, task.id, target.date));
     for (const task of tasks.slice(0, 2)) {
-      const name = displayTaskName(task.name, options.priorityTags);
+      const name = displayTaskName(task.name, options.priorityTags, task.plainBullet);
       const time = task.allDay ? "All-day" : formatClock(task.start, options.clockFormat);
       const preview = cell.createSpan({ cls: `tasktime-month-preview${task.done ? " is-done" : ""}${task.allDay ? " is-all-day" : ""}`,
         attr: { title: `${task.plainBullet ? "Event · " : ""}${time} · ${name} — Drag to another date` } });

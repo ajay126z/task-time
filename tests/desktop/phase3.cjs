@@ -327,6 +327,28 @@ module.exports = class DesktopQA extends Plugin {
       await t.addFutureRepeats(existing);
       assert.equal(await read(futurePath), afterCommand);
       pass("Future command respects cancellation, conflicts and existing copies");
+      report("Checking task and event priorities");
+      assert.equal(t.data.prioritiesEnabled, false);
+      t.data.prioritiesEnabled = true;
+      t.openActivityModal(later, undefined, { start: 840, duration: 30, name: "Plan ⏫ #work" });
+      const prioritySelect = modal.contentEl.querySelector('option[value="⏫"]').parentElement;
+      assert.equal(prioritySelect.value, "⏫");
+      const typeSelect = modal.contentEl.querySelector('option[value="event"]').parentElement;
+      const selectValue = (el, value) => {
+        el.value = value;
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      };
+      selectValue(typeSelect, "event");
+      assert.ok(!prioritySelect.isShown());
+      selectValue(typeSelect, "task");
+      assert.ok(prioritySelect.isShown());
+      selectValue(prioritySelect, "low");
+      assert.equal(modal.contentEl.querySelector('input[placeholder="Deep work"]').value, "Plan #work #priority/low");
+      selectValue(prioritySelect, "🔺");
+      assert.equal(modal.contentEl.querySelector('input[placeholder="Deep work"]').value, "Plan #work 🔺");
+      await click("Cancel");
+      t.data.prioritiesEnabled = false;
+      pass("Priority selector switches between tags and emojis and hides on events");
       result.files = files();
       pass("Leap month end and conflict-filtered today command");
     } catch (error) {

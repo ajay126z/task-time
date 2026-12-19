@@ -206,7 +206,7 @@ Use the layout selector beside the view buttons to switch Day or Week layouts. T
 - Week layouts: Vertical, Horizontal, Tasks list.
 - Add, edit, complete, or delete timed tasks, and show untimed Daily Note checkboxes as all-day tasks.
 - Drag blocks between days within the selected week; drag edges to resize.
-- Optionally enable High, Medium, and Low priority tags; priorities are off by default.
+- Optionally enable priority tags and Tasks emojis. Priorities are off by default.
 
 Use **+** (Add task) to open an all-day task dialog. Click an empty calendar time to open the same dialog with that time and duration prefilled. A highlighted block or arc marks the selected slot while the dialog is open. Saving or closing the dialog (Cancel, Escape, or outside click) clears that selection automatically. Failed saves retain the dialog and preview. There is no inline text-entry box.
 
@@ -254,7 +254,7 @@ Timed tasks whose end time has passed, including tasks on previous dates, appear
 
 Use the toolbar date picker to jump to a day and the note button to open its existing Daily Note. Right-click a calendar block or task row, press Shift+F10 on a focused block, or use a task row's **⋯** button to edit, complete, schedule/move to all-day, open its note, or delete with confirmation.
 
-Cards follow the active Obsidian theme, show checklist completion counts, and display configured priority tags as compact badges in task lists when priorities are enabled. Counts and label formatting are derived from notes and never stored separately.
+Cards follow the active Obsidian theme, show checklist completion counts, and display task priorities as compact badges in task lists when priorities are enabled. Counts and label formatting are derived from notes and never stored separately.
 
 This interface takes inspiration from [Day Planner Enhanced](https://github.com/jagaldol/obsidian-day-planner-enhanced), especially readable nested schedules and direct task actions, while retaining TaskTime's Daily Note storage and Day/Week layouts.
 
@@ -501,11 +501,21 @@ On upgrading from the earlier task database, TaskTime first writes **TaskTime le
 
 Inbox, projects, Someday, backlog, logbook, carry-over, split/cut, categories, custom task colors, reports, planning buffers, suggestions, notifications, and separate checklist editing forms have been removed. Recurring schedules appear on the calendar without automatically creating future notes.
 
-## Priority tags
+## Priority tags and emojis
 
-**Priorities are off by default.** Enable **Settings → TaskTime → Priorities → Enable priorities** to show priority selectors in daily/weekly task dialogs and priority labels in the planner. When disabled, the selector is omitted; existing tags remain ordinary note text and are preserved on save.
+**Priorities are off by default.** Turn on **Settings → TaskTime → Priorities → Enable priorities**. In a daily or weekly checkbox task, choose **Priority** to add a tag or an [Obsidian Tasks emoji](https://github.com/obsidian-tasks-group/obsidian-tasks/blob/main/docs/Getting%20Started/Priority.md). The Tasks plugin is optional. Events keep any existing markers as ordinary text and have no priority selector.
 
-Default mappings: `#priority/high`, `#priority/medium`, `#priority/low`. Change or disable each mapping in settings after enabling priorities. Exact tags match; High wins when several match. Disabling the feature retains your mappings for later use.
+| Priority | Tasks emoji | Default tag |
+| --- | --- | --- |
+| Highest | 🔺 | — |
+| High | ⏫ | `#priority/high` |
+| Medium | 🔼 | `#priority/medium` |
+| Low | 🔽 | `#priority/low` |
+| Lowest | ⏬ | — |
+
+Customize each tag in settings or clear it to hide that tag option. Emoji choices remain available. Use a standalone marker separated by spaces, for example `- [ ] Review [[Proposal]] ⏫ 📅 2030-01-01`.
+
+If both formats appear, the emoji determines the displayed priority. Within a format the highest level wins. Saving without changing the selector leaves existing markers intact. Choosing a priority replaces recognized markers with the selected one. **None** removes recognized priority markers. Turning priorities off retains your mappings and leaves all note text in place.
 
 ## Compatibility
 

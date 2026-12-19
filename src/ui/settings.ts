@@ -131,13 +131,13 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       items: repeatSettings(this.plugin, () => this.update()),
     });
 
-    page(notes, "Priorities", () => enabled(d.prioritiesEnabled), "Priority tags and labels");
+    page(notes, "Priorities", () => enabled(d.prioritiesEnabled), "Priority tags and Tasks emojis");
     group("Priorities");
-    row("Enable priorities", "Show priority controls and labels. Disabling preserves existing tags.", setting => {
+    row("Enable priorities", "Use configured tags or Tasks emojis (🔺 ⏫ 🔼 🔽 ⏬) on checkbox tasks. Disabling keeps both in your notes.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.prioritiesEnabled).onChange(async value => { d.prioritiesEnabled = value; await this.plugin.persist(); this.update(); }));
     });
     if (d.prioritiesEnabled) for (const priority of ["high", "medium", "low"] as const) {
-      row(`${priority[0].toUpperCase()}${priority.slice(1)} priority`, "Choose a unique tag, or leave empty to disable this priority.", setting => {
+      row(`${priority[0].toUpperCase()}${priority.slice(1)} priority`, "Choose a unique tag, or leave empty to hide this tag option.", setting => {
         setting.addText(text => text.setValue(d.priorityTags[priority]).onChange(async value => {
           const tag = value.trim();
           if (tag && !/^#[\p{L}\p{N}_/-]+$/u.test(tag)) return;

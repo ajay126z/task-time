@@ -266,7 +266,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
         block.setAttribute("aria-label", block.title);
       }
       if (a.duration >= 30) {
-        renderTaskTitle(block.createDiv({ cls: "tasktime-week-block-name" }), displayTaskName(a.name, o.priorityTags), o.onLink ? (target, newLeaf) => o.onLink!(day, target, newLeaf) : undefined);
+        renderTaskTitle(block.createDiv({ cls: "tasktime-week-block-name" }), displayTaskName(a.name, o.priorityTags, a.plainBullet), o.onLink ? (target, newLeaf) => o.onLink!(day, target, newLeaf) : undefined);
         if (a.duration >= 50) {
           block.createDiv({ cls: "tasktime-week-block-time", text: `${formatClock(a.start, fmt)}–${formatClock(a.start + a.duration, fmt)}` });
         }

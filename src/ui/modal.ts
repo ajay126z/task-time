@@ -5,7 +5,7 @@ import { confirmAction } from "./confirm-action";
 import { NestedEditor } from "./nested-editor";
 import { nestedDraft } from "../notes/children";
 import { NoteLinkSuggest } from "./note-link-suggest";
-import { priorityFromTags, withPriority } from "../domain/priority";
+import { priorityChoice, TASKS_EMOJIS, withPriority } from "../domain/priority";
 import { validActivityInput } from "../domain/activity-input";
 import { App, Modal, Notice, Setting } from "obsidian";
 import type { ButtonComponent, TextComponent } from "obsidian";
@@ -53,8 +53,11 @@ export class ActivityModal extends Modal {
     let submit: ButtonComponent;
     let typeSetting: Setting | undefined;
     let completedSetting: Setting | undefined;
+    let prioritySetting: Setting | undefined;
+    let syncPriority: (() => void) | undefined;
     const updateType = () => {
       const event = this.event && !this.allDay;
+      prioritySetting?.settingEl.toggle(!event);
       typeSetting?.settingEl.toggle(!this.allDay);
       typeSetting?.setDesc(event && this.existing?.done ? "Saving as an event removes the completed checkbox." : "");
       if (typeSetting) completedSetting?.settingEl.toggle(!event);
@@ -69,20 +72,32 @@ export class ActivityModal extends Modal {
     };
 
     let nameInput: TextComponent | null = null;
+    const updateName = (value: string) => { this.name = value; syncPriority?.(); };
     new Setting(contentEl).setName("Name").addText((t) => {
       nameInput = t;
-      t.setPlaceholder("Deep work").setValue(this.name).onChange((v) => (this.name = v));
-      this.noteSuggest = new NoteLinkSuggest(this.app, t.inputEl, value => { this.name = value; });
+      t.setPlaceholder("Deep work").setValue(this.name).onChange(updateName);
+      this.noteSuggest = new NoteLinkSuggest(this.app, t.inputEl, updateName);
       window.setTimeout(() => t.inputEl.focus(), 0);
     });
 
-    if (this.plugin.data.prioritiesEnabled) new Setting(contentEl).setName("Priority").setDesc("Stored as a tag in the note.").addDropdown((dd) => {
-      dd.addOption("", "None").addOption("high", "High").addOption("medium", "Medium").addOption("low", "Low");
-      dd.setValue(priorityFromTags(this.name, this.plugin.data.priorityTags) ?? "").onChange((value) => {
-        this.name = withPriority(this.name, value as "high" | "medium" | "low" | "", this.plugin.data.priorityTags);
-        nameInput?.setValue(this.name);
+    if (this.plugin.data.prioritiesEnabled) {
+      const tags = this.plugin.data.priorityTags;
+      prioritySetting = new Setting(contentEl).setName("Priority").addDropdown(dd => {
+        dd.addOption("", "None");
+        for (const level of ["high", "medium", "low"] as const) {
+          if (tags[level]) dd.addOption(level, level[0].toUpperCase() + level.slice(1) + " · " + tags[level]);
+        }
+        for (const [level, emoji] of Object.entries(TASKS_EMOJIS)) {
+          dd.addOption(emoji, emoji + " " + level[0].toUpperCase() + level.slice(1));
+        }
+        syncPriority = () => { dd.setValue(priorityChoice(this.name, tags)?.value ?? ""); };
+        syncPriority();
+        dd.onChange(value => {
+          this.name = withPriority(this.name, value, tags);
+          nameInput?.setValue(this.name);
+        });
       });
-    });
+    }
     if (this.weekly) contentEl.createEl("p", { cls: "tasktime-hint", text: `Week of ${this.date} · ${this.plugin.data.weeklyTaskHeading}. Save to the weekly note; schedule on a day later.` });
     if (!this.weekly) {
       new Setting(contentEl).setName("Date")

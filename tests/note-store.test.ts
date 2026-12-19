@@ -3,7 +3,7 @@ import { appendEntry, editedLines, locateEntry, readEntries, replaceEntry } from
 import { parseNoteBlock, serializeNoteBlock } from "../src/notes/note";
 import { configuration, legacyArchive } from "../src/core/config";
 import { weekDays } from "../src/domain/weekly";
-import { priorityFromTags, withPriority } from "../src/domain/priority";
+import { priorityFromTitle, withPriority } from "../src/domain/priority";
 
 it("reads Tasks and Day Planner time ranges without interpreting their metadata", () => {
   const text = '# Day\n## Schedule\n- [ ] #task 09:00 - 10:00 Work 📅 2026-12-06 🔁 every week ^work\n- [x] 11:00 AM to 12:00 PM Done #priority/high\n- [ ] Untimed\n```md\n- [ ] 13:00 - 14:00 Example\n```\n## Other\n- [ ] 15:00 - 16:00 Elsewhere\n';
@@ -51,7 +51,7 @@ it("keeps configurable week boundaries and priorities stored as tags", () => {
   expect(weekDays("2026-12-06", 1)).toEqual(["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06"]);
   expect(weekDays("2026-12-06", 6)[0]).toBe("2026-12-05");
   const tags = configuration(null).priorityTags;
-  expect(priorityFromTags("Work #priority/high/sub", tags)).toBeUndefined();
+  expect(priorityFromTitle("Work #priority/high/sub", tags)).toBeUndefined();
   expect(withPriority("Work #priority/low", "high", tags)).toBe("Work #priority/high");
 });
 

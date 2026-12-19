@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const ui = vi.hoisted(() => ({ names: [] as string[] }));
 vi.mock("obsidian", () => {
   class Element {
-    style = {}; empty() {} createEl() { return new Element(); } createDiv() { return new Element(); } addEventListener() {}
+    style = {}; toggle() {} empty() {} createEl() { return new Element(); } createDiv() { return new Element(); } addEventListener() {}
   }
   class Control {
     inputEl = { focus() {} }; setPlaceholder() { return this; } setValue() { return this; }
@@ -22,7 +22,7 @@ vi.mock("../src/ui/nested-editor", () => ({ NestedEditor: class { destroy() {} }
 vi.mock("../src/ui/note-link-suggest", () => ({ NoteLinkSuggest: class { destroy() {} } }));
 import { ActivityModal } from "../src/ui/modal";
 import { configuration } from "../src/core/config";
-import { displayTaskName, effectivePriorityTags, priorityFromTags } from "../src/domain/priority";
+import { withPriority, DEFAULT_PRIORITY_TAGS, displayTaskName, effectivePriorityTags, priorityFromTitle } from "../src/domain/priority";
 beforeEach(() => { ui.names.length = 0; vi.stubGlobal("window", { setTimeout: vi.fn() }); });
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 it("defaults priorities off and persists explicit opt-in without losing tag mappings", () => {
@@ -31,9 +31,9 @@ it("defaults priorities off and persists explicit opt-in without losing tag mapp
   expect(configuration(JSON.parse(JSON.stringify(enabled)))).toEqual(enabled);
   const disabled = configuration({ ...enabled, prioritiesEnabled: false });
   expect(disabled.priorityTags).toEqual(enabled.priorityTags);
-  expect(priorityFromTags("Work #urgent", effectivePriorityTags(disabled))).toBeUndefined();
+  expect(priorityFromTitle("Work #urgent", effectivePriorityTags(disabled))).toBeUndefined();
   expect(displayTaskName("Work #urgent", effectivePriorityTags(disabled))).toBe("Work #urgent");
-  expect(priorityFromTags("Work #urgent", effectivePriorityTags(enabled))).toBe("high");
+  expect(priorityFromTitle("Work #urgent", effectivePriorityTags(enabled))).toBe("high");
 });
 it.each([[false, false], [false, true], [true, false], [true, true]])(
   "shows the selector only when enabled=%s in weekly=%s dialogs, preserving tags on save", async (enabled, weekly) => {
@@ -49,3 +49,24 @@ it.each([[false, false], [false, true], [true, false], [true, true]])(
     expect(saved).toMatchObject({ name: task.name, raw: task.raw });
     expect(save.mock.calls[0]).toHaveLength(weekly ? 2 : 3);
   });
+
+it.each([["🔺", "highest"], ["⏫", "high"], ["🔼", "medium"], ["🔽", "low"], ["⏬", "lowest"], ["⏬️", "lowest"]])(
+  "reads %s as %s without changing other Tasks metadata", (marker, level) => {
+    const name = "Prepare [[Project Note]] " + marker + " 📅 2030-01-01 #work ^id";
+    expect(priorityFromTitle(name, DEFAULT_PRIORITY_TAGS)).toBe(level);
+    expect(displayTaskName(name, DEFAULT_PRIORITY_TAGS)).toBe("Prepare [[Project Note]] 📅 2030-01-01 #work ^id");
+    expect(displayTaskName(name, DEFAULT_PRIORITY_TAGS, true)).toBe(name);
+    const off = effectivePriorityTags(configuration(null));
+    expect(displayTaskName(name, off)).toBe(name);
+    expect(priorityFromTitle(name, off)).toBeUndefined();
+    expect(withPriority(name, "low", DEFAULT_PRIORITY_TAGS)).toBe("Prepare [[Project Note]] 📅 2030-01-01 #work #priority/low ^id");
+  });
+
+it("prefers emoji and changes only explicit priority markers", () => {
+  const name = "Review [[Plan ⏫ now]] #priority/high 🔽 #work";
+  expect(priorityFromTitle(name, DEFAULT_PRIORITY_TAGS)).toBe("low");
+  expect(withPriority(name, "", DEFAULT_PRIORITY_TAGS)).toBe("Review [[Plan ⏫ now]] #work");
+  expect(withPriority(name, "🔼", DEFAULT_PRIORITY_TAGS)).toBe("Review [[Plan ⏫ now]] #work 🔼");
+  expect(priorityFromTitle("Plan 🔺extra", DEFAULT_PRIORITY_TAGS)).toBeUndefined();
+  expect(priorityFromTitle("Plan ⏫", { high: "", medium: "", low: "" })).toBe("high");
+});

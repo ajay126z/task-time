@@ -36,9 +36,9 @@ vi.mock("../src/ui/nested-editor", () => ({ NestedEditor: class {} }));
 vi.mock("../src/ui/confirm-action", () => ({ confirmAction: vi.fn() }));
 
 afterEach(() => { rows.clear(); vi.unstubAllGlobals(); });
-function openEditor(plainBullet: boolean, timedTaskFormat = "mixed", allDay = false, repeatsEnabled = false) {
+function openEditor(plainBullet: boolean, timedTaskFormat = "mixed", allDay = false, repeatsEnabled = false, prioritiesEnabled = false) {
   vi.stubGlobal("window", { setTimeout: vi.fn() });
-  const plugin = { data: configuration({ timedTaskFormat, repeatsEnabled, repeatNotePath: "Rules.md" }), startSeries: vi.fn(async () => true), saveActivityEdit: vi.fn(async () => true), getPlan: () => [] };
+  const plugin = { data: configuration({ timedTaskFormat, prioritiesEnabled, repeatsEnabled, repeatNotePath: "Rules.md" }), startSeries: vi.fn(async () => true), saveActivityEdit: vi.fn(async () => true), getPlan: () => [] };
   const entry = { id: "1", name: "[[Plan]] #work", start: 540, duration: 30, allDay, plainBullet, done: !plainBullet };
   const dialog = new ActivityModal({} as never, plugin as never, "2026-12-09", entry);
   Object.assign(dialog, { contentEl: { empty() {}, createEl: () => ({}), createDiv: () => ({ toggle() {}, setText() {}, empty() {}, createDiv() { return this; }, createEl() { return {}; } }), addEventListener() {} } });
@@ -116,4 +116,21 @@ it("edits the template with the remaining count and never submits a single-entry
   expect(plugin.reviseSeries).toHaveBeenCalledWith(edit, edit.date, expect.objectContaining({ count: 7 }),
     expect.objectContaining({ name: "New name", plainBullet: true }));
   expect(plugin.saveActivityEdit).not.toHaveBeenCalled();
+});
+
+it("shows priority only for tasks during conversion and preserves markers on events", async () => {
+  const { plugin, save } = openEditor(true, "mixed", false, false, true);
+  const priority = rows.get("Priority")!;
+  expect(priority.visible).toBe(false);
+  rows.get("Type")!.change("task");
+  expect(priority.visible).toBe(true);
+  rows.get("Name")!.change("Plan ⏫ #work");
+  expect(priority.value).toBe("⏫");
+  priority.change("🔺");
+  expect(rows.get("Name")!.value).toBe("Plan #work 🔺");
+  rows.get("Type")!.change("event");
+  expect(priority.visible).toBe(false);
+  await save();
+  expect(plugin.saveActivityEdit).toHaveBeenCalledWith("2026-12-09", "2026-12-09",
+    expect.objectContaining({ plainBullet: true, name: "Plan #work 🔺" }));
 });

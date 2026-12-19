@@ -73,7 +73,7 @@ The dialog supports editable nested rows, checkboxes/bullets, Enter-to-add, nest
 - Existing tags stay visible as ordinary task text and remain unchanged in notes.
 - Configured tag mappings are retained for later re-enabling.
 
-When enabled, High/Medium/Low map to configurable exact tags. The selector changes only those configured priority tags; unrelated tags remain. High takes precedence when multiple configured tags match. Priority is derived from text, never saved as separate task metadata.
+When enabled, checkbox tasks offer configured tags and all five Tasks emoji levels in one selector. Switching to an event hides the selector and preserves markers as ordinary text. Emoji levels take precedence over tags, with the highest level winning within each format. Only an explicit selection replaces recognized markers. TaskTime derives priority from note text.
 
 ## Dragging and note ownership
 

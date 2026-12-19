@@ -139,7 +139,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
       bar.setAttribute("aria-label", `Event · ${a.name} · ${range(a.start, a.duration)}`);
     }
     bar.setAttribute("tabindex", "0");
-    renderTaskTitle(bar.createSpan({ cls: "tasktime-bar-name" }), displayTaskName(a.name, o.priorityTags), o.onLink);
+    renderTaskTitle(bar.createSpan({ cls: "tasktime-bar-name" }), displayTaskName(a.name, o.priorityTags, a.plainBullet), o.onLink);
     bindTaskTooltip(bar, a, range(a.start, a.duration), o.priorityTags);
     bar.classList.toggle("is-past", taskIsPast(a, !!o.pastDay, o.nowMin));
 

@@ -490,18 +490,18 @@ function fencedLines(lines) {
 function readChildItems(raw) {
   const fenced = fencedLines(raw.map((line) => line.trimStart()));
   const items = [];
-  const levels = [];
+  const levels2 = [];
   for (let line = 1; line < raw.length; line++) {
     if (fenced.has(line)) continue;
     const match = raw[line].match(/^(\s+)([-*+]|\d+[.)])\s+(?:\[([ xX])\]\s+)?(.*)$/);
     if (!match) continue;
     const indent = match[1].replace(/\t/g, "    ").length;
-    while (levels.length && levels[levels.length - 1] > indent) levels.pop();
-    if (!levels.length || levels[levels.length - 1] < indent) levels.push(indent);
+    while (levels2.length && levels2[levels2.length - 1] > indent) levels2.pop();
+    if (!levels2.length || levels2[levels2.length - 1] < indent) levels2.push(indent);
     items.push({
       line,
       text: match[4],
-      depth: levels.length - 1,
+      depth: levels2.length - 1,
       marker: match[2],
       ...match[3] !== void 0 ? { checked: match[3].toLowerCase() === "x" } : {}
     });
@@ -2604,20 +2604,56 @@ function daySlices(value, plan, duration, nowMin, hours) {
 
 // src/domain/priority.ts
 var DEFAULT_PRIORITY_TAGS = { high: "#priority/high", medium: "#priority/medium", low: "#priority/low" };
-function priorityFromTags(title, tags) {
-  const words = new Set(title.split(/\s+/));
-  return ["high", "medium", "low"].find((priority) => tags[priority] && words.has(tags[priority]));
+var levels = ["high", "medium", "low"];
+var TASKS_EMOJIS = { highest: "\u{1F53A}", high: "\u23EB", medium: "\u{1F53C}", low: "\u{1F53D}", lowest: "\u23EC" };
+var emojiLevels = Object.entries(TASKS_EMOJIS);
+var precedence = [...Object.values(TASKS_EMOJIS), ...levels];
+function markers(title, tags) {
+  var _a, _b;
+  const matches = [];
+  const parts = /\[\[[^\]]*\]\]|<!--.*?-->|`[^`]*`|\[[^\]]*\]\([^)]*\)|\S+/gu;
+  for (const match of title.matchAll(parts)) {
+    const word = match[0].replace(/[\uFE0E\uFE0F]$/u, "");
+    const emoji = emojiLevels.find(([, value]) => value === word);
+    const level = (_a = emoji == null ? void 0 : emoji[0]) != null ? _a : levels.find((key) => tags[key] === word);
+    if (word && level && (match.index === 0 || /\s/.test(title[match.index - 1]))) {
+      matches.push({ level, value: (_b = emoji == null ? void 0 : emoji[1]) != null ? _b : level, start: match.index, end: match.index + match[0].length });
+    }
+  }
+  return matches;
 }
-function withPriority(title, priority, tags) {
-  const configured = new Set(Object.values(tags).filter(Boolean));
-  const clean = title.split(/\s+/).filter((word) => !configured.has(word)).join(" ").trim();
-  return priority && tags[priority] ? `${clean} ${tags[priority]}` : clean;
+function priorityChoice(title, tags) {
+  if (tags === NO_PRIORITY_TAGS) return;
+  const found = markers(title, tags);
+  for (const value of precedence) {
+    const choice = found.find((item) => item.value === value);
+    if (choice) return choice;
+  }
 }
-function displayTaskName(title, tags) {
-  if (!tags) return title;
-  const configured = new Set(Object.values(tags).filter(Boolean));
-  const name = title.split(/\s+/).filter((word) => !configured.has(word)).join(" ").trim();
-  return name || title;
+function priorityFromTitle(title, tags) {
+  var _a;
+  return (_a = priorityChoice(title, tags)) == null ? void 0 : _a.level;
+}
+function withoutPriority(title, tags) {
+  for (const { start, end } of markers(title, tags).reverse()) {
+    title = title.slice(0, start) + title.slice(end).trimStart();
+  }
+  return title.trim();
+}
+function withPriority(title, choice, tags) {
+  var _a, _b;
+  if (tags === NO_PRIORITY_TAGS) return title;
+  const marker = levels.find((level) => level === choice);
+  const value = marker ? tags[marker] : (_a = emojiLevels.find(([, emoji]) => emoji === choice)) == null ? void 0 : _a[1];
+  if (choice && !value) return title;
+  const clean = withoutPriority(title, tags);
+  if (!value) return clean;
+  const suffix = (_b = clean.match(/(?:^|\s)(\^[\w-]+)$/)) == null ? void 0 : _b[1];
+  return suffix ? [clean.slice(0, -suffix.length).trimEnd(), value, suffix].filter(Boolean).join(" ") : [clean, value].filter(Boolean).join(" ");
+}
+function displayTaskName(title, tags, event = false) {
+  if (event || !tags || tags === NO_PRIORITY_TAGS) return title;
+  return withoutPriority(title, tags) || title;
 }
 var NO_PRIORITY_TAGS = { high: "", medium: "", low: "" };
 function effectivePriorityTags(settings) {
@@ -3568,9 +3604,12 @@ var ActivityModal = class extends import_obsidian9.Modal {
     let submit;
     let typeSetting;
     let completedSetting;
+    let prioritySetting;
+    let syncPriority;
     const updateType = () => {
       var _a2;
       const event = this.event && !this.allDay;
+      prioritySetting == null ? void 0 : prioritySetting.settingEl.toggle(!event);
       typeSetting == null ? void 0 : typeSetting.settingEl.toggle(!this.allDay);
       typeSetting == null ? void 0 : typeSetting.setDesc(event && ((_a2 = this.existing) == null ? void 0 : _a2.done) ? "Saving as an event removes the completed checkbox." : "");
       if (typeSetting) completedSetting == null ? void 0 : completedSetting.settingEl.toggle(!event);
@@ -3584,22 +3623,37 @@ var ActivityModal = class extends import_obsidian9.Modal {
       submit.setButtonText(this.existing ? "Save" : `Add ${kind}`);
     };
     let nameInput = null;
+    const updateName = (value) => {
+      this.name = value;
+      syncPriority == null ? void 0 : syncPriority();
+    };
     new import_obsidian9.Setting(contentEl).setName("Name").addText((t) => {
       nameInput = t;
-      t.setPlaceholder("Deep work").setValue(this.name).onChange((v) => this.name = v);
-      this.noteSuggest = new NoteLinkSuggest(this.app, t.inputEl, (value) => {
-        this.name = value;
-      });
+      t.setPlaceholder("Deep work").setValue(this.name).onChange(updateName);
+      this.noteSuggest = new NoteLinkSuggest(this.app, t.inputEl, updateName);
       window.setTimeout(() => t.inputEl.focus(), 0);
     });
-    if (this.plugin.data.prioritiesEnabled) new import_obsidian9.Setting(contentEl).setName("Priority").setDesc("Stored as a tag in the note.").addDropdown((dd) => {
-      var _a2;
-      dd.addOption("", "None").addOption("high", "High").addOption("medium", "Medium").addOption("low", "Low");
-      dd.setValue((_a2 = priorityFromTags(this.name, this.plugin.data.priorityTags)) != null ? _a2 : "").onChange((value) => {
-        this.name = withPriority(this.name, value, this.plugin.data.priorityTags);
-        nameInput == null ? void 0 : nameInput.setValue(this.name);
+    if (this.plugin.data.prioritiesEnabled) {
+      const tags = this.plugin.data.priorityTags;
+      prioritySetting = new import_obsidian9.Setting(contentEl).setName("Priority").addDropdown((dd) => {
+        dd.addOption("", "None");
+        for (const level of ["high", "medium", "low"]) {
+          if (tags[level]) dd.addOption(level, level[0].toUpperCase() + level.slice(1) + " \xB7 " + tags[level]);
+        }
+        for (const [level, emoji] of Object.entries(TASKS_EMOJIS)) {
+          dd.addOption(emoji, emoji + " " + level[0].toUpperCase() + level.slice(1));
+        }
+        syncPriority = () => {
+          var _a2, _b2;
+          dd.setValue((_b2 = (_a2 = priorityChoice(this.name, tags)) == null ? void 0 : _a2.value) != null ? _b2 : "");
+        };
+        syncPriority();
+        dd.onChange((value) => {
+          this.name = withPriority(this.name, value, tags);
+          nameInput == null ? void 0 : nameInput.setValue(this.name);
+        });
       });
-    });
+    }
     if (this.weekly) contentEl.createEl("p", { cls: "tasktime-hint", text: `Week of ${this.date} \xB7 ${this.plugin.data.weeklyTaskHeading}. Save to the weekly note; schedule on a day later.` });
     if (!this.weekly) {
       new import_obsidian9.Setting(contentEl).setName("Date").setDesc(this.series ? "First date of the new schedule. Earlier dates stay unchanged." : "Choose any date for this task.").addText((t) => {
@@ -4260,9 +4314,9 @@ var TaskTimeSettingTab = class extends import_obsidian12.PluginSettingTab {
       },
       items: repeatSettings(this.plugin, () => this.update())
     });
-    page(notes, "Priorities", () => enabled(d.prioritiesEnabled), "Priority tags and labels");
+    page(notes, "Priorities", () => enabled(d.prioritiesEnabled), "Priority tags and Tasks emojis");
     group("Priorities");
-    row("Enable priorities", "Show priority controls and labels. Disabling preserves existing tags.", (setting) => {
+    row("Enable priorities", "Use configured tags or Tasks emojis (\u{1F53A} \u23EB \u{1F53C} \u{1F53D} \u23EC) on checkbox tasks. Disabling keeps both in your notes.", (setting) => {
       setting.addToggle((toggle) => toggle.setValue(d.prioritiesEnabled).onChange(async (value) => {
         d.prioritiesEnabled = value;
         await this.plugin.persist();
@@ -4270,7 +4324,7 @@ var TaskTimeSettingTab = class extends import_obsidian12.PluginSettingTab {
       }));
     });
     if (d.prioritiesEnabled) for (const priority of ["high", "medium", "low"]) {
-      row(`${priority[0].toUpperCase()}${priority.slice(1)} priority`, "Choose a unique tag, or leave empty to disable this priority.", (setting) => {
+      row(`${priority[0].toUpperCase()}${priority.slice(1)} priority`, "Choose a unique tag, or leave empty to hide this tag option.", (setting) => {
         setting.addText((text) => text.setValue(d.priorityTags[priority]).onChange(async (value) => {
           const tag = value.trim();
           if (tag && !/^#[\p{L}\p{N}_/-]+$/u.test(tag)) return;
@@ -4560,10 +4614,10 @@ function bindTaskTooltip(host, task, time, tags = DEFAULT_PRIORITY_TAGS) {
     const add = (cls, text) => {
       return popup.createDiv({ cls, text });
     };
-    add("tasktime-tooltip-name", displayTaskName(task.name, tags));
+    add("tasktime-tooltip-name", displayTaskName(task.name, tags, task.plainBullet));
     add("tasktime-tooltip-time", task.plainBullet ? `Event \xB7 ${time}` : time);
     if (task.repeat) add("tasktime-tooltip-meta", "\u21BB " + task.repeat.description);
-    const priority = priorityFromTags(task.name, tags);
+    const priority = !task.plainBullet && priorityFromTitle(task.name, tags);
     const meta = [priority && `${priority[0].toUpperCase()}${priority.slice(1)} priority`, completionLabel(task)].filter(Boolean).join(" \xB7 ");
     if (meta) add("tasktime-tooltip-meta", meta);
     for (const item of ((_a = task.children) != null ? _a : []).slice(0, 10)) {
@@ -4709,7 +4763,7 @@ function drawMonth(root, options) {
     }
     bindAllDayTarget(cell, () => ({ date: day, preserveTime: true }), (task, target) => options.move(task.date, task.id, target.date));
     for (const task of tasks.slice(0, 2)) {
-      const name = displayTaskName(task.name, options.priorityTags);
+      const name = displayTaskName(task.name, options.priorityTags, task.plainBullet);
       const time = task.allDay ? "All-day" : formatClock(task.start, options.clockFormat);
       const preview = cell.createSpan({
         cls: `tasktime-month-preview${task.done ? " is-done" : ""}${task.allDay ? " is-all-day" : ""}`,
@@ -5595,7 +5649,7 @@ function drawTimeline(parent, o) {
       bar.setAttribute("aria-label", `Event \xB7 ${a.name} \xB7 ${range(a.start, a.duration)}`);
     }
     bar.setAttribute("tabindex", "0");
-    renderTaskTitle(bar.createSpan({ cls: "tasktime-bar-name" }), displayTaskName(a.name, o.priorityTags), o.onLink);
+    renderTaskTitle(bar.createSpan({ cls: "tasktime-bar-name" }), displayTaskName(a.name, o.priorityTags, a.plainBullet), o.onLink);
     bindTaskTooltip(bar, a, range(a.start, a.duration), o.priorityTags);
     bar.classList.toggle("is-past", taskIsPast(a, !!o.pastDay, o.nowMin));
     markRepeat(bar, a);
@@ -6025,7 +6079,7 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
         block.setAttribute("aria-label", block.title);
       }
       if (a.duration >= 30) {
-        renderTaskTitle(block.createDiv({ cls: "tasktime-week-block-name" }), displayTaskName(a.name, o.priorityTags), o.onLink ? (target, newLeaf) => o.onLink(day, target, newLeaf) : void 0);
+        renderTaskTitle(block.createDiv({ cls: "tasktime-week-block-name" }), displayTaskName(a.name, o.priorityTags, a.plainBullet), o.onLink ? (target, newLeaf) => o.onLink(day, target, newLeaf) : void 0);
         if (a.duration >= 50) {
           block.createDiv({ cls: "tasktime-week-block-time", text: `${formatClock(a.start, fmt)}\u2013${formatClock(a.start + a.duration, fmt)}` });
         }
@@ -6395,7 +6449,7 @@ var PlannerTaskLists = class {
       if (entry.plainBullet) card.addClass("is-event");
       renderTaskTitle(
         title,
-        displayTaskName(entry.name, this.context.priorityTags),
+        displayTaskName(entry.name, this.context.priorityTags, entry.plainBullet),
         (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, this.context.date)
       );
       card.createSpan({ cls: "tasktime-left", text: time });
@@ -6443,8 +6497,8 @@ var PlannerTaskLists = class {
         check.disabled = false;
       };
       const title = row.createSpan({ cls: task.done ? "tasktime-all-day-title is-done" : "tasktime-all-day-title" });
-      renderTaskTitle(title, displayTaskName(task.name, this.context.priorityTags), (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, day));
-      const priority = priorityFromTags(task.name, this.context.priorityTags);
+      renderTaskTitle(title, displayTaskName(task.name, this.context.priorityTags, task.plainBullet), (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, day));
+      const priority = !task.plainBullet && priorityFromTitle(task.name, this.context.priorityTags);
       if (priority) title.createSpan({ cls: "tasktime-priority", text: priority });
       if (task.repeat) title.title = task.repeat.description;
       {
@@ -6511,7 +6565,10 @@ var PlannerTaskLists = class {
         check.onchange = () => void this.context.plugin.markWeeklyDone(start, task.id, check.checked);
       }
       const title = row.createSpan({ cls: task.done ? "tasktime-weekly-title is-done" : "tasktime-weekly-title" });
-      renderTaskTitle(title, task.name, (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, weeklyKey(start)));
+      const tags = this.context.priorityTags;
+      renderTaskTitle(title, displayTaskName(task.name, tags, task.plainBullet), (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, weeklyKey(start)));
+      const priority = !task.plainBullet && tags && priorityFromTitle(task.name, tags);
+      if (priority) title.createSpan({ cls: "tasktime-priority", text: priority });
       const plan = row.createEl("button", { text: "Plan\u2026", attr: { "aria-label": `Choose a day for ${task.name}` } });
       plan.onclick = (event) => {
         event == null ? void 0 : event.stopPropagation();
@@ -6610,8 +6667,8 @@ var PlannerTaskLists = class {
           if (!busy && this.context.dirty) this.context.render();
         });
       }
-      renderTaskTitle(label.createSpan({ cls: "tasktime-item-name" }), displayTaskName(a.name, this.context.priorityTags), (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, date));
-      const priority = priorityFromTags(a.name, this.context.priorityTags);
+      renderTaskTitle(label.createSpan({ cls: "tasktime-item-name" }), displayTaskName(a.name, this.context.priorityTags, a.plainBullet), (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, date));
+      const priority = !a.plainBullet && priorityFromTitle(a.name, this.context.priorityTags);
       if (priority) label.createSpan({ cls: "tasktime-priority", text: priority, attr: { "aria-label": `${priority} priority` } });
       li.createSpan({
         cls: "tasktime-item-time",

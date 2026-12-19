@@ -1,5 +1,5 @@
 import type { Activity, TaskPriority } from "../core/types";
-import { DEFAULT_PRIORITY_TAGS, displayTaskName, priorityFromTags } from "../domain/priority";
+import { DEFAULT_PRIORITY_TAGS, displayTaskName, priorityFromTitle } from "../domain/priority";
 import { completionLabel } from "../domain/task-details";
 export function markRepeat(host: Element, task: Activity) {
   if (!task.repeat) return;
@@ -23,10 +23,10 @@ export function bindTaskTooltip(host: Element, task: Activity, time: string, tag
     const popup = doc.body.createDiv({ cls: "tasktime-task-tooltip" });
     popup.id = `tasktime-task-tooltip-${++nextId}`; popup.setAttribute("role", "tooltip");
     const add = (cls: string, text: string) => { return popup.createDiv({ cls, text }); };
-    add("tasktime-tooltip-name", displayTaskName(task.name, tags));
+    add("tasktime-tooltip-name", displayTaskName(task.name, tags, task.plainBullet));
     add("tasktime-tooltip-time", task.plainBullet ? `Event · ${time}` : time);
     if (task.repeat) add("tasktime-tooltip-meta", "↻ " + task.repeat.description);
-    const priority = priorityFromTags(task.name, tags);
+    const priority = !task.plainBullet && priorityFromTitle(task.name, tags);
     const meta = [priority && `${priority[0].toUpperCase()}${priority.slice(1)} priority`, completionLabel(task)].filter(Boolean).join(" · ");
     if (meta) add("tasktime-tooltip-meta", meta);
     for (const item of (task.children ?? []).slice(0, 10)) {

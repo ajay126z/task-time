@@ -145,7 +145,7 @@ The planner's `block-summary.ts` calls `periodBlocks` with the selected Day, the
 
 Daily timed entries come from the configured schedule heading. Untimed top-level Daily Note checkboxes appear as all-day tasks. Indented checkboxes/bullets remain children of their parent. Weekly task text may contain dates, but those dates do not automatically schedule a daily task.
 
-`notes/weekly-store.ts` owns weekly heading scoping and exact-entry lookup. `integrations/weekly-notes.ts` owns Periodic Notes/Journals weekly file access. `domain/weekly.ts` owns week boundaries, week numbers and transient weekly endpoint keys. `domain/priority.ts` owns priority tags independently of week calculations.
+`notes/weekly-store.ts` owns weekly heading scoping and exact-entry lookup. `integrations/weekly-notes.ts` owns Periodic Notes/Journals weekly file access. `domain/weekly.ts` owns week boundaries, week numbers and transient weekly endpoint keys. `domain/priority.ts` interprets configured tags and Tasks priority emojis for checkbox tasks. The selector, task badges and tooltips use the same precedence rules.
 
 ## Writes and conflict handling
 
