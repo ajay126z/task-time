@@ -2746,6 +2746,7 @@ function configuration(raw) {
     dayLayout: d.dayLayout === "vertical" ? d.dayLayout : "circle",
     weekLayout: d.weekLayout === "list" ? "list" : d.weekLayout === "horizontal" && d.enableWeekHorizontal !== false ? "horizontal" : "vertical",
     prioritiesEnabled: d.prioritiesEnabled === true,
+    priorityFormat: d.priorityFormat === "tags" || d.priorityFormat === "emoji" ? d.priorityFormat : "both",
     priorityTags: Object.fromEntries(["high", "medium", "low"].map((key) => {
       var _a2;
       return [
@@ -3634,23 +3635,32 @@ var ActivityModal = class extends import_obsidian9.Modal {
       window.setTimeout(() => t.inputEl.focus(), 0);
     });
     if (this.plugin.data.prioritiesEnabled) {
-      const tags = this.plugin.data.priorityTags;
+      const { priorityTags: tags, priorityFormat } = this.plugin.data;
       prioritySetting = new import_obsidian9.Setting(contentEl).setName("Priority").addDropdown((dd) => {
         dd.addOption("", "None");
-        for (const level of ["high", "medium", "low"]) {
+        if (priorityFormat !== "emoji") for (const level of ["high", "medium", "low"]) {
           if (tags[level]) dd.addOption(level, level[0].toUpperCase() + level.slice(1) + " \xB7 " + tags[level]);
         }
-        for (const [level, emoji] of Object.entries(TASKS_EMOJIS)) {
+        if (priorityFormat !== "tags") for (const [level, emoji] of Object.entries(TASKS_EMOJIS)) {
           dd.addOption(emoji, emoji + " " + level[0].toUpperCase() + level.slice(1));
         }
+        let current;
         syncPriority = () => {
-          var _a2, _b2;
-          dd.setValue((_b2 = (_a2 = priorityChoice(this.name, tags)) == null ? void 0 : _a2.value) != null ? _b2 : "");
+          var _a2;
+          const choice = priorityChoice(this.name, tags);
+          current == null ? void 0 : current.remove();
+          current = void 0;
+          if (choice && priorityFormat !== "both" && !Array.from(dd.selectEl.options).some((option) => option.value === choice.value)) {
+            current = dd.selectEl.createEl("option", { text: "Current \xB7 " + choice.level, value: choice.value });
+            current.disabled = true;
+          }
+          dd.setValue((_a2 = choice == null ? void 0 : choice.value) != null ? _a2 : "");
         };
         syncPriority();
         dd.onChange((value) => {
           this.name = withPriority(this.name, value, tags);
           nameInput == null ? void 0 : nameInput.setValue(this.name);
+          syncPriority == null ? void 0 : syncPriority();
         });
       });
     }
@@ -4323,7 +4333,14 @@ var TaskTimeSettingTab = class extends import_obsidian12.PluginSettingTab {
         this.update();
       }));
     });
-    if (d.prioritiesEnabled) for (const priority of ["high", "medium", "low"]) {
+    if (d.prioritiesEnabled) row("Priority format", "Choose which markers to offer in task dialogs. Existing tags and emojis are still recognized.", (setting) => {
+      setting.addDropdown((dd) => dd.addOption("both", "Tags and Tasks emojis").addOption("tags", "Tags only").addOption("emoji", "Tasks emojis only").setValue(d.priorityFormat).onChange(async (value) => {
+        d.priorityFormat = value === "tags" || value === "emoji" ? value : "both";
+        await this.plugin.persist();
+        this.update();
+      }));
+    });
+    if (d.prioritiesEnabled && d.priorityFormat !== "emoji") for (const priority of ["high", "medium", "low"]) {
       row(`${priority[0].toUpperCase()}${priority.slice(1)} priority`, "Choose a unique tag, or leave empty to hide this tag option.", (setting) => {
         setting.addText((text) => text.setValue(d.priorityTags[priority]).onChange(async (value) => {
           const tag = value.trim();

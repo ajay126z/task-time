@@ -86,6 +86,7 @@ export function configuration(raw: unknown): TaskTimeData {
     dayLayout: d.dayLayout === "vertical" ? d.dayLayout : "circle",
     weekLayout: d.weekLayout === "list" ? "list" : d.weekLayout === "horizontal" && d.enableWeekHorizontal !== false ? "horizontal" : "vertical",
     prioritiesEnabled: d.prioritiesEnabled === true,
+    priorityFormat: d.priorityFormat === "tags" || d.priorityFormat === "emoji" ? d.priorityFormat : "both",
     priorityTags: Object.fromEntries((["high", "medium", "low"] as const).map((key) => [key,
       typeof d.priorityTags?.[key] === "string" ? d.priorityTags[key] : DEFAULT_PRIORITY_TAGS[key],
     ])) as TaskTimeData["priorityTags"],

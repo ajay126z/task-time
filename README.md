@@ -103,7 +103,7 @@ Saved entries stay in your Daily and Weekly Notes. The selected Markdown rules n
 - **Day Planner** can share timed entries when both plugins use the same notes and heading.
 - **Tasks** tags, emoji metadata, recurrence text, and block references stay in your notes. Tasks handles its own recurrence and completion dates. Use a separate TaskTime repeat rule only for entries you want TaskTime to schedule.
 
-[Task priorities](docs/USER_GUIDE.md#priority-tags-and-emojis) are off by default. Enable them under **Settings → TaskTime → Priorities** to choose a configured tag or an Obsidian Tasks priority emoji in the task dialog. Events have no priority selector.
+[Task priorities](docs/USER_GUIDE.md#priority-tags-and-emojis) are off by default. Enable them under **Settings → TaskTime → Priorities** and choose **Priority format** to offer tags, Obsidian Tasks emojis, or both in the task dialog. Events have no priority selector.
 
 See the [user guide](docs/USER_GUIDE.md) for heading options, calendar controls, and keyboard shortcuts.
 

@@ -81,20 +81,33 @@ export class ActivityModal extends Modal {
     });
 
     if (this.plugin.data.prioritiesEnabled) {
-      const tags = this.plugin.data.priorityTags;
+      const { priorityTags: tags, priorityFormat } = this.plugin.data;
       prioritySetting = new Setting(contentEl).setName("Priority").addDropdown(dd => {
         dd.addOption("", "None");
-        for (const level of ["high", "medium", "low"] as const) {
+        if (priorityFormat !== "emoji") for (const level of ["high", "medium", "low"] as const) {
           if (tags[level]) dd.addOption(level, level[0].toUpperCase() + level.slice(1) + " · " + tags[level]);
         }
-        for (const [level, emoji] of Object.entries(TASKS_EMOJIS)) {
+        if (priorityFormat !== "tags") for (const [level, emoji] of Object.entries(TASKS_EMOJIS)) {
           dd.addOption(emoji, emoji + " " + level[0].toUpperCase() + level.slice(1));
         }
-        syncPriority = () => { dd.setValue(priorityChoice(this.name, tags)?.value ?? ""); };
+        let current: HTMLOptionElement | undefined;
+        syncPriority = () => {
+          const choice = priorityChoice(this.name, tags);
+          current?.remove();
+          current = undefined;
+          // Keep an existing marker visible without offering it for new selections.
+          if (choice && priorityFormat !== "both" &&
+              !Array.from(dd.selectEl.options).some(option => option.value === choice.value)) {
+            current = dd.selectEl.createEl("option", { text: "Current · " + choice.level, value: choice.value });
+            current.disabled = true;
+          }
+          dd.setValue(choice?.value ?? "");
+        };
         syncPriority();
         dd.onChange(value => {
           this.name = withPriority(this.name, value, tags);
           nameInput?.setValue(this.name);
+          syncPriority?.();
         });
       });
     }

@@ -67,6 +67,22 @@ it("persists source changes and rebuilds conditional definitions", async () => {
   await f.render("Daily schedule heading").change("## Agenda");
   expect(f.plugin.data.noteHeading).toBe("Agenda");
 });
+it("remembers the priority format and keeps hidden tag mappings", async () => {
+  const f = fixture({ priorityTags: { high: "#urgent" } });
+  const names = () => f.definitions().map(d => d.name);
+  expect(names()).not.toContain("Priority format");
+  expect(f.plugin.data.priorityFormat).toBe("both");
+  await f.render("Enable priorities").change(true);
+  await f.render("Priority format").change("emoji");
+  expect(names()).not.toContain("High priority");
+  expect(configuration(f.plugin.data).priorityFormat).toBe("emoji");
+  await f.render("Priority format").change("tags");
+  expect(names()).toContain("High priority");
+  await f.render("Enable priorities").change(false);
+  expect(configuration(f.plugin.data).priorityFormat).toBe("tags");
+  expect(f.plugin.data.priorityTags.high).toBe("#urgent");
+  expect(configuration({ priorityFormat: "invalid" }).priorityFormat).toBe("both");
+});
 it("keeps priority validation and horizontal-layout fallback", async () => {
   const f = fixture({ prioritiesEnabled: true, weekLayout: "horizontal" });
   const priority = f.render("High priority");

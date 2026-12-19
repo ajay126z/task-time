@@ -136,7 +136,15 @@ export class TaskTimeSettingTab extends PluginSettingTab {
     row("Enable priorities", "Use configured tags or Tasks emojis (🔺 ⏫ 🔼 🔽 ⏬) on checkbox tasks. Disabling keeps both in your notes.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.prioritiesEnabled).onChange(async value => { d.prioritiesEnabled = value; await this.plugin.persist(); this.update(); }));
     });
-    if (d.prioritiesEnabled) for (const priority of ["high", "medium", "low"] as const) {
+    if (d.prioritiesEnabled) row("Priority format", "Choose which markers to offer in task dialogs. Existing tags and emojis are still recognized.", setting => {
+      setting.addDropdown(dd => dd.addOption("both", "Tags and Tasks emojis").addOption("tags", "Tags only")
+        .addOption("emoji", "Tasks emojis only").setValue(d.priorityFormat).onChange(async value => {
+          d.priorityFormat = value === "tags" || value === "emoji" ? value : "both";
+          await this.plugin.persist();
+          this.update();
+        }));
+    });
+    if (d.prioritiesEnabled && d.priorityFormat !== "emoji") for (const priority of ["high", "medium", "low"] as const) {
       row(`${priority[0].toUpperCase()}${priority.slice(1)} priority`, "Choose a unique tag, or leave empty to hide this tag option.", setting => {
         setting.addText(text => text.setValue(d.priorityTags[priority]).onChange(async value => {
           const tag = value.trim();

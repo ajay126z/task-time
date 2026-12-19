@@ -67,6 +67,7 @@ export interface TaskTimeData {
   dayLayout: "circle" | "vertical";
   weekLayout: "vertical" | "horizontal" | "list";
   prioritiesEnabled: boolean;
+  priorityFormat: "both" | "tags" | "emoji";
   priorityTags: Record<TaskPriority, string>;
   noteSource: "daily" | "journals";
   journalName: string;

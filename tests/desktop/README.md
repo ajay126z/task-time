@@ -15,6 +15,6 @@ The first launch checks calendar browsing, canceled and confirmed creation, the 
 
 Future-note checks cover a manually renamed Daily Note and a note created by the Journals API. With calendar previews and today’s automation off, each receives one task and one event. The runner adds more templates and invokes the open-note command to test cancellation, conflict exclusion and duplicate prevention.
 
-The priority check switches a task to an event and back, verifies selector visibility and changes between a Tasks emoji and a tag while preserving unrelated text.
+The priority check switches a task to an event and back, verifies selector visibility and changes between a Tasks emoji and a tag while preserving unrelated text. In each single-format mode it also checks that an existing marker from the other format appears as the current value, can be replaced and can be cleared.
 
 A second launch verifies that the copy survives and startup creates a due event only once. Each run uses the installed desktop application and the actual provider. The QA plugin drives TaskTime’s dialogs and command callbacks and checks Markdown and calendar data. It does not test physical pointer gestures or mobile layouts.

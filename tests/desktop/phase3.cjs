@@ -347,6 +347,22 @@ module.exports = class DesktopQA extends Plugin {
       selectValue(prioritySelect, "🔺");
       assert.equal(modal.contentEl.querySelector('input[placeholder="Deep work"]').value, "Plan #work 🔺");
       await click("Cancel");
+      for (const [format, original, allowed, hidden] of [["tags", "⏫", "low", "🔺"], ["emoji", "#priority/high", "🔽", "low"]]) {
+        t.data.priorityFormat = format;
+        t.openActivityModal(later, undefined, { start: 840, duration: 30, name: "Plan " + original });
+        const selector = modal.contentEl.querySelector('option[value="' + allowed + '"]').parentElement;
+        assert.ok(!selector.querySelector('option[value="' + hidden + '"]'));
+        assert.ok(selector.selectedOptions[0].disabled);
+        const name = modal.contentEl.querySelector('input[placeholder="Deep work"]');
+        assert.equal(name.value, "Plan " + original);
+        selectValue(selector, allowed);
+        assert.equal(name.value, format === "tags" ? "Plan #priority/low" : "Plan 🔽");
+        assert.ok(!selector.querySelector("option:disabled"));
+        selectValue(selector, "");
+        assert.equal(name.value, "Plan");
+        await click("Cancel");
+      }
+      t.data.priorityFormat = "both";
       t.data.prioritiesEnabled = false;
       pass("Priority selector switches between tags and emojis and hides on events");
       result.files = files();

@@ -199,7 +199,9 @@ The `activeDayHours` helper in `domain/hours.ts` returns no range while day hour
 - Transient: selected date, scroll, draft tasks, selection/drop previews, note projections, checklist disclosure and individual all-day section folds.
 - Markdown: task names, times, checkboxes, tags, links and nested content.
 
-`prioritiesEnabled` defaults to **false**, including when an older settings file has no such field. Explicit opt-in persists. Disabling priorities hides the dialog selector and priority presentation. Stored tag mappings and note text are retained. `effectivePriorityTags()` supplies an empty mapping to renderers while disabled; it does not alter the saved configuration.
+`prioritiesEnabled` defaults to **false**, including when an older settings file has no such field. Explicit opt-in persists. Disabling priorities hides the dialog selector and priority presentation. TaskTime retains the format preference, tag mappings and note text. `effectivePriorityTags()` supplies an empty mapping to renderers while disabled.
+
+`priorityFormat` accepts `both`, `tags` or `emoji`. Missing or unrecognized values default to `both`. The setting controls which markers a user can select in the task dialog. Parsing and display continue to recognize both formats. When an existing marker falls outside the chosen format, the dialog shows it as a read-only current value. Only changing or clearing the selection rewrites the marker.
 
 ## Build, tests and distribution
 

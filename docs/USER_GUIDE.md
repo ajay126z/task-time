@@ -513,7 +513,9 @@ Inbox, projects, Someday, backlog, logbook, carry-over, split/cut, categories, c
 | Low | 🔽 | `#priority/low` |
 | Lowest | ⏬ | — |
 
-Customize each tag in settings or clear it to hide that tag option. Emoji choices remain available. Use a standalone marker separated by spaces, for example `- [ ] Review [[Proposal]] ⏫ 📅 2030-01-01`.
+Choose **Priority format** in the same settings page. **Tags and Tasks emojis** is the default. **Tags only** and **Tasks emojis only** limit new selections in daily and weekly task dialogs. Both formats remain readable. For example, if you choose **Tags only**, a task marked ⏫ still shows **Current · high**. Saving the task keeps the emoji. Select a tag to replace it or **None** to remove it.
+
+Customize each tag in settings or clear it to hide that tag option. Choosing **Tasks emojis only** hides tag settings and retains your mappings. Use a standalone marker separated by spaces, for example `- [ ] Review [[Proposal]] ⏫ 📅 2030-01-01`.
 
 If both formats appear, the emoji determines the displayed priority. Within a format the highest level wins. Saving without changing the selector leaves existing markers intact. Choosing a priority replaces recognized markers with the selected one. **None** removes recognized priority markers. Turning priorities off retains your mappings and leaves all note text in place.
 
