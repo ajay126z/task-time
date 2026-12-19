@@ -107,7 +107,7 @@ Each view has one duration dropdown with an Off choice. The master switch preser
 
 The Clock center shows planned time and separate task and event counts for the visible ring. Scheduling and drag previews temporarily replace those values. Time Blocks appear in the strip below navigation.
 
-Block numbers, elapsed progress and availability share the same planning day. By default, the highlighted timer limits calculations to configured hours. With **Time blocks follow day hours** off, calculations always cover 24 hours per displayed date. Switching AM and PM rings leaves the planning day unchanged.
+Block numbers, elapsed progress and availability share the same planning day. The default **Follow calendar visibility** uses configured hours when the timer is highlighted. **Always use day hours** and **Always use 24 hours** keep the count fixed as users expand or crop the timeline. Both fixed modes hide the Month timer. Disabling Day hours makes every mode count 24 hours. Switching AM and PM rings leaves the planning day unchanged.
 
 Mobile always uses an eye icon to open the checked View options menu. Desktop defaults to that menu at 400 px or narrower and individual buttons above 400 px. The **Toolbar and grid → Desktop view options** setting can force either style across all desktop widths. The Time blocks action remains available while the strip is hidden. The Month timer disappears with the strip because it has no timeline to control.
 

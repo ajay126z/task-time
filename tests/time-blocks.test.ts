@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { activeDayHours, timeBlockHours, visibleHours } from "../src/domain/hours";
 import { configuration } from "../src/core/config";
 import { periodBlocks, timeBlocks } from "../src/domain/time-blocks";
 
@@ -102,4 +103,19 @@ it("numbers blocks across the displayed period and leaves excluded hours and dat
   for (const minute of [539, 1020]) {
     expect(periodBlocks(days, days[3], minute, 60, () => [], hours)).toMatchObject({ current: null, total: 56 });
   }
+});
+
+it.each([false, true])("counts 48 working blocks regardless of calendar cropping (%s)", hideOutsideHours => {
+  const data = configuration({ timeBlocksEnabled: true, dayHoursEnabled: true, startHour: 9, endHour: 17,
+    hideOutsideHours, timeBlockCalculationRange: "day-hours" });
+  const hours = timeBlockHours(data);
+  const plan = [task(420, 120), task(1020, 60), task(990, 60)];
+  expect(timeBlocks(plan, 10, 780, hours)).toEqual({ duration: 10, total: 48, current: 25, remaining: 24, available: 21 });
+  expect(timeBlocks(plan, 10, 480, hours)).toMatchObject({ current: null, remaining: 48, available: 45 });
+  expect(timeBlocks(plan, 10, 1020, hours)).toMatchObject({ current: null, remaining: 0, available: 0 });
+  expect(visibleHours(activeDayHours(data))).toEqual(hideOutsideHours ? { from: 540, to: 1020 } : { from: 0, to: 1440 });
+  data.dayHoursEnabled = false;
+  expect(timeBlocks([], 10, 780, timeBlockHours(data)).total).toBe(144);
+  data.dayHoursEnabled = true;
+  expect(timeBlocks([], 10, 780, timeBlockHours(data)).total).toBe(48);
 });

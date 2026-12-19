@@ -2,6 +2,12 @@
 
 TaskTime is a minimal weekly planner with timed and all-day tasks for Obsidian. Schema 9 replaces the former Task/Block database and advanced task-management workflows.
 
+## Branch workflow
+
+- Use `dev` for all development, including features, fixes, tests, documentation and release preparation. Check the current branch before editing or committing.
+- Reserve `main` for stable releases. Merge `dev` into `main` only when preparing a release, after validation passes. Create release tags from `main`.
+- After a release, switch back to `dev` before starting the next update.
+
 ## Build and validation
 
 - Minimum supported Obsidian is 1.13.4. Settings must use searchable definitions; persist through the plugin configuration allowlist.

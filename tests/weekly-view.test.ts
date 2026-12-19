@@ -983,7 +983,19 @@ it("switches block counts, progress and slices from each timer and shares the re
       expect(configuration(data).hideOutsideHours).toBe(false);
     }
     expect(plugin.persist).toHaveBeenCalledTimes(6);
-    data.timeBlocksFollowTimer = false;
+    data.timeBlockCalculationRange = "day-hours";
+    for (const mode of ["day", "week"]) {
+      summary(mode);
+      root.querySelector(".tasktime-hours-toggle")!.onclick!();
+      expect(data.hideOutsideHours).toBe(mode === "day");
+      expect(summary("day")).toEqual(["Block 7/16", "", "37%", "9 free", "10 left · 30m"]);
+      expect(root.querySelectorAll(".tasktime-slice")).toHaveLength(4);
+      expect(summary("week")).toEqual(["Block 39/80", "", "47%", "39 free", "42 left · 30m"]);
+      expect(summary("month")).toEqual(["Block 135/496", "", "27%", "339 free", "362 left · 30m"]);
+      expect(root.querySelector(".is-selected")?.attrs.title).toContain("9 free of 10");
+      expect(root.querySelector(".tasktime-hours-toggle")).toBeNull();
+    }
+    data.timeBlockCalculationRange = "full-day";
     for (const mode of ["day", "week"]) {
       summary(mode);
       root.querySelector(".tasktime-hours-toggle")!.onclick!();
@@ -1054,9 +1066,9 @@ it("offers the Month timer only when it can change Month block calculations", ()
   expect(toggle()?.attrs["aria-pressed"]).toBe("true");
   expect(configuration(data).hideOutsideHours).toBe(true);
   expect(plugin.persist).toHaveBeenCalledOnce();
-  data.timeBlocksFollowTimer = false;
+  data.timeBlockCalculationRange = "full-day";
   expect(toggle()).toBeNull();
-  data.timeBlocksFollowTimer = true;
+  data.timeBlockCalculationRange = "calendar";
   data.blockDurations.month = 0;
   expect(toggle()).toBeNull();
   data.blockDurations.month = 60;

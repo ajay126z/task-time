@@ -349,12 +349,21 @@ In full-day mode with 10-minute blocks at 14:00, the strip shows **Block 85/144*
 - **Free** excludes any block touched by a visible timed task or event, including completed tasks. Overlapping tasks reserve a block only once. All-day tasks take no time.
 - Future dates use the entire planning window without a current block. Past dates have no remaining blocks. The Clock still shows scheduled time.
 
-Turn on **Enable day hours** to show the timer in Day and both Week calendars. The Week task list uses the same calculation range but has no timer of its own. Your choice is saved across restarts.
+### Time block calculation range
 
-- **Timer off** shows 24 hours and counts from midnight, including shaded hours.
-- **Timer highlighted** shows only the configured hours and counts from the start hour.
+Under **Settings → TaskTime → Time blocks**, enable Time blocks and choose **Time block calculation range**. The same setting controls Day, Week, Month, day slices and Month availability tooltips. The table shows daily totals for 09:00–17:00 with 10-minute blocks.
 
-To keep calculations fixed while changing the timeline, turn off **Settings → TaskTime → Time blocks → Time blocks follow day hours**. The timer still hides or shows outside hours. With this setting off, calculations always use 24 hours per displayed day. At 60 minutes per block, a seven-day week has 168 blocks and a five-day week has 120. Disabling day hours always restores the full 24 hours.
+| Calculation range | Full calendar visible | Only day hours visible |
+| --- | ---: | ---: |
+| Follow calendar visibility (default) | 144 | 48 |
+| Always use day hours | 48 | 48 |
+| Always use 24 hours | 144 | 144 |
+
+To see evening events while tracking working hours, enable **Day hours**, save 09:00–17:00, choose **Always use day hours** and turn off **Day hours only** in the calendar. Evening events remain visible in the shaded area. Only the part of an event inside the working day uses working blocks.
+
+The Day and Week calendar timer still controls which hours are visible in all three modes. The Week task list has no timer of its own. If you disable Day hours entirely, all modes count 24 hours until you enable Day hours again. TaskTime remembers your selection across restarts.
+
+When upgrading, the previous **Time blocks follow day hours** switch maps to **Follow calendar visibility** if on and **Always use 24 hours** if off.
 
 When calculations use configured hours, Day, Week, Month and day slices count only whole blocks inside your saved hours. Before the start hour, the entire window remains. At and after the end hour, today's counts are zero. Changing the clock ring leaves these counts unchanged. Block 1 begins at the start hour. Daily progress stays at 0% before that hour and reaches 100% at the end hour. Outside that range there is no current block. Week and Month progress count only the configured hours on each included date.
 
@@ -408,7 +417,7 @@ To use a time range, turn on **Settings → TaskTime → Day hours → Enable da
 
 Use **View options → Day hours only** or the timer icon in a Day or Week calendar to switch between the full day and your configured hours. The icon is highlighted when only day hours are visible. The choice is shared across layouts and saved across restarts. The Week task list has no timer.
 
-In Month, show the Time blocks strip and enable both **Enable day hours** and **Time blocks follow day hours**. Use the timer or **View options → Count day hours only** to update the strip and date tooltips. With hourly blocks and all 31 dates included, 09:00–17:00 gives 248 blocks and the full day gives 744. Switching in Month also changes the Day and Week timelines.
+The Month timer appears only when the Time blocks strip is enabled and shown, Day hours are enabled and the calculation range is **Follow calendar visibility**. Use the timer or **View options → Count day hours only** to update the strip and date tooltips. With hourly blocks and all 31 dates included, 09:00–17:00 gives 248 blocks and the full day gives 744. Switching in Month also changes the Day and Week timelines.
 
 With day hours enabled, times outside the range are shaded grey unless you hide them. Enable **Hide hours outside day hours** to shorten horizontal and vertical calendars to the configured range and hide out-of-range sectors and labels on the Clock. The start and end hours both appear as labels. For example, a 09:00–17:00 grid ends at the 17:00 mark. Pointer scheduling stays within the visible hours; the popup can still schedule any time. Tasks outside the range remain in Daily Notes and task lists. Tasks crossing a boundary are clipped visually without changing their times. The setting applies to all Day and Week calendars, including the timeline beneath Clock, and is saved in plugin configuration.
 

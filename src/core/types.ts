@@ -25,7 +25,7 @@ export interface TaskTimeData {
   timeBlocksEnabled: boolean;
   hideTimeBlocks: Record<"day" | "week" | "month", boolean>;
   excludeMonthBlockWeekends: boolean;
-  timeBlocksFollowTimer: boolean;
+  timeBlockCalculationRange: "calendar" | "day-hours" | "full-day";
   daySlicesEnabled: boolean;
   daySliceSchedule: string;
   blockDurations: Record<"day" | "week" | "month", BlockDuration | 0>;

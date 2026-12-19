@@ -85,7 +85,7 @@ See [repeat rule examples](docs/USER_GUIDE.md#markdown-examples).
 
 Enable **Time blocks** in TaskTime settings to see your progress and remaining free blocks. For example, count 10-minute blocks in Day and hourly blocks in Week without changing your calendar grid. Set any view to **Off** to skip it.
 
-Turn on **Day hours → Enable day hours** to focus on your working hours. Use the timer or **View options → Day hours only** to switch between that range and a full day. Turn off **Time blocks follow day hours** if you want the counts to cover 24 hours even when the timeline shows fewer hours.
+Turn on **Day hours → Enable day hours** to focus on your working hours. Use the timer or **View options → Day hours only** to switch between that range and a full day. By default the block count follows the calendar. To see the whole day while counting only working hours, choose **Time blocks → Time block calculation range → Always use day hours**. Choose **Always use 24 hours** to count the full day even on a cropped timeline.
 
 ## Install or update
 

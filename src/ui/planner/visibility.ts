@@ -41,7 +41,7 @@ export function renderVisibilityControls(parent: HTMLElement, context: Visibilit
   if (hasTimeline) {
     add("Tasks list", "list-checks", context.showTasks, () => { context.showTasks = !context.showTasks; });
   }
-  const monthTimer = mode === "month" && data.timeBlocksFollowTimer && !!viewBlockDuration(data, mode);
+  const monthTimer = mode === "month" && data.timeBlockCalculationRange === "calendar" && !!viewBlockDuration(data, mode);
   if (data.dayHoursEnabled && (hasTimeline || monthTimer)) {
     const title = monthTimer ? "Count day hours only" : "Day hours only";
     const tooltip = monthTimer

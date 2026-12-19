@@ -28,7 +28,7 @@ export function viewBlockDuration(data: TaskTimeData, mode: keyof TaskTimeData["
 
 /** Explicit allowlist: task data must never pass through saveData. */
 export function configuration(raw: unknown): TaskTimeData {
-  const d = (raw && typeof raw === "object" ? raw : {}) as Partial<TaskTimeData> & { blockDuration?: unknown };
+  const d = (raw && typeof raw === "object" ? raw : {}) as Partial<TaskTimeData> & { blockDuration?: unknown; timeBlocksFollowTimer?: unknown };
   // Existing users keep their single duration in every view until they change it.
   const duration = (mode: keyof TaskTimeData["blockDurations"], fallback: BlockDuration) => {
     const value = d.blockDurations?.[mode];
@@ -44,7 +44,10 @@ export function configuration(raw: unknown): TaskTimeData {
       month: d.hideTimeBlocks?.month === true,
     },
     excludeMonthBlockWeekends: d.excludeMonthBlockWeekends === true,
-    timeBlocksFollowTimer: d.timeBlocksFollowTimer !== false,
+    // An unchecked legacy timer link always counted the full day.
+    timeBlockCalculationRange: d.timeBlockCalculationRange === "day-hours" || d.timeBlockCalculationRange === "full-day"
+      ? d.timeBlockCalculationRange
+      : d.timeBlockCalculationRange === undefined && d.timeBlocksFollowTimer === false ? "full-day" : "calendar",
     daySlicesEnabled: d.daySlicesEnabled === true,
     daySliceSchedule: typeof d.daySliceSchedule === "string" && parseSlices(d.daySliceSchedule) ? d.daySliceSchedule.trim() : DEFAULT_SLICES,
     blockDurations: { day: duration("day", 10), week: duration("week", 60), month: duration("month", 60) },

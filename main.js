@@ -1216,7 +1216,9 @@ function activeDayHours(data) {
   return { startHour, endHour, hideOutsideHours };
 }
 function timeBlockHours(data) {
-  return data.timeBlocksFollowTimer ? activeDayHours(data) : void 0;
+  const hours = activeDayHours(data);
+  if (!hours || data.timeBlockCalculationRange === "full-day") return void 0;
+  return data.timeBlockCalculationRange === "day-hours" ? { ...hours, hideOutsideHours: true } : hours;
 }
 function validHours(hours) {
   return Number.isInteger(hours.startHour) && Number.isInteger(hours.endHour) && hours.startHour >= 0 && hours.endHour <= 24 && hours.startHour < hours.endHour;
@@ -2704,7 +2706,8 @@ function configuration(raw) {
       month: ((_c = d.hideTimeBlocks) == null ? void 0 : _c.month) === true
     },
     excludeMonthBlockWeekends: d.excludeMonthBlockWeekends === true,
-    timeBlocksFollowTimer: d.timeBlocksFollowTimer !== false,
+    // An unchecked legacy timer link always counted the full day.
+    timeBlockCalculationRange: d.timeBlockCalculationRange === "day-hours" || d.timeBlockCalculationRange === "full-day" ? d.timeBlockCalculationRange : d.timeBlockCalculationRange === void 0 && d.timeBlocksFollowTimer === false ? "full-day" : "calendar",
     daySlicesEnabled: d.daySlicesEnabled === true,
     daySliceSchedule: typeof d.daySliceSchedule === "string" && parseSlices(d.daySliceSchedule) ? d.daySliceSchedule.trim() : DEFAULT_SLICES,
     blockDurations: { day: duration("day", 10), week: duration("week", 60), month: duration("month", 60) },
@@ -4538,9 +4541,9 @@ var TaskTimeSettingTab = class extends import_obsidian12.PluginSettingTab {
           await this.plugin.persist();
         }));
       });
-      row("Time blocks follow day hours", "Use configured hours when the Day, Week or Month timer is highlighted. Turn off to count all 24 hours even when the timeline is cropped.", (setting) => {
-        setting.addToggle((toggle) => toggle.setValue(d.timeBlocksFollowTimer).onChange(async (value) => {
-          d.timeBlocksFollowTimer = value;
+      row("Time block calculation range", "Choose which hours count in Day, Week and Month. If day hours are disabled, all 24 hours count.", (setting) => {
+        setting.addDropdown((dd) => dd.addOption("calendar", "Follow calendar visibility").addOption("day-hours", "Always use day hours").addOption("full-day", "Always use 24 hours").setValue(d.timeBlockCalculationRange).onChange(async (value) => {
+          d.timeBlockCalculationRange = value === "day-hours" || value === "full-day" ? value : "calendar";
           await this.plugin.persist();
         }));
       });
@@ -6783,7 +6786,7 @@ function renderVisibilityControls(parent, context, hasTimeline) {
       context.showTasks = !context.showTasks;
     });
   }
-  const monthTimer = mode === "month" && data.timeBlocksFollowTimer && !!viewBlockDuration(data, mode);
+  const monthTimer = mode === "month" && data.timeBlockCalculationRange === "calendar" && !!viewBlockDuration(data, mode);
   if (data.dayHoursEnabled && (hasTimeline || monthTimer)) {
     const title = monthTimer ? "Count day hours only" : "Day hours only";
     const tooltip = monthTimer ? data.hideOutsideHours ? "Count all 24 hours per day" : "Count configured day hours only" : data.hideOutsideHours ? "Show hours outside day hours" : "Hide hours outside day hours";

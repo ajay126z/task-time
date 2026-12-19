@@ -310,11 +310,15 @@ export class TaskTimeSettingTab extends PluginSettingTab {
           await this.plugin.persist();
         }));
       });
-      row("Time blocks follow day hours", "Use configured hours when the Day, Week or Month timer is highlighted. Turn off to count all 24 hours even when the timeline is cropped.", setting => {
-        setting.addToggle(toggle => toggle.setValue(d.timeBlocksFollowTimer).onChange(async value => {
-          d.timeBlocksFollowTimer = value;
-          await this.plugin.persist();
-        }));
+      row("Time block calculation range", "Choose which hours count in Day, Week and Month. If day hours are disabled, all 24 hours count.", setting => {
+        setting.addDropdown(dd => dd
+          .addOption("calendar", "Follow calendar visibility")
+          .addOption("day-hours", "Always use day hours")
+          .addOption("full-day", "Always use 24 hours")
+          .setValue(d.timeBlockCalculationRange).onChange(async value => {
+            d.timeBlockCalculationRange = value === "day-hours" || value === "full-day" ? value : "calendar";
+            await this.plugin.persist();
+          }));
       });
       if (d.blockDurations.day) group("Day slices");
       if (d.blockDurations.day) row("Enable day slices", "Group blocks into named parts of the day in both Day layouts.", setting => {

@@ -191,16 +191,30 @@ it("saves valid named slices only when requested and keeps the schedule across t
   expect(configuration(f.plugin.data).daySliceSchedule).toBe(schedule);
 });
 
-it("persists the optional timer link independently of the timeline and day hours", async () => {
+it("persists the calculation range without changing the calendar", async () => {
   const f = fixture({ dayHoursEnabled: true, hideOutsideHours: false });
-  const visible = () => f.definitions().some(d => d.name === "Time blocks follow day hours");
-  expect(visible()).toBe(false);
+  const label = "Time block calculation range";
+  expect(f.definitions().some(d => d.name === label)).toBe(false);
   await f.render("Enable time blocks").change(true);
-  expect(visible()).toBe(true);
-  expect(f.plugin.data.timeBlocksFollowTimer).toBe(true);
-  await f.render("Time blocks follow day hours").change(false);
-  expect(configuration(f.plugin.data)).toMatchObject({ timeBlocksFollowTimer: false, dayHoursEnabled: true, hideOutsideHours: false });
-  expect(f.plugin.persist).toHaveBeenCalledTimes(2);
+  expect(f.plugin.data.timeBlockCalculationRange).toBe("calendar");
+  for (const range of ["day-hours", "full-day", "calendar"]) {
+    await f.render(label).change(range);
+    expect(configuration(f.plugin.data)).toMatchObject({
+      timeBlockCalculationRange: range, dayHoursEnabled: true, hideOutsideHours: false,
+    });
+  }
+  expect(f.plugin.persist).toHaveBeenCalledTimes(4);
+});
+
+it("upgrades the old timer toggle only when no calculation range was saved", () => {
+  expect(configuration({ timeBlocksFollowTimer: true }).timeBlockCalculationRange).toBe("calendar");
+  const full = configuration({ timeBlocksFollowTimer: false });
+  expect(full.timeBlockCalculationRange).toBe("full-day");
+  expect(full).not.toHaveProperty("timeBlocksFollowTimer");
+  for (const range of ["calendar", "day-hours", "full-day"]) {
+    expect(configuration({ timeBlocksFollowTimer: false, timeBlockCalculationRange: range }).timeBlockCalculationRange).toBe(range);
+  }
+  expect(configuration({ timeBlockCalculationRange: "invalid" }).timeBlockCalculationRange).toBe("calendar");
 });
 
 it("migrates the shared duration and persists independent view choices across master toggles", async () => {
