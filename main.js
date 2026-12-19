@@ -313,15 +313,15 @@ var isRepeatDate = (date) => validActivityInput(date, 0, 10);
 var occurrenceKey = (link) => `${link.id}@${link.date}`;
 
 // src/domain/recurrence.ts
-var weekdays = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+var dayCodes = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 function cycle(rule) {
   if (rule.frequency === "daily") return { width: rule.interval, offsets: [0] };
   const width = rule.interval * 7;
-  const origin = weekdays.indexOf(rule.weekStart);
+  const origin = dayCodes.indexOf(rule.weekStart);
   const offset = (day) => (day - origin + 7) % 7;
   const start = offset(parseKey(rule.start).getDay());
   const offsets = rule.days.map((code) => {
-    const delta = offset(weekdays.indexOf(code)) - start;
+    const delta = offset(dayCodes.indexOf(code)) - start;
     return delta < 0 ? delta + width : delta;
   }).sort((a, b) => a - b);
   return { width, offsets };
@@ -604,7 +604,6 @@ function appendEntry(text, heading, raw, format = { level: 2, separator: false }
 }
 
 // src/notes/repeat-rules.ts
-var weekdays2 = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 var fields = /* @__PURE__ */ new Set(["previous", "monthly", "id", "start", "frequency", "interval", "days", "week-start", "until", "count", "stop", "generated", "skipped", "pending"]);
 var list = (value) => value ? value.split(",").map((item) => item.trim()) : [];
 function positive(value) {
@@ -639,10 +638,10 @@ function parseRule(lines, fieldStart) {
   const interval = positive((_c = values.get("interval")) != null ? _c : "1");
   const days = list(values.get("days"));
   const weekStart2 = (_d = values.get("week-start")) != null ? _d : "MO";
-  const first = weekdays2[parseKey(start).getDay()];
+  const first = dayCodes[parseKey(start).getDay()];
   if (frequency !== "weekly" && (days.length || values.has("week-start"))) throw new Error("Day selections require weekly frequency.");
   if (frequency === "weekly" && !days.length) days.push(first);
-  if (!weekdays2.includes(weekStart2) || days.some((day) => !weekdays2.includes(day)) || new Set(days).size !== days.length) {
+  if (!dayCodes.includes(weekStart2) || days.some((day) => !dayCodes.includes(day)) || new Set(days).size !== days.length) {
     throw new Error("Invalid or duplicate weekday.");
   }
   const generated = /* @__PURE__ */ new Set(), skipped = /* @__PURE__ */ new Set();
@@ -667,7 +666,7 @@ function parseRule(lines, fieldStart) {
     const parts = values.get("pending").match(/^(\S+) (\S+) (new:)?copy:([a-f0-9]{64}):([a-f0-9]{64}):(\S+)$/);
     if (!parts) throw new Error("Invalid pending copy. Review the rules note.");
     const [, date, target, creating, before, after, scope] = parts;
-    if (!isRepeatDate(date) || !isRepeatDate(target) || generated.has(date) || skipped.has(date) || creating && (date !== firstDate || target !== firstDate && target !== start)) throw new Error("Invalid pending copy date.");
+    if (!validOccurrence(rule, date) || !isRepeatDate(target) || generated.has(date) || skipped.has(date) || creating && (date !== firstDate || target !== firstDate && target !== start)) throw new Error("Invalid pending copy date.");
     rule.pending = { date, target, creating: !!creating, before, after, scope };
   }
   return rule;
@@ -792,7 +791,6 @@ function insertRepeatRule(text, block, rule, format) {
 }
 
 // src/notes/repeat-pattern.ts
-var dayCodes = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 function seriesBlock(pattern, link, raw) {
   if (!ruleId.test(link.id)) throw new Error("Enter a valid rule ID using letters, digits, underscores or hyphens.");
   const fields2 = ["id: " + link.id, "start: " + link.date, "frequency: " + pattern.frequency, "interval: " + pattern.interval];
@@ -1189,6 +1187,9 @@ var RepeatPreview = class {
       message = "Repeat preview unavailable. " + (error instanceof Error ? error.message : String(error));
     }
     if (message && message !== this.error) report(message);
+    this.replace(path, rules, message);
+  }
+  replace(path, rules, message = "") {
     this.error = message;
     this.path = path;
     this.rules = rules;
@@ -2019,15 +2020,21 @@ ${this.data.weekStartsOn}`;
         return;
       }
     }
-    const snapshot = await this.seriesSnapshot();
-    if (snapshot.rules.some((rule) => rule.pending)) {
-      if (review) throw new Error("Review recovery before adding repeats.");
-      return;
-    }
-    if (!current()) return;
-    await this.syncDay(day);
-    if (!current()) return;
-    const planned = this.displayDay(day, true).filter((item) => item.repeat);
+    const planned = await this.enqueue(async () => {
+      if (!current()) return;
+      const snapshot = await this.seriesSnapshot();
+      if (snapshot.rules.some((rule) => rule.pending)) {
+        if (review) throw new Error("Review recovery before adding repeats.");
+        return;
+      }
+      if (!current()) return;
+      await this.readDay(day);
+      if (!current()) return;
+      this.preview.replace(snapshot.path, snapshot.rules);
+      this.host.onChange();
+      return this.displayDay(day, true).filter((item) => item.repeat);
+    });
+    if (!planned || !current()) return;
     const due = planned.filter((item) => {
       var _a;
       return !((_a = item.repeat) == null ? void 0 : _a.conflict);
@@ -4128,7 +4135,7 @@ var TaskTimeSettingTab = class extends import_obsidian12.PluginSettingTab {
     const row = (name, desc, render) => {
       current.items.push({ name, desc, render });
     };
-    const weekdays3 = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
     const hourLabel = (hour) => String(hour).padStart(2, "0") + ":00";
     const enabled = (on) => on ? "On" : "Off";
     const reload = async () => {
@@ -4319,11 +4326,11 @@ var TaskTimeSettingTab = class extends import_obsidian12.PluginSettingTab {
         await this.plugin.persist();
       }));
     });
-    page(calendar, "Week view", () => weekdays3[d.weekStartsOn] + " start", "Visible days, weekends and layout");
+    page(calendar, "Week view", () => weekdays[d.weekStartsOn] + " start", "Visible days, weekends and layout");
     group("Week layout");
     row("Week starts on", "First day of the planning week.", (setting) => {
       setting.addDropdown((dd) => {
-        for (const [index, name] of weekdays3.entries()) {
+        for (const [index, name] of weekdays.entries()) {
           dd.addOption(String(index), name);
         }
         dd.setValue(String(d.weekStartsOn)).onChange((value) => {
@@ -7833,13 +7840,17 @@ var TaskTimePlugin = class extends import_obsidian21.Plugin {
     const edit = await this.followingEdit(task);
     if (edit) this.editSeries(edit);
   }
-  reviewRepeats(day, ready, clashes) {
-    if (!ready.length) {
-      new import_obsidian21.Notice(clashes.length ? "All remaining repeats have time conflicts." : "No planned repeats to save for " + day + ".");
-      return Promise.resolve(false);
-    }
-    const message = ready.map((a) => a.name).join(", ") + (clashes.length ? ". Excluded due to conflicts \u2014 " + clashes.map((a) => a.name).join(", ") : "") + ". Each entry saves separately. Canceling or a failed save stops the remaining entries.";
-    return confirmAction(this.app, "Add repeats for " + day + "?", message, "Add " + ready.length);
+  async reviewedCopies(day, active2, file) {
+    const result = await this.tasks.generateDay(day, !!file, active2, file, async (ready, conflicts) => {
+      if (!ready.length) {
+        new import_obsidian21.Notice(conflicts.length ? "All remaining repeats have time conflicts." : "No planned repeats to save for " + day + ".");
+        return false;
+      }
+      const excluded = conflicts.length ? ". Excluded due to conflicts \u2014 " + conflicts.map((a) => a.name).join(", ") : "";
+      const message = ready.map((a) => a.name).join(", ") + excluded + ". Each entry saves separately. Canceling or a failed save stops the remaining entries.";
+      return confirmAction(this.app, "Add repeats for " + day + "?", message, "Add " + ready.length);
+    });
+    if (result) new import_obsidian21.Notice("Saved " + result.saved + " of " + result.total + " repeats for " + day + ".");
   }
   async addFutureRepeats(file) {
     const { repeatNotePath: repeatNotePath2, noteSource, journalName } = this.data;
@@ -7852,14 +7863,7 @@ var TaskTimePlugin = class extends import_obsidian21.Plugin {
         new import_obsidian21.Notice("Open a future Daily Note from your selected daily note source.");
         return;
       }
-      const result = await this.tasks.generateDay(
-        day,
-        true,
-        () => active2() && day > dateKey(/* @__PURE__ */ new Date()),
-        file,
-        (ready, conflicts) => this.reviewRepeats(day, ready, conflicts)
-      );
-      if (result) new import_obsidian21.Notice("Saved " + result.saved + " of " + result.total + " repeats for " + day + ".");
+      await this.reviewedCopies(day, () => active2() && day > dateKey(/* @__PURE__ */ new Date()), file);
     } catch (error) {
       this.report(error);
     }
@@ -7867,25 +7871,7 @@ var TaskTimePlugin = class extends import_obsidian21.Plugin {
   async addTodaysRepeats() {
     const today = dateKey(/* @__PURE__ */ new Date());
     try {
-      const snapshot = await this.tasks.seriesSnapshot();
-      if (snapshot.rules.some((rule) => rule.pending)) throw new Error("Review recovery before adding today\u2019s repeats.");
-      await this.syncDay(today);
-      const planned = [...this.getAllDay(today), ...this.getPlan(today)].filter((a) => a.repeat);
-      const ready = planned.filter((a) => {
-        var _a;
-        return !((_a = a.repeat) == null ? void 0 : _a.conflict);
-      });
-      const clashes = planned.filter((a) => {
-        var _a;
-        return (_a = a.repeat) == null ? void 0 : _a.conflict;
-      });
-      if (!await this.reviewRepeats(today, ready, clashes)) return;
-      let saved = 0;
-      for (const task of ready) {
-        if (!await this.saveActivityEdit(today, today, task)) break;
-        saved++;
-      }
-      new import_obsidian21.Notice("Saved " + saved + " of " + ready.length + " repeats.");
+      await this.reviewedCopies(today, () => !this.stopped && this.data.repeatsEnabled && today === dateKey(/* @__PURE__ */ new Date()));
     } catch (error) {
       this.report(error);
     }

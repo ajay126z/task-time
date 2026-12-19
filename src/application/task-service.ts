@@ -22,6 +22,12 @@ import { occurrenceKey, type OccurrenceRef } from "../notes/occurrence";
 import { planRecovery, prepareCopy, ruleFile } from "./repeat-transaction";
 import { confirmDailyNoteCreation } from "../ui/confirm-note";
 
+interface CopyGuard {
+  existingOnly: boolean;
+  current: () => boolean;
+  expectedFile?: TFile;
+}
+
 export interface TaskServiceHost {
   getApp(): App;
   getData(): TaskTimeData;
@@ -103,7 +109,7 @@ export class TaskService {
     });
   }
   async syncAll() { await this.syncDays([...this.plans.keys(), ...[...this.weeklyPlans.keys()].map(weeklyKey)]); }
-  private async destination(date: string, signature: string, automatic?: { existingOnly: boolean; current: () => boolean; expectedFile?: TFile }): Promise<TFile | null> {
+  private async destination(date: string, signature: string, automatic?: CopyGuard): Promise<TFile | null> {
     if (isWeeklyKey(date)) {
       const start = endpointDate(date), context = { app: this.app, ...this.data };
       let file = await weeklyNote(start, context);
@@ -142,15 +148,22 @@ export class TaskService {
         return;
       }
     }
-    const snapshot = await this.seriesSnapshot();
-    if (snapshot.rules.some(rule => rule.pending)) {
-      if (review) throw new Error("Review recovery before adding repeats.");
-      return;
-    }
-    if (!current()) return;
-    await this.syncDay(day);
-    if (!current()) return;
-    const planned = this.displayDay(day, true).filter(item => item.repeat);
+    // A batch needs fresh inputs. A failed read must never fall back to the last calendar render.
+    const planned = await this.enqueue(async () => {
+      if (!current()) return;
+      const snapshot = await this.seriesSnapshot();
+      if (snapshot.rules.some(rule => rule.pending)) {
+        if (review) throw new Error("Review recovery before adding repeats.");
+        return;
+      }
+      if (!current()) return;
+      await this.readDay(day);
+      if (!current()) return;
+      this.preview.replace(snapshot.path, snapshot.rules);
+      this.host.onChange();
+      return this.displayDay(day, true).filter(item => item.repeat);
+    });
+    if (!planned || !current()) return;
     const due = planned.filter(item => !item.repeat?.conflict);
     if (review && !await review(due, planned.filter(item => item.repeat?.conflict))) return;
     let saved = 0;
@@ -290,7 +303,7 @@ export class TaskService {
     });
   }
 
-  private async mutate(from: string | null, to: string, original: NoteEntry | undefined, change: Activity | null, child?: { line: number; done: boolean }, allowAnyDate = false, nested?: string, occurrence?: OccurrenceRef, pattern?: Pattern, automatic?: { existingOnly: boolean; current: () => boolean; expectedFile?: TFile }): Promise<boolean> {
+  private async mutate(from: string | null, to: string, original: NoteEntry | undefined, change: Activity | null, child?: { line: number; done: boolean }, allowAnyDate = false, nested?: string, occurrence?: OccurrenceRef, pattern?: Pattern, automatic?: CopyGuard): Promise<boolean> {
     const signature = this.signature();
     return this.enqueue(async () => {
       let uncertainWrite = false;

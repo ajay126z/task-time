@@ -1,6 +1,6 @@
 import type { TFile, Vault } from "obsidian";
 import { repeatNotePath } from "../core/repeat-path";
-import { validOccurrence } from "../notes/repeat-record";
+import { validOccurrence } from "../domain/recurrence";
 import { parseRepeatRules, REPEAT_NOTE_TEMPLATE } from "../notes/repeat-rules";
 
 /** Never open an existing file for replacement. */

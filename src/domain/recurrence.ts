@@ -2,18 +2,18 @@ import type { RepeatRule } from "../notes/repeat-rules";
 import { isRepeatDate } from "../notes/occurrence";
 import { addDays, dateKey, parseKey } from "./plan";
 
-const weekdays = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+export const dayCodes = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 
 // A cycle starts at the lower bound, partway through its first active week.
 // Weekdays earlier in that week belong to the next active week.
 function cycle(rule: RepeatRule) {
   if (rule.frequency === "daily") return { width: rule.interval, offsets: [0] };
   const width = rule.interval * 7;
-  const origin = weekdays.indexOf(rule.weekStart);
+  const origin = dayCodes.indexOf(rule.weekStart);
   const offset = (day: number) => (day - origin + 7) % 7;
   const start = offset(parseKey(rule.start).getDay());
   const offsets = rule.days.map(code => {
-    const delta = offset(weekdays.indexOf(code)) - start;
+    const delta = offset(dayCodes.indexOf(code)) - start;
     return delta < 0 ? delta + width : delta;
   }).sort((a, b) => a - b);
   return { width, offsets };

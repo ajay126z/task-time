@@ -2,7 +2,6 @@ import { splitEol } from "./note";
 import { isRepeatDate, type OccurrenceRef } from "./occurrence";
 import { parseRepeatRules, type RepeatRule } from "./repeat-rules";
 import { validOccurrence } from "../domain/recurrence";
-export { validOccurrence };
 
 export function occurrenceRule(text: string, link: OccurrenceRef) {
   const rule = parseRepeatRules(text).find(item => item.id === link.id);

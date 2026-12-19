@@ -1,7 +1,7 @@
 import { Setting } from "obsidian";
-import { firstOccurrence, lastOccurrence } from "../domain/recurrence";
+import { dayCodes, firstOccurrence, lastOccurrence } from "../domain/recurrence";
 import { parseKey } from "../domain/plan";
-import { dayCodes, previewDates, seriesBlock, type Pattern } from "../notes/repeat-pattern";
+import { previewDates, seriesBlock, type Pattern } from "../notes/repeat-pattern";
 
 export class RepeatEditor {
   private preset = "";

@@ -1,5 +1,5 @@
 import { validActivityInput } from "../domain/activity-input";
-import { firstOccurrence } from "../domain/recurrence";
+import { dayCodes, firstOccurrence, validOccurrence } from "../domain/recurrence";
 import { parseKey } from "../domain/plan";
 import { readAllEntries, type NoteEntry } from "./note-store";
 import { isRepeatDate, ruleId } from "./occurrence";
@@ -25,7 +25,6 @@ export interface RepeatRule {
   skipped: Set<string>;
 }
 
-const weekdays = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 const fields = new Set(["previous", "monthly", "id", "start", "frequency", "interval", "days", "week-start", "until", "count", "stop", "generated", "skipped", "pending"]);
 const list = (value?: string) => value ? value.split(",").map(item => item.trim()) : [];
 
@@ -62,10 +61,10 @@ function parseRule(lines: string[], fieldStart: number): RepeatRule {
   const interval = positive(values.get("interval") ?? "1");
   const days = list(values.get("days"));
   const weekStart = values.get("week-start") ?? "MO";
-  const first = weekdays[parseKey(start).getDay()];
+  const first = dayCodes[parseKey(start).getDay()];
   if (frequency !== "weekly" && (days.length || values.has("week-start"))) throw new Error("Day selections require weekly frequency.");
   if (frequency === "weekly" && !days.length) days.push(first);
-  if (!weekdays.includes(weekStart) || days.some(day => !weekdays.includes(day)) || new Set(days).size !== days.length) {
+  if (!dayCodes.includes(weekStart) || days.some(day => !dayCodes.includes(day)) || new Set(days).size !== days.length) {
     throw new Error("Invalid or duplicate weekday.");
   }
   const generated = new Set<string>(), skipped = new Set<string>();
@@ -91,7 +90,7 @@ function parseRule(lines: string[], fieldStart: number): RepeatRule {
     const parts = values.get("pending")!.match(/^(\S+) (\S+) (new:)?copy:([a-f0-9]{64}):([a-f0-9]{64}):(\S+)$/);
     if (!parts) throw new Error("Invalid pending copy. Review the rules note.");
     const [, date, target, creating, before, after, scope] = parts;
-    if (!isRepeatDate(date) || !isRepeatDate(target) || generated.has(date) || skipped.has(date) ||
+    if (!validOccurrence(rule, date) || !isRepeatDate(target) || generated.has(date) || skipped.has(date) ||
         (creating && (date !== firstDate || (target !== firstDate && target !== start)))) throw new Error("Invalid pending copy date.");
     rule.pending = { date, target, creating: !!creating, before, after, scope };
   }

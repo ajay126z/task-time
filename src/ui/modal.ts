@@ -1,5 +1,5 @@
 import { history, remainingPattern, type SeriesEdit } from "../notes/series";
-import { dayCodes } from "../notes/repeat-pattern";
+import { dayCodes } from "../domain/recurrence";
 import { RepeatEditor } from "./repeat-editor";
 import { confirmAction } from "./confirm-action";
 import { NestedEditor } from "./nested-editor";

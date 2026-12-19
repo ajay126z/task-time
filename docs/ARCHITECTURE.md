@@ -41,11 +41,15 @@ flowchart LR
 
 `notes/series.ts` closes the current rule with an exclusive `stop` and appends a successor with a new ID and a `previous` reference. The task service serializes both changes in one guarded rules-note update. A stale snapshot, malformed chain or pending recovery prevents the split. The parser rejects cycles and branches. Generated dates stay on their original segment. Later segments inherit suppressed original dates in memory. Restoring a skip updates its owner, so no duplicate list of exceptions needs to be synchronized. A split never writes Daily Notes.
 
-The reviewed today command uses individual guarded saves, excluding conflicts. Each entry commits independently. Cancellation keeps earlier commits.
+### Copy generation
+
+Both palette commands and automatic generation use `TaskService.generateDay`. Each batch reads the rules and Daily Note on the service queue before selecting entries. A failed read stops the batch. Hidden calendar previews remain eligible for generation. The configured task format, exception history and time conflicts still apply. A command displays the eligible and excluded entries for review outside the queue. Each approved entry commits separately and rechecks the template and destination before writing.
+
+`application/future-repeats.ts` observes new Markdown files after layout readiness when `generateFutureRepeats` is enabled. It waits one second for indexing and tracks renames of newly created files for one minute. The future command handles existing notes on demand. Both use the selected provider to resolve the date and require the same file at the destination. Neither creates a note. Today’s command can request creation with confirmation.
 
 ### Repeat transaction boundary
 
-At layout readiness and local date rollover, the plugin checks today’s templates. A debounced vault creation listener also checks when today’s Daily Note appears. Optional catch-up covers existing notes from the preceding seven days. The task service filters conflicts and uses the same serialized mutation path for automatic and manual copies.
+With today’s automation enabled, the plugin checks today’s templates at layout readiness and local date rollover. A debounced vault creation listener also checks when today’s Daily Note appears. Optional catch-up covers existing notes from the preceding seven days. The task service filters conflicts and uses the same serialized mutation path for automatic and manual copies.
 
 1. Validate the template version, original date, provider, destination and overlapping times. Reject previously generated or skipped dates. Prepare the complete destination Markdown in memory.
 2. Reserve the occurrence with a temporary `pending` field. Its scope includes provider information, file paths and SHA-256 fingerprints of the Daily Note before and after the write. A `new:` prefix suppresses a new template until its first copy commits.

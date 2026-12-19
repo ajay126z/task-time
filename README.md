@@ -66,13 +66,16 @@ Moving a task between dates transfers it between Daily Notes with its links, tag
 
 ## Repeat tasks and events
 
-Repeats are available on the development branch and are off by default. Under **Settings → TaskTime → Repeating tasks and events**, enable repeats to choose an existing Markdown note or create `TaskTime Repeats.md` in a folder you choose. TaskTime automatically copies due entries into today’s Daily Note at startup or when the day changes. If the note is missing, TaskTime asks first. Use the same page to turn automatic copies off, change the rules note or check your templates.
+Repeats are available on the development branch and are off by default. Under **Settings → TaskTime → Repeating tasks and events**, enable repeats to choose an existing Markdown note or create `TaskTime Repeats.md` in a folder you choose. By default, TaskTime copies due entries at startup, when the day changes and when today’s Daily Note appears. It asks before creating a missing note. Use the same page to turn automatic copies off, change the rules note or check your templates.
 
 To create a schedule without writing any Daily Notes, run **TaskTime: Create repeat rule** from the command palette. Under **Repeating tasks and events → Rules note**, you can [organize templates with headings and dividers](docs/USER_GUIDE.md#organize-the-rules-note). [See the weekly meeting example](docs/USER_GUIDE.md#create-a-rule-without-saving-the-first-entry).
 
 In a daily task or event dialog, choose **Repeat** and a schedule. Weekly schedules can start on any date. The dialog previews the first and last matching dates. New entries are saved on the first matching day, with future dates shown dashed. Browsing never creates future notes. Choose **Create copy** on a preview or complete, move, resize or edit it. Each copy is an ordinary Markdown entry with no repeat comment. Moving or deleting a copy leaves the template alone. Use **Skip this occurrence** to leave a date out without creating its note.
 
-For advance planning, turn on **Generate repeats in new future Daily Notes** in repeat settings. When you create a future Daily Note manually or through Journals, TaskTime adds matching tasks and events to it. This option is off by default. To fill an existing future note with the option enabled, open it and run **TaskTime: Add repeats to open future Daily Note**. Review the entries before confirming.
+For advance planning, turn on **Generate repeats in new future Daily Notes**. It starts off. [Future note generation](docs/USER_GUIDE.md#fill-a-future-daily-note) works with Daily Notes and Journals.
+
+- **New note** — TaskTime adds matching entries when the selected provider recognizes the note.
+- **Existing note** — Open it, run **TaskTime: Add repeats to open future Daily Note** and review the entries before confirming.
 
 Run **TaskTime: Manage repeats** to review generated dates, restore skipped dates, or change a schedule. **Edit repeating template** keeps earlier dates and generated copies intact. **Add today’s repeats to Daily Note** lets you review today’s planned entries before saving them. Monthly schedules support the same date or the last day of each month.
 

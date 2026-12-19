@@ -3,7 +3,7 @@ import type { App, TFile } from "obsidian";
 import { configuration } from "../src/core/config";
 import { TaskService } from "../src/application/task-service";
 import { parseRepeatRules } from "../src/notes/repeat-rules";
-import { validOccurrence } from "../src/notes/repeat-record";
+import { validOccurrence } from "../src/domain/recurrence";
 import { checkRepeatNote } from "../src/application/repeat-storage";
 
 const daily = vi.hoisted(() => ({ lookup: vi.fn(), confirm: vi.fn(), create: vi.fn() }));
@@ -35,13 +35,14 @@ function fixture() {
     files.set(f.path, change(files.get(f.path)!));
     if (step === fault.after) throw new Error("lost acknowledgement");
   });
-  const app = { vault: { process, getFileByPath: file, read: async (f: TFile) => files.get(f.path)! } } as unknown as App;
+  const read = vi.fn(async (f: TFile) => files.get(f.path)!);
+  const app = { vault: { process, getFileByPath: file, read } } as unknown as App;
   const restart = () => new TaskService({ getApp: () => app, getData: () => data, onChange() {} });
   const service = restart();
   const check = () => checkRepeatNote(app.vault, file(path));
   const save = () => service.saveRepeatCopy(ref, start, task, "- [ ] Boots");
   const move = () => service.moveTaskToDate(start, service.getAllDay(start)[0].id, next);
-  return { data, files, fault, process, restart, service, save, move, check };
+  return { data, files, fault, process, read, restart, service, save, move, check };
 }
 const yes = async () => true;
 it("serializes concurrent retries and rejects a moved or skipped original after restart", async () => {
@@ -675,4 +676,24 @@ it("generates once with hidden previews while respecting conflicts and skips", a
   expect(f.files.get(day)?.match(/Walk/g)).toHaveLength(1);
   expect(f.files.get(day)).not.toMatch(/Skip me|Overlap/);
   expect(f.files.get(day)).toContain("Reserved");
+});
+
+it("stops before review or writes if a cached Daily Note cannot be read again", async () => {
+  const f = fixture();
+  await f.service.syncDay(start);
+  expect(f.service.getAllDay(start)).toHaveLength(1);
+  f.read.mockImplementation(async file => {
+    if (file.path === start) throw new Error("Daily Note unavailable");
+    return f.files.get(file.path)!;
+  });
+  const review = vi.fn(async () => true);
+  await expect(f.service.generateDay(start, true, () => true, undefined, review)).rejects.toThrow("Daily Note unavailable");
+  expect(review).not.toHaveBeenCalled();
+  expect(f.process).not.toHaveBeenCalled();
+});
+
+it("rejects pending copies for dates outside the template cadence", () => {
+  const pending = "pending: " + next + " " + next + " copy:" + "a".repeat(64) + ":" + "b".repeat(64) + ":scope";
+  const invalid = template.replace("frequency: daily", "frequency: weekly\n" + pending);
+  expect(() => parseRepeatRules(invalid)).toThrow("Invalid pending copy date");
 });

@@ -870,7 +870,8 @@ it("reviews today's repeats, excludes conflicts, and saves each selected entry o
   expect(confirmDailyNoteCreation).toHaveBeenCalledOnce();
   expect(notes.get("Plan.md")?.match(/generated:/g)).toHaveLength(1);
   expect([...notes.values()].join("\n")).not.toContain("tasktime:repeat=");
-  expect([...notes.values()].join("\n")).not.toContain("<!-- tasktime:repeat=busy;");
+  expect(notes.get("Plan.md")).toContain("generated: ");
+  expect([...notes.entries()].filter(([key]) => key !== "Plan.md").map(([, text]) => text).join("\n")).not.toMatch(/Lunch|Call/);
   await plugin.addTodaysRepeats();
   expect(confirmAction).toHaveBeenCalledTimes(2);
 });

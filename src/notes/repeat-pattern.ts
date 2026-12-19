@@ -1,10 +1,9 @@
 import { ruleId, type OccurrenceRef } from "./occurrence";
 import { parseRepeatRules, type RepeatRule } from "./repeat-rules";
 import { addDays, dateKey, parseKey } from "../domain/plan";
-import { validOccurrence } from "../domain/recurrence";
+import { dayCodes, validOccurrence } from "../domain/recurrence";
 
 export type Pattern = Pick<RepeatRule, "lastDay" | "frequency" | "days" | "interval" | "weekStart" | "until" | "count">;
-export const dayCodes = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 
 export function seriesBlock(pattern: Pattern, link: OccurrenceRef, raw: string[]) {
   if (!ruleId.test(link.id)) throw new Error("Enter a valid rule ID using letters, digits, underscores or hyphens.");

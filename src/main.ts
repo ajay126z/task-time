@@ -282,11 +282,18 @@ export default class TaskTimePlugin extends Plugin {
     if (edit) this.editSeries(edit);
   }
 
-  private reviewRepeats(day: string, ready: Activity[], clashes: Activity[]): Promise<boolean> {
-    if (!ready.length) { new Notice(clashes.length ? "All remaining repeats have time conflicts." : "No planned repeats to save for " + day + "."); return Promise.resolve(false); }
-    const message = ready.map(a => a.name).join(", ") + (clashes.length ? ". Excluded due to conflicts — " + clashes.map(a => a.name).join(", ") : "") +
+  private async reviewedCopies(day: string, active: () => boolean, file?: TFile) {
+    const result = await this.tasks.generateDay(day, !!file, active, file, async (ready, conflicts) => {
+      if (!ready.length) {
+        new Notice(conflicts.length ? "All remaining repeats have time conflicts." : "No planned repeats to save for " + day + ".");
+        return false;
+      }
+      const excluded = conflicts.length ? ". Excluded due to conflicts — " + conflicts.map(a => a.name).join(", ") : "";
+      const message = ready.map(a => a.name).join(", ") + excluded +
         ". Each entry saves separately. Canceling or a failed save stops the remaining entries.";
-    return confirmAction(this.app, "Add repeats for " + day + "?", message, "Add " + ready.length);
+      return confirmAction(this.app, "Add repeats for " + day + "?", message, "Add " + ready.length);
+    });
+    if (result) new Notice("Saved " + result.saved + " of " + result.total + " repeats for " + day + ".");
   }
 
   async addFutureRepeats(file: TFile) {
@@ -303,28 +310,14 @@ export default class TaskTimePlugin extends Plugin {
         new Notice("Open a future Daily Note from your selected daily note source.");
         return;
       }
-      const result = await this.tasks.generateDay(day, true, () => active() && day > dateKey(new Date()), file,
-        (ready, conflicts) => this.reviewRepeats(day, ready, conflicts));
-      if (result) new Notice("Saved " + result.saved + " of " + result.total + " repeats for " + day + ".");
+      await this.reviewedCopies(day, () => active() && day > dateKey(new Date()), file);
     } catch (error) { this.report(error); }
   }
 
   async addTodaysRepeats() {
     const today = dateKey(new Date());
     try {
-      const snapshot = await this.tasks.seriesSnapshot();
-      if (snapshot.rules.some(rule => rule.pending)) throw new Error("Review recovery before adding today’s repeats.");
-      await this.syncDay(today);
-      const planned = [...this.getAllDay(today), ...this.getPlan(today)].filter(a => a.repeat);
-      const ready = planned.filter(a => !a.repeat?.conflict);
-      const clashes = planned.filter(a => a.repeat?.conflict);
-      if (!await this.reviewRepeats(today, ready, clashes)) return;
-      let saved = 0;
-      for (const task of ready) {
-        if (!await this.saveActivityEdit(today, today, task)) break;
-        saved++;
-      }
-      new Notice("Saved " + saved + " of " + ready.length + " repeats.");
+      await this.reviewedCopies(today, () => !this.stopped && this.data.repeatsEnabled && today === dateKey(new Date()));
     } catch (error) { this.report(error); }
   }
 

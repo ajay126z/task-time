@@ -65,6 +65,10 @@ export class RepeatPreview {
       message = "Repeat preview unavailable. " + (error instanceof Error ? error.message : String(error));
     }
     if (message && message !== this.error) report(message);
+    this.replace(path, rules, message);
+  }
+
+  replace(path: string, rules: RepeatRule[], message = "") {
     this.error = message;
     this.path = path;
     this.rules = rules;

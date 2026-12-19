@@ -60,7 +60,7 @@ Headings and dividers are optional and off by default. They apply to new rules a
 
 ### Automatic copies
 
-Open **Repeating tasks and events → Calendar and Daily Notes** to adjust the settings below. The main page shows **Automatic** or **Manual**. Turning off automatic copies hides the missing-note and catch-up settings while preserving their values.
+Open **Repeating tasks and events → Calendar and Daily Notes** to adjust the settings below. The main page shows **Automatic** if either today’s or future generation is enabled. Turn off both for **Manual**. Turning off today’s generation hides the missing-note and catch-up settings while preserving their values.
 
 The rules note owns the schedule. Each generated task or event is an ordinary Markdown entry in a Daily Note. Edit, move, complete or delete it freely. A generated date stays recorded even if you delete the copy. This prevents TaskTime from silently bringing it back.
 
@@ -72,11 +72,17 @@ The rules note owns the schedule. Each generated task or event is an ordinary Ma
 | Ask to create missing Daily Notes | On | Approve creation through your daily provider or cancel. Turning this off waits for an existing note. |
 | Generate missed occurrences | Off | At startup and on date changes, also fill existing notes from the previous seven days. This never creates missing past notes. |
 
-For advance planning, enable **Generate repeats in new future Daily Notes**. Create the note through Journals or manually using your configured Daily Notes folder and date format. When creating an untitled note manually, give it its date within a minute. TaskTime only fills the new note. It does not create future notes, scan existing ones for copies, or fill dates just because you browse them. Skipped dates, previously generated copies and conflicting times are excluded.
+### Fill a future Daily Note
 
-To fill an existing future note, keep **Generate repeats in new future Daily Notes** enabled. Open the note and run **TaskTime: Add repeats to open future Daily Note**. Confirm the date and entries. The command uses the selected provider, works with hidden previews and skips conflicts and previously generated copies. It never creates a missing note.
+Enable **Generate repeats in new future Daily Notes** under **Calendar and Daily Notes**. Turning it on leaves existing notes alone.
 
-To copy something immediately, open the preview menu and choose **Create copy**. Use **Add today’s repeats to Daily Note** for a reviewed batch. Browsing future dates never triggers generation.
+**New note.** Create the note through Journals or manually using your configured Daily Notes folder and date format. When creating an untitled note manually, give it its date within a minute. TaskTime only fills the new note. It does not create future notes, scan existing ones for copies, or fill dates just because you browse them. Skipped dates, previously generated copies and conflicting times are excluded.
+
+**Existing note.** Open the note and run **TaskTime: Add repeats to open future Daily Note**. Confirm the date and entries. The command uses the selected provider, works with hidden previews and skips conflicts and previously generated copies. It never creates a missing note.
+
+**Single entry.** To save one occurrence without enabling future generation, open its preview menu and choose **Create copy**. If the Daily Note is missing, TaskTime asks before creating it.
+
+If an entry seems to be missing, check the selected Daily Note provider, timed task format and time conflicts. **Manage repeats → Exceptions** shows which dates were skipped or already generated. Deleting a copy leaves its generated date recorded. Running the command again will not replace it.
 
 ### Create a rule without saving the first entry
 
@@ -170,12 +176,14 @@ Each block needs a unique `id`, a `start` date, a `frequency` of `daily`, `weekl
 - `previous` links a revised schedule to its earlier version. Keep earlier blocks and their IDs so saved copies and skips stay linked.
 - `generated` lists original dates already copied, for example `generated: 2026-12-14,2026-12-16`. Keep these dates even when moving or deleting a copy.
 - `skipped` lists omitted dates. The same date cannot appear twice.
+- `stop` is the first date excluded from the series. Existing copies remain in their Daily Notes.
+- `pending` is temporary recovery information. If it remains after a save, use **Review recovery** before changing the template.
 
 **Check** validates templates and checks generated and skipped dates against each schedule. It reads only the selected rules note. It never needs to find or inspect an independent copy.
 
 ### Recover an interrupted repeat save
 
-If TaskTime finds an unfinished save at startup, it displays a notice. Open **Settings → TaskTime → Repeating tasks and events → Review recovery**. Check the original date and proposed action before confirming. Recovery writes only to the selected rules note. Cancel leaves the notes unchanged.
+If TaskTime finds an unfinished save at startup, it displays a notice. Open **Settings → TaskTime → Repeating tasks and events → Maintenance → Review recovery**. Check the original date and proposed action before confirming. Recovery writes only to the selected rules note. Cancel leaves the notes unchanged.
 
 | What you find | What to do |
 | --- | --- |
