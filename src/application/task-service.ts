@@ -130,23 +130,37 @@ export class TaskService {
     if (signature !== this.signature()) throw new Error("Daily-note settings changed. Please retry.");
     return file;
   }
-  async generateDay(day: string, existingOnly: boolean, active: () => boolean, expectedFile?: TFile) {
+  async generateDay(day: string, existingOnly: boolean, active: () => boolean, expectedFile?: TFile,
+    review?: (ready: Activity[], conflicts: Activity[]) => Promise<boolean>) {
     const signature = this.signature();
     const current = () => active() && signature === this.signature();
     if (!current()) return;
     if (existingOnly) {
       const file = await findDailyNote(day, this.context());
-      if (!file || (expectedFile && file !== expectedFile)) return;
+      if (!file || (expectedFile && file !== expectedFile)) {
+        if (review) throw new Error("Open the configured Daily Note for this date.");
+        return;
+      }
     }
     const snapshot = await this.seriesSnapshot();
-    if (snapshot.rules.some(rule => rule.pending) || !current()) return;
+    if (snapshot.rules.some(rule => rule.pending)) {
+      if (review) throw new Error("Review recovery before adding repeats.");
+      return;
+    }
+    if (!current()) return;
     await this.syncDay(day);
-    const due = this.displayDay(day, true).filter(item => item.repeat && !item.repeat.conflict);
+    if (!current()) return;
+    const planned = this.displayDay(day, true).filter(item => item.repeat);
+    const due = planned.filter(item => !item.repeat?.conflict);
+    if (review && !await review(due, planned.filter(item => item.repeat?.conflict))) return;
+    let saved = 0;
     for (const item of due) {
       if (!current()) break;
       if (!await this.mutate(day, day, undefined, item, undefined, true, undefined, undefined, undefined,
         { existingOnly, current, expectedFile })) break;
+      saved++;
     }
+    return { saved, total: due.length };
   }
 
   /** Internal storage primitive for a single explicitly supplied occurrence. No expansion. */

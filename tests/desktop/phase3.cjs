@@ -303,6 +303,30 @@ module.exports = class DesktopQA extends Plugin {
       app.setting.close();
       pass("Deleted rules note offers confirmed creation at its previous path");
       await vault.process(vault.getFileByPath("Rules.md"), () => originalRules + block("startup", today, "- 15:00 - 15:30 Startup copy", "frequency: daily\ncount: 1"));
+      report("Reviewing repeats for an existing future note");
+      const existing = vault.getFileByPath(futurePath);
+      await app.workspace.getLeaf(false).openFile(existing);
+      await vault.process(vault.getFileByPath("Rules.md"), text => text +
+        block("command-task", later, "- [ ] Command task", "frequency: daily\ncount: 1") +
+        block("command-event", later, "- 11:00 - 11:30 Command event", "frequency: daily\ncount: 1") +
+        block("command-clash", later, "- 09:10 - 09:25 Command clash", "frequency: daily\ncount: 1"));
+      t.data.showFutureRepeats = false;
+      const invoke = () => assert.ok(app.commands.executeCommandById("tasktime:add-future-repeats"));
+      invoke();
+      await until(() => button("Add 2"));
+      assert.ok(modal.contentEl.textContent.includes("Command clash"));
+      await click("Cancel");
+      assert.ok(!(await read(futurePath)).includes("Command task"));
+      invoke();
+      await click("Add 2");
+      await until(async () => (await read(futurePath)).includes("Command event") && (await read(futurePath)).includes("Command task"));
+      const afterCommand = await read(futurePath);
+      assert.ok(!afterCommand.includes("Command clash"));
+      assert.equal(afterCommand.match(/Future task/g).length, 1);
+      assert.equal(afterCommand.match(/Command task/g).length, 1);
+      await t.addFutureRepeats(existing);
+      assert.equal(await read(futurePath), afterCommand);
+      pass("Future command respects cancellation, conflicts and existing copies");
       result.files = files();
       pass("Leap month end and conflict-filtered today command");
     } catch (error) {

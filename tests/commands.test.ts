@@ -34,3 +34,22 @@ it("offers repeat commands only after a rules note is selected", () => {
   expect(plugin.manageRepeats).toHaveBeenCalledOnce();
   expect(plugin.addTodaysRepeats).toHaveBeenCalledOnce();
 });
+
+it("gates the future command and only dispatches the open Markdown file on execution", () => {
+  const commands: Command[] = [];
+  const file = { path: "Days/2037-02-03.md", extension: "md" };
+  const getActiveFile = vi.fn((): typeof file | null => file);
+  const plugin = { data: configuration({ repeatsEnabled: true, repeatNotePath: "Rules.md" }),
+    app: { workspace: { getActiveFile } }, addRibbonIcon: vi.fn(), addCommand: (c: Command) => commands.push(c),
+    addFutureRepeats: vi.fn() };
+  registerPlannerCommands(plugin as unknown as TaskTimePlugin, vi.fn());
+  const run = commands.find(c => c.id === "add-future-repeats")!.checkCallback!;
+  expect(run(false)).toBe(false);
+  plugin.data.generateFutureRepeats = true;
+  getActiveFile.mockReturnValueOnce(null);
+  expect(run(true)).toBe(false);
+  expect(run(true)).toBe(true);
+  expect(plugin.addFutureRepeats).not.toHaveBeenCalled();
+  expect(run(false)).toBe(true);
+  expect(plugin.addFutureRepeats).toHaveBeenCalledWith(file);
+});

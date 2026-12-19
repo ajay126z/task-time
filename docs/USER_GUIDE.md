@@ -74,6 +74,8 @@ The rules note owns the schedule. Each generated task or event is an ordinary Ma
 
 For advance planning, enable **Generate repeats in new future Daily Notes**. Create the note through Journals or manually using your configured Daily Notes folder and date format. When creating an untitled note manually, give it its date within a minute. TaskTime only fills the new note. It does not create future notes, scan existing ones for copies, or fill dates just because you browse them. Skipped dates, previously generated copies and conflicting times are excluded.
 
+To fill an existing future note, keep **Generate repeats in new future Daily Notes** enabled. Open the note and run **TaskTime: Add repeats to open future Daily Note**. Confirm the date and entries. The command uses the selected provider, works with hidden previews and skips conflicts and previously generated copies. It never creates a missing note.
+
 To copy something immediately, open the preview menu and choose **Create copy**. Use **Add today’s repeats to Daily Note** for a reviewed batch. Browsing future dates never triggers generation.
 
 ### Create a rule without saving the first entry
@@ -523,6 +525,7 @@ Search for **TaskTime** in Obsidian’s command palette. Enable repeats and sele
 
 - **Create repeat rule** — [add a Markdown rule](#create-a-rule-without-saving-the-first-entry) without creating a Daily Note.
 - **Manage repeats** — [review a series](#manage-a-series), edit future dates and restore skips.
+- **Add repeats to open future Daily Note** — review matching tasks and events for the open note when future generation is enabled.
 - **Add today’s repeats to Daily Note** — [review today’s entries](#save-todays-planned-entries) before saving them.
 
 Use these shortcuts to navigate the planner.

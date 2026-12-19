@@ -5,7 +5,7 @@ import { ruleVersion } from "./application/recurrence-service";
 import type { Pattern } from "./notes/repeat-pattern";
 import { activeDayHours, DEFAULT_HOURS } from "./domain/hours";
 import { confirmAction } from "./ui/confirm-action";
-import { Menu, Notice, Plugin, type TAbstractFile } from "obsidian";
+import { Menu, Notice, Plugin, type TAbstractFile, type TFile } from "obsidian";
 import { registerPlannerCommands } from "./application/commands";
 import { parseRepeatRules } from "./notes/repeat-rules";
 import { FutureRepeats } from "./application/future-repeats";
@@ -14,7 +14,7 @@ import { repeatNotePath } from "./core/repeat-path";
 import { configuration, legacyArchive } from "./core/config";
 import type { Activity, TaskTimeData } from "./core/types";
 import { endpointDate, isWeeklyKey, weekStart } from "./domain/weekly";
-import { findDailyNote, invalidateDailyNotes } from "./integrations/daily";
+import { dateOfNote, findDailyNote, invalidateDailyNotes } from "./integrations/daily";
 import { weeklyNote } from "./integrations/weekly-notes";
 import { ActivityModal } from "./ui/modal";
 import { RepeatRuleModal } from "./ui/repeat-rule-modal";
@@ -282,6 +282,33 @@ export default class TaskTimePlugin extends Plugin {
     if (edit) this.editSeries(edit);
   }
 
+  private reviewRepeats(day: string, ready: Activity[], clashes: Activity[]): Promise<boolean> {
+    if (!ready.length) { new Notice(clashes.length ? "All remaining repeats have time conflicts." : "No planned repeats to save for " + day + "."); return Promise.resolve(false); }
+    const message = ready.map(a => a.name).join(", ") + (clashes.length ? ". Excluded due to conflicts — " + clashes.map(a => a.name).join(", ") : "") +
+        ". Each entry saves separately. Canceling or a failed save stops the remaining entries.";
+    return confirmAction(this.app, "Add repeats for " + day + "?", message, "Add " + ready.length);
+  }
+
+  async addFutureRepeats(file: TFile) {
+    const { repeatNotePath, noteSource, journalName } = this.data;
+    const path = file.path;
+    const active = () => !this.stopped && this.data.repeatsEnabled && this.data.generateFutureRepeats &&
+      !!repeatNotePath && path !== repeatNotePath && this.data.repeatNotePath === repeatNotePath &&
+      this.data.noteSource === noteSource && this.data.journalName === journalName &&
+      file.path === path && this.app.vault.getFileByPath(path) === file;
+    try {
+      if (!active()) return;
+      const day = await dateOfNote(file, this.context());
+      if (!day || day <= dateKey(new Date())) {
+        new Notice("Open a future Daily Note from your selected daily note source.");
+        return;
+      }
+      const result = await this.tasks.generateDay(day, true, () => active() && day > dateKey(new Date()), file,
+        (ready, conflicts) => this.reviewRepeats(day, ready, conflicts));
+      if (result) new Notice("Saved " + result.saved + " of " + result.total + " repeats for " + day + ".");
+    } catch (error) { this.report(error); }
+  }
+
   async addTodaysRepeats() {
     const today = dateKey(new Date());
     try {
@@ -291,10 +318,7 @@ export default class TaskTimePlugin extends Plugin {
       const planned = [...this.getAllDay(today), ...this.getPlan(today)].filter(a => a.repeat);
       const ready = planned.filter(a => !a.repeat?.conflict);
       const clashes = planned.filter(a => a.repeat?.conflict);
-      if (!ready.length) { new Notice(clashes.length ? "All remaining repeats have time conflicts." : "No planned repeats to save today."); return; }
-      const message = ready.map(a => a.name).join(", ") + (clashes.length ? ". Excluded due to conflicts — " + clashes.map(a => a.name).join(", ") : "") +
-        ". Each entry saves separately. Canceling or a failed save stops the remaining entries.";
-      if (!await confirmAction(this.app, "Add repeats for " + today + "?", message, "Add " + ready.length)) return;
+      if (!await this.reviewRepeats(today, ready, clashes)) return;
       let saved = 0;
       for (const task of ready) {
         if (!await this.saveActivityEdit(today, today, task)) break;

@@ -1259,6 +1259,18 @@ function registerPlannerCommands(plugin, openSidebar) {
       return true;
     }
   });
+  plugin.addCommand({
+    id: "add-future-repeats",
+    name: "Add repeats to open future Daily Note",
+    checkCallback: (checking) => {
+      const data = plugin.data;
+      if (!data.repeatsEnabled || !data.generateFutureRepeats || !data.repeatNotePath) return false;
+      const file = plugin.app.workspace.getActiveFile();
+      if ((file == null ? void 0 : file.extension) !== "md" || file.path === data.repeatNotePath) return false;
+      if (!checking) void plugin.addFutureRepeats(file);
+      return true;
+    }
+  });
   const views = [
     ["day-clock", "Open Day: Clock"],
     ["day-timeline", "Open Day: Timeline"],
@@ -1996,18 +2008,35 @@ ${this.data.weekStartsOn}`;
     if (signature !== this.signature()) throw new Error("Daily-note settings changed. Please retry.");
     return file;
   }
-  async generateDay(day, existingOnly, active2, expectedFile) {
+  async generateDay(day, existingOnly, active2, expectedFile, review) {
     const signature = this.signature();
     const current = () => active2() && signature === this.signature();
     if (!current()) return;
     if (existingOnly) {
       const file = await findDailyNote(day, this.context());
-      if (!file || expectedFile && file !== expectedFile) return;
+      if (!file || expectedFile && file !== expectedFile) {
+        if (review) throw new Error("Open the configured Daily Note for this date.");
+        return;
+      }
     }
     const snapshot = await this.seriesSnapshot();
-    if (snapshot.rules.some((rule) => rule.pending) || !current()) return;
+    if (snapshot.rules.some((rule) => rule.pending)) {
+      if (review) throw new Error("Review recovery before adding repeats.");
+      return;
+    }
+    if (!current()) return;
     await this.syncDay(day);
-    const due = this.displayDay(day, true).filter((item) => item.repeat && !item.repeat.conflict);
+    if (!current()) return;
+    const planned = this.displayDay(day, true).filter((item) => item.repeat);
+    const due = planned.filter((item) => {
+      var _a;
+      return !((_a = item.repeat) == null ? void 0 : _a.conflict);
+    });
+    if (review && !await review(due, planned.filter((item) => {
+      var _a;
+      return (_a = item.repeat) == null ? void 0 : _a.conflict;
+    }))) return;
+    let saved = 0;
     for (const item of due) {
       if (!current()) break;
       if (!await this.mutate(
@@ -2022,7 +2051,9 @@ ${this.data.weekStartsOn}`;
         void 0,
         { existingOnly, current, expectedFile }
       )) break;
+      saved++;
     }
+    return { saved, total: due.length };
   }
   /** Internal storage primitive for a single explicitly supplied occurrence. No expansion. */
   saveRepeatCopy(link, day, input, nested) {
@@ -7802,6 +7833,37 @@ var TaskTimePlugin = class extends import_obsidian21.Plugin {
     const edit = await this.followingEdit(task);
     if (edit) this.editSeries(edit);
   }
+  reviewRepeats(day, ready, clashes) {
+    if (!ready.length) {
+      new import_obsidian21.Notice(clashes.length ? "All remaining repeats have time conflicts." : "No planned repeats to save for " + day + ".");
+      return Promise.resolve(false);
+    }
+    const message = ready.map((a) => a.name).join(", ") + (clashes.length ? ". Excluded due to conflicts \u2014 " + clashes.map((a) => a.name).join(", ") : "") + ". Each entry saves separately. Canceling or a failed save stops the remaining entries.";
+    return confirmAction(this.app, "Add repeats for " + day + "?", message, "Add " + ready.length);
+  }
+  async addFutureRepeats(file) {
+    const { repeatNotePath: repeatNotePath2, noteSource, journalName } = this.data;
+    const path = file.path;
+    const active2 = () => !this.stopped && this.data.repeatsEnabled && this.data.generateFutureRepeats && !!repeatNotePath2 && path !== repeatNotePath2 && this.data.repeatNotePath === repeatNotePath2 && this.data.noteSource === noteSource && this.data.journalName === journalName && file.path === path && this.app.vault.getFileByPath(path) === file;
+    try {
+      if (!active2()) return;
+      const day = await dateOfNote(file, this.context());
+      if (!day || day <= dateKey(/* @__PURE__ */ new Date())) {
+        new import_obsidian21.Notice("Open a future Daily Note from your selected daily note source.");
+        return;
+      }
+      const result = await this.tasks.generateDay(
+        day,
+        true,
+        () => active2() && day > dateKey(/* @__PURE__ */ new Date()),
+        file,
+        (ready, conflicts) => this.reviewRepeats(day, ready, conflicts)
+      );
+      if (result) new import_obsidian21.Notice("Saved " + result.saved + " of " + result.total + " repeats for " + day + ".");
+    } catch (error) {
+      this.report(error);
+    }
+  }
   async addTodaysRepeats() {
     const today = dateKey(/* @__PURE__ */ new Date());
     try {
@@ -7817,12 +7879,7 @@ var TaskTimePlugin = class extends import_obsidian21.Plugin {
         var _a;
         return (_a = a.repeat) == null ? void 0 : _a.conflict;
       });
-      if (!ready.length) {
-        new import_obsidian21.Notice(clashes.length ? "All remaining repeats have time conflicts." : "No planned repeats to save today.");
-        return;
-      }
-      const message = ready.map((a) => a.name).join(", ") + (clashes.length ? ". Excluded due to conflicts \u2014 " + clashes.map((a) => a.name).join(", ") : "") + ". Each entry saves separately. Canceling or a failed save stops the remaining entries.";
-      if (!await confirmAction(this.app, "Add repeats for " + today + "?", message, "Add " + ready.length)) return;
+      if (!await this.reviewRepeats(today, ready, clashes)) return;
       let saved = 0;
       for (const task of ready) {
         if (!await this.saveActivityEdit(today, today, task)) break;

@@ -21,6 +21,17 @@ export function registerPlannerCommands(plugin: TaskTimePlugin, openSidebar: () 
       return true;
     },
   });
+  plugin.addCommand({
+    id: "add-future-repeats", name: "Add repeats to open future Daily Note",
+    checkCallback: checking => {
+      const data = plugin.data;
+      if (!data.repeatsEnabled || !data.generateFutureRepeats || !data.repeatNotePath) return false;
+      const file = plugin.app.workspace.getActiveFile();
+      if (file?.extension !== "md" || file.path === data.repeatNotePath) return false;
+      if (!checking) void plugin.addFutureRepeats(file);
+      return true;
+    },
+  });
   const views: [PlannerTarget, string][] = [
     ["day-clock", "Open Day: Clock"], ["day-timeline", "Open Day: Timeline"], ["day-vertical", "Open Day: Vertical"],
     ["week-vertical", "Open Week: Vertical"], ["week-horizontal", "Open Week: Horizontal"], ["week-list", "Open Week: Tasks list"],
