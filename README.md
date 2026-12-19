@@ -1,6 +1,6 @@
 # TaskTime for Obsidian
 
-Turn the checkboxes in your Daily Notes into a calendar. Drag a task onto a free hour, move it to another day, or leave it on your all-day list until you know when to do it. Each change updates the Markdown in your vault.
+Turn timed tasks and events in your Daily Notes into a calendar. Drag a task onto a free hour, move it to another day, or leave it on your all-day list until you know when to do it. Each change updates the Markdown in your vault.
 
 Requires Obsidian 1.13.4 or later.
 
@@ -12,7 +12,7 @@ Open **Settings → TaskTime** to browse [settings by topic](docs/USER_GUIDE.md#
 
 1. Enable **Daily Notes** in Obsidian, or use your existing Periodic Notes or Journals setup.
 2. In **Settings → TaskTime → Daily notes**, select your note provider and the heading you use for scheduled tasks. The default is `TaskTime`.
-3. Click the clock in the ribbon to open the sidebar and choose **Day**. For a full tab, run **TaskTime: Open weekly planner in main pane** from the command palette.
+3. Click the clock in the ribbon to open today in the sidebar. For a full tab, run **TaskTime: Open weekly planner in main pane** from the command palette.
 4. Select a free time slot to schedule a task, or choose **+** for an all-day task.
 
 You can also write tasks directly in today’s Daily Note. Try this example with the default heading.
@@ -53,14 +53,14 @@ In **Mixed** mode, select a free slot and choose **Task** or **Event** under **T
 
 **On your phone**, Week shows three days by default. Tap the next arrow to go from Monday–Wednesday to Thursday–Saturday, then Sunday–Tuesday. Desktop starts with seven days. Choose each device’s range separately under **Settings → TaskTime → Week view**. Choose **Workweek** to move between Monday–Friday schedules.
 
-Use the eye icon to show or hide sections on mobile and in narrow desktop panes. Prefer a single menu on a wide screen too? Choose **Toolbar → Desktop view options → Dropdown menu**. TaskTime remembers your visibility choices and saves Day and Week zoom separately on each device.
+Use the eye icon to show or hide sections on mobile and in narrow desktop panes. Prefer a single menu on a wide screen too? Choose **Toolbar and grid → Desktop view options → Dropdown menu**. TaskTime remembers your visibility choices and saves Day and Week zoom separately on each device.
 
 ## Change your plans
 
 - **Reschedule** by dragging a task to another slot or date. Drag an edge to change its duration. On a touchscreen, hold the task and then drag.
 - **Remove the time** by dropping the task into **All-day**. Drag it back onto the timeline when you’re ready to schedule it.
 - **Edit the details** by opening the task. Type `[[` to link a note, press Enter for another checklist item, or drag rows to reorder them.
-- **Plan before choosing a day** by enabling **Weekly Tasks** under **Weekly notes** with Periodic Notes or Journals. Drag a task from your Weekly Note onto a day, or move it back to the weekly list.
+- **Plan before choosing a day** by turning on **Weekly notes → Enable Weekly Tasks** with Periodic Notes or Journals. Drag a task from your Weekly Note onto a day, or move it back to the weekly list.
 
 Moving a task between dates transfers it between Daily Notes with its links, tags, and nested items. TaskTime asks before creating a missing note. Browsing dates alone never creates notes.
 
@@ -70,7 +70,7 @@ Repeats are off by default. Under **Settings → TaskTime → Repeating tasks an
 
 To create a schedule without writing any Daily Notes, run **TaskTime: Create repeat rule** from the command palette. Under **Repeating tasks and events → Rules note**, you can [organize templates with headings and dividers](docs/USER_GUIDE.md#organize-the-rules-note). [See the weekly meeting example](docs/USER_GUIDE.md#create-a-rule-without-saving-the-first-entry).
 
-In a daily task or event dialog, choose **Repeat** and a schedule. Weekly schedules can start on any date. The dialog previews the first and last matching dates. New entries are saved on the first matching day, with future dates shown dashed. Browsing never creates future notes. Choose **Create copy** on a preview or complete, move, resize or edit it. Each copy is an ordinary Markdown entry with no repeat comment. Moving or deleting a copy leaves the template alone. Use **Skip this occurrence** to leave a date out without creating its note.
+In a daily task or event dialog, choose **Repeat** and a schedule. Weekly schedules can start on any date. The dialog previews the first and last matching dates. New entries are saved on the first matching day, with future dates shown dashed. Browsing never creates future notes. Choose **Create copy** on a preview or complete, move, resize or edit it. Each copy is an ordinary Markdown entry with no repeat comment. Moving or deleting a copy leaves the original date marked as generated, so TaskTime won’t recreate it. Use **Skip this occurrence** to leave a date out without creating its note.
 
 For advance planning, turn on **Generate repeats in new future Daily Notes**. It starts off. [Future note generation](docs/USER_GUIDE.md#fill-a-future-daily-note) works with Daily Notes and Journals.
 
@@ -85,7 +85,7 @@ See [repeat rule examples](docs/USER_GUIDE.md#markdown-examples).
 
 Enable **Time blocks** in TaskTime settings to see your progress and remaining free blocks. For example, count 10-minute blocks in Day and hourly blocks in Week without changing your calendar grid. Set any view to **Off** to skip it.
 
-Enable **Day hours** to focus on your working hours. The timer switches between that range and a full day. Turn off **Time blocks follow day hours** if you want the counts to cover 24 hours even when the timeline shows fewer hours.
+Turn on **Day hours → Enable day hours** to focus on your working hours. Use the timer or **View options → Day hours only** to switch between that range and a full day. Turn off **Time blocks follow day hours** if you want the counts to cover 24 hours even when the timeline shows fewer hours.
 
 ## Install or update
 
@@ -97,7 +97,7 @@ Look for **TaskTime** in **Settings → Community plugins → Browse**. To insta
 
 ## Your notes and other plugins
 
-Saved entries stay in your Daily and Weekly Notes. The selected Markdown rules note holds repeat schedules and exceptions. Removing TaskTime leaves those notes intact. Unsaved occurrences appear only in TaskTime. The plugin’s `data.json` stores settings only.
+Saved entries stay in your Daily and Weekly Notes. The selected Markdown rules note holds repeat schedules and exceptions. Removing TaskTime leaves those notes intact. Unsaved occurrences appear only in TaskTime. The plugin’s `data.json` stores settings only. Day and Week zoom are saved separately on each device.
 
 - **Daily Notes, Periodic Notes, and Journals** provide the notes where you plan. For Journals, select the daily journal and, optionally, a weekly journal.
 - **Day Planner** can share timed entries when both plugins use the same notes and heading.

@@ -4,7 +4,7 @@ TaskTime combines Daily Notes, optional Weekly Notes and an optional Markdown re
 
 ## Timed entry formats
 
-The configuration allowlist persists `timedTaskFormat`, defaulting to `mixed`. The note parser derives `plainBullet` from the parent line and omits `done` for plain bullets. The task service filters timed entries in single-format modes. Mixed mode accepts both markers and resolves the write format from the explicit dialog choice, falling back to the existing entry. Context menu conversions use the same guarded daily and weekly edit methods as the dialog. For a type-only edit, `editedLines` changes only the parent checkbox in the guarded source line and preserves all child lines. New entries default to checkbox tasks. Overlap checks still inspect the full source. Changing the format invalidates cached entries and outstanding writes. Lists and Month use `completionCounts` to exclude bullets while calendar occupancy uses all timed entries.
+The configuration allowlist persists `timedTaskFormat`, defaulting to `mixed`. The note parser derives `plainBullet` from the parent line and omits `done` for plain bullets. The task service filters timed entries in single-format modes. Mixed mode accepts both markers and resolves the write format from the explicit dialog choice, falling back to the existing entry. Context menu conversions use the same guarded daily and weekly edit methods as the dialog. For a type-only edit, `editedLines` changes only the parent checkbox in the guarded source line and preserves all child lines. New timed entries in the daily dialog default to checkbox tasks in Mixed mode. The separate Create repeat rule dialog starts with an event. Overlap checks still inspect the full source. Changing the format invalidates cached entries and outstanding writes. Lists and Month use `completionCounts` to exclude events from checkbox totals. Time Blocks uses the filtered timed plan. Save-time overlap checks also inspect hidden timed entries and hidden repeat previews.
 
 ## Repeat storage
 
@@ -12,7 +12,7 @@ The configuration allowlist contains `repeatsEnabled` (default false), `repeatNo
 
 `notes/repeat-rules.ts` reads fenced templates using the daily Markdown grammar. A malformed block or duplicate rule ID fails validation. The template ID and original date identify previews in memory. Generated Daily Note entries carry no repeat identifier.
 
-The rules note records generated and skipped dates. Checking the note validates those dates against the schedule without scanning any Daily Notes.
+The rules note records generated and skipped dates against the original schedule. Moving a saved copy does not update that history. Checking the note validates those dates against the schedule without scanning any Daily Notes.
 
 `notes/repeat-insert.ts` places new and revised template blocks for the command, task editor and series editor. It reuses matching headings outside frontmatter and fences, inserts before the next heading, and validates the resulting rules. Calendar discovery still reads the whole rules note.
 
@@ -30,16 +30,18 @@ flowchart LR
   D[Daily Notes or Journals] --> N[Stored entries]
   C --> M[Merge by series and original date]
   N --> M
-  M --> F[Apply format filter]
+  M --> F[Apply timed format and preview visibility]
   F --> V[Day, Week, Month and Time Blocks]
   N --> W[Guarded edits]
+  M -->|Review or automatic generation| G[Check fresh rules and note]
+  G -->|Eligible copies| W
 ```
 
 ### Series management
 
 `ui/series-manager.ts` groups earlier versions under the current rule. The editor uses the template and remaining count. `domain/recurrence.ts` calculates the calendar position independently of exceptions. `notes/repeat-pattern.ts` jumps to the requested period for previews and handles same-date and last-day monthly patterns.
 
-`notes/series.ts` closes the current rule with an exclusive `stop` and appends a successor with a new ID and a `previous` reference. The task service serializes both changes in one guarded rules-note update. A stale snapshot, malformed chain or pending recovery prevents the split. The parser rejects cycles and branches. Generated dates stay on their original segment. Later segments inherit suppressed original dates in memory. Restoring a skip updates its owner, so no duplicate list of exceptions needs to be synchronized. A split never writes Daily Notes.
+`notes/series.ts` closes the current rule with an exclusive `stop` and inserts a successor with a new ID and a `previous` reference. The task service serializes both changes in one guarded rules-note update. The configured heading and divider control where the new segment is inserted. A stale snapshot, malformed chain or pending recovery prevents the split. The parser rejects cycles and branches. Generated dates stay on their original segment. Later segments inherit suppressed original dates in memory. Restoring a skip updates its owner, so no duplicate list of exceptions needs to be synchronized. A split never writes Daily Notes.
 
 ### Copy generation
 
@@ -49,7 +51,7 @@ Both palette commands and automatic generation use `TaskService.generateDay`. Ea
 
 ### Repeat transaction boundary
 
-With today’s automation enabled, the plugin checks today’s templates at layout readiness and local date rollover. A debounced vault creation listener also checks when today’s Daily Note appears. Optional catch-up covers existing notes from the preceding seven days. The task service filters conflicts and uses the same serialized mutation path for automatic and manual copies.
+With today’s automation enabled, the plugin checks today’s templates at layout readiness and local date rollover. A debounced vault creation listener also checks when today’s Daily Note appears. Choosing a rules note or adding a template does not itself run the batch. Optional catch-up covers existing notes from the preceding seven days. The task service filters conflicts and uses the same serialized mutation path for automatic and manual copies.
 
 1. Validate the template version, original date, provider, destination and overlapping times. Reject previously generated or skipped dates. Prepare the complete destination Markdown in memory.
 2. Reserve the occurrence with a temporary `pending` field. Its scope includes provider information, file paths and SHA-256 fingerprints of the Daily Note before and after the write. A `new:` prefix suppresses a new template until its first copy commits.
@@ -103,12 +105,12 @@ flowchart TD
 
 ## View composition and state ownership
 
-`domain/weekly.ts` separates the full planning week (`weekDays`) from the dates displayed in Week (`visibleWeekDays`). The planner adapter in `ui/planner/week-display.ts` uses `Platform.isMobile` to choose `mobileWeekDaysShown` or the existing desktop `weekDaysShown`. Calendar layouts, list groups, Time Blocks, date selection and weekly scheduling menus share this filter. For one to six consecutive days, the view keeps a transient page start separate from the selected task date. Arrows shift that start by the device’s page size. The view synchronizes the first date’s calendar week plus any visible dates across the boundary. The Weekly Note belongs to the first displayed date, and its scheduling menu filters out dates from other weeks. Cross-note validation retains calendar-week boundaries.
+`domain/weekly.ts` separates the full planning week (`weekDays`) from the dates displayed in Week (`visibleWeekDays`). The planner adapter in `ui/planner/week-display.ts` uses `Platform.isMobile` to choose `mobileWeekDaysShown` or the existing desktop `weekDaysShown`. Calendar layouts, list groups, Time Blocks, date selection and weekly scheduling menus share this filter. For one to six consecutive days, the view keeps a transient page start separate from the selected task date. Arrows shift that start by the device’s page size. The view synchronizes the first date’s calendar week plus any visible dates across the boundary. The Weekly Tasks section uses the week of the first displayed date. Its scheduling menu filters out other weeks. Time-grid drops check the source week, and weekly transfers check the Weekly Note’s week. Dialog edits, Month dates and list date headings allow cross-week moves.
 
 
 `ui/view.ts` remains the Obsidian view entry point. It owns lifecycle, layout composition, selected date, separate Day and Week zoom scales, scroll positions, disclosure state and active interactions. `ui/planner/context.ts` describes a live adapter to that state; each component accepts a narrower `Pick` of the fields and callbacks it uses. Getters and setters retain live state across event callbacks rather than copying a render-time snapshot.
 
-- `main.ts` routes Day, Week, and Month shortcuts to a sidebar leaf. It reuses either sidebar and creates a right sidebar leaf when needed. Explicit main-pane commands use a separate path.
+- `main.ts` routes Day, Week, and Month shortcuts to a sidebar leaf. The ribbon and sidebar command select today in Day mode. Go to today preserves the active planner mode and falls back to the sidebar. It reuses either sidebar and creates a right sidebar leaf when needed. Explicit main-pane commands use a separate path.
 - `period-nav.ts` renders one pair of arrows and a compact date picker for the active view. The continuous Month agenda updates the navigation label and date picker in place to preserve scroll position.
 - `toolbar.ts` builds navigation and layout controls and converts each view’s rendering scale to a percentage of its own default.
 - `icon-button.ts` provides Obsidian icons, accessible names, and tooltips for toolbar and task-list actions.
@@ -124,7 +126,7 @@ The UI modules delegate task persistence to the task service. The public plugin 
 
 ## Time block calculation
 
-The planner strip uses periodBlocks and timeBlocks in `src/domain/time-blocks.ts`. Future dates use a null minute. Past dates skip the calculation. `visibleHours(timeBlockHours(data))` provides the shared calculation range. Day, Week and Month use the same saved timer state. The Month toolbar checks the effective Month duration, day-hours switch and timer link before showing the button. When `timeBlocksFollowTimer` is false, calculations use the full 24 hours for each displayed day regardless of calendar visibility. Disabled day hours always yield a full day. Block 1 begins at the window start and the end is exclusive. Each timed interval marks the blocks it touches, counting overlaps once. The existing timer updates this preference for all layouts.
+The planner strip uses `periodBlocks` and `timeBlocks` in `src/domain/time-blocks.ts`. Future dates use a null minute. Past dates count toward elapsed time and contribute no remaining blocks. `visibleHours(timeBlockHours(data))` provides the shared calculation range. Day, Week and Month use the same saved timer state. The Month toolbar checks the effective Month duration, day-hours switch and timer link before showing the button. When `timeBlocksFollowTimer` is false, calculations use the full 24 hours for each displayed day regardless of calendar visibility. Disabled day hours always yield a full day. Block 1 begins at the window start and the end is exclusive. Each displayed timed interval marks the remaining blocks it touches, counting overlaps once. Cropping the grid alone does not filter the stored plan. The existing timer updates this preference for all layouts.
 
 `configuration` copies a legacy `blockDuration` into missing view settings and allowlists only day, week and month in `blockDurations`. A zero value disables that view. `viewBlockDuration` resolves the master switch and the view choice before rendering.
 
@@ -143,7 +145,7 @@ The planner's `block-summary.ts` calls `periodBlocks` with the selected Day, the
 3. The Markdown helpers identify timed entries, untimed checkboxes and nested items. Weekly entries are restricted to their configured heading.
 4. The task service holds in-memory projections and refreshes open views. Renderers receive task data and callbacks, not ownership of persistence.
 
-Daily timed entries come from the configured schedule heading. Untimed top-level Daily Note checkboxes appear as all-day tasks. Indented checkboxes/bullets remain children of their parent. Weekly task text may contain dates, but those dates do not automatically schedule a daily task.
+Daily timed entries come from the first matching schedule heading, including its subheadings. Daily and weekly task sections end at the next heading of equal or higher rank. Repeat template insertion uses the next heading of any rank as the boundary. Untimed top-level Daily Note checkboxes appear as all-day tasks. Indented checkboxes/bullets remain children of their parent. Weekly task text may contain dates, but those dates do not automatically schedule a daily task.
 
 `notes/weekly-store.ts` owns weekly heading scoping and exact-entry lookup. `integrations/weekly-notes.ts` owns Periodic Notes/Journals weekly file access. `domain/weekly.ts` owns week boundaries, week numbers and transient weekly endpoint keys. `domain/priority.ts` interprets configured tags and Tasks priority emojis for checkbox tasks. The selector, task badges and tooltips use the same precedence rules.
 
@@ -182,7 +184,7 @@ sequenceDiagram
     end
 ```
 
-The cancellation branch ends the operation before destination reads/writes. Creation may include provider-owned template/path prompts. Rollback is conditional and never overwrites an intervening external edit. The task and its nested content move together. TaskTime preserves Tasks metadata as text. Its own repeat engine reads the selected rules note and never invokes Tasks recurrence or completion-date automation.
+Declining creation ends the operation before any destination write. Provider lookup and repeat conflict checks may have already run. Creation may include provider-owned template/path prompts. Rollback is conditional and never overwrites an intervening external edit. The task and its nested content move together. TaskTime preserves Tasks metadata as text. Its own repeat engine reads the selected rules note and never invokes Tasks recurrence or completion-date automation.
 
 `ui/settings.ts` returns three groups of native pages with dynamic summaries and searchable setting definitions for Obsidian 1.13.4+ search indexing. Custom render callbacks preserve provider lookup, validation and configuration-only persistence. Building definitions has no write or provider-query side effects; async journal lookups start only when their rows render and ignore detached rows.
 
@@ -197,7 +199,7 @@ The `activeDayHours` helper in `domain/hours.ts` returns no range while day hour
 - Persisted: providers, journals, heading names, levels and separator preferences, week start, visible day count or workweek, weekend shading, enabled features, layout preferences, Weekly Tasks visibility, separate Day and Week all-day visibility, visible hours, priority settings and grid styling.
 - Day and Week scales use Obsidian’s vault-local storage keys `tasktime:zoom:day` and `tasktime:zoom:week`. New views validate and clamp stored scales. Zoom changes save only the active scale without triggering a settings write or note refresh. If local storage is unavailable, zoom still works for the open pane.
 - Transient: selected date, scroll, draft tasks, selection/drop previews, note projections, checklist disclosure and individual all-day section folds.
-- Markdown: task names, times, checkboxes, tags, links and nested content.
+- Markdown holds task and event names, times, checkboxes, tags, links, nested content, repeat templates and occurrence history.
 
 `prioritiesEnabled` defaults to **false**, including when an older settings file has no such field. Explicit opt-in persists. Disabling priorities hides the dialog selector and priority presentation. TaskTime retains the format preference, tag mappings and note text. `effectivePriorityTags()` supplies an empty mapping to renderers while disabled.
 
@@ -206,11 +208,12 @@ The `activeDayHours` helper in `domain/hours.ts` returns no range while day hour
 ## Build, tests and distribution
 
 - `npm run lint`: official Obsidian recommended rules across production source, manifest, package metadata and license, with zero warnings permitted.
-- `npm run release`: lint, all tests, production build, and validated loose assets/checksums under `dist/<version>/`.
+- `npm run release` runs lint, the ES2020 plugin type check, Vitest and the production build. It stages verified files and checksums in `dist/<version>/`. [Desktop checks](../tests/desktop/README.md) and [ZIP creation](PUBLISHING.md#manual-package) run separately.
 - `npm run build`: type-check `src/` and `tests/`, then bundle only `src/main.ts` into `main.js`.
 - `npm test -- --cache=false`: discover `tests/**/*.test.ts` through Vitest.
 - The Obsidian runtime remains external. The build embeds `LICENSE` and `THIRD_PARTY_LICENSES.md` in the generated bundle.
-- Install packages contain `tasktime/main.js`, `tasktime/manifest.json`, `tasktime/styles.css`, `tasktime/LICENSE` and `tasktime/THIRD_PARTY_LICENSES.md`.
+- The GitHub release workflow publishes and attests only `main.js`, `manifest.json` and `styles.css`. The local manual ZIP uses a single `tasktime/` directory.
+- Manual install packages contain `tasktime/main.js`, `tasktime/manifest.json`, `tasktime/styles.css`, `tasktime/LICENSE` and `tasktime/THIRD_PARTY_LICENSES.md`.
 
 Tests cover pure scheduling/Markdown logic, provider routing, guarded mutations, drag/zoom geometry, dialogs, view navigation and configuration. Priority tests exercise both daily and weekly dialogs with the feature enabled and disabled, including preservation of existing tags and nested content. Mock-host tests do not replace testing inside a real Obsidian vault.
 
