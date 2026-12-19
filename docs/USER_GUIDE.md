@@ -224,7 +224,7 @@ The resizable pane underneath shows the selected day’s tasks by default. Enabl
 
 ## Choosing which days to show in Week
 
-Under **Settings → TaskTime → Week view**, set **Days shown on desktop** and **Days shown on mobile** separately. Desktop keeps your previous choice and defaults to seven days. Mobile starts at three days. The device determines which setting applies, so narrowing the desktop sidebar keeps the desktop count. The Week calendar, task list and Time Blocks use the same visible dates. The Weekly Tasks menu is limited to dates in the first displayed calendar week. Choose 1–7 consecutive days starting on your configured first day, or **Workweek (Mon–Fri)** to skip Saturday and Sunday. For example, a Sunday start with four days shows Sunday through Wednesday. Workweek keeps your week boundary and displays only weekdays. **Shade weekends** adds a gray background to visible Saturdays and Sundays without blocking scheduling. It starts off.
+Under **Settings → TaskTime → Week view**, set **Days shown on desktop** and **Days shown on mobile** separately. Desktop keeps your previous choice and defaults to seven days. Mobile starts at three days. The device determines which setting applies, so narrowing the desktop sidebar keeps the desktop count. By default the Week calendar, task list and Time Blocks use the same visible dates. The Weekly Tasks menu is limited to dates in the first displayed calendar week. Choose 1–7 consecutive days starting on your configured first day, or **Workweek (Mon–Fri)** to skip Saturday and Sunday. For example, a Sunday start with four days shows Sunday through Wednesday. Workweek keeps your week boundary and displays only weekdays. **Shade weekends** adds a gray background to Saturdays and Sundays in the Week calendars, Week task lists and Month calendar. Shading leaves scheduling and block calculations unchanged. It starts off.
 
 These preferences apply to both Week calendars and the Week task lists. The arrows move by the selected number of days. For example, a three-day page showing Monday–Wednesday advances to Thursday–Saturday, then Sunday–Tuesday. The previous arrow reverses the same steps. Seven-day and Workweek views move by a full week.
 
@@ -351,7 +351,7 @@ In full-day mode with 10-minute blocks at 14:00, the strip shows **Block 85/144*
 
 ### Time block calculation range
 
-Under **Settings → TaskTime → Time blocks**, enable Time blocks and choose **Time block calculation range**. The same setting controls Day, Week, Month, day slices and Month availability tooltips. The table shows daily totals for 09:00–17:00 with 10-minute blocks.
+Under **Settings → TaskTime → Time blocks**, enable Time blocks. Choose a calculation range below each view’s block duration. Day also controls day slices, and Month controls date tooltips. Setting a duration to **Off** hides its range and preserves your choice. The table shows daily totals for 09:00–17:00 with 10-minute blocks.
 
 | Calculation range | Full calendar visible | Only day hours visible |
 | --- | ---: | ---: |
@@ -359,11 +359,13 @@ Under **Settings → TaskTime → Time blocks**, enable Time blocks and choose *
 | Always use day hours | 48 | 48 |
 | Always use 24 hours | 144 | 144 |
 
-To see evening events while tracking working hours, enable **Day hours**, save 09:00–17:00, choose **Always use day hours** and turn off **Day hours only** in the calendar. Evening events remain visible in the shaded area. Only the part of an event inside the working day uses working blocks.
+To see evening events while tracking working hours, enable **Day hours**, save 09:00–17:00, set **Day block calculation range** to **Always use day hours** and turn off **Day hours only** in the calendar. Evening events remain visible in the shaded area. Only the part of an event inside the working day uses working blocks.
 
 The Day and Week calendar timer still controls which hours are visible in all three modes. The Week task list has no timer of its own. If you disable Day hours entirely, all modes count 24 hours until you enable Day hours again. TaskTime remembers your selection across restarts.
 
-When upgrading, the previous **Time blocks follow day hours** switch maps to **Follow calendar visibility** if on and **Always use 24 hours** if off.
+You can keep Day at 48 working blocks while Week counts 168 hourly blocks across seven days. Set Week to **Always use 24 hours** with 60-minute blocks and choose **Full calendar week**. Leave Month on **Follow calendar visibility** to switch its totals with the timer.
+
+When upgrading, TaskTime applies your previous shared range to all three views. If you used the older toggle, the **Time blocks follow day hours** switch maps to **Follow calendar visibility** if on and **Always use 24 hours** if off.
 
 When calculations use configured hours, Day, Week, Month and day slices count only whole blocks inside your saved hours. Before the start hour, the entire window remains. At and after the end hour, today's counts are zero. Changing the clock ring leaves these counts unchanged. Block 1 begins at the start hour. Daily progress stays at 0% before that hour and reaches 100% at the end hour. Outside that range there is no current block. Week and Month progress count only the configured hours on each included date.
 
@@ -378,12 +380,28 @@ Choose **View options → Time blocks** in the compact toolbar or use **Hide tim
 The time strip shows the current block and total, elapsed progress, free blocks, whole blocks left and duration. Narrow panes move availability to a second row. When the displayed period is in the future or the current time falls outside the planning window, the strip shows the total without a current block.
 
 - **Day** uses the same strip in Clock and Vertical. The Clock center shows planned time and separate task and event counts, with temporary previews during scheduling.
-- **Week** numbers blocks from the first displayed day. With 60-minute blocks and a full Monday–Sunday week, Thursday at 13:00 is **Block 86/168**. A five-day workweek at the same time shows **Block 86/120**. Hover over the strip for daily availability.
+- **Week** numbers blocks from the first displayed day by default. With 60-minute blocks and a full Monday–Sunday week, Thursday at 13:00 is **Block 86/168**. A five-day workweek at the same time shows **Block 86/120**. Hover over the strip for daily availability.
 - **Month** starts numbering on the first included date and counts every date by default. Dates from adjacent months do not affect the totals. Hover over today's date or a future date for its free and remaining blocks.
 
-Turn on **Settings → TaskTime → Time blocks → Exclude weekends from Month blocks** to skip Saturdays and Sundays. The setting appears when Month blocks has a duration. Weekend dates and tasks remain visible and editable. On weekends the strip shows the total without a current block, progress pauses and weekend dates omit availability tooltips. Day and Week keep their own settings.
+### Week block calculation scope
 
-December 2026 has 23 weekdays. With hourly blocks, that gives 552 blocks for full days or 184 for 09:00–17:00.
+Under **Settings → TaskTime → Time blocks**, choose a Week block duration to see **Week block calculation scope**.
+
+- **Displayed days** (default) counts the dates shown on the current page. Five full days give 120 hourly blocks.
+- **Full calendar week** counts all seven days, including timed entries on hidden dates. The same five-day calendar now shows 168 hourly blocks, or 56 for 09:00–17:00 day hours. The calendar and task list still show five days.
+
+If a page spans two weeks, the first displayed date determines the full week. For example, with a Monday week start, a Sunday–Tuesday page counts the Monday through Sunday ending on that Sunday. The strip uses this week for progress, current block, remaining blocks and free time.
+
+### Month block calculation scope
+
+Under **Settings → TaskTime → Time blocks**, choose a Month block duration to see **Month block calculation scope**. Your previous weekend exclusion preference carries over.
+
+- **Full month** (default) counts every date, including shaded Saturdays and Sundays.
+- **Exclude weekends** counts Monday through Friday. On weekends, progress pauses, the strip shows the total without a current block and weekend dates omit availability tooltips.
+
+Both options keep weekend tasks visible and editable. Use **Week view → Shade weekends** to change the background independently.
+
+December 2026 has 31 days and 23 weekdays. With hourly blocks, the full month has 744 blocks and excluding weekends gives 552. With 09:00–17:00 day hours, the counts are 248 and 184.
 
 For example, at noon on Wednesday, a Monday–Friday view is 50% elapsed. At 30 minutes per block, 120 whole blocks remain. If you have one hour scheduled each evening from Wednesday through Friday, 114 are free.
 
@@ -417,7 +435,7 @@ To use a time range, turn on **Settings → TaskTime → Day hours → Enable da
 
 Use **View options → Day hours only** or the timer icon in a Day or Week calendar to switch between the full day and your configured hours. The icon is highlighted when only day hours are visible. The choice is shared across layouts and saved across restarts. The Week task list has no timer.
 
-The Month timer appears only when the Time blocks strip is enabled and shown, Day hours are enabled and the calculation range is **Follow calendar visibility**. Use the timer or **View options → Count day hours only** to update the strip and date tooltips. With hourly blocks and all 31 dates included, 09:00–17:00 gives 248 blocks and the full day gives 744. Switching in Month also changes the Day and Week timelines.
+The Month timer appears only when the Time blocks strip is enabled and shown, Day hours are enabled and **Month block calculation range** is **Follow calendar visibility**. Use the timer or **View options → Count day hours only** to update the strip and date tooltips. With hourly blocks and all 31 dates included, 09:00–17:00 gives 248 blocks and the full day gives 744. Switching in Month also changes the Day and Week timelines.
 
 With day hours enabled, times outside the range are shaded grey unless you hide them. Enable **Hide hours outside day hours** to shorten horizontal and vertical calendars to the configured range and hide out-of-range sectors and labels on the Clock. The start and end hours both appear as labels. For example, a 09:00–17:00 grid ends at the 17:00 mark. Pointer scheduling stays within the visible hours; the popup can still schedule any time. Tasks outside the range remain in Daily Notes and task lists. Tasks crossing a boundary are clipped visually without changing their times. The setting applies to all Day and Week calendars, including the timeline beneath Clock, and is saved in plugin configuration.
 

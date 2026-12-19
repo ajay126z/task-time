@@ -1,11 +1,14 @@
 import { repeatNotePath } from "./repeat-path";
 import { DEFAULT_SLICES, parseSlices } from "../domain/day-slices";
 import { DEFAULT_HOURS, validHours } from "../domain/hours";
-import type { BlockDuration, HeadingLevel, TaskTimeData } from "./types";
+import type { BlockDuration, BlockRange, HeadingLevel, TaskTimeData } from "./types";
 import { DEFAULT_PRIORITY_TAGS } from "../domain/priority";
 export const DATA_VERSION = 9;
 export const DEFAULT_GRID_INTERVAL = 30;
 export const BLOCK_DURATIONS = [10, 15, 30, 60] as const;
+export function normalizeBlockRange(value: unknown): BlockRange {
+  return value === "day-hours" || value === "full-day" ? value : "calendar";
+}
 export function normalizeBlockDuration(value: unknown): BlockDuration {
   return BLOCK_DURATIONS.find(duration => duration === value) ?? 10;
 }
@@ -28,7 +31,12 @@ export function viewBlockDuration(data: TaskTimeData, mode: keyof TaskTimeData["
 
 /** Explicit allowlist: task data must never pass through saveData. */
 export function configuration(raw: unknown): TaskTimeData {
-  const d = (raw && typeof raw === "object" ? raw : {}) as Partial<TaskTimeData> & { blockDuration?: unknown; timeBlocksFollowTimer?: unknown };
+  const d = (raw && typeof raw === "object" ? raw : {}) as Partial<TaskTimeData> & { blockDuration?: unknown; timeBlocksFollowTimer?: unknown; timeBlockCalculationRange?: unknown };
+  // Keep the former shared range (or unchecked timer toggle) for views without a saved choice.
+  const sharedRange = d.timeBlockCalculationRange === undefined && d.timeBlocksFollowTimer === false
+    ? "full-day" : normalizeBlockRange(d.timeBlockCalculationRange);
+  const range = (mode: keyof TaskTimeData["timeBlockCalculationRanges"]) =>
+    normalizeBlockRange(d.timeBlockCalculationRanges?.[mode] ?? sharedRange);
   // Existing users keep their single duration in every view until they change it.
   const duration = (mode: keyof TaskTimeData["blockDurations"], fallback: BlockDuration) => {
     const value = d.blockDurations?.[mode];
@@ -43,11 +51,9 @@ export function configuration(raw: unknown): TaskTimeData {
       week: d.hideTimeBlocks?.week === true,
       month: d.hideTimeBlocks?.month === true,
     },
+    weekBlockScope: d.weekBlockScope === "full-week" ? "full-week" : "displayed",
     excludeMonthBlockWeekends: d.excludeMonthBlockWeekends === true,
-    // An unchecked legacy timer link always counted the full day.
-    timeBlockCalculationRange: d.timeBlockCalculationRange === "day-hours" || d.timeBlockCalculationRange === "full-day"
-      ? d.timeBlockCalculationRange
-      : d.timeBlockCalculationRange === undefined && d.timeBlocksFollowTimer === false ? "full-day" : "calendar",
+    timeBlockCalculationRanges: { day: range("day"), week: range("week"), month: range("month") },
     daySlicesEnabled: d.daySlicesEnabled === true,
     daySliceSchedule: typeof d.daySliceSchedule === "string" && parseSlices(d.daySliceSchedule) ? d.daySliceSchedule.trim() : DEFAULT_SLICES,
     blockDurations: { day: duration("day", 10), week: duration("week", 60), month: duration("month", 60) },

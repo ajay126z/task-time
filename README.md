@@ -51,7 +51,7 @@ In **Mixed** mode, select a free slot and choose **Task** or **Event** under **T
 | **Week** | Compare days in columns, rows, or a task list. Drag tasks between days to balance your week. |
 | **Month** | Select a date to see its agenda, drag a task to another date, or select a week number to open Week view. |
 
-**On your phone**, Week shows three days by default. Tap the next arrow to go from Monday–Wednesday to Thursday–Saturday, then Sunday–Tuesday. Desktop starts with seven days. Choose each device’s range separately under **Settings → TaskTime → Week view**. Choose **Workweek** to move between Monday–Friday schedules.
+**On your phone**, Week shows three days by default. Tap the next arrow to go from Monday–Wednesday to Thursday–Saturday, then Sunday–Tuesday. Desktop starts with seven days. Choose each device’s range separately under **Settings → TaskTime → Week view**. Choose **Workweek** to move between Monday–Friday schedules. To count all seven days while showing fewer, set **Time blocks → Week block calculation scope** to **Full calendar week**.
 
 Use the eye icon to show or hide sections on mobile and in narrow desktop panes. Prefer a single menu on a wide screen too? Choose **Toolbar and grid → Desktop view options → Dropdown menu**. TaskTime remembers your visibility choices and saves Day and Week zoom separately on each device.
 
@@ -85,7 +85,7 @@ See [repeat rule examples](docs/USER_GUIDE.md#markdown-examples).
 
 Enable **Time blocks** in TaskTime settings to see your progress and remaining free blocks. For example, count 10-minute blocks in Day and hourly blocks in Week without changing your calendar grid. Set any view to **Off** to skip it.
 
-Turn on **Day hours → Enable day hours** to focus on your working hours. Use the timer or **View options → Day hours only** to switch between that range and a full day. By default the block count follows the calendar. To see the whole day while counting only working hours, choose **Time blocks → Time block calculation range → Always use day hours**. Choose **Always use 24 hours** to count the full day even on a cropped timeline.
+Turn on **Day hours → Enable day hours** to focus on your working hours. Use the timer or **View options → Day hours only** to switch between that range and a full day. Under **Time blocks**, choose a calculation range separately for Day, Week and Month. Each defaults to **Follow calendar visibility**. Use **Month block calculation scope** to count the **Full month** or **Exclude weekends**, independently of **Week view → Shade weekends**. To see the whole day while counting only working hours in Day, set **Day block calculation range** to **Always use day hours**. Choose **Always use 24 hours** to count the full day even on a cropped timeline.
 
 ## Install or update
 

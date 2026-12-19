@@ -617,6 +617,7 @@
   border: 0; border-radius: 0; box-shadow: none; background: var(--background-primary);
   color: var(--text-normal); text-align: start; font-weight: 400;
 }
+.tasktime-view button.tasktime-month-day.tasktime-weekend { background: var(--tasktime-weekend-bg); }
 .tasktime-view button.tasktime-month-day.is-other-month { color: var(--text-faint); background: var(--background-secondary); }
 .tasktime-view button.tasktime-month-day:hover { background: var(--background-modifier-hover); }
 .tasktime-view button.tasktime-month-day.is-selected { box-shadow: inset 0 0 0 2px var(--interactive-accent); background: var(--background-modifier-active-hover); }

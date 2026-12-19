@@ -1,6 +1,6 @@
 import { repeatSettings } from "./repeat-settings";
 import { parseSlices } from "../domain/day-slices";
-import { BLOCK_DURATIONS, normalizeBlockDuration, HEADING_LEVELS, normalizeHeadingLevel, normalizeWeekDaysShown, WEEK_DAY_COUNTS } from "../core/config";
+import { BLOCK_DURATIONS, normalizeBlockRange, normalizeBlockDuration, HEADING_LEVELS, normalizeHeadingLevel, normalizeWeekDaysShown, WEEK_DAY_COUNTS } from "../core/config";
 import { validHours } from "../domain/hours";
 import { App, Notice, PluginSettingTab } from "obsidian";
 import type { Setting, SettingDefinitionGroup, SettingDefinitionItem, SettingDefinitionPage } from "obsidian";
@@ -218,7 +218,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
         });
       });
     }
-    row("Shade weekends", "Give visible Saturdays and Sundays a gray background in Week calendars and task lists.", setting => {
+    row("Shade weekends", "Shade Saturdays and Sundays in Week calendars, Week task lists and the Month calendar. Block counts follow their own settings.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.shadeWeekends).onChange(async value => {
         d.shadeWeekends = value;
         await this.plugin.persist();
@@ -284,13 +284,13 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       }));
     });
     if (d.timeBlocksEnabled) {
-      group("Block duration");
+      group("Block duration and calculation range");
       for (const [mode, label, desc] of [
-        ["day", "Day blocks", "Applies to the Clock, vertical timeline and day slices."],
-        ["week", "Week blocks", "Applies to all Week layouts."],
-        ["month", "Month blocks", "Applies to the month summary and date tooltips."],
+        ["day", "Day", "Applies to the Clock, vertical timeline and day slices."],
+        ["week", "Week", "Applies to all Week layouts."],
+        ["month", "Month", "Applies to the month summary and date tooltips."],
       ] as const) {
-        row(label, desc, setting => {
+        row(`${label} blocks`, desc, setting => {
           setting.addDropdown(dd => {
             dd.addOption("0", "Off");
             for (const duration of BLOCK_DURATIONS) dd.addOption(String(duration), `${duration} minutes`);
@@ -298,25 +298,39 @@ export class TaskTimeSettingTab extends PluginSettingTab {
               const previous = d.blockDurations[mode];
               d.blockDurations[mode] = value === "0" ? 0 : normalizeBlockDuration(Number(value));
               await this.plugin.persist();
-              if (mode !== "week" && Boolean(previous) !== Boolean(d.blockDurations[mode])) this.update();
+              if (Boolean(previous) !== Boolean(d.blockDurations[mode])) this.update();
             });
           });
         });
+        if (d.blockDurations[mode]) {
+          row(`${label} block calculation range`, "When day hours are disabled, all 24 hours count.", setting => {
+            setting.addDropdown(dd => dd
+              .addOption("calendar", "Follow calendar visibility")
+              .addOption("day-hours", "Always use day hours")
+              .addOption("full-day", "Always use 24 hours")
+              .setValue(d.timeBlockCalculationRanges[mode]).onChange(async value => {
+                d.timeBlockCalculationRanges[mode] = normalizeBlockRange(value);
+                await this.plugin.persist();
+              }));
+          });
+        }
       }
-      group("Counting rules");
-      if (d.blockDurations.month) row("Exclude weekends from Month blocks", "Count only Monday through Friday in Month. Weekend dates and tasks stay visible.", setting => {
-        setting.addToggle(toggle => toggle.setValue(d.excludeMonthBlockWeekends).onChange(async value => {
-          d.excludeMonthBlockWeekends = value;
-          await this.plugin.persist();
-        }));
-      });
-      row("Time block calculation range", "Choose which hours count in Day, Week and Month. If day hours are disabled, all 24 hours count.", setting => {
+      if (d.blockDurations.week || d.blockDurations.month) group("Counting rules");
+      if (d.blockDurations.week) row("Week block calculation scope", "Full calendar week counts all seven days in the week containing the first displayed date, including hidden days.", setting => {
         setting.addDropdown(dd => dd
-          .addOption("calendar", "Follow calendar visibility")
-          .addOption("day-hours", "Always use day hours")
-          .addOption("full-day", "Always use 24 hours")
-          .setValue(d.timeBlockCalculationRange).onChange(async value => {
-            d.timeBlockCalculationRange = value === "day-hours" || value === "full-day" ? value : "calendar";
+          .addOption("displayed", "Displayed days")
+          .addOption("full-week", "Full calendar week")
+          .setValue(d.weekBlockScope).onChange(async value => {
+            d.weekBlockScope = value === "full-week" ? value : "displayed";
+            await this.plugin.persist();
+          }));
+      });
+      if (d.blockDurations.month) row("Month block calculation scope", "Choose whether Saturdays and Sundays count, regardless of weekend shading.", setting => {
+        setting.addDropdown(dd => dd
+          .addOption("full-month", "Full month")
+          .addOption("weekdays", "Exclude weekends")
+          .setValue(d.excludeMonthBlockWeekends ? "weekdays" : "full-month").onChange(async value => {
+            d.excludeMonthBlockWeekends = value === "weekdays";
             await this.plugin.persist();
           }));
       });

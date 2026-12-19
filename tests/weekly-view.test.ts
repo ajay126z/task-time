@@ -946,6 +946,39 @@ it("shows configured slices in Day layouts only and identifies the active time r
   } finally { vi.useRealTimers(); }
 });
 
+it("counts hidden days and their timed entries only in full calendar week scope", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 11, 9, 12, 0));
+  vi.stubGlobal("document", { activeElement: null });
+  try {
+    const data = configuration({ timeBlocksEnabled: true, weekStartsOn: 1, weekDaysShown: "workweek",
+      dayHoursEnabled: true, startHour: 9, endHour: 17, hideOutsideHours: false });
+    const plugin = { data, getAllDay: () => [], getPlan: (day: string) => day === "2026-12-12"
+      ? [{ id: "sat", name: "Saturday", start: 600, duration: 60 }] : [] };
+    const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+    Object.assign(view, { contentEl: root, date: "2026-12-09", mode: "week" });
+    const summary = () => {
+      view.refresh();
+      return root.querySelector(".tasktime-block-summary")?.children.map(child => child.textContent);
+    };
+    expect(summary()).toEqual(["Block 61/120", "", "50%", "60 free", "60 left · 60m"]);
+    data.weekBlockScope = "full-week";
+    for (const layout of ["vertical", "horizontal", "list"] as const) {
+      data.weekLayout = layout;
+      expect(summary()).toEqual(["Block 61/168", "", "35%", "107 free", "108 left · 60m"]);
+    }
+    data.timeBlockCalculationRanges.week = "day-hours";
+    expect(summary()).toEqual(["Block 20/56", "", "33%", "36 free", "37 left · 60m"]);
+    // A Friday–Sunday page crosses a Sunday week boundary. The first date anchors the strip.
+    data.weekStartsOn = 0;
+    data.weekDaysShown = 3;
+    Object.assign(view, { weekPageStart: "2026-12-11", date: "2026-12-13" });
+    expect(summary()).toEqual(["Block 28/56", "", "48%", "28 free", "29 left · 60m"]);
+    data.weekBlockScope = "displayed";
+    expect(summary()).toEqual(["24 blocks", "", "0%", "23 free", "24 left · 60m"]);
+  } finally { vi.useRealTimers(); }
+});
+
 it("switches block counts, progress and slices from each timer and shares the result across layouts", () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 11, 9, 12, 0));
@@ -983,7 +1016,18 @@ it("switches block counts, progress and slices from each timer and shares the re
       expect(configuration(data).hideOutsideHours).toBe(false);
     }
     expect(plugin.persist).toHaveBeenCalledTimes(6);
-    data.timeBlockCalculationRange = "day-hours";
+    data.timeBlockCalculationRanges = { day: "day-hours", week: "full-day", month: "calendar" };
+    for (const cropped of [false, true]) {
+      data.hideOutsideHours = cropped;
+      expect(summary("day")[0]).toBe("Block 7/16");
+      expect(root.querySelectorAll(".tasktime-slice")).toHaveLength(4);
+      expect(summary("week")[0]).toBe("Block 121/240");
+      expect(summary("month")[0]).toBe(cropped ? "Block 135/496" : "Block 409/1488");
+      expect(root.querySelector(".is-selected")?.attrs.title).toContain(cropped ? "9 free of 10" : "21 free of 24");
+      expect(root.querySelector(".tasktime-hours-toggle")).not.toBeNull();
+    }
+    data.hideOutsideHours = false;
+    data.timeBlockCalculationRanges = { day: "day-hours", week: "day-hours", month: "day-hours" };
     for (const mode of ["day", "week"]) {
       summary(mode);
       root.querySelector(".tasktime-hours-toggle")!.onclick!();
@@ -995,7 +1039,7 @@ it("switches block counts, progress and slices from each timer and shares the re
       expect(root.querySelector(".is-selected")?.attrs.title).toContain("9 free of 10");
       expect(root.querySelector(".tasktime-hours-toggle")).toBeNull();
     }
-    data.timeBlockCalculationRange = "full-day";
+    data.timeBlockCalculationRanges = { day: "full-day", week: "full-day", month: "full-day" };
     for (const mode of ["day", "week"]) {
       summary(mode);
       root.querySelector(".tasktime-hours-toggle")!.onclick!();
@@ -1066,9 +1110,9 @@ it("offers the Month timer only when it can change Month block calculations", ()
   expect(toggle()?.attrs["aria-pressed"]).toBe("true");
   expect(configuration(data).hideOutsideHours).toBe(true);
   expect(plugin.persist).toHaveBeenCalledOnce();
-  data.timeBlockCalculationRange = "full-day";
+  data.timeBlockCalculationRanges.month = "full-day";
   expect(toggle()).toBeNull();
-  data.timeBlockCalculationRange = "calendar";
+  data.timeBlockCalculationRanges.month = "calendar";
   data.blockDurations.month = 0;
   expect(toggle()).toBeNull();
   data.blockDurations.month = 60;
@@ -1099,10 +1143,19 @@ it("excludes weekends only from Month block calculations and keeps weekend tasks
     expect(root.querySelector(".is-selected")?.attrs.title).toContain("5 free of 5");
     data.hideOutsideHours = false;
     expect(render(12)?.[0]).toBe("552 blocks");
+    expect(root.querySelectorAll(".tasktime-weekend")).toHaveLength(0);
+    data.shadeWeekends = true;
+    expect(render(12)?.[0]).toBe("552 blocks");
+    expect(root.querySelectorAll(".tasktime-weekend")).toHaveLength(12);
+    expect(root.querySelector(".is-selected")?.classList.contains("tasktime-weekend")).toBe(true);
+    expect(root.querySelector(".is-selected")?.attrs.title).toBeUndefined();
+    expect(render(14)?.[0]).toBe("Block 229/552");
+    expect(root.querySelector(".is-selected")?.classList.contains("tasktime-weekend")).toBe(false);
     expect(render(12, "week")?.[0]).toBe("Block 157/168");
     expect(render(12, "day")?.[0]).toBe("Block 73/144");
     data.excludeMonthBlockWeekends = false;
     expect(render(12)?.[0]).toBe("Block 277/744");
+    expect(root.querySelector(".is-selected")?.classList.contains("tasktime-weekend")).toBe(true);
     expect(root.querySelector(".is-selected")?.attrs.title).toContain("11 free of 12");
   } finally { vi.useRealTimers(); }
 });

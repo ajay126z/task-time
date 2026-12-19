@@ -191,30 +191,41 @@ it("saves valid named slices only when requested and keeps the schedule across t
   expect(configuration(f.plugin.data).daySliceSchedule).toBe(schedule);
 });
 
-it("persists the calculation range without changing the calendar", async () => {
+it("persists independent block ranges without changing calendar visibility", async () => {
   const f = fixture({ dayHoursEnabled: true, hideOutsideHours: false });
-  const label = "Time block calculation range";
-  expect(f.definitions().some(d => d.name === label)).toBe(false);
+  const hasWeekRange = () => f.definitions().some(d => d.name === "Week block calculation range");
+  expect(hasWeekRange()).toBe(false);
   await f.render("Enable time blocks").change(true);
-  expect(f.plugin.data.timeBlockCalculationRange).toBe("calendar");
-  for (const range of ["day-hours", "full-day", "calendar"]) {
-    await f.render(label).change(range);
-    expect(configuration(f.plugin.data)).toMatchObject({
-      timeBlockCalculationRange: range, dayHoursEnabled: true, hideOutsideHours: false,
-    });
-  }
-  expect(f.plugin.persist).toHaveBeenCalledTimes(4);
+  expect(f.plugin.data.timeBlockCalculationRanges).toEqual({ day: "calendar", week: "calendar", month: "calendar" });
+  await f.render("Day block calculation range").change("day-hours");
+  await f.render("Week block calculation range").change("full-day");
+  await f.render("Month block calculation range").change("day-hours");
+  await f.render("Month block calculation range").change("calendar");
+  await f.render("Week blocks").change("0");
+  expect(hasWeekRange()).toBe(false);
+  await f.render("Week blocks").change("60");
+  expect(hasWeekRange()).toBe(true);
+  expect(configuration(f.plugin.data)).toMatchObject({
+    timeBlockCalculationRanges: { day: "day-hours", week: "full-day", month: "calendar" },
+    dayHoursEnabled: true, hideOutsideHours: false,
+  });
+  expect(f.plugin.persist).toHaveBeenCalledTimes(7);
 });
 
-it("upgrades the old timer toggle only when no calculation range was saved", () => {
-  expect(configuration({ timeBlocksFollowTimer: true }).timeBlockCalculationRange).toBe("calendar");
+it("upgrades shared ranges and timer toggles and validates each view independently", () => {
+  const all = (range: string) => ({ day: range, week: range, month: range });
+  expect(configuration({ timeBlocksFollowTimer: true }).timeBlockCalculationRanges).toEqual(all("calendar"));
   const full = configuration({ timeBlocksFollowTimer: false });
-  expect(full.timeBlockCalculationRange).toBe("full-day");
+  expect(full.timeBlockCalculationRanges).toEqual(all("full-day"));
   expect(full).not.toHaveProperty("timeBlocksFollowTimer");
   for (const range of ["calendar", "day-hours", "full-day"]) {
-    expect(configuration({ timeBlocksFollowTimer: false, timeBlockCalculationRange: range }).timeBlockCalculationRange).toBe(range);
+    const saved = configuration({ timeBlocksFollowTimer: false, timeBlockCalculationRange: range });
+    expect(saved.timeBlockCalculationRanges).toEqual(all(range));
+    expect(saved).not.toHaveProperty("timeBlockCalculationRange");
   }
-  expect(configuration({ timeBlockCalculationRange: "invalid" }).timeBlockCalculationRange).toBe("calendar");
+  expect(configuration({ timeBlockCalculationRange: "day-hours", timeBlockCalculationRanges: {
+    week: "invalid", month: "full-day", extra: "ignored",
+  } }).timeBlockCalculationRanges).toEqual({ day: "day-hours", week: "calendar", month: "full-day" });
 });
 
 it("migrates the shared duration and persists independent view choices across master toggles", async () => {
@@ -232,17 +243,33 @@ it("migrates the shared duration and persists independent view choices across ma
   expect(configuration(f.plugin.data).blockDurations).toEqual({ day: 10, week: 60, month: 0 });
 });
 
+it("keeps the Week block scope when Week blocks are turned off and back on", async () => {
+  const f = fixture({ timeBlocksEnabled: true });
+  const name = "Week block calculation scope";
+  expect(f.plugin.data.weekBlockScope).toBe("displayed");
+  expect(configuration({ weekBlockScope: "invalid" }).weekBlockScope).toBe("displayed");
+  await f.render(name).change("full-week");
+  await f.render("Week blocks").change("0");
+  expect(f.definitions().some(row => row.name === name)).toBe(false);
+  await f.render("Week blocks").change("60");
+  expect(configuration(f.plugin.data).weekBlockScope).toBe("full-week");
+  await f.render(name).change("displayed");
+  expect(configuration(f.plugin.data).weekBlockScope).toBe("displayed");
+});
+
 it("preserves the opt-in weekday filter when Month blocks are disabled and restored", async () => {
   const f = fixture({ timeBlocksEnabled: true });
-  const name = "Exclude weekends from Month blocks";
+  const name = "Month block calculation scope";
   expect(f.plugin.data.excludeMonthBlockWeekends).toBe(false);
-  await f.render(name).change(true);
+  await f.render(name).change("weekdays");
   await f.render("Month blocks").change("0");
   expect(f.definitions().some(d => d.name === name)).toBe(false);
   await f.render("Month blocks").change("60");
   expect(f.definitions().some(d => d.name === name)).toBe(true);
   expect(configuration(f.plugin.data).excludeMonthBlockWeekends).toBe(true);
-  expect(f.plugin.persist).toHaveBeenCalledTimes(3);
+  await f.render(name).change("full-month");
+  expect(configuration(f.plugin.data).excludeMonthBlockWeekends).toBe(false);
+  expect(f.plugin.persist).toHaveBeenCalledTimes(4);
 });
 
 it("saves the desktop toolbar choice and defaults to automatic for old or invalid settings", async () => {

@@ -1,6 +1,7 @@
 import type { ChildItem } from "../notes/children";
 export type TimedTaskFormat = "checkbox" | "bullet";
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
+export type BlockRange = "calendar" | "day-hours" | "full-day";
 export type BlockDuration = 10 | 15 | 30 | 60;
 export type GridInterval = 10 | 15 | 30 | 60;
 export type TaskPriority = "low" | "medium" | "high";
@@ -24,8 +25,9 @@ export interface TaskTimeData {
   gridInterval: GridInterval;
   timeBlocksEnabled: boolean;
   hideTimeBlocks: Record<"day" | "week" | "month", boolean>;
+  weekBlockScope: "displayed" | "full-week";
   excludeMonthBlockWeekends: boolean;
-  timeBlockCalculationRange: "calendar" | "day-hours" | "full-day";
+  timeBlockCalculationRanges: Record<"day" | "week" | "month", BlockRange>;
   daySlicesEnabled: boolean;
   daySliceSchedule: string;
   blockDurations: Record<"day" | "week" | "month", BlockDuration | 0>;

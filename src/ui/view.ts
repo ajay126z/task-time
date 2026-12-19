@@ -212,8 +212,9 @@ export class TaskTimeView extends ItemView {
       const split = root.createDiv({ cls: "tasktime-split tasktime-month-split" });
       const upper = split.createDiv({ cls: "tasktime-clock-pane" });
       const monthCells = drawMonth(upper, {
-        hours: timeBlockHours(this.plugin.data),
+        hours: timeBlockHours(this.plugin.data, "month"),
         blockDuration: viewBlockDuration(this.plugin.data, "month"),
+        shadeWeekends: this.plugin.data.shadeWeekends,
         excludeBlockWeekends: this.plugin.data.excludeMonthBlockWeekends,
         showWeeks: this.plugin.data.showMonthWeeks, date: this.date, today, weekStartsOn: this.plugin.data.weekStartsOn,
         clockFormat: this.plugin.data.clockFormat, priorityTags: this.priorityTags,

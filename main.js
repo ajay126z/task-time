@@ -1215,10 +1215,11 @@ function activeDayHours(data) {
   const { startHour, endHour, hideOutsideHours } = data;
   return { startHour, endHour, hideOutsideHours };
 }
-function timeBlockHours(data) {
+function timeBlockHours(data, mode) {
   const hours = activeDayHours(data);
-  if (!hours || data.timeBlockCalculationRange === "full-day") return void 0;
-  return data.timeBlockCalculationRange === "day-hours" ? { ...hours, hideOutsideHours: true } : hours;
+  const range = data.timeBlockCalculationRanges[mode];
+  if (!hours || range === "full-day") return void 0;
+  return range === "day-hours" ? { ...hours, hideOutsideHours: true } : hours;
 }
 function validHours(hours) {
   return Number.isInteger(hours.startHour) && Number.isInteger(hours.endHour) && hours.startHour >= 0 && hours.endHour <= 24 && hours.startHour < hours.endHour;
@@ -2666,6 +2667,9 @@ function effectivePriorityTags(settings) {
 var DATA_VERSION = 9;
 var DEFAULT_GRID_INTERVAL = 30;
 var BLOCK_DURATIONS = [10, 15, 30, 60];
+function normalizeBlockRange(value) {
+  return value === "day-hours" || value === "full-day" ? value : "calendar";
+}
 function normalizeBlockDuration(value) {
   var _a;
   return (_a = BLOCK_DURATIONS.find((duration) => duration === value)) != null ? _a : 10;
@@ -2691,6 +2695,11 @@ function viewBlockDuration(data, mode) {
 function configuration(raw) {
   var _a, _b, _c, _d;
   const d = raw && typeof raw === "object" ? raw : {};
+  const sharedRange = d.timeBlockCalculationRange === void 0 && d.timeBlocksFollowTimer === false ? "full-day" : normalizeBlockRange(d.timeBlockCalculationRange);
+  const range = (mode) => {
+    var _a2, _b2;
+    return normalizeBlockRange((_b2 = (_a2 = d.timeBlockCalculationRanges) == null ? void 0 : _a2[mode]) != null ? _b2 : sharedRange);
+  };
   const duration = (mode, fallback) => {
     var _a2, _b2;
     const value = (_a2 = d.blockDurations) == null ? void 0 : _a2[mode];
@@ -2705,9 +2714,9 @@ function configuration(raw) {
       week: ((_b = d.hideTimeBlocks) == null ? void 0 : _b.week) === true,
       month: ((_c = d.hideTimeBlocks) == null ? void 0 : _c.month) === true
     },
+    weekBlockScope: d.weekBlockScope === "full-week" ? "full-week" : "displayed",
     excludeMonthBlockWeekends: d.excludeMonthBlockWeekends === true,
-    // An unchecked legacy timer link always counted the full day.
-    timeBlockCalculationRange: d.timeBlockCalculationRange === "day-hours" || d.timeBlockCalculationRange === "full-day" ? d.timeBlockCalculationRange : d.timeBlockCalculationRange === void 0 && d.timeBlocksFollowTimer === false ? "full-day" : "calendar",
+    timeBlockCalculationRanges: { day: range("day"), week: range("week"), month: range("month") },
     daySlicesEnabled: d.daySlicesEnabled === true,
     daySliceSchedule: typeof d.daySliceSchedule === "string" && parseSlices(d.daySliceSchedule) ? d.daySliceSchedule.trim() : DEFAULT_SLICES,
     blockDurations: { day: duration("day", 10), week: duration("week", 60), month: duration("month", 60) },
@@ -4427,7 +4436,7 @@ var TaskTimeSettingTab = class extends import_obsidian12.PluginSettingTab {
         });
       });
     }
-    row("Shade weekends", "Give visible Saturdays and Sundays a gray background in Week calendars and task lists.", (setting) => {
+    row("Shade weekends", "Shade Saturdays and Sundays in Week calendars, Week task lists and the Month calendar. Block counts follow their own settings.", (setting) => {
       setting.addToggle((toggle) => toggle.setValue(d.shadeWeekends).onChange(async (value) => {
         d.shadeWeekends = value;
         await this.plugin.persist();
@@ -4515,13 +4524,13 @@ var TaskTimeSettingTab = class extends import_obsidian12.PluginSettingTab {
       }));
     });
     if (d.timeBlocksEnabled) {
-      group("Block duration");
+      group("Block duration and calculation range");
       for (const [mode, label, desc] of [
-        ["day", "Day blocks", "Applies to the Clock, vertical timeline and day slices."],
-        ["week", "Week blocks", "Applies to all Week layouts."],
-        ["month", "Month blocks", "Applies to the month summary and date tooltips."]
+        ["day", "Day", "Applies to the Clock, vertical timeline and day slices."],
+        ["week", "Week", "Applies to all Week layouts."],
+        ["month", "Month", "Applies to the month summary and date tooltips."]
       ]) {
-        row(label, desc, (setting) => {
+        row(`${label} blocks`, desc, (setting) => {
           setting.addDropdown((dd) => {
             dd.addOption("0", "Off");
             for (const duration of BLOCK_DURATIONS) dd.addOption(String(duration), `${duration} minutes`);
@@ -4529,21 +4538,29 @@ var TaskTimeSettingTab = class extends import_obsidian12.PluginSettingTab {
               const previous = d.blockDurations[mode];
               d.blockDurations[mode] = value === "0" ? 0 : normalizeBlockDuration(Number(value));
               await this.plugin.persist();
-              if (mode !== "week" && Boolean(previous) !== Boolean(d.blockDurations[mode])) this.update();
+              if (Boolean(previous) !== Boolean(d.blockDurations[mode])) this.update();
             });
           });
         });
+        if (d.blockDurations[mode]) {
+          row(`${label} block calculation range`, "When day hours are disabled, all 24 hours count.", (setting) => {
+            setting.addDropdown((dd) => dd.addOption("calendar", "Follow calendar visibility").addOption("day-hours", "Always use day hours").addOption("full-day", "Always use 24 hours").setValue(d.timeBlockCalculationRanges[mode]).onChange(async (value) => {
+              d.timeBlockCalculationRanges[mode] = normalizeBlockRange(value);
+              await this.plugin.persist();
+            }));
+          });
+        }
       }
-      group("Counting rules");
-      if (d.blockDurations.month) row("Exclude weekends from Month blocks", "Count only Monday through Friday in Month. Weekend dates and tasks stay visible.", (setting) => {
-        setting.addToggle((toggle) => toggle.setValue(d.excludeMonthBlockWeekends).onChange(async (value) => {
-          d.excludeMonthBlockWeekends = value;
+      if (d.blockDurations.week || d.blockDurations.month) group("Counting rules");
+      if (d.blockDurations.week) row("Week block calculation scope", "Full calendar week counts all seven days in the week containing the first displayed date, including hidden days.", (setting) => {
+        setting.addDropdown((dd) => dd.addOption("displayed", "Displayed days").addOption("full-week", "Full calendar week").setValue(d.weekBlockScope).onChange(async (value) => {
+          d.weekBlockScope = value === "full-week" ? value : "displayed";
           await this.plugin.persist();
         }));
       });
-      row("Time block calculation range", "Choose which hours count in Day, Week and Month. If day hours are disabled, all 24 hours count.", (setting) => {
-        setting.addDropdown((dd) => dd.addOption("calendar", "Follow calendar visibility").addOption("day-hours", "Always use day hours").addOption("full-day", "Always use 24 hours").setValue(d.timeBlockCalculationRange).onChange(async (value) => {
-          d.timeBlockCalculationRange = value === "day-hours" || value === "full-day" ? value : "calendar";
+      if (d.blockDurations.month) row("Month block calculation scope", "Choose whether Saturdays and Sundays count, regardless of weekend shading.", (setting) => {
+        setting.addDropdown((dd) => dd.addOption("full-month", "Full month").addOption("weekdays", "Exclude weekends").setValue(d.excludeMonthBlockWeekends ? "weekdays" : "full-month").onChange(async (value) => {
+          d.excludeMonthBlockWeekends = value === "weekdays";
           await this.plugin.persist();
         }));
       });
@@ -4749,7 +4766,9 @@ function drawMonth(root, options) {
       "aria-label": summary,
       "aria-pressed": String(day === options.date)
     } });
-    if (options.blockDuration && day >= options.today && !(options.excludeBlockWeekends && isWeekend(day))) {
+    const weekend = isWeekend(day);
+    if (options.shadeWeekends && weekend) cell.addClass("tasktime-weekend");
+    if (options.blockDuration && day >= options.today && !(options.excludeBlockWeekends && weekend)) {
       const blocks = timeBlocks(tasks, options.blockDuration, day === options.today ? nowMin : null, options.hours);
       const info = `${blocks.available} free of ${blocks.remaining} remaining ${blocks.duration}-minute blocks`;
       cell.setAttribute("title", info);
@@ -4824,12 +4843,13 @@ function drawBlockSummary(root, mode, date, today, nowMin, data, getPlan, displa
   const duration = viewBlockDuration(data, mode);
   if (!duration) return;
   const weekdaysOnly = mode === "month" && data.excludeMonthBlockWeekends;
-  const days = mode === "month" ? monthDays(date, data.weekStartsOn).filter((day) => day.slice(0, 7) === date.slice(0, 7) && (!weekdaysOnly || !isWeekend(day))) : displayedDays;
-  const hours = timeBlockHours(data);
+  const fullWeek = mode === "week" && data.weekBlockScope === "full-week";
+  const days = mode === "month" ? monthDays(date, data.weekStartsOn).filter((day) => day.slice(0, 7) === date.slice(0, 7) && (!weekdaysOnly || !isWeekend(day))) : fullWeek ? weekDays(displayedDays[0], data.weekStartsOn) : displayedDays;
+  const hours = timeBlockHours(data, mode);
   const { rows: rows2, remaining, available, elapsed, minutes, current, total } = periodBlocks(days, today, nowMin, duration, getPlan, hours);
   if (!rows2.length && !(weekdaysOnly && today.slice(0, 7) === date.slice(0, 7))) return;
   const percent = Math.floor(100 * elapsed / minutes);
-  const label = { day: "Day", week: "Week", month: weekdaysOnly ? "Month \xB7 Weekdays only" : "Month" }[mode];
+  const label = { day: "Day", week: fullWeek ? "Full calendar week" : "Week", month: weekdaysOnly ? "Month \xB7 Weekdays only" : "Month" }[mode];
   const ordinal = current === null ? `${total} blocks` : `Block ${current}/${total}`;
   const group = root.createDiv({ cls: "tasktime-block-summary", attr: {
     role: "group",
@@ -4845,7 +4865,7 @@ function drawBlockSummary(root, mode, date, today, nowMin, data, getPlan, displa
   group.createSpan({ cls: "tasktime-block-percent", text: `${percent}%` });
   group.createSpan({ cls: "tasktime-block-free", text: `${available} free` });
   group.createSpan({ cls: "tasktime-block-left", text: `${remaining} left \xB7 ${duration}m` });
-  const scope = mode === "week" ? "Displayed days" : label;
+  const scope = mode === "week" && !fullWeek ? "Displayed days" : label;
   const details = mode === "month" ? [weekdaysOnly ? "Hover over a weekday for availability." : "Hover over a date for daily availability."] : rows2.map((row) => `${row.day} \xB7 ${row.available} free of ${row.remaining} left`);
   if (hours == null ? void 0 : hours.hideOutsideHours) details.unshift(`Day hours \xB7 ${formatClock(hours.startHour * 60, data.clockFormat)}\u2013${formatClock(hours.endHour * 60, data.clockFormat)}`);
   (0, import_obsidian14.setTooltip)(group, [`${scope} \xB7 ${ordinal} \xB7 ${percent}% elapsed \xB7 ${duration}-minute blocks`, ...details].join("\n"));
@@ -4853,7 +4873,7 @@ function drawBlockSummary(root, mode, date, today, nowMin, data, getPlan, displa
 function drawDaySlices(root, data, plan, minute, expanded, onToggle) {
   const duration = viewBlockDuration(data, "day");
   if (!duration) return;
-  const slices = daySlices(data.daySliceSchedule, plan, duration, minute, timeBlockHours(data));
+  const slices = daySlices(data.daySliceSchedule, plan, duration, minute, timeBlockHours(data, "day"));
   const active2 = slices.find((slice) => slice.current !== null);
   const panel = root.createEl("details", { cls: "tasktime-slices" });
   panel.open = expanded;
@@ -6786,7 +6806,7 @@ function renderVisibilityControls(parent, context, hasTimeline) {
       context.showTasks = !context.showTasks;
     });
   }
-  const monthTimer = mode === "month" && data.timeBlockCalculationRange === "calendar" && !!viewBlockDuration(data, mode);
+  const monthTimer = mode === "month" && data.timeBlockCalculationRanges.month === "calendar" && !!viewBlockDuration(data, mode);
   if (data.dayHoursEnabled && (hasTimeline || monthTimer)) {
     const title = monthTimer ? "Count day hours only" : "Day hours only";
     const tooltip = monthTimer ? data.hideOutsideHours ? "Count all 24 hours per day" : "Count configured day hours only" : data.hideOutsideHours ? "Show hours outside day hours" : "Hide hours outside day hours";
@@ -7224,8 +7244,9 @@ var TaskTimeView = class extends import_obsidian20.ItemView {
       const split2 = root.createDiv({ cls: "tasktime-split tasktime-month-split" });
       const upper2 = split2.createDiv({ cls: "tasktime-clock-pane" });
       const monthCells = drawMonth(upper2, {
-        hours: timeBlockHours(this.plugin.data),
+        hours: timeBlockHours(this.plugin.data, "month"),
         blockDuration: viewBlockDuration(this.plugin.data, "month"),
+        shadeWeekends: this.plugin.data.shadeWeekends,
         excludeBlockWeekends: this.plugin.data.excludeMonthBlockWeekends,
         showWeeks: this.plugin.data.showMonthWeeks,
         date: this.date,

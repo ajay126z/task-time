@@ -8,10 +8,11 @@ export function activeDayHours(data: TaskTimeData): DayHours | undefined {
   return { startHour, endHour, hideOutsideHours };
 }
 /** Resolve the range for block calculations without changing the calendar's display preference. */
-export function timeBlockHours(data: TaskTimeData): DayHours | undefined {
+export function timeBlockHours(data: TaskTimeData, mode: keyof TaskTimeData["timeBlockCalculationRanges"]): DayHours | undefined {
   const hours = activeDayHours(data);
-  if (!hours || data.timeBlockCalculationRange === "full-day") return undefined;
-  return data.timeBlockCalculationRange === "day-hours" ? { ...hours, hideOutsideHours: true } : hours;
+  const range = data.timeBlockCalculationRanges[mode];
+  if (!hours || range === "full-day") return undefined;
+  return range === "day-hours" ? { ...hours, hideOutsideHours: true } : hours;
 }
 export function validHours(hours: DayHours): boolean {
   return Number.isInteger(hours.startHour) && Number.isInteger(hours.endHour)

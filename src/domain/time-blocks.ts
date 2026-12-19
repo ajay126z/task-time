@@ -39,7 +39,7 @@ export function rangeBlocks(plan: readonly Activity[], duration: BlockDuration, 
   };
 }
 
-/** Progress measures planning time across the displayed days, independent of task completion. */
+/** Progress measures planning time across the included days, independent of task completion. */
 export function periodBlocks(days: readonly string[], today: string, nowMin: number, duration: BlockDuration,
   getPlan: (day: string) => readonly Activity[], hours?: DayHours) {
   const { from, to } = visibleHours(hours);
@@ -59,7 +59,7 @@ export function periodBlocks(days: readonly string[], today: string, nowMin: num
     rows.push({ day, ...blocks });
   }
   const minutes = days.length * dayMinutes;
-  // Only a visible date inside the planning window has a current block.
+  // Only an included date inside the planning window has a current block.
   const current = rows[0]?.current != null ? Math.floor(elapsed / duration) + 1 : null;
   return { rows, remaining, available, elapsed, minutes, current, total: minutes / duration };
 }
