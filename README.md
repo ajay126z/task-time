@@ -4,7 +4,7 @@ Turn timed tasks and events in your Daily Notes into a calendar. Drag a task ont
 
 Requires Obsidian 1.13.4 or later.
 
-[What’s new in 0.7.26](docs/releases/0.7.26.md) · [User guide](docs/USER_GUIDE.md) · [Download](https://github.com/ajay126z/task-time/releases/latest)
+[What’s new in 0.7.27](docs/releases/0.7.27.md) · [User guide](docs/USER_GUIDE.md) · [Download](https://github.com/ajay126z/task-time/releases/latest)
 
 Open **Settings → TaskTime** to browse [settings by topic](docs/USER_GUIDE.md#find-a-setting) or search by name.
 
@@ -13,9 +13,11 @@ Open **Settings → TaskTime** to browse [settings by topic](docs/USER_GUIDE.md#
 1. Enable **Daily Notes** in Obsidian, or use your existing Periodic Notes or Journals setup.
 2. In **Settings → TaskTime → Daily notes**, select your note provider and the heading you use for scheduled tasks. The default is `TaskTime`.
 3. Click the clock in the ribbon to open today in the sidebar. For a full tab, run **TaskTime: Open weekly planner in main pane** from the command palette.
-4. Click a free time for a 30-minute draft, drag across empty time to choose a duration, or choose **+** for an all-day task.
+4. Click or tap a free time for a draft of up to 30 minutes. To choose the duration yourself, drag across empty time. Use **+** for an all-day task.
 
-For a two-hour meeting, drag from **09:00 to 11:00** on the Clock or a Day or Week timeline. Release to open the editor with **120 minutes** filled in. On touchscreens, hold briefly before dragging. A quick swipe still scrolls.
+**Try a two-hour meeting.** On the Clock or a Day or Week timeline, [drag from 09:00 to 11:00](docs/USER_GUIDE.md#drag-to-select-a-duration). Release to open the editor with **09:00** and **120 minutes** filled in. In Mixed mode, choose **Event**, enter the meeting title and save.
+
+On a touchscreen, hold empty time until it highlights, then drag. Swipe immediately to scroll.
 
 You can also write tasks directly in today’s Daily Note. Try this example with the default heading.
 

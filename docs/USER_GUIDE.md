@@ -4,7 +4,9 @@ A minimal daily, weekly, and monthly planner with timed and all-day tasks. Daily
 
 This standalone TaskTime plugin uses the `tasktime` plugin ID and `.obsidian/plugins/tasktime/` folder. Its default Daily Note heading is `TaskTime`; choose any existing heading in settings to read tasks from your current notes.
 
-**New in 0.7.26** · [Choose your weekend](#weekend-days) · [Set exact day hours](#day-hours) · [Understand partial blocks](#partial-blocks)
+**New in 0.7.27** · [Drag to select a duration](#drag-to-select-a-duration)
+
+[Choose your weekend](#weekend-days) · [Set exact day hours](#day-hours) · [Understand partial blocks](#partial-blocks)
 
 ## Find a setting
 
@@ -210,16 +212,25 @@ Use the layout selector beside the view buttons to switch Day or Week layouts. T
 - Drag blocks between days within the selected week; drag edges to resize.
 - Optionally enable priority tags and Tasks emojis. Priorities are off by default.
 
-Use **+** (Add task) to open an all-day task dialog. Click or tap empty time for a 30-minute draft, shortened if there is less room.
+### Drag to select a duration
 
-**Choose the duration before opening the editor.** Drag across free time on the Day clock, the timeline beneath it, Day Vertical or either Week calendar. For example, drag from 09:00 to 11:00 and release. The editor opens at 09:00 with **Duration (minutes)** set to **120**. In Mixed mode, choose Task or Event. You can adjust the times before saving.
+1. Find an empty stretch of time in Day or Week. For a two-hour meeting, start at **09:00**.
+2. Drag to **11:00**. A highlight follows the pointer. On a touchscreen, hold empty time until the highlight appears, then drag.
+3. Release. The editor opens with **Start** set to **09:00** and **Duration (minutes)** set to **120**. In Mixed mode, choose **Task** or **Event**. Enter a title, adjust the draft if needed and save.
 
-- Drag in either direction. The highlight follows the pointer and snaps to ten minutes. A selection stays on its starting date and stops at an existing entry, the cropped time boundary or midnight.
-- On the 12-hour clock, drag through noon to continue on the other ring.
-- On touchscreens, hold empty time briefly until the highlight appears, then drag. Swipe immediately to scroll or use two fingers to zoom.
-- Press Escape during the drag to cancel. No note is created or edited until you save.
+| Where | How to select |
+| --- | --- |
+| Day Clock | Drag along the empty ring in either direction. On the 12-hour clock, cross noon to continue on the other ring. |
+| Day Vertical or Week Vertical | Drag up or down within the day’s column. |
+| Timeline beneath the Clock or Week Horizontal | Drag left or right along the time axis. In Week, start in the row for the date you want. |
 
-A highlighted block or arc marks the selected slot while the dialog is open. Saving or closing the dialog (Cancel, Escape, or outside click) clears that selection automatically. Failed saves retain the dialog and preview. There is no inline text-entry box.
+**Selection limits.** Both ends snap in ten-minute steps, independently of the grid interval and Time blocks settings. The selection stays on its starting date and stops at the next occupied time, a cropped boundary or midnight. For example, if a task starts at 10:30, dragging from 09:00 toward 11:00 gives you a 90-minute draft. A gap shorter than ten minutes cannot hold a new entry.
+
+**Cancel or change your mind.** Press Escape while dragging to cancel. On touchscreens, swipe immediately to scroll or use two fingers to zoom. A pinch cancels the selection. Once the editor opens, the highlight remains until you save or dismiss the draft. If saving fails, the editor stays open. Selecting time alone never creates a Daily Note.
+
+**Quick alternatives.** Click or tap empty time for a draft of up to 30 minutes. Choose **+** (Add task) for an all-day task. You can also type a duration directly in the editor.
+
+### Edit an existing entry
 
 Click an existing block to edit it. **Delete** removes that entry and its indented child content from the Daily Note. Completion changes its checkbox. Blocks must last at least 10 minutes, end by midnight, and cannot be added or moved over other timed entries. Existing overlapping entries in a note remain visible and are never silently removed.
 
