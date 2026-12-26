@@ -1,3 +1,4 @@
+import { bindRangeSelection } from "./range-selection";
 import { axisLabel, horizontalTicks } from "./axis";
 import { DEFAULT_GRID_INTERVAL } from "../../core/config";
 import { trackTaskDrag } from "./drag-lifecycle";
@@ -261,11 +262,22 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
     });
   }
 
+  let draft: HTMLElement | undefined;
+  const suppressClick = bindRangeSelection(track, {
+    plan: interactionPlan, ignore: ".tasktime-bar", minuteAt, onBusy: busy => o.onBusy(busy), onNew: (start, duration) => o.onNew(start, duration),
+    preview(span) {
+      ghost.classList.toggle("tasktime-display-none", true);
+      if (!span) { draft?.remove(); draft = undefined; return; }
+      draft ??= track.createDiv({ cls: "tasktime-selection tasktime-selection-horizontal" });
+      place(draft, span.start, span.duration);
+      draft.textContent = range(span.start, span.duration);
+    },
+  });
   // ---- hover helpers and clicks on empty space ----
   track.addEventListener("pointermove", (e: PointerEvent) => {
     const minute = minuteAt(e);
 
-    if (e.pointerType !== "mouse" || (e.target as HTMLElement).closest(".tasktime-bar")) {
+    if (draft || e.pointerType !== "mouse" || (e.target as HTMLElement).closest(".tasktime-bar")) {
       ghost.classList.toggle("tasktime-display-none", true);
       return;
     }
@@ -283,7 +295,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
   track.addEventListener("click", (e: MouseEvent) => {
     const minute = minuteAt(e);
 
-    if ((e.target as HTMLElement).closest(".tasktime-bar")) return;
+    if (suppressClick() || (e.target as HTMLElement).closest(".tasktime-bar")) return;
     const slot = freeSlotAt(interactionPlan, minute);
     if (slot) o.onNew(slot.start, slot.duration);
   });

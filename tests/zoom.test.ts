@@ -1,6 +1,8 @@
+import { bindRangeSelection } from "../src/ui/calendar/range-selection";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { bindPlannerZoom, clampZoom, loadZoom, saveZoom, zoomScroll } from "../src/ui/calendar/zoom";
 class Pointer extends Event {
+  button = 0;
   pointerId: number; pointerType: string; clientX: number; clientY: number;
   constructor(type: string, init: { pointerId?: number; pointerType?: string; clientX?: number; clientY?: number } = {}) {
     super(type, { cancelable: true });
@@ -33,6 +35,30 @@ function fixture() {
 }
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 describe("planner zoom", () => {
+  it.each(["pan", "hold", "pinch", "escape"])("shares empty time with touch %s", action => {
+    vi.useFakeTimers();
+    const f = fixture(), onNew = vi.fn(), preview = vi.fn(), onBusy = vi.fn();
+    bindRangeSelection(f.root as unknown as HTMLElement, {
+      plan: [], minuteAt: e => e.clientX, preview, onBusy, onNew,
+    });
+    f.touch("pointerdown", 1, 540);
+    if (action !== "pan") vi.advanceTimersByTime(400);
+    f.touch("pointermove", 1, 660);
+    if (action === "pinch") f.touch("pointerdown", 2, 720);
+    if (action === "escape") f.root.ownerDocument.dispatchEvent(Object.assign(new Event("keydown"), { key: "Escape" }));
+    f.touch("pointerup", 1, 660);
+    vi.advanceTimersByTime(500);
+    expect(f.root.scrollLeft).toBe(action === "pan" ? 180 : 300);
+    if (action === "hold") expect(onNew).toHaveBeenCalledExactlyOnceWith(540, 120);
+    else expect(onNew).not.toHaveBeenCalled();
+    if (action === "pan") expect(preview).not.toHaveBeenCalled();
+    else {
+      expect(onBusy.mock.calls).toEqual([[true], [false]]);
+      expect(preview).toHaveBeenLastCalledWith();
+    }
+    f.dispose();
+  });
+
   it("clamps scale and anchors the time under the gesture", () => {
     expect(clampZoom(0)).toBe(0.5); expect(clampZoom(10)).toBe(4); expect(clampZoom(NaN)).toBe(1);
     expect(zoomScroll(300, 150, 1, 2)).toBe(750);

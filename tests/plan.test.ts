@@ -1,12 +1,23 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyDrag, findOverlap, freeSlotAt, moveTarget, nearestFreeStart, neighbours,
+  applyDrag, findOverlap, freeGapAt, selectedSpan, freeSlotAt, moveTarget, nearestFreeStart, neighbours,
   type Span,
 } from "../src/domain/plan";
 import type { Activity } from "../src/core/types";
 
 const act = (id: string, start: number, duration: number, name = id): Activity => ({
   id, name, start, duration,
+});
+
+it("limits a drag to its starting gap and preserves a click near the next booking", () => {
+  const plan = [act("a", 480, 32), act("b", 725, 50)];
+  const gap = freeGapAt(plan, 710)!;
+  expect(freeSlotAt(plan, 710)).toEqual({ start: 710, duration: 15 });
+  expect(selectedSpan(gap, 710, 590)).toEqual({ start: 590, duration: 120 });
+  expect(selectedSpan(gap, 710, 910)).toEqual({ start: 710, duration: 15 });
+  expect(selectedSpan(gap, 710, 100)).toEqual({ start: 512, duration: 198 });
+  expect(freeGapAt(plan, 725)).toBeNull();
+  expect(selectedSpan(freeGapAt([], 1410)!, 1410, 1500)).toEqual({ start: 1410, duration: 30 });
 });
 
 describe("findOverlap", () => {

@@ -274,8 +274,8 @@ function applyDrag(mode, o, dMin, b) {
   const s = Math.max(b.prevEnd, Math.min(snap(o.start + dMin), end - lo));
   return { start: s, duration: end - s };
 }
-function freeSlotAt(plan, minute) {
-  if (minute < 0 || minute >= 1440) return null;
+function freeGapAt(plan, minute) {
+  if (!Number.isFinite(minute) || minute < 0 || minute >= 1440) return null;
   if (plan.some((a) => minute >= a.start && minute < a.start + a.duration)) return null;
   let freeStart = 0;
   let freeEnd = 1440;
@@ -284,7 +284,18 @@ function freeSlotAt(plan, minute) {
     if (end <= minute) freeStart = Math.max(freeStart, end);
     else if (a.start > minute) freeEnd = Math.min(freeEnd, a.start);
   }
-  if (freeEnd - freeStart < MIN_ACTIVITY) return null;
+  return freeEnd - freeStart < MIN_ACTIVITY ? null : { freeStart, freeEnd };
+}
+function selectedSpan(gap, down, at) {
+  const { freeStart, freeEnd } = gap;
+  const start = Math.max(freeStart, Math.min(snap(Math.min(down, at)), freeEnd - MIN_ACTIVITY));
+  const end = Math.min(freeEnd, Math.max(snap(Math.max(down, at)), start + MIN_ACTIVITY));
+  return { start, duration: end - start };
+}
+function freeSlotAt(plan, minute) {
+  const gap = freeGapAt(plan, minute);
+  if (!gap) return null;
+  const { freeStart, freeEnd } = gap;
   const start = Math.max(freeStart, Math.min(snap(minute), freeEnd - MIN_ACTIVITY));
   return { start, duration: Math.min(30, freeEnd - start) };
 }
@@ -4975,6 +4986,111 @@ function cancelTaskDrags(root) {
   }
 }
 
+// src/ui/calendar/range-selection.ts
+var HOLD_MS = 350;
+var touches = /* @__PURE__ */ new WeakMap();
+function selectingTime(doc, event) {
+  const touch = touches.get(doc);
+  if (!touch || touch.id !== event.pointerId) return false;
+  if (touch.ready()) return true;
+  touch.cancel();
+  return false;
+}
+function bindRangeSelection(surface, options) {
+  var _a;
+  const host = (_a = options.host) != null ? _a : surface;
+  let suppress = false;
+  surface.addEventListener("pointerdown", (down) => {
+    var _a2;
+    if (down.defaultPrevented || down.button !== 0 || down.ctrlKey || down.isPrimary === false) return;
+    suppress = false;
+    if (options.ignore && down.target.closest(options.ignore)) return;
+    const anchor = options.minuteAt(down);
+    const gap = freeGapAt(options.plan, anchor);
+    if (!gap) return;
+    const doc = host.ownerDocument;
+    const touch = down.pointerType === "touch";
+    const id = down.pointerId;
+    let previous = anchor;
+    let span;
+    let held = false;
+    let finished = false;
+    const capture = () => {
+      try {
+        host.setPointerCapture(id);
+      } catch (e) {
+      }
+    };
+    const timer = touch ? window.setTimeout(() => {
+      capture();
+      held = true;
+      options.onBusy(true);
+      options.preview(selectedSpan(gap, anchor, anchor));
+    }, HOLD_MS) : void 0;
+    const move = (event) => {
+      if (event.pointerId !== id) return;
+      if (!span && Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) < 6) return;
+      if (touch && !held) {
+        cancel();
+        return;
+      }
+      event.preventDefault();
+      if (!span && !held) {
+        options.onBusy(true);
+        capture();
+      }
+      previous = options.minuteAt(event, previous);
+      const next = selectedSpan(gap, anchor, previous);
+      if ((span == null ? void 0 : span.start) === next.start && span.duration === next.duration) return;
+      span = next;
+      options.preview(span);
+    };
+    const finish = (commit) => {
+      var _a3, _b;
+      if (finished) return;
+      finished = true;
+      if (timer !== void 0) window.clearTimeout(timer);
+      if ((_a3 = host.hasPointerCapture) == null ? void 0 : _a3.call(host, id)) host.releasePointerCapture(id);
+      untrack();
+      if (touch) touches.delete(doc);
+      doc.removeEventListener("pointermove", move, true);
+      doc.removeEventListener("pointerup", up, true);
+      doc.removeEventListener("pointercancel", interrupted, true);
+      doc.removeEventListener("keydown", key, true);
+      (_b = doc.defaultView) == null ? void 0 : _b.removeEventListener("blur", cancel);
+      suppress = !commit || !!span || held;
+      if (span || held) {
+        options.preview();
+        options.onBusy(false);
+      }
+      if (commit && span) options.onNew(span.start, span.duration);
+    };
+    const cancel = () => finish(false);
+    const up = (event) => {
+      if (event.pointerId !== id) return;
+      if (span) move(event);
+      finish(true);
+    };
+    const interrupted = (event) => {
+      if (event.pointerId === id) cancel();
+    };
+    const key = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        cancel();
+      }
+    };
+    const untrack = trackTaskDrag(host, cancel);
+    if (touch) touches.set(doc, { id, ready: () => held, cancel });
+    doc.addEventListener("pointermove", move, { capture: true, passive: false });
+    doc.addEventListener("pointerup", up, true);
+    doc.addEventListener("pointercancel", interrupted, true);
+    doc.addEventListener("keydown", key, true);
+    (_a2 = doc.defaultView) == null ? void 0 : _a2.addEventListener("blur", cancel);
+  });
+  return () => suppress;
+}
+
 // src/ui/calendar/zoom.ts
 var MIN_ZOOM = 0.5;
 var DAY_DEFAULT_ZOOM = 0.5;
@@ -5003,7 +5119,7 @@ function zoomScroll(scroll, anchor, before, after) {
 function bindPlannerZoom(root, getZoom, change) {
   var _a;
   const doc = root.ownerDocument;
-  const touches = /* @__PURE__ */ new Map();
+  const touches2 = /* @__PURE__ */ new Map();
   let pinchDistance = 0, pinchZoom = 1;
   let suppressClick = false;
   let resetTimer;
@@ -5012,7 +5128,7 @@ function bindPlannerZoom(root, getZoom, change) {
     var _a2;
     return (_a2 = target == null ? void 0 : target.closest) == null ? void 0 : _a2.call(target, ".tasktime-tl-scroll, .tasktime-week-body, .tasktime-dial-viewport");
   };
-  const points = () => [...touches.values()];
+  const points = () => [...touches2.values()];
   const distance = () => {
     const [a, b] = points();
     return Math.hypot(a.x - b.x, a.y - b.y);
@@ -5026,13 +5142,13 @@ function bindPlannerZoom(root, getZoom, change) {
   };
   const down = (event) => {
     if (event.pointerType !== "touch" || !surface(event.target)) return;
-    if (touches.size >= 2) {
+    if (touches2.size >= 2) {
       event.preventDefault();
       event.stopPropagation();
       return;
     }
-    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (touches.size === 1) {
+    touches2.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (touches2.size === 1) {
       const target = event.target;
       const children = target.closest(".tasktime-week-block .tasktime-children");
       if (children || !target.closest(".tasktime-bar, .tasktime-week-block, .tasktime-seg:not(.is-empty)")) {
@@ -5043,11 +5159,11 @@ function bindPlannerZoom(root, getZoom, change) {
     }
     event.preventDefault();
     event.stopPropagation();
-    const ids = [...touches.keys()];
-    const saved = [...touches.entries()];
+    const ids = [...touches2.keys()];
+    const saved = [...touches2.entries()];
     for (const pointerId of ids) doc.dispatchEvent(new PointerEvent("pointercancel", { pointerId }));
-    touches.clear();
-    for (const [id, point] of saved) touches.set(id, point);
+    touches2.clear();
+    for (const [id, point] of saved) touches2.set(id, point);
     pan = null;
     suppressClick = true;
     window.clearTimeout(resetTimer);
@@ -5061,9 +5177,9 @@ function bindPlannerZoom(root, getZoom, change) {
     }
   };
   const move = (event) => {
-    if (!touches.has(event.pointerId)) return;
-    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (touches.size === 2 && pinchDistance) {
+    if (!touches2.has(event.pointerId)) return;
+    touches2.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (touches2.size === 2 && pinchDistance) {
       event.preventDefault();
       event.stopImmediatePropagation();
       const [a, b] = points();
@@ -5071,6 +5187,7 @@ function bindPlannerZoom(root, getZoom, change) {
     } else if (pan && pan.id === event.pointerId) {
       const dx = event.clientX - pan.x, dy = event.clientY - pan.y;
       if (Math.hypot(dx, dy) < 6 && !suppressClick) return;
+      if (selectingTime(doc, event)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       suppressClick = true;
@@ -5083,16 +5200,16 @@ function bindPlannerZoom(root, getZoom, change) {
     }
   };
   const up = (event) => {
-    if (!touches.delete(event.pointerId)) return;
+    if (!touches2.delete(event.pointerId)) return;
     try {
       root.releasePointerCapture(event.pointerId);
     } catch (e) {
     }
-    if (touches.size < 2) {
+    if (touches2.size < 2) {
       pinchDistance = 0;
       pan = null;
     }
-    if (!touches.size) resetTimer = window.setTimeout(() => {
+    if (!touches2.size) resetTimer = window.setTimeout(() => {
       suppressClick = false;
     }, 300);
   };
@@ -5103,13 +5220,13 @@ function bindPlannerZoom(root, getZoom, change) {
     }
   };
   const blur = () => {
-    for (const id of touches.keys()) {
+    for (const id of touches2.keys()) {
       try {
         root.releasePointerCapture(id);
       } catch (e) {
       }
     }
-    touches.clear();
+    touches2.clear();
     pan = null;
     pinchDistance = 0;
     suppressClick = false;
@@ -5292,6 +5409,7 @@ function drawDial(parent, o) {
   });
   let half = o.half;
   let drag = null;
+  let draft;
   let mouseMenuTarget = null;
   let touchMenuAttempted = false;
   el.addEventListener("pointerdown", (event) => {
@@ -5349,6 +5467,7 @@ function drawDial(parent, o) {
     showCenter = dialCenter(el, slots, base, startBound, endBound, fmt);
     const selection = o.selection && o.selection.start < endBound && o.selection.start + o.selection.duration > startBound ? o.selection : void 0;
     if (drag) showCenter(drag.cur, drag.mode === "move" ? "Move" : "Resize");
+    else if (draft) showCenter(draft, formatDuration(draft.duration));
     else showCenter(selection);
     el.setAttribute("aria-label", fullDay ? "24-hour dial" : `${half ? "PM" : "AM"} dial`);
     for (const originalSlot of slots) {
@@ -5376,10 +5495,10 @@ function drawDial(parent, o) {
         const clear = () => {
           preview == null ? void 0 : preview.remove();
           preview = void 0;
-          if (!drag && !dropPreview) showCenter(selection);
+          if (!drag && !dropPreview && !draft) showCenter(selection);
         };
         const suggest = (minute) => {
-          if (drag || dropPreview) return;
+          if (drag || dropPreview || draft) return;
           const free = freeSlotAt(interactionPlan, minute);
           if (!free) {
             clear();
@@ -5400,7 +5519,31 @@ function drawDial(parent, o) {
           const free = freeSlotAt(interactionPlan, minute);
           if (free) o.onNew(free.start, free.duration);
         };
-        path.addEventListener("click", (e) => create(e.detail === 0 ? abs : minuteAt(e) + base));
+        const suppressClick = bindRangeSelection(path, {
+          host: el,
+          plan: interactionPlan,
+          onNew: (start2, duration) => o.onNew(start2, duration),
+          onBusy: (busy) => o.onBusy(busy),
+          minuteAt(event, previous) {
+            const local = minuteAt(event);
+            if (previous === void 0) return base + local;
+            return trackPointer({ abs: previous, local: (previous % cycle2 + cycle2) % cycle2 }, local, cycle2).abs;
+          },
+          preview(span) {
+            draft = span;
+            if (!fullDay) {
+              const next = span && base === 0 && span.start + span.duration > HALF ? 1 : span && base === HALF && span.start < HALF ? 0 : o.half;
+              if (next !== half) {
+                half = next;
+                o.onHalf(half);
+              }
+            }
+            paint();
+          }
+        });
+        path.addEventListener("click", (e) => {
+          if (!suppressClick()) create(e.detail === 0 ? abs : minuteAt(e) + base);
+        });
         path.addEventListener("keydown", (e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
@@ -5568,12 +5711,13 @@ function drawDial(parent, o) {
     for (const span of outsideHours(o.hours, Math.max(base, from), Math.min(base + cycle2, to))) {
       svg(el, "path", { d: band(span.start - base, span.duration, cycle2), class: "tasktime-hours-arc", "aria-hidden": "true" });
     }
-    if (o.selection) {
-      const start = Math.max(base, from, o.selection.start);
-      const end = Math.min(base + cycle2, to, o.selection.start + o.selection.duration);
+    const highlighted = draft != null ? draft : o.selection;
+    if (highlighted) {
+      const start = Math.max(base, from, highlighted.start);
+      const end = Math.min(base + cycle2, to, highlighted.start + highlighted.duration);
       if (end > start) {
-        const preview = svg(el, "path", { d: band(start - base, end - start, cycle2), class: "tasktime-selection-arc", "aria-label": `New task ${range(o.selection.start, o.selection.duration)}` });
-        svg(preview, "title").textContent = `New task \xB7 ${range(o.selection.start, o.selection.duration)}`;
+        const preview = svg(el, "path", { d: band(start - base, end - start, cycle2), class: "tasktime-selection-arc", "aria-label": `New task ${range(highlighted.start, highlighted.duration)}` });
+        svg(preview, "title").textContent = `New task \xB7 ${range(highlighted.start, highlighted.duration)}`;
       }
     }
     const visibleMark = (offset) => {
@@ -5900,9 +6044,28 @@ function drawTimeline(parent, o) {
       (_b2 = doc.defaultView) == null ? void 0 : _b2.addEventListener("blur", onBlur);
     });
   }
+  let draft;
+  const suppressClick = bindRangeSelection(track, {
+    plan: interactionPlan,
+    ignore: ".tasktime-bar",
+    minuteAt,
+    onBusy: (busy) => o.onBusy(busy),
+    onNew: (start, duration) => o.onNew(start, duration),
+    preview(span) {
+      ghost.classList.toggle("tasktime-display-none", true);
+      if (!span) {
+        draft == null ? void 0 : draft.remove();
+        draft = void 0;
+        return;
+      }
+      draft != null ? draft : draft = track.createDiv({ cls: "tasktime-selection tasktime-selection-horizontal" });
+      place(draft, span.start, span.duration);
+      draft.textContent = range(span.start, span.duration);
+    }
+  });
   track.addEventListener("pointermove", (e) => {
     const minute = minuteAt(e);
-    if (e.pointerType !== "mouse" || e.target.closest(".tasktime-bar")) {
+    if (draft || e.pointerType !== "mouse" || e.target.closest(".tasktime-bar")) {
       ghost.classList.toggle("tasktime-display-none", true);
       return;
     }
@@ -5921,7 +6084,7 @@ function drawTimeline(parent, o) {
   });
   track.addEventListener("click", (e) => {
     const minute = minuteAt(e);
-    if (e.target.closest(".tasktime-bar")) return;
+    if (suppressClick() || e.target.closest(".tasktime-bar")) return;
     const slot = freeSlotAt(interactionPlan, minute);
     if (slot) o.onNew(slot.start, slot.duration);
   });
@@ -6335,8 +6498,27 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
         (_c2 = doc.defaultView) == null ? void 0 : _c2.addEventListener("blur", onCancel);
       });
     }
+    let draft;
+    const suppressClick = bindRangeSelection(col, {
+      plan: interactionPlan,
+      ignore: ".tasktime-week-block",
+      onBusy: (busy) => o.onBusy(busy),
+      minuteAt: (event) => from + (event.clientY - col.getBoundingClientRect().top) * 60 / hourPx,
+      onNew: (start, duration) => o.onNew(day, start, duration),
+      preview(span) {
+        if (!span) {
+          draft == null ? void 0 : draft.remove();
+          draft = void 0;
+          return;
+        }
+        draft != null ? draft : draft = col.createDiv({ cls: "tasktime-selection tasktime-selection-vertical" });
+        draft.style.top = `${(span.start - from) * hourPx / 60}px`;
+        draft.style.height = `${span.duration * hourPx / 60}px`;
+        draft.textContent = `${formatClock(span.start, fmt)}\u2013${formatClock(span.start + span.duration, fmt)} \xB7 ${formatDuration(span.duration)}`;
+      }
+    });
     col.onclick = (e) => {
-      if (e.target.closest(".tasktime-week-block")) return;
+      if (suppressClick() || e.target.closest(".tasktime-week-block")) return;
       const rect = col.getBoundingClientRect();
       const minute = from + (e.clientY - rect.top) / hourPx * 60;
       const slot = freeSlotAt(interactionPlan, minute);

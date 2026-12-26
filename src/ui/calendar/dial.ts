@@ -1,3 +1,4 @@
+import { bindRangeSelection } from "./range-selection";
 import { TOUCH_HOLD_MS } from "./timed-touch";
 import { trackTaskDrag } from "./drag-lifecycle";
 import { fittedClockSize } from "./fit";
@@ -199,6 +200,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
 
   let half = o.half;
   let drag: DragState | null = null;
+  let draft: Span | undefined;
 
   // A WebView can dispatch a plain MouseEvent after a touch, even to a
   // newly painted arc. Only an explicit secondary mouse press arms the menu.
@@ -268,6 +270,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
     showCenter = dialCenter(el, slots, base, startBound, endBound, fmt);
     const selection = o.selection && o.selection.start < endBound && o.selection.start + o.selection.duration > startBound ? o.selection : undefined;
     if (drag) showCenter(drag.cur, drag.mode === "move" ? "Move" : "Resize");
+    else if (draft) showCenter(draft, formatDuration(draft.duration));
     else showCenter(selection);
     el.setAttribute("aria-label", fullDay ? "24-hour dial" : `${half ? "PM" : "AM"} dial`);
 
@@ -296,10 +299,10 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
         const clear = () => {
           preview?.remove();
           preview = undefined;
-          if (!drag && !dropPreview) showCenter(selection);
+          if (!drag && !dropPreview && !draft) showCenter(selection);
         };
         const suggest = (minute: number) => {
-          if (drag || dropPreview) return;
+          if (drag || dropPreview || draft) return;
           const free = freeSlotAt(interactionPlan, minute);
           if (!free) { clear(); return; }
           preview ??= svg(el, "path", { class: "tasktime-dial-suggestion", "aria-hidden": "true" });
@@ -315,7 +318,27 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
           const free = freeSlotAt(interactionPlan, minute);
           if (free) o.onNew(free.start, free.duration);
         };
-        path.addEventListener("click", e => create(e.detail === 0 ? abs : minuteAt(e) + base));
+        const suppressClick = bindRangeSelection(path, {
+          host: el, plan: interactionPlan, onNew: (start, duration) => o.onNew(start, duration), onBusy: busy => o.onBusy(busy),
+          minuteAt(event, previous) {
+            const local = minuteAt(event);
+            if (previous === undefined) return base + local;
+            return trackPointer({ abs: previous, local: ((previous % cycle) + cycle) % cycle }, local, cycle).abs;
+          },
+          preview(span) {
+            draft = span;
+            if (!fullDay) {
+              // Follow the moving edge across noon. On cancel restore the starting ring.
+              const next = span && base === 0 && span.start + span.duration > HALF ? 1
+                : span && base === HALF && span.start < HALF ? 0 : o.half;
+              if (next !== half) { half = next; o.onHalf(half); }
+            }
+            paint();
+          },
+        });
+        path.addEventListener("click", e => {
+          if (!suppressClick()) create(e.detail === 0 ? abs : minuteAt(e) + base);
+        });
         path.addEventListener("keydown", e => {
           if (e.key === "Enter" || e.key === " ") { e.preventDefault(); create(abs); }
         });
@@ -496,12 +519,13 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
       svg(el, "path", { d: band(span.start - base, span.duration, cycle), class: "tasktime-hours-arc", "aria-hidden": "true" });
     }
 
-    if (o.selection) {
-      const start = Math.max(base, from, o.selection.start);
-      const end = Math.min(base + cycle, to, o.selection.start + o.selection.duration);
+    const highlighted = draft ?? o.selection;
+    if (highlighted) {
+      const start = Math.max(base, from, highlighted.start);
+      const end = Math.min(base + cycle, to, highlighted.start + highlighted.duration);
       if (end > start) {
-        const preview = svg(el, "path", { d: band(start - base, end - start, cycle), class: "tasktime-selection-arc", "aria-label": `New task ${range(o.selection.start, o.selection.duration)}` });
-        svg(preview, "title").textContent = `New task · ${range(o.selection.start, o.selection.duration)}`;
+        const preview = svg(el, "path", { d: band(start - base, end - start, cycle), class: "tasktime-selection-arc", "aria-label": `New task ${range(highlighted.start, highlighted.duration)}` });
+        svg(preview, "title").textContent = `New task · ${range(highlighted.start, highlighted.duration)}`;
       }
     }
     // Noon and midnight share a position with the start of the ring.

@@ -188,6 +188,8 @@ Declining creation ends the operation before any destination write. Provider loo
 
 `ui/settings.ts` returns three groups of native pages with dynamic summaries and searchable setting definitions for Obsidian 1.13.4+ search indexing. Custom render callbacks preserve provider lookup, validation and configuration-only persistence. Building definitions has no write or provider-query side effects; async journal lookups start only when their rows render and ignore detached rows.
 
+`ui/calendar/range-selection.ts` shares empty-space gestures across the Clock and timelines. The renderer supplies its own pointer-to-minute mapping and transient preview. `freeGapAt` and `selectedSpan` in `domain/plan.ts` constrain the selection to one gap on the starting date. A 350 ms touch hold lets selection take precedence over panning. Pinch, Escape, blur and disposal cancel the gesture. Release forwards the range through `focusCapture` to the existing editor and guarded save path.
+
 `ui/calendar/drag-lifecycle.ts` tracks active timed gestures. View disposal cancels them without committing a drop and removes document listeners. `ui/confirm-action.ts` provides destructive-action confirmation with cancellation on Escape or dismissal.
 
 ## Configuration versus transient state

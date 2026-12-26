@@ -184,9 +184,9 @@ export function applyDrag(mode: DragMode, o: Span, dMin: number, b: { prevEnd: n
   return { start: s, duration: end - s };
 }
 
-// The span a new activity would get if you clicked at `minute` (up to 30 min, never overlapping).
-export function freeSlotAt(plan: Activity[], minute: number): Span | null {
-  if (minute < 0 || minute >= 1440) return null;
+/** The single usable gap containing the pointer, including any display bounds. */
+export function freeGapAt(plan: Activity[], minute: number) {
+  if (!Number.isFinite(minute) || minute < 0 || minute >= 1440) return null;
   if (plan.some((a) => minute >= a.start && minute < a.start + a.duration)) return null;
   let freeStart = 0;
   let freeEnd = 1440;
@@ -195,7 +195,22 @@ export function freeSlotAt(plan: Activity[], minute: number): Span | null {
     if (end <= minute) freeStart = Math.max(freeStart, end);
     else if (a.start > minute) freeEnd = Math.min(freeEnd, a.start);
   }
-  if (freeEnd - freeStart < MIN_ACTIVITY) return null;
+  return freeEnd - freeStart < MIN_ACTIVITY ? null : { freeStart, freeEnd };
+}
+
+/** Snap both ends independently, keeping the original gap even across occupied time. */
+export function selectedSpan(gap: { freeStart: number; freeEnd: number }, down: number, at: number): Span {
+  const { freeStart, freeEnd } = gap;
+  const start = Math.max(freeStart, Math.min(snap(Math.min(down, at)), freeEnd - MIN_ACTIVITY));
+  const end = Math.min(freeEnd, Math.max(snap(Math.max(down, at)), start + MIN_ACTIVITY));
+  return { start, duration: end - start };
+}
+
+// A click uses up to 30 minutes, without shifting the anchor of a drag.
+export function freeSlotAt(plan: Activity[], minute: number): Span | null {
+  const gap = freeGapAt(plan, minute);
+  if (!gap) return null;
+  const { freeStart, freeEnd } = gap;
   const start = Math.max(freeStart, Math.min(snap(minute), freeEnd - MIN_ACTIVITY));
   return { start, duration: Math.min(30, freeEnd - start) };
 }

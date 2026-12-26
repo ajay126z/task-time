@@ -177,6 +177,38 @@ it("previews the same snapped free slot that clicking creates and restores the s
   } finally { vi.unstubAllGlobals(); }
 });
 
+it.each([[12, 660, 780], [12, 780, 660], [24, 660, 780]] as const)(
+  "selects a two-hour arc on the %i-hour clock from %i to %i", (ringHours, start, end) => {
+    const listeners = new Map<string, (event: unknown) => void>();
+    vi.stubGlobal("document", {
+      createElementNS: (_ns: string, tag: string) => new Node(tag),
+      addEventListener: (name: string, listener: (event: unknown) => void) => listeners.set(name, listener),
+      removeEventListener: (name: string) => listeners.delete(name),
+    });
+    try {
+      const root = new Node("div"), onNew = vi.fn(), onHalf = vi.fn();
+      drawDial(root as unknown as HTMLElement, {
+        plan: [], half: start >= 720 ? 1 : 0, ringHours, clockFormat: "24h", nowMin: null,
+        onOpen() {}, onNew, onMove() {}, onHalf, onBusy() {},
+      });
+      const svg = root.children[0].children[0];
+      const path = svg.children.find(n => n.attrs.class === "tasktime-seg is-empty")!;
+      const point = (minute: number) => {
+        const angle = minute * Math.PI / (ringHours * 30);
+        return { pointerId: 1, pointerType: "mouse", button: 0, detail: 1, preventDefault() {},
+          clientX: 140 + 116 * Math.sin(angle), clientY: 140 - 116 * Math.cos(angle) };
+      };
+      path.listeners.pointerdown(point(start));
+      listeners.get("pointermove")!(point(end));
+      expect(svg.children.find(n => n.attrs.class === "tasktime-selection-arc")?.attrs["aria-label"]).toContain("11:00–13:00");
+      if (ringHours === 12) expect(onHalf).toHaveBeenCalledWith(end >= 720 ? 1 : 0);
+      listeners.get("pointerup")!(point(end));
+      path.listeners.click(point(end));
+      expect(onNew).toHaveBeenCalledExactlyOnceWith(660, 120);
+      expect(listeners.size).toBe(0);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
 function touchClock(start: number) {
   const listeners = new Map<string, (event: unknown) => void>();
   vi.stubGlobal("document", {

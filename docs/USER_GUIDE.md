@@ -210,7 +210,16 @@ Use the layout selector beside the view buttons to switch Day or Week layouts. T
 - Drag blocks between days within the selected week; drag edges to resize.
 - Optionally enable priority tags and Tasks emojis. Priorities are off by default.
 
-Use **+** (Add task) to open an all-day task dialog. Click an empty calendar time to open the same dialog with that time and duration prefilled. A highlighted block or arc marks the selected slot while the dialog is open. Saving or closing the dialog (Cancel, Escape, or outside click) clears that selection automatically. Failed saves retain the dialog and preview. There is no inline text-entry box.
+Use **+** (Add task) to open an all-day task dialog. Click or tap empty time for a 30-minute draft, shortened if there is less room.
+
+**Choose the duration before opening the editor.** Drag across free time on the Day clock, the timeline beneath it, Day Vertical or either Week calendar. For example, drag from 09:00 to 11:00 and release. The editor opens at 09:00 with **Duration (minutes)** set to **120**. In Mixed mode, choose Task or Event. You can adjust the times before saving.
+
+- Drag in either direction. The highlight follows the pointer and snaps to ten minutes. A selection stays on its starting date and stops at an existing entry, the cropped time boundary or midnight.
+- On the 12-hour clock, drag through noon to continue on the other ring.
+- On touchscreens, hold empty time briefly until the highlight appears, then drag. Swipe immediately to scroll or use two fingers to zoom.
+- Press Escape during the drag to cancel. No note is created or edited until you save.
+
+A highlighted block or arc marks the selected slot while the dialog is open. Saving or closing the dialog (Cancel, Escape, or outside click) clears that selection automatically. Failed saves retain the dialog and preview. There is no inline text-entry box.
 
 Click an existing block to edit it. **Delete** removes that entry and its indented child content from the Daily Note. Completion changes its checkbox. Blocks must last at least 10 minutes, end by midnight, and cannot be added or moved over other timed entries. Existing overlapping entries in a note remain visible and are never silently removed.
 

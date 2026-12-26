@@ -1,3 +1,4 @@
+import { bindRangeSelection } from "./range-selection";
 import { axisLabel, clockTicks, horizontalTicks } from "./axis";
 import { DEFAULT_GRID_INTERVAL } from "../../core/config";
 import { moment } from "../../integrations/moment";
@@ -20,7 +21,7 @@ import { renderTaskTitle } from "../task-links";
 import type { Activity } from "../../core/types";
 import type { Span } from "../../domain/plan";
 import {
-  applyDrag, formatClock, freeSlotAt, nearestFreeStart, neighbours, parseKey, snap,
+  applyDrag, formatClock, formatDuration, freeSlotAt, nearestFreeStart, neighbours, parseKey, snap,
   weekdayName,
 } from "../../domain/plan";
 
@@ -410,8 +411,21 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
       });
     }
 
+    let draft: HTMLElement | undefined;
+    const suppressClick = bindRangeSelection(col, {
+      plan: interactionPlan, ignore: ".tasktime-week-block", onBusy: busy => o.onBusy(busy),
+      minuteAt: event => from + (event.clientY - col.getBoundingClientRect().top) * 60 / hourPx,
+      onNew: (start, duration) => o.onNew(day, start, duration),
+      preview(span) {
+        if (!span) { draft?.remove(); draft = undefined; return; }
+        draft ??= col.createDiv({ cls: "tasktime-selection tasktime-selection-vertical" });
+        draft.style.top = `${(span.start - from) * hourPx / 60}px`;
+        draft.style.height = `${span.duration * hourPx / 60}px`;
+        draft.textContent = `${formatClock(span.start, fmt)}–${formatClock(span.start + span.duration, fmt)} · ${formatDuration(span.duration)}`;
+      },
+    });
     col.onclick = (e: MouseEvent) => {
-      if ((e.target as HTMLElement).closest(".tasktime-week-block")) return;
+      if (suppressClick() || (e.target as HTMLElement).closest(".tasktime-week-block")) return;
       const rect = col.getBoundingClientRect();
       const minute = from + ((e.clientY - rect.top) / hourPx) * 60;
       const slot = freeSlotAt(interactionPlan, minute);

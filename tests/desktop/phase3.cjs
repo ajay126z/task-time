@@ -96,6 +96,38 @@ module.exports = class DesktopQA extends Plugin {
       }
       assert.deepEqual(files(), ["Rules.md"]);
       pass("Day, Week and Month browsing creates no notes");
+      report("Selecting two hours in the calendar");
+      for (const mode of ["day-vertical", "day-timeline", "week-vertical", "week-horizontal", "day-clock"]) {
+        view.showPlanner(mode);
+        view.selectDate(day(1));
+        const clock = mode === "day-clock";
+        const vertical = mode.endsWith("vertical");
+        const selector = clock ? ".tasktime-seg.is-empty" : vertical ? ".tasktime-week-col" : ".tasktime-tl-track";
+        await until(() => view.contentEl.querySelector(selector)?.getBoundingClientRect().width);
+        const surface = view.contentEl.querySelector(selector);
+        const doc = surface.ownerDocument;
+        const rect = (clock ? surface.ownerSVGElement : surface).getBoundingClientRect();
+        const send = (type, hour) => {
+          const angle = hour * Math.PI / 6;
+          const x = clock ? 0.5 + 0.41 * Math.sin(angle) : vertical ? 0.5 : hour / 24;
+          const y = clock ? 0.5 - 0.41 * Math.cos(angle) : vertical ? hour / 24 : 0.5;
+          (type === "pointerdown" ? surface : doc).dispatchEvent(new PointerEvent(type, {
+            bubbles: true, cancelable: true, pointerId: 17, isPrimary: true, pointerType: "mouse",
+            clientX: rect.left + rect.width * x, clientY: rect.top + rect.height * y,
+          }));
+        };
+        send("pointerdown", 4);
+        send("pointermove", 6);
+        assert.ok(view.contentEl.querySelector(clock ? ".tasktime-selection-arc" : ".tasktime-selection"), mode);
+        send("pointerup", 6);
+        await until(() => modal?.contentEl.querySelector('input[type="time"]'));
+        assert.equal(modal.contentEl.querySelector('input[type="time"]').value, "04:00", mode);
+        assert.equal(modal.contentEl.querySelector('input[type="number"]').value, "120", mode);
+        await click("Cancel");
+        await until(() => !view.contentEl.querySelector(".tasktime-selection, .tasktime-selection-arc"));
+      }
+      assert.deepEqual(files(), ["Rules.md"]);
+      pass("All five calendar layouts preview two hours and prefill the task dialog without writing notes");
       const move = () => t.saveActivityEdit(day(4), day(6), { ...plan(4)[0], name: "Moved", start: 660, done: true });
       let saving = move();
       await click("Cancel");

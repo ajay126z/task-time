@@ -46,6 +46,11 @@ class Node extends Events {
   createEl(_tag: string, options = {}) { return this.appendChild(new Node(this.ownerDocument, options)); }
   createDiv(options = {}) { return this.createEl("div", options); }
   createSpan(options = {}) { return this.createEl("span", options); }
+  remove() {
+    if (this.parentElement) this.parentElement.children = this.parentElement.children.filter(child => child !== this);
+    this.parentElement = null;
+  }
+  closest(selector: string) { return this.classList.contains(selector.slice(1)) ? this : null; }
   setText(text: string) { this.textContent = text; }
   all(): Node[] { return this.children.flatMap((child) => [child, ...child.all()]); }
   get clientHeight() { return 0; }
@@ -101,8 +106,27 @@ describe.each(["Day vertical", "Day horizontal", "Week vertical", "Week horizont
       clientX: horizontal ? 540 + pos * 60 : 20, clientY: horizontal ? 20 : 396 + pos * 44,
       target: block, preventDefault: vi.fn(), stopPropagation: vi.fn(),
     });
-    return { ...options, block, doc, event };
+    return { ...options, root, block, doc, event };
   }
+
+  it.each([false, true])("selects two hours and suppresses the trailing click (reverse %s)", reverse => {
+    const f = setup();
+    const target = f.root.querySelectorAll(horizontal ? ".tasktime-tl-track" : ".tasktime-week-col").at(-1)!;
+    const point = (minute: number) => ({ ...f.event(0), pointerType: "mouse", target,
+      clientX: horizontal ? minute : 20, clientY: horizontal ? 20 : minute * 44 / 60 });
+    target.fire("pointerdown", point(reverse ? 780 : 660));
+    const end = point(reverse ? 660 : 780);
+    f.doc.fire("pointermove", end);
+    expect(target.querySelector(".tasktime-selection")?.textContent).toContain("11:00–13:00");
+    f.doc.fire("pointerup", end);
+    target.fire("click", end);
+    target.onclick?.(end);
+    expect(target.querySelector(".tasktime-selection")).toBeNull();
+    if (!weekly && horizontal) expect(f.onNew).toHaveBeenCalledExactlyOnceWith(660, 120);
+    else expect(f.onNew).toHaveBeenCalledExactlyOnceWith(weekly ? "2026-12-06" : "2026-12-05", 660, 120);
+    expect(f.onBusy.mock.calls).toEqual([[true], [false]]);
+    expect(f.onMove).not.toHaveBeenCalled();
+  });
 
   it.each(["move", "resize start", "resize end"])("allows a hold before %s", action => {
     const f = setup();

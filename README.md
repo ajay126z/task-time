@@ -13,7 +13,9 @@ Open **Settings → TaskTime** to browse [settings by topic](docs/USER_GUIDE.md#
 1. Enable **Daily Notes** in Obsidian, or use your existing Periodic Notes or Journals setup.
 2. In **Settings → TaskTime → Daily notes**, select your note provider and the heading you use for scheduled tasks. The default is `TaskTime`.
 3. Click the clock in the ribbon to open today in the sidebar. For a full tab, run **TaskTime: Open weekly planner in main pane** from the command palette.
-4. Select a free time slot to schedule a task, or choose **+** for an all-day task.
+4. Click a free time for a 30-minute draft, drag across empty time to choose a duration, or choose **+** for an all-day task.
+
+For a two-hour meeting, drag from **09:00 to 11:00** on the Clock or a Day or Week timeline. Release to open the editor with **120 minutes** filled in. On touchscreens, hold briefly before dragging. A quick swipe still scrolls.
 
 You can also write tasks directly in today’s Daily Note. Try this example with the default heading.
 

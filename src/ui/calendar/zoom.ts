@@ -1,3 +1,4 @@
+import { selectingTime } from "./range-selection";
 import type { App } from "obsidian";
 
 export const MIN_ZOOM = 0.5;
@@ -83,6 +84,7 @@ export function bindPlannerZoom(root: HTMLElement, getZoom: () => number,
     } else if (pan && pan.id === event.pointerId) {
       const dx = event.clientX - pan.x, dy = event.clientY - pan.y;
       if (Math.hypot(dx, dy) < 6 && !suppressClick) return;
+      if (selectingTime(doc, event)) return;
       event.preventDefault(); event.stopImmediatePropagation(); suppressClick = true;
       try { root.setPointerCapture(event.pointerId); } catch { /* optional */ }
       pan.host.scrollLeft = pan.left - dx; pan.host.scrollTop = pan.top - dy;

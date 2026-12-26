@@ -55,11 +55,11 @@ The Day and Week task panes are hidden by default and have separate saved visibi
 
 ## Task creation and editing
 
-Clicking a free time slot opens a timed task dialog and highlights the draft span. Add-task controls open an untimed form. The selected span is a preview, not a saved task, and disappears on close. A rejected save leaves the dialog draft available for correction.
+Clicking free time opens a timed draft of up to 30 minutes. Dragging previews the selected interval and opens the same editor on release. Touch uses a brief hold to distinguish selection from scrolling. Add-task controls open an untimed form. The selected span is a preview, not a saved task, and disappears on close. A rejected save leaves the dialog draft available for correction.
 
 ```mermaid
 flowchart LR
-    Slot[Click a free time slot] --> Draft[Task dialog and draft preview]
+    Slot[Click or drag across free time] --> Draft[Task dialog and draft preview]
     Add[Add task from a list] --> Draft
     Existing[Open an existing task] --> Draft
     Draft --> Cancel[Cancel: discard draft]
