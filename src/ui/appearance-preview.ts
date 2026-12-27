@@ -11,8 +11,10 @@ const readOnly = { onOpen: noop, onMove: noop, onNew: noop, onBusy: noop };
 
 /** Each settings page owns its examples. No vault reads, command handlers or planner state. */
 export class AppearancePreviews {
-  private hosts = new Map<Preview, WeakRef<HTMLElement>>();
+  private hosts = new Map<Preview, HTMLElement>();
   constructor(private data: () => TaskTimeData) {}
+
+  clear() { this.hosts.clear(); }
 
   mount(key: Preview, setting: Setting) {
     setting.settingEl.addClass("tasktime-example-row");
@@ -21,12 +23,12 @@ export class AppearancePreviews {
       ?? setting.settingEl.createDiv({ cls: "tasktime-example" });
     host.className = "tasktime-example tasktime-example-" + key;
     host.inert = true;
-    this.hosts.set(key, new WeakRef(host));
+    this.hosts.set(key, host);
     this.paint(key);
   }
 
   paint(key: Preview, draft?: ActivityColor) {
-    const host = this.hosts.get(key)?.deref();
+    const host = this.hosts.get(key);
     if (!host) return;
     host.empty();
     const d = this.data();

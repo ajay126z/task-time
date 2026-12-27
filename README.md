@@ -4,7 +4,9 @@ Turn timed tasks and events in your Daily Notes into a calendar. Drag a task ont
 
 Requires Obsidian 1.13.4 or later.
 
-[What’s new in 0.7.27](docs/releases/0.7.27.md) · [User guide](docs/USER_GUIDE.md) · [Download](https://github.com/ajay126z/task-time/releases/latest)
+[What’s new in 0.7.28](docs/releases/0.7.28.md) · [User guide](docs/USER_GUIDE.md) · [Download](https://github.com/ajay126z/task-time/releases/latest)
+
+**New in 0.7.28** · Plan in [Day and Week Blocks](docs/USER_GUIDE.md#blocks-layout), [copy or undo a schedule change](docs/USER_GUIDE.md#duplicate-and-undo), and open [Focus mode](docs/USER_GUIDE.md#focus-mode) to see what’s happening now and what’s next.
 
 Open **Settings → TaskTime** to browse [settings by topic](docs/USER_GUIDE.md#find-a-setting) or search by name.
 
@@ -13,7 +15,7 @@ Open **Settings → TaskTime** to browse [settings by topic](docs/USER_GUIDE.md#
 1. Enable **Daily Notes** in Obsidian, or use your existing Periodic Notes or Journals setup.
 2. In **Settings → TaskTime → Daily notes**, select your note provider and the heading you use for scheduled tasks. The default is `TaskTime`.
 3. Click the clock in the ribbon to open today in the sidebar. For a full tab, run **TaskTime: Open weekly planner in main pane** from the command palette.
-4. Click or tap a free time for a draft of up to 30 minutes. To choose the duration yourself, drag across empty time. Use **+** for an all-day task.
+4. Click a free time on the Clock or timeline for a draft of up to 30 minutes. In Blocks, tap a tile to use its duration. Drag across empty time to choose a longer range. Use **+** for an all-day task.
 
 **Try a two-hour meeting.** On the Clock or a Day or Week timeline, [drag from 09:00 to 11:00](docs/USER_GUIDE.md#drag-to-select-a-duration). Release to open the editor with **09:00** and **120 minutes** filled in. In Mixed mode, choose **Event**, enter the meeting title and save.
 
@@ -51,11 +53,11 @@ In **Mixed** mode, select a free slot and choose **Task** or **Event** under **T
 
 | View | How to use it |
 | --- | --- |
-| **Day** | See your schedule on a clock or vertical timeline. Expand the horizontal timeline below the clock for a closer look. |
-| **Week** | Compare days in columns, rows, or a task list. Drag tasks between days to balance your week. |
+| **Day** | Choose Clock, Vertical or Blocks. Expand the horizontal timeline below the clock for a closer look. |
+| **Week** | Choose Vertical, Horizontal, Blocks or Tasks list. Drag tasks between days to balance your week. |
 | **Month** | Select a date to see its agenda, drag a task to another date, or select a week number to open Week view. |
 
-**[Blocks layout](docs/USER_GUIDE.md#blocks-layout)** · Choose **Blocks** in Day or Week. Drop an all-day task onto a free block to schedule it. For a new entry, tap one block or drag across several. Drag the center of a scheduled block to move it or its outer edges to resize it. On touchscreens, hold until highlighted before dragging. Day starts with 10-minute blocks and Week with 60-minute blocks. Choose rectangles, squares or circles under **Settings → TaskTime → Time blocks → Block shape**.
+**Try Blocks.** Choose **Blocks** from the layout selector in Day or Week. Day starts with 10-minute tiles and Week with hourly tiles. In Week, drag across the 09:00 and 10:00 tiles to plan a two-hour activity ending at 11:00. Drop an all-day task on one empty tile to schedule it for that tile’s duration. Blocks works even when the optional Time blocks summary is off.
 
 **[Personalize your planner](docs/USER_GUIDE.md#appearance-previews)** in Settings → TaskTime. Preview clock ticks and numbers in **Day view**, compare light and dark grid lines in **Toolbar and grid**, and try tile shapes, spacing, labels, progress fills and colors in **Time blocks**.
 
@@ -76,7 +78,7 @@ Use the eye icon to show or hide sections on mobile and in narrow desktop panes.
 - **Reschedule** by dragging a task to another slot or date. Drag an edge to change its duration. On a touchscreen, hold the task and then drag.
 - **[Duplicate a task or event](docs/USER_GUIDE.md#duplicate-and-undo)** from its action menu. To copy directly, hold Option on Mac or Alt on Windows or Linux before dragging a timed entry to a free slot in Day or Week.
 - **Undo the last schedule change** with the curved arrow in the toolbar or the TaskTime command palette. Undo lasts for one change in the current session and checks for later note edits.
-- **Remove the time** by dropping the task into **All-day**. Drag it back onto the timeline when you’re ready to schedule it.
+- **Remove the time** by dragging a task from the Clock or a timeline into **All-day**, or choose **Move to all-day** from its menu. Drag it back onto the timeline when you’re ready to schedule it.
 - **Edit the details** by opening the task. Type `[[` to link a note, press Enter for another checklist item, or drag rows to reorder them.
 - **Plan before choosing a day** by turning on **Weekly notes → Enable Weekly Tasks** with Periodic Notes or Journals. Drag a task from your Weekly Note onto a day, or move it back to the weekly list.
 

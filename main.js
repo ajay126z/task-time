@@ -6632,18 +6632,20 @@ var AppearancePreviews = class {
     this.data = data;
     this.hosts = /* @__PURE__ */ new Map();
   }
+  clear() {
+    this.hosts.clear();
+  }
   mount(key, setting) {
     var _a;
     setting.settingEl.addClass("tasktime-example-row");
     const host = (_a = setting.settingEl.querySelector(".tasktime-example")) != null ? _a : setting.settingEl.createDiv({ cls: "tasktime-example" });
     host.className = "tasktime-example tasktime-example-" + key;
     host.inert = true;
-    this.hosts.set(key, new WeakRef(host));
+    this.hosts.set(key, host);
     this.paint(key);
   }
   paint(key, draft) {
-    var _a;
-    const host = (_a = this.hosts.get(key)) == null ? void 0 : _a.deref();
+    const host = this.hosts.get(key);
     if (!host) return;
     host.empty();
     const d = this.data();
@@ -7042,6 +7044,10 @@ var TaskTimeSettingTab = class extends import_obsidian14.PluginSettingTab {
     this.plugin = plugin;
     // Obsidian may reuse preview rows when it rebuilds conditional settings.
     this.previews = new AppearancePreviews(() => this.plugin.data);
+  }
+  hide() {
+    this.previews.clear();
+    super.hide();
   }
   getSettingDefinitions() {
     const d = this.plugin.data;

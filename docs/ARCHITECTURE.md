@@ -105,7 +105,7 @@ flowchart TD
 
 ## Settings previews
 
-`src/ui/appearance-preview.ts` renders examples when Obsidian mounts a searchable setting. Each settings tab holds weak references to the sample elements and reuses the existing element on conditional updates. The clock and blocks examples call `drawDial` and `drawWeek` with inert sample schedules. The grid examples share the planner’s light and dark contrast variables. Color drafts stay local to the editor until validated and saved. Previews never read the vault.
+`src/ui/appearance-preview.ts` renders examples when Obsidian mounts a searchable setting. Each settings tab reuses sample elements on conditional updates and releases its references when the tab closes. The clock and blocks examples call `drawDial` and `drawWeek` with inert sample schedules. The grid examples share the planner’s light and dark contrast variables. Color drafts stay local to the editor until validated and saved. Previews never read the vault.
 
 `clockTickInterval`, `clockLabelInterval`, `showBlockLabels` and `showBlockProgress` pass through the configuration allowlist. Calendar bindings forward these options to Day and Week renderers. The time strip and snapping logic use independent inputs.
 

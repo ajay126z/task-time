@@ -16,6 +16,11 @@ export class TaskTimeSettingTab extends PluginSettingTab {
   private readonly previews = new AppearancePreviews(() => this.plugin.data);
   constructor(app: App, private plugin: TaskTimePlugin) { super(app, plugin); }
 
+  hide() {
+    this.previews.clear();
+    super.hide();
+  }
+
   getSettingDefinitions(): SettingDefinitionItem[] {
     const d = this.plugin.data;
     const previews = this.previews;

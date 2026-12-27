@@ -4,9 +4,9 @@ A minimal daily, weekly, and monthly planner with timed and all-day tasks. Daily
 
 This standalone TaskTime plugin uses the `tasktime` plugin ID and `.obsidian/plugins/tasktime/` folder. Its default Daily Note heading is `TaskTime`; choose any existing heading in settings to read tasks from your current notes.
 
-**New in 0.7.27** · [Drag to select a duration](#drag-to-select-a-duration)
+**[New in 0.7.28](releases/0.7.28.md)** · [Blocks layout](#blocks-layout) · [Duplicate and undo](#duplicate-and-undo) · [Focus mode](#focus-mode) · [Planning on mobile](#planning-on-mobile) · [Appearance previews](#appearance-previews) · [Time strip](#day-week-and-month-progress)
 
-[Choose your weekend](#weekend-days) · [Set exact day hours](#day-hours) · [Understand partial blocks](#partial-blocks)
+[Drag to select a duration](#drag-to-select-a-duration) · [Choose your weekend](#weekend-days) · [Set exact day hours](#day-hours) · [Understand partial blocks](#partial-blocks)
 
 ## Find a setting
 
@@ -211,7 +211,7 @@ Focus follows your local time, regardless of the date you’re browsing. It show
 - For overlapping activities, Focus follows the most recently started entry. To choose another, open Focus from that entry’s menu.
 - **Complete** checks off the current task in its Daily Note. For a repeating preview, this follows the normal copy and note creation prompts. Events have no completion button.
 - At the scheduled end, Focus advances automatically. It leaves unfinished tasks unchecked.
-- Closing Focus leaves your schedule intact. Opening it creates no notes and starts no background timer after dismissal.
+- Closing Focus leaves your schedule intact. Opening it creates no notes. The countdown stops when you close the dialog.
 
 ### Planning on mobile
 
@@ -249,7 +249,9 @@ Turn off **Show block labels** to hide names and symbols. You can still focus or
 
 ### Blocks layout
 
-Choose **Blocks** in the Day or Week layout selector.
+Choose **Blocks** in the Day or Week layout selector, or run **TaskTime: Open Day: Blocks** or **TaskTime: Open Week: Blocks** from the command palette.
+
+**Blocks** is a calendar layout for scheduling. **Time blocks** is the optional progress strip above the calendar. You can use either one on its own. To change tile duration, enable **Settings → TaskTime → Time blocks → Enable time blocks**, then choose **Day blocks** or **Week blocks**. Hide the strip through **View options** to keep your preferred tile size without showing the counts.
 
 In **Settings → TaskTime → Time blocks → Block shape**, choose **Rectangle** (default), **Square** or **Circle**. The choice applies to both Day and Week and remains available when progress summaries are off. Use **Block density** to choose Compact, Standard or Roomy rows and **Block spacing** to change the gaps. Standard rows and Medium gaps are the defaults. Rows expand to fill the pane when there are only a few visible hours.
 
@@ -263,7 +265,7 @@ Day groups each hour into a row. At 10 minutes per block, a full day has 144 blo
 - A square marks a task, a check marks a completed task and a diamond marks an event. Select an entry to edit its exact time or date.
 - Even a short entry reserves its entire tile for selection. Shared tiles show separate buttons. To schedule a smaller gap, use the editor. A final block shorter than ten minutes cannot start a draft.
 
-Under **Settings → TaskTime → Time blocks**, enable the summary to adjust **Day blocks** and **Week blocks**. Hide the summary in View options to keep your preferred sizes. Choosing **Off** for a period uses the layout default of 10 minutes in Day or 60 minutes in Week. The grid follows visible calendar hours and dates even when the summary counts a different range.
+Choosing **Off** for a period uses the layout default of 10 minutes in Day or 60 minutes in Week. The grid follows visible calendar hours and dates even when the summary counts a different range.
 
 #### Activity colors
 
@@ -425,9 +427,10 @@ While dragging an all-day task, a highlighted block follows the valid destinatio
 Use the grip beside an all-day task to drag it:
 
 - Onto another day's **All-day** section or weekly task-list group: move it to that Daily Note, keeping it untimed.
+- Onto a free tile in Day or Week **Blocks** to use the tile’s date, start time and duration. For example, dropping on the 09:00 tile in an hourly Week grid schedules 09:00–10:00.
 - Onto a free time slot on a horizontal/vertical timeline or Clock ring: move it to that date and write a normal start/end time range. The default duration is 30 minutes, shortened when necessary to fit the available slot (minimum 10 minutes).
 
-To return a timed task to **All-day**, drag the middle of its calendar block (or clock arc) onto an all-day section. This works in Day and Week calendars, including another day within the selected week. Edge dragging continues to resize. The drop removes only the parent's time range; checkbox status, tags, metadata, child checklists, and bullet items remain intact. Dropping onto an all-day section on another date moves the entry to that Daily Note, with the usual missing-note confirmation.
+To return a timed task to **All-day**, drag the middle of a timeline entry or clock arc onto an all-day section. In Week timelines, you can drop on another day within the selected week. In Blocks, choose **Move to all-day** from the entry menu. Edge dragging continues to resize. The drop removes only the parent's time range; checkbox status, tags, metadata, child checklists, and bullet items remain intact. Dropping onto an all-day section on another date moves the entry to that Daily Note, with the usual missing-note confirmation.
 
 The **Schedule** button provides a date/time editor as an alternative to dragging. If an untimed task is outside the schedule heading, scheduling it on the same day relocates it into that heading. Child lists, tags, and embedded Tasks metadata travel with it. The destination Daily Note determines its calendar date; existing due-date metadata is not rewritten.
 
