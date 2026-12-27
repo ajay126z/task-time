@@ -4552,7 +4552,7 @@ function bindRangeSelection(surface, options) {
   });
   let suppress = false;
   surface.addEventListener("pointerdown", (down) => {
-    var _a2, _b, _c;
+    var _a2, _b, _c, _d;
     if (down.defaultPrevented || down.button !== 0 || down.ctrlKey || down.isPrimary === false) return;
     suppress = false;
     if (options.ignore && down.target.closest(options.ignore)) return;
@@ -4563,7 +4563,7 @@ function bindRangeSelection(surface, options) {
     const doc = host.ownerDocument;
     const touch = down.pointerType === "touch";
     const id = down.pointerId;
-    const tip = touch && mobileUI(doc) ? touchPreview(doc, "New", (_b = options.clockFormat) != null ? _b : "24h") : void 0;
+    const tip = options.previewAction || touch && mobileUI(doc) ? touchPreview(doc, (_b = options.previewAction) != null ? _b : "New", (_c = options.clockFormat) != null ? _c : "24h") : void 0;
     let previous = anchor;
     let span;
     let held = false;
@@ -4626,7 +4626,7 @@ function bindRangeSelection(surface, options) {
     const up = (event) => {
       if (event.pointerId !== id) return;
       if (span) move(event);
-      finish(true);
+      finish(!span || !options.canCommit || options.canCommit(event));
     };
     const interrupted = (event) => {
       if (event.pointerId === id) cancel();
@@ -4643,7 +4643,7 @@ function bindRangeSelection(surface, options) {
     doc.addEventListener("pointerup", up, true);
     doc.addEventListener("pointercancel", interrupted, true);
     doc.addEventListener("keydown", key, true);
-    (_c = doc.defaultView) == null ? void 0 : _c.addEventListener("blur", cancel);
+    (_d = doc.defaultView) == null ? void 0 : _d.addEventListener("blur", cancel);
   });
   return () => suppress;
 }
@@ -5475,6 +5475,48 @@ function horizontalTicks(from, to, scale, showEnd, fmt) {
   return ticks;
 }
 
+// src/domain/block-paint.ts
+function tileGaps(cell, entries) {
+  const gaps = [];
+  let cursor = cell.start;
+  const end = cell.start + cell.duration;
+  for (const a of [...entries].sort((a2, b) => a2.start - b.start)) {
+    if (a.start >= end || cursor >= end) break;
+    if (a.start > cursor) gaps.push({ start: cursor, duration: a.start - cursor });
+    cursor = Math.max(cursor, a.start + a.duration);
+  }
+  if (cursor < end) gaps.push({ start: cursor, duration: end - cursor });
+  return gaps;
+}
+function paintRange(gap, anchor, at, from, to, size) {
+  const first = from + Math.floor((anchor - from) / size) * size;
+  at = from + Math.floor((at - from) / size) * size;
+  const start = Math.max(from, gap.freeStart, Math.min(first, at));
+  const end = Math.min(to, gap.freeEnd, Math.max(first, at) + size);
+  return { start, duration: end - start };
+}
+function paintChoices(data, entries) {
+  const choices = [];
+  function add(name, event) {
+    if (data.timedTaskFormat !== "mixed") event = data.timedTaskFormat === "bullet";
+    if (name && !choices.some((c) => c.name === name && c.event === event)) choices.push({ name, event });
+  }
+  if (data.activityColorsEnabled && data.activityColors.length) {
+    for (const { tag } of data.activityColors) {
+      const words = tag.slice(1).split("/").pop().replace(/[-_]+/g, " ");
+      add(words.charAt(0).toUpperCase() + words.slice(1) + " " + tag, true);
+    }
+  } else {
+    for (const name of ["Work", "Meeting", "Break"]) add(name, true);
+  }
+  for (const entry of entries) {
+    if (entry.allDay) continue;
+    add(entry.name.replace(/\s+\^[\w-]+\s*$/, "").trim(), !!entry.plainBullet);
+    if (choices.length >= 24) break;
+  }
+  return choices;
+}
+
 // src/ui/calendar/block-appearance.ts
 function blockAppearance(wrap, o, from, to) {
   var _a, _b;
@@ -5717,13 +5759,23 @@ function blockCells(plan, from, to, size) {
   }
   return cells;
 }
+function positionInTile(element, cell, span) {
+  const start = Math.max(0, span.start - cell.start);
+  const end = Math.min(cell.duration, span.start + span.duration - cell.start);
+  if (!start && end === cell.duration) return;
+  element.addClass("is-partial");
+  element.style.setProperty("--tt-from", 100 * start / cell.duration + "%");
+  element.style.setProperty("--tt-to", 100 * end / cell.duration + "%");
+}
 function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
-  var _a, _b, _c, _d, _e;
+  var _a, _b, _c, _d, _e, _f, _g, _h;
   const { from, to } = visibleHours(o.hours);
   const single = o.showDayHeaders === false;
   const across = single ? 60 / size : 1;
   const step = size * across;
   const rows2 = Math.ceil((to - from) / step);
+  const paint = o.paint;
+  if (paint) body.addClass("is-painting");
   const appearance = blockAppearance(wrap, o, from, to);
   const density = o.blockDensity === "compact" ? 0.8 : o.blockDensity === "roomy" ? 1.4 : 1;
   const minimum = mobileUI(body.ownerDocument) ? density < 1 ? 38 : density > 1 ? 52 : 44 : 22;
@@ -5746,36 +5798,54 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
     const col = body.createDiv({ cls: "tasktime-block-column" + weekendClass(day) });
     const cells = blockCells((_d = o.plans[day]) != null ? _d : [], from, to, size);
     const tiles = [];
-    const preview = (span) => tiles.forEach((tile, i) => {
-      const cell = cells[i];
-      tile.classList.toggle("is-selected", !!span && cell.start < span.start + span.duration && cell.start + cell.duration > span.start);
-    });
-    const blocked = cells.filter((c) => c.entries.length || c.duration < MIN_ACTIVITY).map((c) => ({ id: String(c.start), name: "", start: c.start, duration: c.duration }));
+    const targets = /* @__PURE__ */ new Map();
+    const intersects = (a, b) => a.start < b.start + b.duration && a.start + a.duration > b.start;
+    const preview = (span) => {
+      if (paint) {
+        for (const [button, gap] of targets) button.classList.toggle("is-paint-preview", !!span && intersects(gap, span));
+      } else tiles.forEach((tile, i) => tile.classList.toggle("is-selected", !!span && intersects(cells[i], span)));
+    };
+    const blocked = paint ? (_e = o.plans[day]) != null ? _e : [] : cells.filter((c) => c.entries.length || c.duration < MIN_ACTIVITY).map((c) => ({ id: String(c.start), name: "", start: c.start, duration: c.duration }));
     const suppress = bindRangeSelection(col, {
       plan: blocked,
       clockFormat: o.clockFormat,
-      ignore: ".is-occupied",
+      ignore: paint ? void 0 : ".is-occupied",
+      previewAction: paint ? "Paint" : void 0,
+      canCommit: paint ? (event) => {
+        const rect = col.getBoundingClientRect();
+        const viewport = body.getBoundingClientRect();
+        const index = Math.floor((event.clientY - rect.top) / height) * across + Math.floor((event.clientX - rect.left) / rect.width * across);
+        return index < cells.length && event.clientX >= Math.max(rect.left, viewport.left) && event.clientX < Math.min(rect.right, viewport.right) && event.clientY >= Math.max(rect.top, viewport.top) && event.clientY < Math.min(rect.bottom, viewport.bottom);
+      } : void 0,
       minuteAt(event, previous) {
+        var _a2, _b2;
+        if (paint && previous === void 0) return (_b2 = (_a2 = targets.get(event.target)) == null ? void 0 : _a2.start) != null ? _b2 : NaN;
         const rect = col.getBoundingClientRect();
         const x = Math.min(across - 1, Math.max(0, Math.floor((event.clientX - rect.left) / rect.width * across)));
         const y = Math.floor((event.clientY - rect.top) / height);
         if (previous === void 0 && y * across + x >= cells.length) return NaN;
         return cells[Math.min(cells.length - 1, Math.max(0, y * across + x))].start;
       },
-      resolve(gap, anchor, at) {
-        const start = Math.max(gap.freeStart, Math.min(anchor, at));
-        const end = Math.min(gap.freeEnd, to, Math.max(anchor, at) + size);
-        return { start, duration: end - start };
-      },
+      resolve: (gap, anchor, at) => paintRange(gap, anchor, at, from, to, size),
       preview,
       onBusy: (busy) => o.onBusy(busy),
-      onNew: (start, duration) => o.onNew(day, start, duration)
+      onNew: (start, duration) => paint ? paint.save(day, start, duration) : o.onNew(day, start, duration)
     });
-    let labels = /* @__PURE__ */ new Set();
+    const paintTarget = (button, span) => {
+      targets.set(button, span);
+      button.addClass("tasktime-paint-slot");
+      const label = day + " \xB7 " + range(span) + " \xB7 Paint activity";
+      button.setAttribute("aria-label", label);
+      button.setAttribute("title", label);
+      button.onclick = (event) => {
+        if (!event.detail || !suppress()) paint == null ? void 0 : paint.save(day, span.start, span.duration);
+      };
+    };
+    let labels = /* @__PURE__ */ new Map();
     const run = appearance.run(across, single);
     for (const [index, cell] of cells.entries()) {
       const previous = labels;
-      labels = /* @__PURE__ */ new Set();
+      labels = /* @__PURE__ */ new Map();
       const { start, duration, entries } = cell;
       const end = start + duration;
       const tile = col.createDiv({ cls: "tasktime-block-tile" });
@@ -5806,29 +5876,41 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
             (task) => o.onAllDayDrop(task.date, task.id, day, { start, duration })
           );
         }
-        button.onclick = (event) => {
+        if (paint && !short) paintTarget(button, cell);
+        else button.onclick = (event) => {
           if (!short && (!event.detail || !suppress())) o.onNew(day, start, duration);
         };
         continue;
       }
       tile.addClass("is-occupied");
+      if (entries.length > 1) tile.addClass("is-shared");
       for (const a of entries) {
         const name = displayTaskName(a.name, o.priorityTags, a.plainBullet);
         const key = (a.plainBullet ? "event:" : a.done ? "done:" : "task:") + name.trim();
-        const continuation = previous.has(key);
-        labels.add(key);
+        const continuation = ((_f = previous.get(key)) != null ? _f : -1) >= a.start;
+        labels.set(key, Math.max((_g = labels.get(key)) != null ? _g : 0, a.start + a.duration));
         const button = tile.createEl("button", {
           cls: a.plainBullet ? "tasktime-block-event" : "tasktime-block-task",
           attr: { "aria-label": [day, range(a), a.plainBullet ? "Event" : a.done ? "Completed task" : "Task", name].join(" \xB7 ") }
         });
+        positionInTile(button, cell, a);
         appearance.track(button, a);
         if (o.showBlockLabels !== false) run(button, index, entries.length === 1, continuation, key, (a.plainBullet ? "\u25C6 " : a.done ? "\u2713 " : "\u25A1 ") + name);
         markRepeat(button, a);
         bindTaskTooltip(button, a, range(a), o.priorityTags);
-        gestures2.bind(button, day, cell, a);
+        if (paint) button.disabled = true;
+        else gestures2.bind(button, day, cell, a);
+      }
+      if (paint) {
+        for (const gap of tileGaps(cell, entries)) {
+          if (gap.duration < MIN_ACTIVITY) continue;
+          const slot = tile.createEl("button", { cls: "tasktime-paint-gap" });
+          positionInTile(slot, cell, gap);
+          paintTarget(slot, gap);
+        }
       }
     }
-    if (((_e = o.selection) == null ? void 0 : _e.date) === day) preview(o.selection);
+    if (((_h = o.selection) == null ? void 0 : _h.date) === day) preview(o.selection);
   }
   if (mobileUI(body.ownerDocument)) {
     const column = body.querySelector(".tasktime-block-column");
@@ -7818,6 +7900,88 @@ function drawDaySlices(root, data, plan, minute, expanded, onToggle) {
   }
 }
 
+// src/ui/planner/paint-palette.ts
+function paintPalette(root, context, entries) {
+  const { brush, plugin } = context;
+  const data = plugin.data;
+  const panel = root.createDiv({ cls: "tasktime-paint", attr: { role: "group", "aria-label": "Activity painting" } });
+  const row = panel.createDiv({ cls: "tasktime-paint-row" });
+  if (!brush.open) {
+    const open = row.createEl("button", { cls: "tasktime-paint-open", text: "Paint", attr: { "aria-label": "Paint activities" } });
+    open.onclick = () => {
+      if (context.busy) return;
+      brush.open = true;
+      context.render();
+    };
+    row.createSpan({ text: "Choose an activity to fill free blocks" });
+    return;
+  }
+  const input = row.createEl("input", { cls: "tasktime-paint-name", attr: {
+    type: "text",
+    placeholder: "Activity or title #tag",
+    "aria-label": "Activity to paint"
+  } });
+  input.value = brush.name;
+  if (data.timedTaskFormat !== "mixed") brush.event = data.timedTaskFormat === "bullet";
+  const type = row.createEl("select", { attr: { "aria-label": "Paint as" } });
+  type.createEl("option", { text: "Event", value: "event" });
+  type.createEl("option", { text: "Task", value: "task" });
+  type.disabled = data.timedTaskFormat !== "mixed";
+  const close = iconButton(row, "x", "Stop painting", () => {
+    if (context.busy) return;
+    brush.open = false;
+    context.render();
+  });
+  close.addClass("tasktime-paint-close");
+  const list2 = panel.createDiv({ cls: "tasktime-paint-choices" });
+  const hint = panel.createDiv({ cls: "tasktime-paint-hint", attr: { role: "status" } });
+  const rules = data.activityColorsEnabled ? data.activityColors : [];
+  const chips = paintChoices(data, entries).map((choice) => {
+    var _a;
+    const button = list2.createEl("button", {
+      text: (choice.event ? "\u25C6 " : "\u25A1 ") + choice.name,
+      attr: { title: choice.name, "aria-label": (choice.event ? "Event \xB7 " : "Task \xB7 ") + choice.name }
+    });
+    const color = (_a = activityColor(choice.name, rules)) == null ? void 0 : _a.color;
+    if (color) button.style.setProperty("--tt-tint", color);
+    button.onclick = () => {
+      brush.name = input.value = choice.name;
+      brush.event = choice.event;
+      update();
+    };
+    return { button, choice };
+  });
+  function update() {
+    var _a, _b;
+    type.value = brush.event ? "event" : "task";
+    const name = brush.name.trim();
+    for (const { button, choice } of chips) {
+      button.setAttribute("aria-pressed", String(name === choice.name && brush.event === choice.event));
+    }
+    hint.textContent = name ? "Tap or drag free time to save \xB7 \xD7 to stop" : "Pick an activity or type a title";
+    root.style.setProperty("--tt-brush", (_b = (_a = activityColor(name, rules)) == null ? void 0 : _a.color) != null ? _b : "var(--interactive-accent)");
+  }
+  input.oninput = () => {
+    brush.name = input.value;
+    update();
+  };
+  type.onchange = () => {
+    brush.event = type.value === "event";
+    update();
+  };
+  update();
+}
+async function saveStroke(brush, plugin, day, start, duration) {
+  const name = brush.name.trim();
+  if (!brush.open || brush.saving || !name) return;
+  brush.saving = true;
+  try {
+    return await plugin.addActivity(day, { name, start, duration, plainBullet: brush.event });
+  } finally {
+    brush.saving = false;
+  }
+}
+
 // src/ui/planner/calendar-bindings.ts
 var PlannerCalendarBindings = class {
   constructor(context) {
@@ -7828,7 +7992,20 @@ var PlannerCalendarBindings = class {
     const days = singleDay ? [this.context.date] : this.context.displayedDays;
     const plans = {};
     for (const day of days) plans[day] = this.context.plugin.getPlan(day);
+    const { brush, plugin } = this.context;
+    const blocks = (singleDay ? plugin.data.dayLayout : plugin.data.weekLayout) === "blocks";
+    if (blocks) paintPalette(root, this.context, Object.values(plans).flat());
     drawWeek(root, {
+      paint: blocks && brush.open ? {
+        save: (day, start, duration) => {
+          var _a2;
+          if (!brush.name.trim()) {
+            (_a2 = root.querySelector(".tasktime-paint-name")) == null ? void 0 : _a2.focus();
+            return;
+          }
+          void saveStroke(brush, plugin, day, start, duration);
+        }
+      } : void 0,
       showDayHeaders: !singleDay,
       weekendDays: this.context.plugin.data.weekendDays,
       shadeWeekends: !singleDay && this.context.plugin.data.shadeWeekends,
@@ -8525,6 +8702,7 @@ var TaskTimeView = class extends import_obsidian23.ItemView {
     this.dirty = false;
     this.tlScroll = null;
     this.centerTimeline = true;
+    this.brush = { open: false, name: "", event: true };
     this.blockHighlight = {};
     this.weekScroll = null;
     this.horizontalWeekScroll = 0;
@@ -8649,6 +8827,7 @@ var TaskTimeView = class extends import_obsidian23.ItemView {
       set centerTimeline(value) {
         view.centerTimeline = value;
       },
+      brush: view.brush,
       blockHighlight: view.blockHighlight,
       get weekScroll() {
         return view.weekScroll;
@@ -8758,6 +8937,13 @@ var TaskTimeView = class extends import_obsidian23.ItemView {
       var _a;
       return (_a = this.dayTimelineObserver) == null ? void 0 : _a.disconnect();
     });
+    this.registerDomEvent(this.contentEl, "keydown", (event) => {
+      if (this.brush.open && event.key === "Escape" && !event.defaultPrevented && !this.busy) {
+        event.preventDefault();
+        this.brush.open = false;
+        this.render();
+      }
+    });
     this.register(bindPlannerZoom(this.contentEl, () => this.zoom, (zoom, point) => this.setZoom(zoom, point)));
     this.render();
     this.syncVisible();
@@ -8808,6 +8994,9 @@ var TaskTimeView = class extends import_obsidian23.ItemView {
     }
     const oldWeek = root.querySelector(".tasktime-week-body");
     const layout = this.mode === "day" ? this.plugin.data.dayLayout : this.plugin.data.weekLayout;
+    if (this.mode === "month" || layout !== "blocks" || oldWeek && oldWeek.getAttribute("data-period") !== this.mode) {
+      this.brush.open = false;
+    }
     if (oldWeek && !this.focusNow) {
       const sameGrid = oldWeek.classList.contains("tasktime-block-grid") === (layout === "blocks") && oldWeek.getAttribute("data-period") === this.mode;
       this.weekScroll = sameGrid ? oldWeek.scrollTop : null;

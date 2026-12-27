@@ -1,3 +1,4 @@
+import { paintPalette, saveStroke } from "./paint-palette";
 import { activeDayHours, visibleHours } from "../../domain/hours";
 import type { Activity } from "../../core/types";
 import { dateKey } from "../../domain/plan";
@@ -5,7 +6,7 @@ import { drawDial } from "../calendar/dial";
 import { drawTimeline } from "../calendar/timeline";
 import { WEEK_HOUR_PX, drawWeek } from "../calendar/week";
 import type { PlannerContext } from "./context";
-type CalendarContext = Pick<PlannerContext, "blockHighlight" | "displayedDays" | "date" | "plugin" | "zoom" | "captureSpan" | "priorityTags" | "hideAllDay" | "childDisclosure" | "drawAllDay" | "focusCapture" | "mode" | "selectDate" | "busy" | "dirty" | "render" | "horizontalWeekScroll" | "horizontalWeekTop" | "focusNow" | "weekScroll" | "half" | "contentEl" | "dialScroll" | "dayTimelineObserver" | "centerTimeline" | "tlScroll" | "positionTimeline">;
+type CalendarContext = Pick<PlannerContext, "brush" | "blockHighlight" | "displayedDays" | "date" | "plugin" | "zoom" | "captureSpan" | "priorityTags" | "hideAllDay" | "childDisclosure" | "drawAllDay" | "focusCapture" | "mode" | "selectDate" | "busy" | "dirty" | "render" | "horizontalWeekScroll" | "horizontalWeekTop" | "focusNow" | "weekScroll" | "half" | "contentEl" | "dialScroll" | "dayTimelineObserver" | "centerTimeline" | "tlScroll" | "positionTimeline">;
 
 /** Adapts view state and plugin actions to the calendar renderers and restores scroll. */
 export class PlannerCalendarBindings {
@@ -16,7 +17,16 @@ export class PlannerCalendarBindings {
     const plans: Record<string, Activity[]> = {};
     for (const day of days) plans[day] = this.context.plugin.getPlan(day);
 
+    const { brush, plugin } = this.context;
+    const blocks = (singleDay ? plugin.data.dayLayout : plugin.data.weekLayout) === "blocks";
+    if (blocks) paintPalette(root, this.context, Object.values(plans).flat());
     drawWeek(root, {
+      paint: blocks && brush.open ? {
+        save: (day, start, duration) => {
+          if (!brush.name.trim()) { root.querySelector<HTMLInputElement>(".tasktime-paint-name")?.focus(); return; }
+          void saveStroke(brush, plugin, day, start, duration);
+        },
+      } : undefined,
       showDayHeaders: !singleDay,
       weekendDays: this.context.plugin.data.weekendDays,
       shadeWeekends: !singleDay && this.context.plugin.data.shadeWeekends,

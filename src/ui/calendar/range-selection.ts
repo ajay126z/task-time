@@ -10,6 +10,8 @@ interface RangeOptions {
   plan: Activity[];
   clockFormat?: "12h" | "24h";
   host?: Element;
+  canCommit?(event: PointerEvent): boolean;
+  previewAction?: string;
   ignore?: string;
   resolve?: typeof selectedSpan;
   minuteAt(event: PointerEvent, previous?: number): number;
@@ -36,7 +38,7 @@ export function bindRangeSelection(surface: HTMLElement | SVGPathElement, option
     const doc = host.ownerDocument;
     const touch = down.pointerType === "touch";
     const id = down.pointerId;
-    const tip = touch && mobileUI(doc) ? touchPreview(doc, "New", options.clockFormat ?? "24h") : undefined;
+    const tip = options.previewAction || (touch && mobileUI(doc)) ? touchPreview(doc, options.previewAction ?? "New", options.clockFormat ?? "24h") : undefined;
     let previous = anchor;
     let span: Span | undefined;
     let held = false;
@@ -93,7 +95,7 @@ export function bindRangeSelection(surface: HTMLElement | SVGPathElement, option
     const up = (event: PointerEvent) => {
       if (event.pointerId !== id) return;
       if (span) move(event);
-      finish(true);
+      finish(!span || !options.canCommit || options.canCommit(event));
     };
     const interrupted = (event: PointerEvent) => { if (event.pointerId === id) cancel(); };
     const key = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); cancel(); } };

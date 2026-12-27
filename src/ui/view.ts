@@ -88,6 +88,7 @@ export class TaskTimeView extends ItemView {
   private tlScroll: number | null = null;
   private dayTimelineObserver?: ResizeObserver;
   private centerTimeline = true;
+  private readonly brush = { open: false, name: "", event: true };
   private readonly blockHighlight = {};
   private weekScroll: number | null = null;
   private horizontalWeekScroll = 0;
@@ -121,6 +122,7 @@ export class TaskTimeView extends ItemView {
       get monthListJump() { return view.monthListJump; }, set monthListJump(value) { view.monthListJump = value; },
       get captureSpan() { return view.captureSpan; }, set captureSpan(value) { view.captureSpan = value; },
       get centerTimeline() { return view.centerTimeline; }, set centerTimeline(value) { view.centerTimeline = value; },
+      brush: view.brush,
       blockHighlight: view.blockHighlight,
       get weekScroll() { return view.weekScroll; }, set weekScroll(value) { view.weekScroll = value; },
       get horizontalWeekScroll() { return view.horizontalWeekScroll; }, set horizontalWeekScroll(value) { view.horizontalWeekScroll = value; },
@@ -159,6 +161,13 @@ export class TaskTimeView extends ItemView {
     }
     this.register(() => { this.disposed = true; cancelTaskDrags(this.contentEl); cancelAllDayDrag(this.contentEl); });
     this.register(() => this.dayTimelineObserver?.disconnect());
+    this.registerDomEvent(this.contentEl, "keydown", event => {
+      if (this.brush.open && event.key === "Escape" && !event.defaultPrevented && !this.busy) {
+        event.preventDefault();
+        this.brush.open = false;
+        this.render();
+      }
+    });
     this.register(bindPlannerZoom(this.contentEl, () => this.zoom, (zoom, point) => this.setZoom(zoom, point)));
     this.render();
     this.syncVisible();
@@ -198,6 +207,9 @@ export class TaskTimeView extends ItemView {
     if (this.mode === "week" && oldScroll) { this.horizontalWeekScroll = oldScroll.scrollLeft; this.horizontalWeekTop = oldScroll.scrollTop; }
     const oldWeek = root.querySelector(".tasktime-week-body");
     const layout = this.mode === "day" ? this.plugin.data.dayLayout : this.plugin.data.weekLayout;
+    if (this.mode === "month" || layout !== "blocks" || (oldWeek && oldWeek.getAttribute("data-period") !== this.mode)) {
+      this.brush.open = false;
+    }
     if (oldWeek && !this.focusNow) {
       const sameGrid = oldWeek.classList.contains("tasktime-block-grid") === (layout === "blocks")
         && oldWeek.getAttribute("data-period") === this.mode;

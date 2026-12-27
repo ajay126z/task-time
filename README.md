@@ -59,6 +59,8 @@ In **Mixed** mode, select a free slot and choose **Task** or **Event** under **T
 
 **Try Blocks.** Choose **Blocks** from the layout selector in Day or Week. Day starts with 10-minute tiles and Week with hourly tiles. In Week, drag across the 09:00 and 10:00 tiles to plan a two-hour activity ending at 11:00. Drop an all-day task on one empty tile to schedule it for that tile’s duration. Blocks works even when the optional Time blocks summary is off.
 
+**[Paint activities](docs/USER_GUIDE.md#paint-activities)** in Day or Week Blocks. Choose **Paint**, pick an activity or type a title, then tap or drag across free time. Each stroke saves one task or event in the Daily Note. Partly filled tiles show where a shorter entry fits.
+
 **[Personalize your planner](docs/USER_GUIDE.md#appearance-previews)** in Settings → TaskTime. Preview clock ticks and numbers in **Day view**, compare light and dark grid lines in **Toolbar and grid**, and try tile shapes, spacing, labels, progress fills and colors in **Time blocks**.
 
 **[Activity colors](docs/USER_GUIDE.md#activity-colors)** are optional in Day and Week Blocks. Under **Time blocks**, choose the density and spacing you prefer, then turn on **Enable activity colors** to color tasks and events by tags such as `#work`. Select a tag below the grid to highlight its scheduled time.

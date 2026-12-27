@@ -1,3 +1,4 @@
+import { paintRange, tileGaps } from "../../domain/block-paint";
 import type { Activity, BlockDuration } from "../../core/types";
 import { outsideHours, visibleHours } from "../../domain/hours";
 import { formatClock, MIN_ACTIVITY, type Span } from "../../domain/plan";
@@ -20,6 +21,15 @@ export function blockCells(plan: Activity[], from: number, to: number, size: Blo
   return cells;
 }
 
+function positionInTile(element: HTMLElement, cell: Span, span: Span) {
+  const start = Math.max(0, span.start - cell.start);
+  const end = Math.min(cell.duration, span.start + span.duration - cell.start);
+  if (!start && end === cell.duration) return;
+  element.addClass("is-partial");
+  element.style.setProperty("--tt-from", (100 * start / cell.duration) + "%");
+  element.style.setProperty("--tt-to", (100 * end / cell.duration) + "%");
+}
+
 /** Day wraps each hour into a row. Week stacks the same cells down each date. */
 export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewOptions, size: BlockDuration,
   gutter: string, weekendClass: (day: string) => string) {
@@ -28,6 +38,8 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
   const across = single ? 60 / size : 1;
   const step = size * across;
   const rows = Math.ceil((to - from) / step);
+  const paint = o.paint;
+  if (paint) body.addClass("is-painting");
   const appearance = blockAppearance(wrap, o, from, to);
   const density = o.blockDensity === "compact" ? 0.8 : o.blockDensity === "roomy" ? 1.4 : 1;
   const minimum = mobileUI(body.ownerDocument) ? (density < 1 ? 38 : density > 1 ? 52 : 44) : 22;
@@ -51,37 +63,56 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
     const col = body.createDiv({ cls: "tasktime-block-column" + weekendClass(day) });
     const cells = blockCells(o.plans[day] ?? [], from, to, size);
     const tiles: HTMLElement[] = [];
-    const preview = (span?: Span) => tiles.forEach((tile, i) => {
-      const cell = cells[i];
-      tile.classList.toggle("is-selected", !!span && cell.start < span.start + span.duration && cell.start + cell.duration > span.start);
-    });
-    // Reserve whole occupied tiles, even when a short entry covers just part of one.
-    const blocked = cells.filter(c => c.entries.length || c.duration < MIN_ACTIVITY)
+    const targets = new Map<HTMLElement, Span>();
+    const intersects = (a: Span, b: Span) => a.start < b.start + b.duration && a.start + a.duration > b.start;
+    const preview = (span?: Span) => {
+      if (paint) {
+        for (const [button, gap] of targets) button.classList.toggle("is-paint-preview", !!span && intersects(gap, span));
+      } else tiles.forEach((tile, i) => tile.classList.toggle("is-selected", !!span && intersects(cells[i], span)));
+    };
+    // Normal selection works in whole tiles. Painting may start in an exact free portion.
+    const blocked = paint ? o.plans[day] ?? [] : cells.filter(c => c.entries.length || c.duration < MIN_ACTIVITY)
       .map(c => ({ id: String(c.start), name: "", start: c.start, duration: c.duration }));
     const suppress = bindRangeSelection(col, {
       plan: blocked, clockFormat: o.clockFormat,
-      ignore: ".is-occupied",
+      ignore: paint ? undefined : ".is-occupied",
+      previewAction: paint ? "Paint" : undefined,
+      canCommit: paint ? event => {
+        const rect = col.getBoundingClientRect();
+        const viewport = body.getBoundingClientRect();
+        const index = Math.floor((event.clientY - rect.top) / height) * across
+          + Math.floor((event.clientX - rect.left) / rect.width * across);
+        return index < cells.length && event.clientX >= Math.max(rect.left, viewport.left) && event.clientX < Math.min(rect.right, viewport.right) && event.clientY >= Math.max(rect.top, viewport.top)
+          && event.clientY < Math.min(rect.bottom, viewport.bottom);
+      } : undefined,
       minuteAt(event, previous) {
+        if (paint && previous === undefined) return targets.get(event.target as HTMLElement)?.start ?? NaN;
         const rect = col.getBoundingClientRect();
         const x = Math.min(across - 1, Math.max(0, Math.floor((event.clientX - rect.left) / rect.width * across)));
         const y = Math.floor((event.clientY - rect.top) / height);
         if (previous === undefined && y * across + x >= cells.length) return NaN;
         return cells[Math.min(cells.length - 1, Math.max(0, y * across + x))].start;
       },
-      resolve(gap, anchor, at) {
-        const start = Math.max(gap.freeStart, Math.min(anchor, at));
-        const end = Math.min(gap.freeEnd, to, Math.max(anchor, at) + size);
-        return { start, duration: end - start };
-      },
+      resolve: (gap, anchor, at) => paintRange(gap, anchor, at, from, to, size),
       preview,
       onBusy: busy => o.onBusy(busy),
-      onNew: (start, duration) => o.onNew(day, start, duration),
+      onNew: (start, duration) => paint ? paint.save(day, start, duration) : o.onNew(day, start, duration),
     });
-    let labels = new Set<string>();
+    const paintTarget = (button: HTMLElement, span: Span) => {
+      targets.set(button, span);
+      button.addClass("tasktime-paint-slot");
+      const label = day + " · " + range(span) + " · Paint activity";
+      button.setAttribute("aria-label", label);
+      button.setAttribute("title", label);
+      button.onclick = event => {
+        if (!event.detail || !suppress()) paint?.save(day, span.start, span.duration);
+      };
+    };
+    let labels = new Map<string, number>();
     const run = appearance.run(across, single);
     for (const [index, cell] of cells.entries()) {
       const previous = labels;
-      labels = new Set<string>();
+      labels = new Map<string, number>();
       const { start, duration, entries } = cell;
       const end = start + duration;
       const tile = col.createDiv({ cls: "tasktime-block-tile" });
@@ -107,23 +138,35 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
           bindAllDayTarget(tile, () => ({ date: day, start, duration, label: day + " · " + range(cell) }),
             task => o.onAllDayDrop!(task.date, task.id, day, { start, duration }));
         }
-        button.onclick = event => { if (!short && (!event.detail || !suppress())) o.onNew(day, start, duration); };
+        if (paint && !short) paintTarget(button, cell);
+        else button.onclick = event => { if (!short && (!event.detail || !suppress())) o.onNew(day, start, duration); };
         continue;
       }
       tile.addClass("is-occupied");
+      if (entries.length > 1) tile.addClass("is-shared");
       for (const a of entries) {
         const name = displayTaskName(a.name, o.priorityTags, a.plainBullet);
         // Only the label is shared. Every tile still edits its original note entry.
         const key = (a.plainBullet ? "event:" : a.done ? "done:" : "task:") + name.trim();
-        const continuation = previous.has(key);
-        labels.add(key);
+        const continuation = (previous.get(key) ?? -1) >= a.start;
+        labels.set(key, Math.max(labels.get(key) ?? 0, a.start + a.duration));
         const button = tile.createEl("button", { cls: a.plainBullet ? "tasktime-block-event" : "tasktime-block-task",
           attr: { "aria-label": [day, range(a), a.plainBullet ? "Event" : a.done ? "Completed task" : "Task", name].join(" · ") } });
+        positionInTile(button, cell, a);
         appearance.track(button, a);
         if (o.showBlockLabels !== false) run(button, index, entries.length === 1, continuation, key, (a.plainBullet ? "◆ " : a.done ? "✓ " : "□ ") + name);
         markRepeat(button, a);
         bindTaskTooltip(button, a, range(a), o.priorityTags);
-        gestures.bind(button, day, cell, a);
+        if (paint) button.disabled = true;
+        else gestures.bind(button, day, cell, a);
+      }
+      if (paint) {
+        for (const gap of tileGaps(cell, entries)) {
+          if (gap.duration < MIN_ACTIVITY) continue;
+          const slot = tile.createEl("button", { cls: "tasktime-paint-gap" });
+          positionInTile(slot, cell, gap);
+          paintTarget(slot, gap);
+        }
       }
     }
     if (o.selection?.date === day) preview(o.selection);

@@ -41,6 +41,7 @@ export interface WeekViewOptions {
   childDisclosure?(day: string, id: string): { collapsed: boolean; onChange(collapsed: boolean): void };
   gridInterval?: GridInterval;
   blockSize?: BlockDuration;
+  paint?: { save(day: string, start: number, duration: number): void };
   blockShape?: TaskTimeData["blockShape"];
   blockDensity?: TaskTimeData["blockDensity"];
   blockSpacing?: TaskTimeData["blockSpacing"];

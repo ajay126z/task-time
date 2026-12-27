@@ -20,6 +20,7 @@ export interface PlannerContext {
   monthListJump: boolean;
   captureSpan: { start: number; duration: number } | undefined;
   centerTimeline: boolean;
+  readonly brush: import("../../domain/block-paint").Brush;
   readonly blockHighlight: { tag?: string };
   weekScroll: number | null;
   horizontalWeekScroll: number;

@@ -263,7 +263,7 @@ Day groups each hour into a row. At 10 minutes per block, a full day has 144 blo
 - Drag an all-day task by its handle onto a free block. The highlighted block sets the date, start and duration. A shorter final block uses only its visible minutes.
 - Consecutive blocks with the same title and type show the label once. Select any block to edit the entry at that time. Separate entries stay separate in your note.
 - A square marks a task, a check marks a completed task and a diamond marks an event. Select an entry to edit its exact time or date.
-- Even a short entry reserves its entire tile for selection. Shared tiles show separate buttons. To schedule a smaller gap, use the editor. A final block shorter than ten minutes cannot start a draft.
+- In normal mode, a short entry reserves its whole tile for selection. Shared tiles show separate buttons. The colored portion shows the occupied time from left to right in Day and top to bottom in Week. Use **Paint** for a free gap inside a tile. A final block shorter than ten minutes cannot start a draft.
 
 Choosing **Off** for a period uses the layout default of 10 minutes in Day or 60 minutes in Week. The grid follows visible calendar hours and dates even when the summary counts a different range.
 
@@ -294,6 +294,15 @@ On a touchscreen, touch and hold the center or edge until the preview appears, t
 Moves snap to the block grid and preserve the original duration. A resize stays on the same date and changes only the dragged endpoint. For example, on a 10-minute grid, dragging the end of a 09:00–09:30 task onto the 09:40 block extends it through 09:50.
 
 A red outline and a message explain why the change would overlap another entry, exceed visible hours or violate the ten-minute minimum. Release there or outside the grid to cancel. Escape also cancels. Moving to a date with no Daily Note prompts you before creating it.
+
+### Paint activities
+
+1. Choose **Paint** above the Day or Week Blocks grid. Pick **Work**, **Meeting** or **Break**, reuse a timed entry from the displayed dates, or type a title such as `Write [[Proposal]] #work`. If activity colors are enabled and configured, your tags supply the suggested activities in place of the three defaults.
+2. In Mixed mode choose **Task** or **Event**. A quick choice reuses the title and type only. Completion, nested items and repeat rules stay with the original entry. Single-format modes use the configured type.
+3. Tap a free tile or a dashed gap of at least 10 minutes. Drag in either direction within one day to cover several tiles. On a touchscreen, hold before dragging. The preview stops at the next occupied minute. Release outside the date column or press Escape during a drag to cancel.
+4. Each stroke saves one timed Markdown entry immediately. TaskTime asks before creating a missing Daily Note. **Undo last schedule change** reverses the latest stroke. Choose **×** to stop painting and resume normal editing.
+
+For example, a 09:00–09:30 meeting fills the top half of an hourly Week tile. Tap the dashed lower half to paint 09:30–10:00. Both entries remain independently editable. Painting keeps the selected activity in the open pane only.
 
 ### Duplicate and undo
 

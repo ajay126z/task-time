@@ -551,6 +551,62 @@ describe("Blocks calendar", () => {
     expect(f.onOpen).toHaveBeenCalledTimes(1);
   });
 
+  it.each([false, true])("paints one span, cancels outside the date and leaves normal drafts alone (week %s)", weekly => {
+    const save = vi.fn();
+    const { doc, root, col, onNew } = grid(weekly, [], { paint: { save } });
+    Object.assign(doc, { body: root });
+    const target = col.children[0].children[0];
+    const point = (clientX: number, clientY: number) => ({ clientX, clientY, pointerId: 1, button: 0, target, preventDefault() {} });
+    for (const cancel of [true, false]) {
+      col.fire("pointerdown", point(10, 5));
+      const end = point(weekly ? 10 : 500, weekly ? 38 : 5);
+      doc.fire("pointermove", end);
+      expect(col.querySelectorAll(".is-paint-preview")).toHaveLength(2);
+      doc.fire("pointerup", cancel ? point(-1, 5) : end);
+      expect(col.querySelectorAll(".is-paint-preview")).toHaveLength(0);
+      expect(save).toHaveBeenCalledTimes(cancel ? 0 : 1);
+    }
+    expect(save).toHaveBeenCalledWith(day, 515, weekly ? 120 : 30);
+    expect(onNew).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])("allows a touch swipe before hold and paints after hold (week %s)", weekly => {
+    vi.useFakeTimers();
+    vi.stubGlobal("window", globalThis);
+    try {
+      const save = vi.fn();
+      const { doc, root, col } = grid(weekly, [], { paint: { save } });
+      Object.assign(doc, { body: root });
+      const target = col.children[0].children[0];
+      const down = { clientX: 10, clientY: 5, pointerId: 1, button: 0, pointerType: "touch", target, preventDefault() {} };
+      const end = { ...down, clientX: weekly ? 10 : 500, clientY: weekly ? 38 : 5 };
+      for (const hold of [false, true]) {
+        col.fire("pointerdown", down);
+        if (hold) vi.advanceTimersByTime(400);
+        doc.fire("pointermove", end);
+        doc.fire("pointerup", end);
+        expect(save).toHaveBeenCalledTimes(hold ? 1 : 0);
+      }
+      expect(save).toHaveBeenCalledWith(day, 515, weekly ? 120 : 30);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows exact partial fills and only offers free portions long enough for an entry", () => {
+    const save = vi.fn();
+    const { col } = grid(true, [{ ...source, start: 530, duration: 15 },
+      { ...source, id: "other", start: 550, duration: 10 }], { paint: { save } });
+    const tile = col.children[0];
+    expect(tile.children[0].style["--tt-from"]).toBe("25%");
+    expect(tile.children[0].style["--tt-to"]).toBe("50%");
+    const gaps = tile.querySelectorAll(".tasktime-paint-gap");
+    expect(gaps).toHaveLength(2);
+    gaps[1].onclick!({ detail: 0 });
+    expect(save).toHaveBeenCalledWith(day, 560, 15);
+  });
+
   function occupied(weekly = false) {
     const f = grid(weekly, [{ ...source, start: 530, duration: 30 }, { ...source, id: "other", start: 605, duration: 15 }]);
     const { doc, root, col } = f;

@@ -396,6 +396,53 @@ module.exports = class DesktopQA extends Plugin {
       assert.ok(await t.undoSchedule());
       assert.equal(await read(target), saved);
       pass("Duplicate draft proposes free time, saves children and undoes cleanly");
+      report("Painting in Day and Week Blocks");
+      for (const weekly of [false, true]) {
+        view.showPlanner(weekly ? "week-blocks" : "day-blocks");
+        view.selectDate(day(6));
+        await t.syncDay(day(6));
+        view.refresh();
+        const root = view.contentEl;
+        root.querySelector(".tasktime-paint-open").click();
+        const firstChoice = root.querySelector(".tasktime-paint-choices button");
+        firstChoice.click();
+        assert.equal(firstChoice.getAttribute("aria-pressed"), "true");
+        const column = root.querySelectorAll(".tasktime-block-column")[weekly ? view.displayedDays.indexOf(day(6)) : 0];
+        const grid = column.closest(".tasktime-block-grid");
+        if (weekly) {
+          const title = root.querySelector(".tasktime-paint-name");
+          title.value = "Plan #design";
+          title.dispatchEvent(new Event("input"));
+          const type = root.querySelector(".tasktime-paint-row select");
+          type.value = "task";
+          type.dispatchEvent(new Event("change"));
+          const tile = column.children[11];
+          const gap = tile.querySelector(".tasktime-paint-gap");
+          assert.equal(tile.querySelector(".tasktime-block-task").style.getPropertyValue("--tt-to"), "50%");
+          assert.ok(Math.abs(gap.getBoundingClientRect().height - tile.getBoundingClientRect().height / 2) < 1);
+          gap.click();
+          await until(() => plan(6).some(a => a.start === 690 && a.duration === 30 && !a.plainBullet));
+          assert.ok((await read(target)).includes("- [ ] 11:30 - 12:00 Plan #design"));
+        } else {
+          grid.scrollTop = 0;
+          for (const type of ["pointerdown", "pointermove", "pointerup"]) {
+            const start = type === "pointerdown";
+            const slot = column.children[start ? 0 : 1].querySelector(".tasktime-paint-slot");
+            const rect = slot.getBoundingClientRect();
+            (start ? slot : slot.ownerDocument).dispatchEvent(new PointerEvent(type, {
+              bubbles: true, cancelable: true, pointerId: 50, isPrimary: true, pointerType: "mouse",
+              clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2,
+            }));
+            if (type === "pointermove") assert.equal(column.querySelectorAll(".is-paint-preview").length, 2);
+          }
+          await until(() => plan(6).some(a => a.start === 0 && a.duration === 20 && a.plainBullet));
+          assert.ok((await read(target)).includes("- 00:00 - 00:20 Work"));
+        }
+        root.querySelector(".tasktime-paint-close").click();
+        assert.ok(await t.undoSchedule());
+        assert.equal(await read(target), saved);
+      }
+      pass("Day paint drag, Week partial block, custom task and exact undo");
       report("Editing this and following");
       await manager();
       input("input[type=date]", day(2));
