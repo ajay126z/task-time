@@ -19,7 +19,7 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
   const toolbar = root.createDiv({ cls: "tasktime-toolbar" });
   const days = context.mode === "week" ? context.displayedDays : [context.date];
   const selectedDate = days.includes(context.date) ? context.date : days[0];
-  const views = toolbar.createDiv({ cls: "tasktime-nav tasktime-actions" });
+  const views = toolbar.createDiv({ cls: "tasktime-nav tasktime-actions", attr: { role: "group", "aria-label": "Planner views and actions" } });
   const tabs = views.createDiv({ cls: "tasktime-mode-switch", attr: { "aria-label": "Planner view", role: "group" } });
   for (const mode of ["day", "week", "month"] as const) {
     const button = tabs.createEl("button", { text: mode === "day" ? "Day" : mode === "week" ? "Week" : "Month", attr: { "aria-pressed": String(context.mode === mode) } });
@@ -68,17 +68,18 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
   }
   iconButton(views, "plus", "Add task", () => context.plugin.openTaskFromList(context.mode === "week" ? selectedDate : context.date)).addClass("tasktime-add");
 
-  const tools = toolbar.createDiv({ cls: "tasktime-nav tasktime-tools-row" });
+  const tools = toolbar.createDiv({ cls: "tasktime-nav tasktime-tools-row", attr: { role: "group", "aria-label": "Date and zoom" } });
   if (context.screen) iconButton(tools, "chevron-down", "Show planner toolbar",
     () => root.removeClass("tasktime-nav-folded")).addClass("tasktime-nav-restore");
   renderPeriodNav(context, tools, selectedDate, isToday);
-  const zoomTools = tools.createDiv({ cls: "tasktime-nav tasktime-zoom-controls", attr: { "aria-label": "Schedule zoom" } });
+  const zoomTools = tools.createDiv({ cls: "tasktime-nav tasktime-zoom-controls", attr: { role: "group", "aria-label": "Schedule zoom" } });
   if (!hasTimeline) zoomTools.classList.toggle("tasktime-display-none", true);
   const baseline = context.mode === "day" ? DAY_DEFAULT_ZOOM : 1;
   const less = zoomTools.createEl("button", { text: "−", attr: { "aria-label": "Zoom out" } });
   less.disabled = context.zoom <= MIN_ZOOM; less.onclick = () => context.setZoom(context.zoom / 1.25);
   const reset = zoomTools.createEl("button", { text: `${Math.round(context.zoom / baseline * 100)}%`, attr: { "aria-label": "Reset zoom to 100%", title: "Reset zoom · pinch or Ctrl/Command + scroll to zoom" } });
-  reset.onclick = () => context.setZoom(baseline);
+  reset.setAttribute("data-zoomed", String(context.zoom !== baseline));
+  reset.onclick = reset.ondblclick = () => context.setZoom(baseline);
   const moreZoom = zoomTools.createEl("button", { text: "+", attr: { "aria-label": "Zoom in" } });
   moreZoom.disabled = context.zoom >= MAX_ZOOM; moreZoom.onclick = () => context.setZoom(context.zoom * 1.25);
 }

@@ -464,7 +464,6 @@
 .tasktime-action-separator { flex: 0 0 1px; height: 16px; margin-inline: 3px; background: var(--background-modifier-border); }
 .tasktime-mode-switch { display: inline-flex; gap: 2px; padding: 2px; background: var(--background-secondary); border-radius: var(--radius-m); }
 .tasktime-view .tasktime-mode-switch button { box-shadow: none; border: 0; font-size: var(--font-ui-small); padding: 2px 6px; height: 24px; }
-.tasktime-mode-switch button[aria-pressed="true"] { background: var(--interactive-accent); color: var(--text-on-accent); }
 .tasktime-date-nav { display: flex; align-items: center; font-variant-numeric: tabular-nums; }
 .tasktime-view .tasktime-date-nav button.tasktime-icon-button { width: 23px; flex-basis: 23px; --icon-size: 15px; }
 .tasktime-view button.tasktime-today, .tasktime-jump { display: grid; place-items: center; height: 26px; padding: 0 5px; background: var(--background-secondary); border-radius: var(--radius-s); font-size: var(--font-ui-small); box-shadow: none; white-space: nowrap; }
@@ -861,44 +860,75 @@
 .tasktime-view .tasktime-weekend .tasktime-week-horizontal-allday,
 .tasktime-view .tasktime-weekend .tasktime-tl-track { background-color: var(--tasktime-weekend-bg); }
 
-.tasktime-block-summary {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
-  align-items: center;
-  gap: 3px 8px;
-  font-size: var(--font-ui-smaller);
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
-}
-.tasktime-block-ordinal {
+/* Stable action and navigation rows share the same active treatment. */
+.tasktime-view .tasktime-mode-switch button[aria-pressed="true"],
+.tasktime-view .tasktime-toolbar button.tasktime-visibility-shortcut[aria-expanded="true"],
+.tasktime-view .tasktime-toolbar .tasktime-zoom-controls button[data-zoomed="true"],
+.tasktime-view .tasktime-toolbar .tasktime-today[aria-current="date"] {
   background: var(--background-modifier-active-hover);
   color: var(--text-accent);
+}
+.tasktime-view .tasktime-mode-switch button[aria-pressed="true"] {
+  background: var(--background-primary);
   font-weight: var(--font-semibold, 600);
-  border-radius: var(--radius-s);
-  padding: 2px 6px;
+  box-shadow: var(--shadow-xs);
 }
-.tasktime-block-free {
-  border-inline-start: 1px solid var(--background-modifier-border);
-  padding-inline-start: 8px;
-  color: var(--text-normal);
-  font-weight: var(--font-medium);
+.tasktime-toolbar .tasktime-tools-row { align-items: center; }
+.tasktime-toolbar .tasktime-zoom-controls { border-radius: var(--radius-s); background: var(--background-secondary); }
+.tasktime-toolbar .tasktime-zoom-controls button { background: transparent; }
+.tasktime-toolbar .tasktime-zoom-controls button:hover { background: var(--background-modifier-hover); }
+.tasktime-toolbar .tasktime-zoom-controls button[data-zoomed] { min-width: 44px; }
+.tasktime-block-panel {
+  flex: none; font-size: var(--font-ui-smaller); font-variant-numeric: tabular-nums;
+  color: var(--text-muted); border-radius: var(--radius-s); background: var(--background-secondary);
 }
+.tasktime-block-panel > summary.tasktime-block-summary {
+  display: grid; grid-template-columns: auto minmax(40px, 1fr) auto auto auto 12px;
+  grid-template-areas: "ordinal progress percent scheduled available caret";
+  align-items: center; gap: 5px 10px; padding: 7px 9px; cursor: pointer;
+  list-style: none; border-radius: inherit;
+}
+.tasktime-block-summary::-webkit-details-marker { display: none; }
+.tasktime-block-summary:hover { background: var(--background-modifier-hover); }
+.tasktime-block-summary:focus-visible { outline: 2px solid var(--interactive-accent); }
+.tasktime-block-summary::after {
+  content: ""; grid-area: caret; justify-self: center; width: 6px; height: 6px;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+.tasktime-block-panel[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+.tasktime-block-ordinal { grid-area: ordinal; color: var(--text-normal); font-weight: var(--font-semibold, 600); }
+.tasktime-block-percent { grid-area: percent; text-align: end; }
+.tasktime-block-scheduled { grid-area: scheduled; }
+.tasktime-block-available { grid-area: available; color: var(--text-normal); text-align: end; }
 .tasktime-block-summary progress.tasktime-block-progress {
-  width: 100%;
-  min-width: 0;
-  height: 5px;
-  margin: 0;
-  border: none;
-  border-radius: 4px;
-  overflow: hidden;
-  appearance: none;
+  grid-area: progress; width: 100%; min-width: 0; height: 5px; margin: 0;
+  border: none; border-radius: 4px; overflow: hidden; appearance: none;
 }
 .tasktime-block-progress::-webkit-progress-bar { background: var(--background-modifier-border); }
 .tasktime-block-progress::-webkit-progress-value { background: var(--interactive-accent); border-radius: 4px; }
-@container (max-width: 360px) {
-  .tasktime-block-summary { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .tasktime-block-free { grid-column: 1; border: none; padding-inline-start: 6px; }
-  .tasktime-block-left { grid-column: 2 / -1; text-align: end; }
+.tasktime-block-stats {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px;
+  padding: 8px 9px; border-top: 1px solid var(--background-modifier-border);
+}
+.tasktime-block-stats strong { display: block; color: var(--text-normal); font-size: var(--font-ui-small); }
+.tasktime-block-scope { display: block; padding: 0 9px 7px; font-size: inherit; }
+@container (max-width: 610px) {
+  .tasktime-block-panel > summary.tasktime-block-summary {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 12px;
+    grid-template-areas: "ordinal percent caret" "progress progress progress" "scheduled available available";
+    column-gap: 4px;
+  }
+}
+@container (max-width: 425px) {
+  .tasktime-block-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (max-width: 255px) {
+  .tasktime-block-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tasktime-block-panel > summary.tasktime-block-summary {
+    grid-template-areas: "ordinal percent caret" "progress progress progress" "scheduled scheduled scheduled" "available available available";
+  }
+  .tasktime-block-available { text-align: start; }
 }
 
 .tasktime-slices { font-size: var(--font-ui-smaller); color: var(--text-muted); }

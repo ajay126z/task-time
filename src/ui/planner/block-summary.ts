@@ -1,15 +1,16 @@
 import { viewBlockDuration } from "../../core/config";
 import { configuredHours, timeBlockHours } from "../../domain/hours";
 import { monthDays } from "../calendar/month";
-import { formatClock } from "../../domain/plan";
+import { formatClock, formatDuration } from "../../domain/plan";
 import { daySlices } from "../../domain/day-slices";
 import { setTooltip } from "obsidian";
 import type { Activity, TaskTimeData } from "../../core/types";
-import { formatBlocks, periodBlocks } from "../../domain/time-blocks";
+import { formatBlocks, periodBlocks, periodSchedule } from "../../domain/time-blocks";
 import { isWeekend, weekDays } from "../../domain/weekly";
 
 export function drawBlockSummary(root: HTMLElement, mode: "day" | "week" | "month", date: string, today: string,
-  nowMin: number, data: TaskTimeData, getPlan: (day: string) => readonly Activity[], displayedDays: string[]) {
+  nowMin: number, data: TaskTimeData, getPlan: (day: string) => readonly Activity[], displayedDays: string[],
+  expanded: boolean, onToggle: (open: boolean) => void) {
   const duration = viewBlockDuration(data, mode);
   if (!duration) return;
   const calendarWeek = mode === "week" && data.weekBlockScope !== "displayed";
@@ -20,7 +21,10 @@ export function drawBlockSummary(root: HTMLElement, mode: "day" | "week" | "mont
     : calendarWeek ? weekDays(displayedDays[0], data.weekStartsOn) : displayedDays;
   const days = excludeWeekends ? period.filter(day => !isWeekend(day, data.weekendDays)) : period;
   const hours = timeBlockHours(data, mode);
-  const { rows, remaining, available, elapsed, minutes, current, slots, total } = periodBlocks(days, today, nowMin, duration, getPlan, hours);
+  if (!days.length || period[period.length - 1] < today) return;
+  const plans = new Map(days.map(day => [day, getPlan(day)]));
+  const { rows, remaining, available, elapsed, minutes, current, slots, total } =
+    periodBlocks(days, today, nowMin, duration, day => plans.get(day) ?? [], hours);
   // The final working day may pass before the end of the calendar period.
   if (!rows.length && !(excludeWeekends && period.includes(today))) return;
 
@@ -29,17 +33,43 @@ export function drawBlockSummary(root: HTMLElement, mode: "day" | "week" | "mont
   const label = excludeWeekends ? periodLabel + " · Exclude weekends" : calendarWeek ? "Full calendar week" : periodLabel;
   const ordinal = current === null ? `${formatBlocks(total)} blocks` : `Block ${current}/${slots}`;
   const capacity = current === null || slots === total ? "" : ` · ${formatBlocks(total)} blocks of capacity`;
-  const group = root.createDiv({ cls: "tasktime-block-summary", attr: {
-    role: "group", "aria-label": `${label} · ${ordinal}${capacity} · ${duration}-minute blocks`,
-  } });
+  const scope = mode === "week" && !calendarWeek ? "Displayed days" : label;
+  const schedule = periodSchedule(plans.values(), duration, hours);
+  const panel = root.createEl("details", { cls: "tasktime-block-panel" });
+  panel.open = expanded;
+  const group = panel.createEl("summary", { cls: "tasktime-block-summary" });
+  // A pending sync can replace the panel before the browser delivers its toggle event.
+  group.onclick = event => {
+    event.preventDefault();
+    panel.open = !panel.open;
+    onToggle(panel.open);
+  };
   group.createSpan({ cls: "tasktime-block-ordinal", text: ordinal });
   group.createEl("progress", { cls: "tasktime-block-progress", attr: {
     max: String(minutes), value: String(elapsed), "aria-label": `${label} elapsed`, "aria-valuetext": `${percent}% elapsed`,
   } });
-  group.createSpan({ cls: "tasktime-block-percent", text: `${percent}%` });
-  group.createSpan({ cls: "tasktime-block-free", text: `${formatBlocks(available)} free` });
-  group.createSpan({ cls: "tasktime-block-left", text: `${formatBlocks(remaining)} left · ${duration}m` });
-  const scope = mode === "week" && !calendarWeek ? "Displayed days" : label;
+  group.createSpan({ cls: "tasktime-block-percent", text: `${percent}% elapsed` });
+  const scheduled = "Scheduled " + formatDuration(schedule.scheduledMinutes);
+  const free = "Available " + formatDuration(Math.round(available * duration));
+  group.createSpan({ cls: "tasktime-block-scheduled", text: scheduled });
+  group.createSpan({ cls: "tasktime-block-available", text: free });
+  group.setAttribute("aria-label", [scope, ordinal + capacity, `${percent}% elapsed`, scheduled, free, "Block details"].join(" · "));
+
+  const stats = panel.createDiv({ cls: "tasktime-block-stats" });
+  const metric = (key: string, title: string, value: string) => {
+    const item = stats.createDiv();
+    item.createSpan({ text: title });
+    item.createEl("strong", { cls: "tasktime-stat-" + key, text: value });
+  };
+  metric("elapsed", "Elapsed", formatBlocks(elapsed / duration));
+  metric("remaining", "Remaining", formatBlocks(remaining));
+  metric("scheduled", "Scheduled", formatBlocks(schedule.scheduledBlocks));
+  metric("available", "Available", formatBlocks(available));
+  metric("completed", "Tasks done", schedule.completed + "/" + schedule.tasks);
+  const range = hours?.hideOutsideHours
+    ? formatClock(configuredHours(hours).from, data.clockFormat) + "–" + formatClock(configuredHours(hours).to, data.clockFormat)
+    : "24 hours";
+  panel.createEl("small", { cls: "tasktime-block-scope", text: [scope, range, duration + "m blocks", formatBlocks(total) + " total"].join(" · ") });
   const details = mode === "month" ? [excludeWeekends ? "Hover over a working day for availability." : "Hover over a date for daily availability."] : rows.map(row => `${row.day} · ${formatBlocks(row.available)} free of ${formatBlocks(row.remaining)} left`);
   if (hours?.hideOutsideHours) details.unshift(`Day hours · ${formatClock(configuredHours(hours).from, data.clockFormat)}–${formatClock(configuredHours(hours).to, data.clockFormat)}`);
   setTooltip(group, [`${scope} · ${ordinal}${capacity} · ${percent}% elapsed · ${duration}-minute blocks`, ...details].join("\n"));

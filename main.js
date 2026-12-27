@@ -2777,6 +2777,27 @@ function periodBlocks(days, today, nowMin, duration, getPlan, hours) {
     total: minutes / duration
   };
 }
+function periodSchedule(plans, duration, hours) {
+  const { from, to } = visibleHours(hours);
+  let scheduledMinutes = 0, reservedMinutes = 0, tasks = 0, completed = 0;
+  for (const plan of plans) {
+    const entries = plan.filter((a) => !a.allDay && a.duration > 0 && a.start < to && a.start + a.duration > from);
+    if (!entries.length) continue;
+    let until = from;
+    for (const entry of entries.sort((a, b) => a.start - b.start)) {
+      const end = Math.min(to, entry.start + entry.duration);
+      scheduledMinutes += Math.max(0, end - Math.max(until, entry.start));
+      until = Math.max(until, end);
+      if (!entry.plainBullet) {
+        tasks++;
+        if (entry.done) completed++;
+      }
+    }
+    const blocks = timeBlocks(entries, duration, null, hours);
+    reservedMinutes += Math.round((blocks.total - blocks.available) * duration);
+  }
+  return { scheduledMinutes, scheduledBlocks: reservedMinutes / duration, tasks, completed };
+}
 
 // src/domain/day-slices.ts
 var DEFAULT_SLICES = `00:00 Sleep
@@ -5365,7 +5386,7 @@ function drawMonth(root, options) {
 
 // src/ui/planner/block-summary.ts
 var import_obsidian17 = require("obsidian");
-function drawBlockSummary(root, mode, date, today, nowMin, data, getPlan, displayedDays) {
+function drawBlockSummary(root, mode, date, today, nowMin, data, getPlan, displayedDays, expanded, onToggle) {
   const duration = viewBlockDuration(data, mode);
   if (!duration) return;
   const calendarWeek = mode === "week" && data.weekBlockScope !== "displayed";
@@ -5373,17 +5394,28 @@ function drawBlockSummary(root, mode, date, today, nowMin, data, getPlan, displa
   const period = mode === "month" ? monthDays(date, data.weekStartsOn).filter((day) => day.slice(0, 7) === date.slice(0, 7)) : calendarWeek ? weekDays(displayedDays[0], data.weekStartsOn) : displayedDays;
   const days = excludeWeekends ? period.filter((day) => !isWeekend(day, data.weekendDays)) : period;
   const hours = timeBlockHours(data, mode);
-  const { rows: rows2, remaining, available, elapsed, minutes, current, slots, total } = periodBlocks(days, today, nowMin, duration, getPlan, hours);
+  if (!days.length || period[period.length - 1] < today) return;
+  const plans = new Map(days.map((day) => [day, getPlan(day)]));
+  const { rows: rows2, remaining, available, elapsed, minutes, current, slots, total } = periodBlocks(days, today, nowMin, duration, (day) => {
+    var _a;
+    return (_a = plans.get(day)) != null ? _a : [];
+  }, hours);
   if (!rows2.length && !(excludeWeekends && period.includes(today))) return;
   const percent = Math.floor(100 * elapsed / minutes);
   const periodLabel = { day: "Day", week: "Week", month: "Month" }[mode];
   const label = excludeWeekends ? periodLabel + " \xB7 Exclude weekends" : calendarWeek ? "Full calendar week" : periodLabel;
   const ordinal = current === null ? `${formatBlocks(total)} blocks` : `Block ${current}/${slots}`;
   const capacity = current === null || slots === total ? "" : ` \xB7 ${formatBlocks(total)} blocks of capacity`;
-  const group = root.createDiv({ cls: "tasktime-block-summary", attr: {
-    role: "group",
-    "aria-label": `${label} \xB7 ${ordinal}${capacity} \xB7 ${duration}-minute blocks`
-  } });
+  const scope = mode === "week" && !calendarWeek ? "Displayed days" : label;
+  const schedule = periodSchedule(plans.values(), duration, hours);
+  const panel = root.createEl("details", { cls: "tasktime-block-panel" });
+  panel.open = expanded;
+  const group = panel.createEl("summary", { cls: "tasktime-block-summary" });
+  group.onclick = (event) => {
+    event.preventDefault();
+    panel.open = !panel.open;
+    onToggle(panel.open);
+  };
   group.createSpan({ cls: "tasktime-block-ordinal", text: ordinal });
   group.createEl("progress", { cls: "tasktime-block-progress", attr: {
     max: String(minutes),
@@ -5391,10 +5423,25 @@ function drawBlockSummary(root, mode, date, today, nowMin, data, getPlan, displa
     "aria-label": `${label} elapsed`,
     "aria-valuetext": `${percent}% elapsed`
   } });
-  group.createSpan({ cls: "tasktime-block-percent", text: `${percent}%` });
-  group.createSpan({ cls: "tasktime-block-free", text: `${formatBlocks(available)} free` });
-  group.createSpan({ cls: "tasktime-block-left", text: `${formatBlocks(remaining)} left \xB7 ${duration}m` });
-  const scope = mode === "week" && !calendarWeek ? "Displayed days" : label;
+  group.createSpan({ cls: "tasktime-block-percent", text: `${percent}% elapsed` });
+  const scheduled = "Scheduled " + formatDuration(schedule.scheduledMinutes);
+  const free = "Available " + formatDuration(Math.round(available * duration));
+  group.createSpan({ cls: "tasktime-block-scheduled", text: scheduled });
+  group.createSpan({ cls: "tasktime-block-available", text: free });
+  group.setAttribute("aria-label", [scope, ordinal + capacity, `${percent}% elapsed`, scheduled, free, "Block details"].join(" \xB7 "));
+  const stats = panel.createDiv({ cls: "tasktime-block-stats" });
+  const metric = (key, title, value) => {
+    const item = stats.createDiv();
+    item.createSpan({ text: title });
+    item.createEl("strong", { cls: "tasktime-stat-" + key, text: value });
+  };
+  metric("elapsed", "Elapsed", formatBlocks(elapsed / duration));
+  metric("remaining", "Remaining", formatBlocks(remaining));
+  metric("scheduled", "Scheduled", formatBlocks(schedule.scheduledBlocks));
+  metric("available", "Available", formatBlocks(available));
+  metric("completed", "Tasks done", schedule.completed + "/" + schedule.tasks);
+  const range = (hours == null ? void 0 : hours.hideOutsideHours) ? formatClock(configuredHours(hours).from, data.clockFormat) + "\u2013" + formatClock(configuredHours(hours).to, data.clockFormat) : "24 hours";
+  panel.createEl("small", { cls: "tasktime-block-scope", text: [scope, range, duration + "m blocks", formatBlocks(total) + " total"].join(" \xB7 ") });
   const details = mode === "month" ? [excludeWeekends ? "Hover over a working day for availability." : "Hover over a date for daily availability."] : rows2.map((row) => `${row.day} \xB7 ${formatBlocks(row.available)} free of ${formatBlocks(row.remaining)} left`);
   if (hours == null ? void 0 : hours.hideOutsideHours) details.unshift(`Day hours \xB7 ${formatClock(configuredHours(hours).from, data.clockFormat)}\u2013${formatClock(configuredHours(hours).to, data.clockFormat)}`);
   (0, import_obsidian17.setTooltip)(group, [`${scope} \xB7 ${ordinal}${capacity} \xB7 ${percent}% elapsed \xB7 ${duration}-minute blocks`, ...details].join("\n"));
@@ -7943,6 +7990,9 @@ function renderPeriodNav(context, tools, date, isToday) {
   iconButton(nav, "chevron-left", `Previous ${period}`, () => move(-1)).addClass("tasktime-previous-period");
   const label = isToday && mode === "day" ? "Return to the current time" : "Return to today";
   const center = nav.createEl("button", { cls: "tasktime-today", attr: { "aria-label": label } });
+  const today = dateKey(/* @__PURE__ */ new Date());
+  const current = mode === "week" ? context.displayedDays.includes(today) : mode === "month" ? date.slice(0, 7) === today.slice(0, 7) : isToday;
+  if (current) center.setAttribute("aria-current", "date");
   center.onclick = () => {
     if (mode === "day" && context.plugin.data.dayLayout !== "circle") {
       context.focusNow = true;
@@ -8047,7 +8097,7 @@ function renderPlannerToolbar(context, root, isToday) {
   const toolbar = root.createDiv({ cls: "tasktime-toolbar" });
   const days = context.mode === "week" ? context.displayedDays : [context.date];
   const selectedDate = days.includes(context.date) ? context.date : days[0];
-  const views = toolbar.createDiv({ cls: "tasktime-nav tasktime-actions" });
+  const views = toolbar.createDiv({ cls: "tasktime-nav tasktime-actions", attr: { role: "group", "aria-label": "Planner views and actions" } });
   const tabs = views.createDiv({ cls: "tasktime-mode-switch", attr: { "aria-label": "Planner view", role: "group" } });
   for (const mode of ["day", "week", "month"]) {
     const button = tabs.createEl("button", { text: mode === "day" ? "Day" : mode === "week" ? "Week" : "Month", attr: { "aria-pressed": String(context.mode === mode) } });
@@ -8092,7 +8142,7 @@ function renderPlannerToolbar(context, root, isToday) {
     iconButton(views, "file-text", "Open weekly note", () => void context.plugin.openWeeklyNote(weekStart(days[0], context.plugin.data.weekStartsOn)));
   }
   iconButton(views, "plus", "Add task", () => context.plugin.openTaskFromList(context.mode === "week" ? selectedDate : context.date)).addClass("tasktime-add");
-  const tools = toolbar.createDiv({ cls: "tasktime-nav tasktime-tools-row" });
+  const tools = toolbar.createDiv({ cls: "tasktime-nav tasktime-tools-row", attr: { role: "group", "aria-label": "Date and zoom" } });
   if (context.screen) iconButton(
     tools,
     "chevron-down",
@@ -8100,14 +8150,15 @@ function renderPlannerToolbar(context, root, isToday) {
     () => root.removeClass("tasktime-nav-folded")
   ).addClass("tasktime-nav-restore");
   renderPeriodNav(context, tools, selectedDate, isToday);
-  const zoomTools = tools.createDiv({ cls: "tasktime-nav tasktime-zoom-controls", attr: { "aria-label": "Schedule zoom" } });
+  const zoomTools = tools.createDiv({ cls: "tasktime-nav tasktime-zoom-controls", attr: { role: "group", "aria-label": "Schedule zoom" } });
   if (!hasTimeline) zoomTools.classList.toggle("tasktime-display-none", true);
   const baseline = context.mode === "day" ? DAY_DEFAULT_ZOOM : 1;
   const less = zoomTools.createEl("button", { text: "\u2212", attr: { "aria-label": "Zoom out" } });
   less.disabled = context.zoom <= MIN_ZOOM;
   less.onclick = () => context.setZoom(context.zoom / 1.25);
   const reset = zoomTools.createEl("button", { text: `${Math.round(context.zoom / baseline * 100)}%`, attr: { "aria-label": "Reset zoom to 100%", title: "Reset zoom \xB7 pinch or Ctrl/Command + scroll to zoom" } });
-  reset.onclick = () => context.setZoom(baseline);
+  reset.setAttribute("data-zoomed", String(context.zoom !== baseline));
+  reset.onclick = reset.ondblclick = () => context.setZoom(baseline);
   const moreZoom = zoomTools.createEl("button", { text: "+", attr: { "aria-label": "Zoom in" } });
   moreZoom.disabled = context.zoom >= MAX_ZOOM;
   moreZoom.onclick = () => context.setZoom(context.zoom * 1.25);
@@ -8135,6 +8186,7 @@ var TaskTimeView = class extends import_obsidian22.ItemView {
     this.collapsedAllDay = /* @__PURE__ */ new Set();
     this.collapsedChecklists = /* @__PURE__ */ new Set();
     this.slicesOpen = false;
+    this.blockDetails = { day: false, week: false, month: false };
     this.dialScroll = { left: 0, top: 0 };
     this.date = dateKey(/* @__PURE__ */ new Date());
     this.mode = "day";
@@ -8452,7 +8504,21 @@ var TaskTimeView = class extends import_obsidian22.ItemView {
     const today = dateKey(now);
     if (this.mode !== "week" || weekStep(this.plugin.data) === 7) this.weekPageStart = void 0;
     this.drawNav(root, this.date === today);
-    drawBlockSummary(root, this.mode, this.date, today, nowMin, this.plugin.data, (day) => this.plugin.getPlan(day), this.mode === "week" ? this.displayedDays : [this.date]);
+    const mode = this.mode;
+    drawBlockSummary(
+      root,
+      mode,
+      this.date,
+      today,
+      nowMin,
+      this.plugin.data,
+      (day) => this.plugin.getPlan(day),
+      mode === "week" ? this.displayedDays : [this.date],
+      this.blockDetails[mode],
+      (open) => {
+        this.blockDetails[mode] = open;
+      }
+    );
     if (this.mode === "month") {
       const continuous = this.plugin.data.continuousMonthAgenda;
       if (this.renderedMonthContinuous !== continuous) this.monthListJump = true;

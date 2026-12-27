@@ -198,6 +198,8 @@ Run **Check** again after each repair. Review handles one pending operation at a
 
 ## Planning
 
+The first toolbar row groups views, layouts, visibility controls and actions. The second keeps the date on the left and zoom on the right when available. The current period and active controls are highlighted. Click or double-click the zoom percentage to reset it.
+
 Use the **Day**, **Week** and **Month** buttons to switch views. The arrows move one day in Day and one month in Month. In Week they move by the number of days shown, except that Workweek moves by a full week. Click the center button (**Mon**, **W51** or **Dec**, for example) to return to today. The date picker beside the arrows shows `YYYY-MM-DD`. The default week begins on Monday. Change it under **Settings → TaskTime → Week view → Week starts on**. Click it to jump to a different date.
 
 ### Planning on mobile
@@ -454,10 +456,10 @@ Turn on **Settings → TaskTime → Time blocks → Enable time blocks**. This f
 
 If you previously used one shared duration, TaskTime keeps that duration for each view. Turning the master switch off preserves all three choices. Turning Day blocks off preserves your slice schedule. These settings leave grid lines, drag snapping and task times unchanged.
 
-In full-day mode with 10-minute blocks at 14:00, the strip shows **Block 85/144**. There are **60 left** until midnight. If your only scheduled task runs from 15:00 to 16:00, the strip shows **54 free**. At 14:01 the current block has already started, so 59 whole blocks remain and 53 are free.
+In full-day mode with 10-minute blocks at 14:00, the strip shows **Block 85/144**. There are **60 remaining** until midnight. If your only scheduled task runs from 15:00 to 16:00, the strip shows one hour scheduled and nine hours available. Expand it to see **54 available** blocks. At 14:01 the current block has already started, so 59 whole blocks remain and 53 are free.
 
-- **Left** counts blocks whose start is now or later. A shorter final block counts in proportion to its length. Once a block has started, it drops out of the count.
-- **Free** excludes any block touched by a timed task or event on an included date, including completed tasks. Overlapping tasks reserve a block only once. All-day tasks take no time.
+- **Remaining** counts blocks whose start is now or later. A shorter final block counts in proportion to its length. Once a block has started, it drops out of the count.
+- **Available** excludes any block touched by a timed task or event on an included date, including completed tasks. Overlapping tasks reserve a block only once. All-day tasks take no time.
 - Future dates use the entire planning window without a current block. Past dates have no remaining blocks. The Clock still shows scheduled time.
 
 ### Time block calculation range
@@ -494,7 +496,7 @@ For an 08:30–17:00 working day, choose **Always use day hours** and a 60-minut
 | Five working days | 45 | 42.5 |
 | 23 working days | 207 | 195.5 |
 
-At 12:30 the Day strip shows **Block 5/9**, **47%** elapsed and **4.5 left**. If only the last half hour is booked, **4 free** remain. Hover over the strip to see total capacity. Week and Month continue numbering across included dates, so the second day starts at block 10. The totals use exact minutes and display up to two decimal places.
+At 12:30 the Day strip shows **Block 5/9** and **47% elapsed**. Expand it to see **4.5 remaining** and total capacity. If only the last half hour is booked, **4 available** remain. Week and Month continue numbering across included dates, so the second day starts at block 10. The totals use exact minutes and display up to two decimal places.
 
 ### Day, Week and Month progress
 
@@ -502,9 +504,16 @@ The bar below navigation shows how much of the chosen calculation period has ela
 
 Choose **View options → Time blocks** in the compact toolbar or use **Hide time blocks** and **Show time blocks** in the wide toolbar. Each view remembers its choice across restarts. All Day layouts share one choice, and all Week layouts share another. Hiding blocks also hides Day slices or Month availability tooltips and the Month timer. Your durations, slice schedule and timer preference stay intact. If the button is missing, enable Time Blocks and choose a duration for the view.
 
-The time strip shows the current block and total, elapsed progress, free blocks, blocks left and duration. Narrow panes move availability to a second row. When the calculation period is in the future or the current time falls outside the planning window, the strip shows the total without a current block.
+The strip shows the current block, elapsed progress, scheduled time and available time. Narrow panes place the times below the progress bar. Click or tap the strip, or focus it with Tab and press Enter or Space. Each view remembers whether you expanded it while the pane stays open.
 
-- **Day** uses the same strip in Clock and Vertical. The Clock center shows planned time and separate task and event counts, with temporary previews during scheduling.
+- **Elapsed** measures time in blocks, including the fraction of the current block that has passed.
+- **Remaining** and **Available** count upcoming blocks. Available time is their unbooked capacity.
+- **Scheduled** covers timed tasks and events across the whole period, including earlier dates. The compact strip counts actual minutes inside the calculation range. The expanded count includes every block touched. A 15-minute event inside a 30-minute block adds 15 scheduled minutes and reserves one block. Overlaps count once.
+- **Tasks done** counts completed timed checkboxes out of all timed checkboxes in the calculation range. Events and all-day tasks are excluded.
+
+The expanded strip also shows the scope, hours, block length and total capacity. When the calculation period is in the future or the current time falls outside the planning window, the strip shows the total without a current block.
+
+- **Day** uses the same strip in Clock, Vertical and Blocks. The Clock center shows planned time and separate task and event counts, with temporary previews during scheduling.
 - **Week** numbers blocks from the first displayed day by default. With 60-minute blocks and a full Monday–Sunday week, Thursday at 13:00 is **Block 86/168**. A five-day workweek at the same time shows **Block 86/120**. Hover over the strip for daily availability.
 - **Month** starts numbering on the first included date and counts every date by default. Dates from adjacent months do not affect the totals. Hover over today's date or a future date for its free and remaining blocks.
 

@@ -111,6 +111,8 @@ If you work **08:30–17:00**, you can keep evening appointments visible while c
 
 With hourly blocks, the last slot runs from 16:30 to 17:00. It gets its own number and adds half an hour to the total. [Learn how partial blocks work](docs/USER_GUIDE.md#partial-blocks).
 
+Click or tap the **Time blocks** strip to see how many blocks are left, how many are available and how many timed tasks you’ve completed. The compact strip shows elapsed progress and the time scheduled and available across the selected period.
+
 To count all 168 hours of a week on a three-day phone screen, choose **Always use 24 hours** and **Full calendar week**. By default, counts [follow calendar visibility](docs/USER_GUIDE.md#time-block-calculation-range). Choose **Off** for any view where you don’t need the strip.
 
 ## Install or update

@@ -73,3 +73,26 @@ export function periodBlocks(days: readonly string[], today: string, nowMin: num
     current, slots: days.length * slotsPerDay, total: minutes / duration,
   };
 }
+
+/** Whole-period bookings include elapsed days. Count actual time once even for overlapping entries. */
+export function periodSchedule(plans: Iterable<readonly Activity[]>, duration: BlockDuration, hours?: DayHours) {
+  const { from, to } = visibleHours(hours);
+  let scheduledMinutes = 0, reservedMinutes = 0, tasks = 0, completed = 0;
+  for (const plan of plans) {
+    const entries = plan.filter(a => !a.allDay && a.duration > 0 && a.start < to && a.start + a.duration > from);
+    if (!entries.length) continue;
+    let until = from;
+    for (const entry of entries.sort((a, b) => a.start - b.start)) {
+      const end = Math.min(to, entry.start + entry.duration);
+      scheduledMinutes += Math.max(0, end - Math.max(until, entry.start));
+      until = Math.max(until, end);
+      if (!entry.plainBullet) {
+        tasks++;
+        if (entry.done) completed++;
+      }
+    }
+    const blocks = timeBlocks(entries, duration, null, hours);
+    reservedMinutes += Math.round((blocks.total - blocks.available) * duration);
+  }
+  return { scheduledMinutes, scheduledBlocks: reservedMinutes / duration, tasks, completed };
+}

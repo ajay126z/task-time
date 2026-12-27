@@ -69,6 +69,7 @@ export class TaskTimeView extends ItemView {
     else this.plugin.data.showWeekTasks = value;
   }
   private slicesOpen = false;
+  private readonly blockDetails = { day: false, week: false, month: false };
   private dialScroll = { left: 0, top: 0 };
   private date = dateKey(new Date());
   private weekPageStart?: string;
@@ -218,7 +219,9 @@ export class TaskTimeView extends ItemView {
     const today = dateKey(now);
     if (this.mode !== "week" || weekStep(this.plugin.data) === 7) this.weekPageStart = undefined;
     this.drawNav(root, this.date === today);
-    drawBlockSummary(root, this.mode, this.date, today, nowMin, this.plugin.data, day => this.plugin.getPlan(day), this.mode === "week" ? this.displayedDays : [this.date]);
+    const mode = this.mode;
+    drawBlockSummary(root, mode, this.date, today, nowMin, this.plugin.data, day => this.plugin.getPlan(day),
+      mode === "week" ? this.displayedDays : [this.date], this.blockDetails[mode], open => { this.blockDetails[mode] = open; });
 
     if (this.mode === "month") {
       const continuous = this.plugin.data.continuousMonthAgenda;

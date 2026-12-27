@@ -132,6 +132,9 @@ it("keeps the selected slot through zoom and view changes, then clears it", () =
   expect(reset().textContent).toBe("100%");
   Object.assign(view, { mode: "day" }); view.refresh();
   expect(reset().textContent).toBe("125%");
+  expect(reset().attrs["data-zoomed"]).toBe("true");
+  reset().ondblclick!();
+  expect(reset().attrs["data-zoomed"]).toBe("false");
   reset().onclick!();
   expect(vi.mocked(drawDial).mock.lastCall![1].zoom).toBe(0.5);
   Object.assign(view, { mode: "week" }); view.refresh();
@@ -847,6 +850,18 @@ it("uses the shared date row for Month navigation, date jumps and returning to t
   } finally { vi.useRealTimers(); }
 });
 
+function stripCounts(root: Node) {
+  const panel = root.querySelector(".tasktime-block-panel");
+  if (!panel) return;
+  return [
+    panel.querySelector(".tasktime-block-ordinal")!.textContent,
+    panel.querySelector(".tasktime-block-percent")!.textContent,
+    panel.querySelector(".tasktime-stat-available")!.textContent,
+    panel.querySelector(".tasktime-stat-remaining")!.textContent,
+    panel.querySelector(".tasktime-block-scope")!.textContent.split(" · ").at(-2),
+  ];
+}
+
 it("uses day hours for availability and numbering across dates and rings", () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 11, 9, 14, 0));
@@ -855,14 +870,14 @@ it("uses day hours for availability and numbering across dates and rings", () =>
     const data = configuration({ dayHoursEnabled: true, hideOutsideHours: true, blockDuration: 10, gridInterval: 30 });
     const plugin = { data, getAllDay: () => [], getPlan: () => [{ id: "late", name: "Late", start: 1200, duration: 60 }] };
     const view = new TaskTimeView({} as never, plugin as never), root = new Node();
-    const strip = () => root.querySelector(".tasktime-block-summary")?.children.map(item => item.textContent);
+    const strip = () => stripCounts(root);
     Object.assign(view, { contentEl: root, date: "2026-12-09" });
     view.refresh();
     expect(strip()).toBeUndefined();
     data.timeBlocksEnabled = true;
     for (const half of [0, 1]) {
       Object.assign(view, { half }); view.refresh();
-      expect(strip()).toEqual(["Block 31/48", "", "62%", "18 free", "18 left · 10m"]);
+      expect(strip()).toEqual(["Block 31/48", "62% elapsed", "18", "18", "10m blocks"]);
       expect(vi.mocked(drawDial).mock.lastCall![1]).not.toHaveProperty("blocks");
     }
     vi.setSystemTime(new Date(2026, 11, 9, 14, 11));
@@ -873,7 +888,7 @@ it("uses day hours for availability and numbering across dates and rings", () =>
     expect(strip()).toContain("48 blocks");
     data.hideOutsideHours = false;
     view.refresh();
-    expect(strip()).toContain("138 free");
+    expect(strip()?.[2]).toBe("138");
     Object.assign(view, { date: "2026-12-08" }); view.refresh();
     expect(strip()).toBeUndefined();
   } finally { vi.useRealTimers(); }
@@ -890,30 +905,35 @@ it("shows elapsed time and whole free blocks only for the selected Day or displa
     Object.assign(view, { contentEl: root, date: "2026-12-09" });
     const summary = () => {
       view.refresh();
-      return root.querySelector(".tasktime-block-summary")?.children.map(child => child.textContent);
+      return stripCounts(root);
     };
     expect(summary()).toBeUndefined();
     data.timeBlocksEnabled = true;
-    expect(summary()).toEqual(["Block 25/48", "", "50%", "22 free", "24 left · 30m"]);
+    expect(summary()).toEqual(["Block 25/48", "50% elapsed", "22", "24", "30m blocks"]);
+    expect(root.querySelector(".tasktime-block-scheduled")?.textContent).toBe("Scheduled 1hr");
+    expect(root.querySelector(".tasktime-block-available")?.textContent).toBe("Available 11hr");
+    expect(root.querySelector(".tasktime-stat-elapsed")?.textContent).toBe("24");
+    expect(root.querySelector(".tasktime-stat-scheduled")?.textContent).toBe("2");
+    expect(root.querySelector(".tasktime-stat-completed")?.textContent).toBe("0/1");
     data.dayLayout = "vertical";
-    expect(summary()).toEqual(["Block 25/48", "", "50%", "22 free", "24 left · 30m"]);
+    expect(summary()).toEqual(["Block 25/48", "50% elapsed", "22", "24", "30m blocks"]);
     Object.assign(view, { mode: "week" });
     for (const layout of ["vertical", "horizontal", "list"] as const) {
       data.weekLayout = layout;
-      expect(summary()).toEqual(["Block 121/240", "", "50%", "114 free", "120 left · 30m"]);
+      expect(summary()).toEqual(["Block 121/240", "50% elapsed", "114", "120", "30m blocks"]);
       expect(root.querySelector(".tasktime-block-progress")?.attrs).toMatchObject({ max: "7200", value: "3600" });
     }
     data.weekDaysShown = 3;
-    expect(summary()).toEqual(["Block 121/144", "", "83%", "22 free", "24 left · 30m"]);
+    expect(summary()).toEqual(["Block 121/144", "83% elapsed", "22", "24", "30m blocks"]);
     Object.assign(view, { date: "2026-12-16" });
-    expect(summary()).toEqual(["144 blocks", "", "0%", "138 free", "144 left · 30m"]);
+    expect(summary()).toEqual(["144 blocks", "0% elapsed", "138", "144", "30m blocks"]);
     Object.assign(view, { date: "2026-12-02" });
     expect(summary()).toBeUndefined();
     Object.assign(view, { date: "2026-12-09", mode: "month" });
-    expect(summary()).toEqual(["Block 409/1488", "", "27%", "1034 free", "1080 left · 30m"]);
+    expect(summary()).toEqual(["Block 409/1488", "27% elapsed", "1034", "1080", "30m blocks"]);
     expect(root.querySelector(".is-selected")?.attrs.title).toContain("22 free of 24");
     Object.assign(view, { date: "2028-02-29" });
-    expect(summary()).toEqual(["1392 blocks", "", "0%", "1334 free", "1392 left · 30m"]);
+    expect(summary()).toEqual(["1392 blocks", "0% elapsed", "1334", "1392", "30m blocks"]);
     data.timeBlocksEnabled = false;
     expect(summary()).toBeUndefined();
   } finally { vi.useRealTimers(); }
@@ -960,12 +980,12 @@ it("uses Friday and Saturday for Workweek, weekly totals, Month shading and avai
       vi.setSystemTime(new Date(2027, 0, day, 12));
       Object.assign(view, { contentEl: root, mode, date: "2027-01-0" + day });
       view.refresh();
-      return root.querySelector(".tasktime-block-summary")?.children.map(child => child.textContent);
+      return stripCounts(root);
     };
-    expect(render("week", 3)).toEqual(["Block 13/120", "", "10%", "107 free", "108 left · 60m"]);
+    expect(render("week", 3)).toEqual(["Block 13/120", "10% elapsed", "107", "108", "60m blocks"]);
     expect(root.querySelectorAll(".tasktime-week-task-day").map(n => n.classList.contains("tasktime-weekend")))
       .toEqual([false, false, false, false, false, true, true]);
-    expect(render("week", 8)).toEqual(["120 blocks", "", "100%", "0 free", "0 left · 60m"]);
+    expect(render("week", 8)).toEqual(["120 blocks", "100% elapsed", "0", "0", "60m blocks"]);
     data.weekBlockScope = "displayed";
     data.weekDaysShown = "workweek";
     expect(render("week", 3)?.[0]).toBe("Block 13/120");
@@ -999,23 +1019,23 @@ it("counts hidden days and their timed entries only in full calendar week scope"
     Object.assign(view, { contentEl: root, date: "2026-12-09", mode: "week" });
     const summary = () => {
       view.refresh();
-      return root.querySelector(".tasktime-block-summary")?.children.map(child => child.textContent);
+      return stripCounts(root);
     };
-    expect(summary()).toEqual(["Block 61/120", "", "50%", "60 free", "60 left · 60m"]);
+    expect(summary()).toEqual(["Block 61/120", "50% elapsed", "60", "60", "60m blocks"]);
     data.weekBlockScope = "full-week";
     for (const layout of ["vertical", "horizontal", "list"] as const) {
       data.weekLayout = layout;
-      expect(summary()).toEqual(["Block 61/168", "", "35%", "107 free", "108 left · 60m"]);
+      expect(summary()).toEqual(["Block 61/168", "35% elapsed", "107", "108", "60m blocks"]);
     }
     data.timeBlockCalculationRanges.week = "day-hours";
-    expect(summary()).toEqual(["Block 20/56", "", "33%", "36 free", "37 left · 60m"]);
+    expect(summary()).toEqual(["Block 20/56", "33% elapsed", "36", "37", "60m blocks"]);
     // A Friday–Sunday page crosses a Sunday week boundary. The first date anchors the strip.
     data.weekStartsOn = 0;
     data.weekDaysShown = 3;
     Object.assign(view, { weekPageStart: "2026-12-11", date: "2026-12-13" });
-    expect(summary()).toEqual(["Block 28/56", "", "48%", "28 free", "29 left · 60m"]);
+    expect(summary()).toEqual(["Block 28/56", "48% elapsed", "28", "29", "60m blocks"]);
     data.weekBlockScope = "displayed";
-    expect(summary()).toEqual(["24 blocks", "", "0%", "23 free", "24 left · 60m"]);
+    expect(summary()).toEqual(["24 blocks", "0% elapsed", "23", "24", "60m blocks"]);
   } finally { vi.useRealTimers(); }
 });
 
@@ -1034,21 +1054,21 @@ it("switches block counts, progress and slices from each timer and shares the re
     const summary = (mode: string) => {
       Object.assign(view, { contentEl: root, date: "2026-12-09", mode });
       view.refresh();
-      return root.querySelector(".tasktime-block-summary")?.children.map(child => child.textContent);
+      return stripCounts(root);
     };
     for (const mode of ["day", "week", "month"]) {
-      expect(summary("day")).toEqual(["Block 25/48", "", "50%", "21 free", "24 left · 30m"]);
+      expect(summary("day")).toEqual(["Block 25/48", "50% elapsed", "21", "24", "30m blocks"]);
       expect(root.querySelectorAll(".tasktime-slice")).toHaveLength(7);
-      expect(summary("week")).toEqual(["Block 121/240", "", "50%", "107 free", "120 left · 30m"]);
-      expect(summary("month")).toEqual(["Block 409/1488", "", "27%", "967 free", "1080 left · 30m"]);
+      expect(summary("week")).toEqual(["Block 121/240", "50% elapsed", "107", "120", "30m blocks"]);
+      expect(summary("month")).toEqual(["Block 409/1488", "27% elapsed", "967", "1080", "30m blocks"]);
       expect(root.querySelector(".is-selected")?.attrs.title).toContain("21 free of 24");
       summary(mode);
       root.querySelector(".tasktime-hours-toggle")!.onclick!();
       expect(configuration(data).hideOutsideHours).toBe(true);
-      expect(summary("day")).toEqual(["Block 7/16", "", "37%", "9 free", "10 left · 30m"]);
+      expect(summary("day")).toEqual(["Block 7/16", "37% elapsed", "9", "10", "30m blocks"]);
       expect(root.querySelectorAll(".tasktime-slice")).toHaveLength(4);
-      expect(summary("week")).toEqual(["Block 39/80", "", "47%", "39 free", "42 left · 30m"]);
-      expect(summary("month")).toEqual(["Block 135/496", "", "27%", "339 free", "362 left · 30m"]);
+      expect(summary("week")).toEqual(["Block 39/80", "47% elapsed", "39", "42", "30m blocks"]);
+      expect(summary("month")).toEqual(["Block 135/496", "27% elapsed", "339", "362", "30m blocks"]);
       expect(root.querySelector(".tasktime-block-progress")?.attrs).toMatchObject({ max: "14880", value: "4020" });
       expect(root.querySelector(".is-selected")?.attrs.title).toContain("9 free of 10");
       summary(mode);
@@ -1059,10 +1079,10 @@ it("switches block counts, progress and slices from each timer and shares the re
     data.timeBlockCalculationRanges = { day: "day-hours", week: "full-day", month: "calendar" };
     for (const cropped of [false, true]) {
       data.hideOutsideHours = cropped;
-      expect(summary("day")[0]).toBe("Block 7/16");
+      expect(summary("day")?.[0]).toBe("Block 7/16");
       expect(root.querySelectorAll(".tasktime-slice")).toHaveLength(4);
-      expect(summary("week")[0]).toBe("Block 121/240");
-      expect(summary("month")[0]).toBe(cropped ? "Block 135/496" : "Block 409/1488");
+      expect(summary("week")?.[0]).toBe("Block 121/240");
+      expect(summary("month")?.[0]).toBe(cropped ? "Block 135/496" : "Block 409/1488");
       expect(root.querySelector(".is-selected")?.attrs.title).toContain(cropped ? "9 free of 10" : "21 free of 24");
       expect(root.querySelector(".tasktime-hours-toggle")).not.toBeNull();
     }
@@ -1072,10 +1092,10 @@ it("switches block counts, progress and slices from each timer and shares the re
       summary(mode);
       root.querySelector(".tasktime-hours-toggle")!.onclick!();
       expect(data.hideOutsideHours).toBe(mode === "day");
-      expect(summary("day")).toEqual(["Block 7/16", "", "37%", "9 free", "10 left · 30m"]);
+      expect(summary("day")).toEqual(["Block 7/16", "37% elapsed", "9", "10", "30m blocks"]);
       expect(root.querySelectorAll(".tasktime-slice")).toHaveLength(4);
-      expect(summary("week")).toEqual(["Block 39/80", "", "47%", "39 free", "42 left · 30m"]);
-      expect(summary("month")).toEqual(["Block 135/496", "", "27%", "339 free", "362 left · 30m"]);
+      expect(summary("week")).toEqual(["Block 39/80", "47% elapsed", "39", "42", "30m blocks"]);
+      expect(summary("month")).toEqual(["Block 135/496", "27% elapsed", "339", "362", "30m blocks"]);
       expect(root.querySelector(".is-selected")?.attrs.title).toContain("9 free of 10");
       expect(root.querySelector(".tasktime-hours-toggle")).toBeNull();
     }
@@ -1083,10 +1103,10 @@ it("switches block counts, progress and slices from each timer and shares the re
     for (const mode of ["day", "week"]) {
       summary(mode);
       root.querySelector(".tasktime-hours-toggle")!.onclick!();
-      expect(summary("day")).toEqual(["Block 25/48", "", "50%", "21 free", "24 left · 30m"]);
+      expect(summary("day")).toEqual(["Block 25/48", "50% elapsed", "21", "24", "30m blocks"]);
       expect(root.querySelectorAll(".tasktime-slice")).toHaveLength(7);
-      expect(summary("week")).toEqual(["Block 121/240", "", "50%", "107 free", "120 left · 30m"]);
-      expect(summary("month")).toEqual(["Block 409/1488", "", "27%", "967 free", "1080 left · 30m"]);
+      expect(summary("week")).toEqual(["Block 121/240", "50% elapsed", "107", "120", "30m blocks"]);
+      expect(summary("month")).toEqual(["Block 409/1488", "27% elapsed", "967", "1080", "30m blocks"]);
       expect(root.querySelector(".is-selected")?.attrs.title).toContain("21 free of 24");
     }
     data.dayLayout = "circle";
@@ -1099,7 +1119,7 @@ it("switches block counts, progress and slices from each timer and shares the re
     data.dayLayout = "vertical";
     data.hideOutsideHours = true;
     data.dayHoursEnabled = false;
-    expect(summary("day")).toEqual(["Block 25/48", "", "50%", "21 free", "24 left · 30m"]);
+    expect(summary("day")).toEqual(["Block 25/48", "50% elapsed", "21", "24", "30m blocks"]);
   } finally { vi.useRealTimers(); }
 });
 
@@ -1114,12 +1134,12 @@ it("uses each view's duration and removes only that view's block UI when disable
     const render = (mode: string) => {
       Object.assign(view, { contentEl: root, date: "2026-12-09", mode });
       view.refresh();
-      return root.querySelector(".tasktime-block-summary")?.children.slice(-1)[0]?.textContent;
+      return stripCounts(root)?.slice(-2);
     };
     render("day");
     expect(root.querySelector(".tasktime-block-ordinal")?.textContent).toBe("Block 73/144");
-    expect(render("week")).toBe("108 left · 60m");
-    expect(render("month")).toBe("540 left · 60m");
+    expect(render("week")).toEqual(["108", "60m blocks"]);
+    expect(render("month")).toEqual(["540", "60m blocks"]);
     expect(root.querySelector(".is-selected")?.attrs.title).toContain("60-minute");
     data.blockDurations.day = 0;
     expect(render("day")).toBeUndefined();
@@ -1127,13 +1147,13 @@ it("uses each view's duration and removes only that view's block UI when disable
     expect(root.querySelector(".tasktime-slices")).toBeNull();
     data.blockDurations.week = 0;
     expect(render("week")).toBeUndefined();
-    expect(render("month")).toBe("540 left · 60m");
+    expect(render("month")).toEqual(["540", "60m blocks"]);
     data.blockDurations.month = 0;
     expect(render("month")).toBeUndefined();
     expect(root.querySelector(".is-selected")?.attrs.title).toBeUndefined();
     data.blockDurations.day = 15;
     data.dayLayout = "vertical";
-    expect(render("day")).toBe("48 left · 15m");
+    expect(render("day")).toEqual(["48", "15m blocks"]);
     expect(root.querySelector(".tasktime-slices")).toBeTruthy();
   } finally { vi.useRealTimers(); }
 });
@@ -1173,9 +1193,9 @@ it("excludes weekends only from Month block calculations and keeps weekend tasks
       vi.setSystemTime(new Date(2026, 11, day, 12));
       Object.assign(view, { contentEl: root, mode, date: `2026-12-${day}` });
       view.refresh();
-      return root.querySelector(".tasktime-block-summary")?.children.map(child => child.textContent);
+      return stripCounts(root);
     };
-    expect(render(12)).toEqual(["184 blocks", "", "39%", "112 free", "112 left · 60m"]);
+    expect(render(12)).toEqual(["184 blocks", "39% elapsed", "112", "112", "60m blocks"]);
     expect(root.querySelector(".is-selected")?.attrs["aria-label"]).toContain("1 task, 0 complete");
     expect(root.querySelector(".is-selected")?.attrs.title).toBeUndefined();
     expect(render(13)).toEqual(render(12));
@@ -1489,9 +1509,9 @@ it("shows fractional availability and integer positions in Day, Week and Month",
     const summary = (mode: string) => {
       Object.assign(view, { contentEl: root, date: "2026-12-09", mode });
       view.refresh();
-      return root.querySelector(".tasktime-block-summary")?.children.map(child => child.textContent);
+      return stripCounts(root);
     };
-    expect(summary("day")).toEqual(["Block 5/9", "", "47%", "4.5 free", "4.5 left · 60m"]);
+    expect(summary("day")).toEqual(["Block 5/9", "47% elapsed", "4.5", "4.5", "60m blocks"]);
     expect(summary("week")?.[0]).toBe("Block 23/45");
     expect(summary("month")?.[0]).toBe("Block 59/207");
     expect(root.querySelector(".is-selected")?.attrs.title).toContain("4.5 free of 4.5");

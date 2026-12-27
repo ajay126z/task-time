@@ -36,6 +36,10 @@ export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: s
   iconButton(nav, "chevron-left", `Previous ${period}`, () => move(-1)).addClass("tasktime-previous-period");
   const label = isToday && mode === "day" ? "Return to the current time" : "Return to today";
   const center = nav.createEl("button", { cls: "tasktime-today", attr: { "aria-label": label } });
+  const today = dateKey(new Date());
+  const current = mode === "week" ? context.displayedDays.includes(today)
+    : mode === "month" ? date.slice(0, 7) === today.slice(0, 7) : isToday;
+  if (current) center.setAttribute("aria-current", "date");
   center.onclick = () => {
     if (mode === "day" && context.plugin.data.dayLayout !== "circle") {
       context.focusNow = true;

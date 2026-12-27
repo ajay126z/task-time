@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { activeDayHours, timeBlockHours, visibleHours } from "../src/domain/hours";
 import { configuration } from "../src/core/config";
-import { periodBlocks, timeBlocks } from "../src/domain/time-blocks";
+import { periodBlocks, periodSchedule, timeBlocks } from "../src/domain/time-blocks";
 
 const task = (start: number, duration: number) => ({ id: String(start), name: "Task", start, duration });
 
@@ -146,4 +146,16 @@ it("counts separate partial slots each day and sums minutes before formatting", 
     .toMatchObject({ slots: 207, total: 195.5, current: 207, remaining: 0.5 });
   expect(periodBlocks(days, days[0], 0, 60, () => [], { ...hours, endMinute: 7 }))
     .toMatchObject({ total: 517 * 23 / 60, available: 517 * 23 / 60 });
+});
+
+it("counts clipped and overlapping bookings once and excludes events from completion", () => {
+  const hours = { startHour: 8, startMinute: 30, endHour: 17, endMinute: 0, hideOutsideHours: true };
+  const plan = [
+    { ...task(525, 30), plainBullet: true }, { ...task(480, 60), done: true },
+    task(1010, 30), task(1020, 20), { ...task(600, 40), allDay: true },
+  ];
+  expect(periodSchedule([plan, [task(575, 15)]], 60, hours)).toEqual({
+    scheduledMinutes: 70, scheduledBlocks: 2.5, tasks: 3, completed: 1,
+  });
+  expect(plan[0].start).toBe(525);
 });

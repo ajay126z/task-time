@@ -100,6 +100,9 @@ module.exports = class DesktopQA extends Plugin {
         phone.refresh();
         const touch = (el, type, x, y) => el.dispatchEvent(new PointerEvent("pointer" + type,
           { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 42, isPrimary: true, clientX: x, clientY: y }));
+        const wasEnabled = t.data.timeBlocksEnabled;
+        t.data.timeBlocksEnabled = true;
+        phone.refresh();
         for (const width of [320, 360, 390]) {
           root.style.maxWidth = width + "px";
           for (const folded of [true, false]) {
@@ -110,7 +113,28 @@ module.exports = class DesktopQA extends Plugin {
             }
           }
         }
+        for (const layout of ["day-vertical", "week-blocks", "month", "day-vertical"]) {
+          phone.showPlanner(layout);
+          phone.selectDate(day(1));
+          phone.refresh();
+          const panel = () => root.querySelector(".tasktime-block-panel");
+          assert.equal(panel().open, false, layout);
+          assert.ok(panel().querySelector(".tasktime-block-scheduled").textContent.startsWith("Scheduled "));
+          panel().querySelector("summary").click();
+          await wait(80);
+          phone.refresh();
+          assert.equal(panel().open, true, layout + " preserves expanded strip");
+          for (const width of [320, 390, 700]) {
+            root.style.maxWidth = width + "px";
+            assert.ok(panel().scrollWidth <= panel().clientWidth + 1, layout + " strip at " + width);
+          }
+          panel().querySelector("summary").click();
+          await wait(80);
+        }
+        pass("Expandable time strip at phone and desktop widths in Day, Week and Month");
+        t.data.timeBlocksEnabled = wasEnabled;
         root.style.removeProperty("max-width");
+        phone.refresh();
         const nav = root.querySelector(".tasktime-date-nav");
         touch(nav, "down", 200, 50);
         touch(nav, "move", 120, 50);
