@@ -1,3 +1,4 @@
+import { enabledActivityColors } from "../activity-tint";
 import { paintPalette, saveStroke } from "./paint-palette";
 import { activeDayHours, visibleHours } from "../../domain/hours";
 import type { Activity } from "../../core/types";
@@ -39,7 +40,6 @@ export class PlannerCalendarBindings {
       blockSpacing: this.context.plugin.data.blockSpacing,
       showBlockLabels: this.context.plugin.data.showBlockLabels,
       showBlockProgress: this.context.plugin.data.showBlockProgress,
-      activityColors: this.context.plugin.data.activityColorsEnabled ? this.context.plugin.data.activityColors : undefined,
       showActivityLegend: this.context.plugin.data.showActivityLegend,
       blockHighlight: this.context.blockHighlight,
       blockSize: singleDay
@@ -49,6 +49,7 @@ export class PlannerCalendarBindings {
       days,
       plans,
 
+      activityColors: enabledActivityColors(this.context.plugin.data),
       priorityTags: this.context.priorityTags,
       hours: activeDayHours(this.context.plugin.data),
       clockFormat: this.context.plugin.data.clockFormat,
@@ -93,6 +94,7 @@ export class PlannerCalendarBindings {
       onAllDayDrop: (from, id, span) => this.context.plugin.moveAllDay(from, id, this.context.date, span.start, span.duration),
       zoom: this.context.zoom, selection: this.context.captureSpan,
       plan,
+      activityColors: enabledActivityColors(this.context.plugin.data),
       priorityTags: this.context.priorityTags,
       hours: activeDayHours(this.context.plugin.data),
       clockFormat: this.context.plugin.data.clockFormat,
@@ -132,6 +134,7 @@ export class PlannerCalendarBindings {
       onLink: (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, this.context.date),
       pastDay: this.context.date < dateKey(new Date()),
       plan,
+      activityColors: enabledActivityColors(this.context.plugin.data),
       priorityTags: this.context.priorityTags,
       hours: activeDayHours(this.context.plugin.data),
       clockFormat: this.context.plugin.data.clockFormat,

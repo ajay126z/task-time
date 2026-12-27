@@ -269,7 +269,9 @@ Choosing **Off** for a period uses the layout default of 10 minutes in Day or 60
 
 #### Activity colors
 
-In **Settings → TaskTime → Time blocks**, turn on **Enable activity colors**. This is off by default. It applies to timed tasks and events in Day and Week Blocks, independently of the progress summary.
+In **Settings → TaskTime → Time blocks**, turn on **Enable activity colors**. This is off by default and works independently of the Time blocks summary. Each matching title uses the same color on the Clock, timelines, Blocks, task lists, all-day rows, Weekly Tasks and in Focus mode.
+
+Month uses colored edges on calendar previews and agenda entries. When the pane is too narrow for titles, each date shows up to three distinct color dots. Select the date to see all entries. Event diamonds, checkboxes and repeat indicators still show what each entry represents.
 
 The example grid and a swatch beside the rule preview your edits. The first sample task shows the color being edited. The live planner keeps the saved color until you choose **Add** or **Save**.
 
@@ -277,7 +279,7 @@ The example grid and a swatch beside the rule preview your edits. The first samp
 2. To add a rule, enter a tag such as `#work/focus` in **Add activity color**, pick a color and press **Add**.
 3. Include the tag as a separate word in the title, for example `- [ ] 09:00 - 09:30 Draft proposal #work/focus`. Matching ignores case. A rule for `#work` only matches that whole tag. The first matching rule in Settings wins. Unmatched entries keep the usual task or event color.
 
-**Show activity legend** displays scheduled time for matching tags below the grid. Select a tag to dim other activities and select it again to clear the highlight. The legend uses the dates and hours visible in the grid. A 15-minute meeting in an hourly tile counts as 15 minutes. Overlapping entries with the same color rule count shared minutes once. Completed tasks still count.
+**Show activity legend** displays scheduled time for matching tags below the Day and Week Blocks grids. Select a tag to dim other activities and select it again to clear the highlight. The legend uses the dates and hours visible in the grid. A 15-minute meeting in an hourly tile counts as 15 minutes. Overlapping entries with the same color rule count shared minutes once. Completed tasks still count.
 
 Disabling activity colors keeps your rules. Editing or removing a rule leaves tags in your notes untouched.
 

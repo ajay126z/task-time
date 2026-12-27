@@ -1,14 +1,14 @@
+import type { Activity, ActivityColor, GridInterval, TaskPriority } from "../../core/types";
+import { tintActivity } from "../activity-tint";
 import { mobileUI } from "../mobile";
 import { armTimedTouch } from "./touch-hold";
 import { bindRangeSelection } from "./range-selection";
 import { axisLabel, horizontalTicks } from "./axis";
 import { DEFAULT_GRID_INTERVAL } from "../../core/config";
 import { trackTaskDrag } from "./drag-lifecycle";
-import type { GridInterval } from "../../core/types";
 import { fittedHorizontalScale } from "./fit";
 import { markRepeat, bindTaskTooltip, taskIsPast } from "../task-tooltip";
 import { displayTaskName } from "../../domain/priority";
-import type { TaskPriority } from "../../core/types";
 import { bindTimelineTask } from "./timed-touch";
 import type { TaskMenuPoint } from "../task-actions";
 import { bindAllDayTimeTarget, timedAllDayHover } from "./all-day-drag";
@@ -17,7 +17,6 @@ import { outsideHours, visibleHours, hourBoundedPlan } from "../../domain/hours"
 import type { DayHours } from "../../domain/hours";
 import { renderTaskTitle } from "../task-links";
 import type { OpenTaskLink } from "../task-links";
-import type { Activity } from "../../core/types";
 import {
   DragMode, applyDrag, snap, findOverlap, formatClock, formatDuration, freeSlotAt, moveTarget, neighbours,
 } from "../../domain/plan";
@@ -34,6 +33,7 @@ export interface TimelineOptions {
   hideTimeLabels?: boolean;
   pastDay?: boolean;
   gridInterval?: GridInterval;
+  activityColors?: ActivityColor[];
   priorityTags?: Record<TaskPriority, string>;
   onMenu?(point: TaskMenuPoint, task: Activity): void;
   onToAllDay?(id: string, to: string): Promise<boolean>;
@@ -134,6 +134,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
   for (const a of o.plan) {
     if (a.start >= to || a.start + a.duration <= from) continue;
     const bar = track.createDiv({ cls: "tasktime-bar" });
+    tintActivity(bar, a.name, o.activityColors);
     bar.dataset.id = a.id;
     place(bar, a.start, a.duration);
     bar.classList.add("tasktime-task-background");

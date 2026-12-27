@@ -217,6 +217,34 @@ module.exports = class DesktopQA extends Plugin {
         assert.ok(root.querySelector(".tasktime-block-event.is-muted-activity"));
         root.querySelector(".tasktime-activity-legend button").click();
         assert.ok(!root.querySelector(".is-muted-activity"));
+        report("Checking activity colors across planner layouts");
+        for (const [mode, selectors] of [
+          ["day-timeline", [".tasktime-seg", ".tasktime-bar"]],
+          ["day-vertical", [".tasktime-week-block"]],
+          ["week-vertical", [".tasktime-week-block"]],
+          ["week-horizontal", [".tasktime-bar"]],
+          ["week-list", [".tasktime-item"]],
+          ["month", [".tasktime-month-preview", ".tasktime-item"]],
+        ]) {
+          view.showPlanner(mode);
+          view.selectDate(day(1));
+          for (const selector of selectors) {
+            const task = root.querySelector(selector + ".tasktime-tinted:not(.is-event)");
+            const event = root.querySelector(selector + ".tasktime-tinted.is-event");
+            assert.equal(task?.style.getPropertyValue("--tt-tint"), "#4789e6", mode + selector);
+            assert.equal(event?.style.getPropertyValue("--tt-tint"), "#26976c", mode + selector + " event");
+            if (selector === ".tasktime-seg") assert.equal(getComputedStyle(event).fill, "rgb(38, 151, 108)");
+            else assert.equal(getComputedStyle(task).borderInlineStartColor, "rgb(71, 137, 230)", mode + selector);
+          }
+        }
+        assert.equal(root.querySelectorAll(".tasktime-month-colors span").length, 2);
+        t.data.activityColorsEnabled = false;
+        view.refresh();
+        assert.ok(!root.querySelector(".tasktime-tinted, .tasktime-month-colors"));
+        t.data.activityColorsEnabled = true;
+        view.showPlanner("day-blocks");
+        view.selectDate(day(1));
+        pass("Tag colors on the Clock, timelines, list, Month previews, compact markers and agenda");
         const firstText = element => {
           const range = element.ownerDocument.createRange();
           range.setStart(element.firstChild, 0);
@@ -797,6 +825,8 @@ module.exports = class DesktopQA extends Plugin {
       pass("Day hours accept picker increments and exact typed minutes");
       report("Checking focus mode and Daily Note completion");
       const previousText = await read(daily);
+      const originalColorsEnabled = t.data.activityColorsEnabled;
+      t.data.activityColorsEnabled = true;
       const originalFiles = files();
       const todayFile = vault.getFileByPath(daily);
       const repeats = t.data.repeatsEnabled;
@@ -808,6 +838,7 @@ module.exports = class DesktopQA extends Plugin {
         assert.ok(app.commands.executeCommandById("tasktime:open-focus"));
         await until(() => modal?.contentEl.querySelector(".tasktime-focus-time"));
         assert.equal(modal.contentEl.querySelector("h2").textContent, "Focus work #design");
+        assert.equal(modal.contentEl.querySelector(".tasktime-focus-stage").style.getPropertyValue("--tt-tint"), "#ab1234");
         const clock = () => modal.contentEl.querySelector(".tasktime-focus-time").textContent;
         const initial = clock();
         await until(() => clock() !== initial);
@@ -824,6 +855,7 @@ module.exports = class DesktopQA extends Plugin {
         assert.deepEqual(files(), originalFiles);
         pass("Focus countdown, linked title, guarded checkbox completion, live event update and no new notes");
       } finally {
+        t.data.activityColorsEnabled = originalColorsEnabled;
         await vault.process(todayFile, () => previousText);
         t.data.repeatsEnabled = repeats;
         await t.syncDay(today);

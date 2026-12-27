@@ -1,3 +1,4 @@
+import { tintActivity } from "../activity-tint";
 import { mobileUI } from "../mobile";
 import { armTimedTouch } from "./touch-hold";
 import { bindRangeSelection } from "./range-selection";
@@ -112,6 +113,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
       const scroll = drawTimeline(row, {
         gridInterval: o.gridInterval,
         pixelsPerMinute: pxPerMin, hideTimeLabels: true, pastDay: day < o.todayKey,
+        activityColors: o.activityColors,
         priorityTags: o.priorityTags,
         onMenu: o.onMenu ? (point, task) => o.onMenu!(point, day, task) : undefined,
         onToAllDay: o.onToAllDay ? (id, to) => o.onToAllDay!(day, id, to) : undefined,
@@ -275,6 +277,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
     for (const a of plan) {
       if (a.start >= to || a.start + a.duration <= from) continue;
       const block = col.createDiv({ cls: "tasktime-week-block" });
+      tintActivity(block, a.name, o.activityColors);
       block.style.top = `${((a.start - from) / 60) * hourPx}px`;
       block.style.height = `${Math.max((a.duration / 60) * hourPx, 12)}px`;
       block.classList.add("tasktime-task-background");

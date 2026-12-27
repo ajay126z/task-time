@@ -38,14 +38,14 @@ export function blockSettings(plugin: TaskTimePlugin, group: (name: string) => v
   });
   group("Activity colors");
   const save = async () => { preview(); await plugin.persist(); refresh(); };
-  row("Enable activity colors", "Color Day and Week blocks by tags in task and event titles. The first matching rule wins.", setting => {
+  row("Enable activity colors", "Color tasks and events across all planner views by tags in their titles. The first matching rule wins.", setting => {
     setting.addToggle(toggle => toggle.setValue(d.activityColorsEnabled).onChange(async value => {
       d.activityColorsEnabled = value;
       await save();
     }));
   });
   if (!d.activityColorsEnabled) return;
-  row("Show activity legend", "Show scheduled time by tag below the grid. Select a tag to highlight it.", setting => {
+  row("Show activity legend", "Show scheduled time by tag below Day and Week Blocks. Select a tag to highlight it.", setting => {
     setting.addToggle(toggle => toggle.setValue(d.showActivityLegend).onChange(async value => {
       d.showActivityLegend = value;
       preview();

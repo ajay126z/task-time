@@ -1,3 +1,4 @@
+import { enabledActivityColors, tintActivity } from "./activity-tint";
 import { Modal, Notice } from "obsidian";
 import type TaskTimePlugin from "../main";
 import type { Activity } from "../core/types";
@@ -81,6 +82,7 @@ export class FocusModal extends Modal {
     this.updateTime = undefined;
     const stage = root.createDiv({ cls: "tasktime-focus-stage", attr: { "aria-live": "polite" } });
     if (current) {
+      tintActivity(stage, current.name, enabledActivityColors(plugin.data));
       const end = current.start + current.duration;
       const endLabel = end === 1440 && plugin.data.clockFormat === "24h" ? "24:00" : clock(end);
       stage.createDiv({ cls: "tasktime-focus-type", text: current.plainBullet ? "Event" : "Task" });
@@ -99,6 +101,7 @@ export class FocusModal extends Modal {
     }
     const upcoming = root.createDiv({ cls: "tasktime-focus-next" });
     if (next) {
+      tintActivity(upcoming, next.name, enabledActivityColors(plugin.data));
       upcoming.createSpan({ text: "Next · " + (state.tomorrow ? "Tomorrow " : "") + clock(next.start) });
       title(upcoming.createEl("strong"), next, state.tomorrow ? tomorrow : day);
     } else upcoming.setText("Nothing else scheduled through tomorrow");

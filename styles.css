@@ -1339,3 +1339,29 @@
   background: color-mix(in srgb, var(--tt-brush) 44%, var(--background-primary));
   box-shadow: inset 0 0 0 2px var(--tt-brush);
 }
+
+/* Use the same activity hue across layouts while keeping text in the theme foreground. */
+.tasktime-tinted { --tasktime-event: var(--tt-tint); }
+.tasktime-seg.tasktime-tinted { fill: var(--tt-tint); stroke: var(--tt-tint); }
+.tasktime-seg.tasktime-tinted:is(.is-current, :focus-visible) { stroke: var(--text-normal); }
+.tasktime-seg.tasktime-tinted.is-done { fill: color-mix(in srgb, var(--tt-tint) 55%, var(--background-primary)); }
+.tasktime-tinted:is(.tasktime-week-block, .tasktime-bar, .tasktime-month-preview) {
+  border-inline-start-color: var(--tt-tint);
+  background-color: color-mix(in srgb, var(--tt-tint) 16%, var(--background-primary));
+}
+.tasktime-tinted:is(.tasktime-week-block, .tasktime-bar).is-past {
+  border-inline-start-color: color-mix(in srgb, var(--tt-tint) 55%, var(--background-primary));
+}
+.tasktime-tinted:is(.tasktime-item, .tasktime-all-day-task, .tasktime-weekly-note-task, .tasktime-card, .tasktime-focus-stage, .tasktime-focus-next) {
+  border-inline-start: 3px solid var(--tt-tint);
+  background-color: color-mix(in srgb, var(--tt-tint) 8%, var(--background-primary));
+}
+.tasktime-item.tasktime-tinted.is-active { background-color: color-mix(in srgb, var(--tt-tint) 20%, var(--background-primary)); }
+.tasktime-tinted.is-projected { border-inline-start-style: dashed; }
+.tasktime-card.tasktime-tinted, .tasktime-focus-stage.tasktime-tinted { padding-inline-start: 5px; }
+.tasktime-month-colors { display: none; }
+@container (max-width: 540px) {
+  .tasktime-view button.tasktime-month-day { position: relative; }
+  .tasktime-month-colors { position: absolute; top: 4px; inset-inline-start: 3px; display: grid; gap: 2px; pointer-events: none; }
+  .tasktime-month-colors span { width: 4px; height: 4px; border-radius: 50%; background: var(--tt-tint); }
+}

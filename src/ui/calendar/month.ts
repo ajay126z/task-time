@@ -1,3 +1,6 @@
+import type { Activity, ActivityColor, BlockDuration, TaskPriority } from "../../core/types";
+import { activityColor } from "../../domain/activity-colors";
+import { tintActivity } from "../activity-tint";
 import { markRepeat } from "../task-tooltip";
 import { bindTaskContext, type TaskMenuPoint } from "../task-actions";
 import { completionCounts } from "../../domain/task-details";
@@ -5,7 +8,6 @@ import type { DayHours } from "../../domain/hours";
 import { formatBlocks, timeBlocks } from "../../domain/time-blocks";
 import { taskIsPast } from "../task-tooltip";
 import { bindAllDaySource, bindAllDayTarget } from "./all-day-drag";
-import type { Activity, BlockDuration, TaskPriority } from "../../core/types";
 import { addDays, dateKey, formatClock, parseKey } from "../../domain/plan";
 import { isWeekend, weekStart, weekNumber } from "../../domain/weekly";
 import { displayTaskName } from "../../domain/priority";
@@ -23,6 +25,7 @@ export function shiftMonth(date: string, offset: number): string {
   return dateKey(value);
 }
 export function drawMonth(root: HTMLElement, options: {
+  activityColors?: ActivityColor[];
   blockDuration?: BlockDuration;
   weekendDays?: readonly number[];
   shadeWeekends?: boolean;
@@ -93,11 +96,25 @@ export function drawMonth(root: HTMLElement, options: {
       top.createSpan({ cls: "tasktime-month-count", text: String(tasks.length) });
     }
     bindAllDayTarget(cell, () => ({ date: day, preserveTime: true }), (task, target) => options.move(task.date, task.id, target.date));
+    // Narrow calendars hide previews. Reserve a small corner for distinct activity colors.
+    if (options.activityColors?.length) {
+      const colors = new Set<string>();
+      for (const task of tasks) {
+        const color = activityColor(task.name, options.activityColors)?.color;
+        if (color) colors.add(color);
+        if (colors.size === 3) break;
+      }
+      if (colors.size) {
+        const dots = cell.createSpan({ cls: "tasktime-month-colors", attr: { "aria-hidden": "true" } });
+        for (const color of colors) dots.createSpan().style.setProperty("--tt-tint", color);
+      }
+    }
     for (const task of tasks.slice(0, 2)) {
       const name = displayTaskName(task.name, options.priorityTags, task.plainBullet);
       const time = task.allDay ? "All-day" : formatClock(task.start, options.clockFormat);
       const preview = cell.createSpan({ cls: `tasktime-month-preview${task.done ? " is-done" : ""}${task.allDay ? " is-all-day" : ""}`,
         attr: { title: `${task.plainBullet ? "Event · " : ""}${time} · ${name} — Drag to another date` } });
+      tintActivity(preview, task.name, options.activityColors);
       if (task.plainBullet) preview.addClass("is-event");
       if (!task.allDay) preview.createSpan({ cls: "tasktime-month-start", text: time });
       preview.createSpan({ cls: "tasktime-month-name", text: name });

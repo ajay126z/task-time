@@ -1520,3 +1520,23 @@ it("shows fractional availability and integer positions in Day, Week and Month",
     expect(root.querySelector(".tasktime-block-summary")?.attrs["aria-label"]).toContain("195.5 blocks of capacity");
   } finally { vi.useRealTimers(); }
 });
+
+it("uses shared tag colors on weekly, all-day and scheduled rows and resets them when disabled", () => {
+  vi.stubGlobal("document", { activeElement: null });
+  const data = configuration({ weeklyTasksEnabled: true, weekLayout: "list", activityColorsEnabled: true,
+    activityColors: [{ tag: "#work", color: "#123abc" }, { tag: "#work/dev", color: "#abcdef" }] });
+  const task = { id: "a", name: "Plan #WORK/dev #work", start: 540, duration: 30 };
+  const untimed = { ...task, id: "b", start: 0, duration: 0, allDay: true };
+  const plugin = { data, getPlan: () => [task], getAllDay: () => [untimed], getWeeklyTasks: () => [untimed],
+    getWeeklyError: () => undefined };
+  const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+  Object.assign(view, { contentEl: root, mode: "week", date: "2026-12-09" });
+  view.refresh();
+  for (const selector of [".tasktime-weekly-note-task", ".tasktime-all-day-task", ".tasktime-item"]) {
+    expect(root.querySelector(selector)?.style["--tt-tint"]).toBe("#123abc");
+  }
+  data.activityColorsEnabled = false;
+  view.refresh();
+  expect(root.querySelector(".tasktime-tinted")).toBeNull();
+  expect(data.activityColors).toHaveLength(2);
+});

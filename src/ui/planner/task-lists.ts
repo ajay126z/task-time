@@ -1,3 +1,4 @@
+import { enabledActivityColors, tintActivity } from "../activity-tint";
 import { markRepeat } from "../task-tooltip";
 import { completionCounts } from "../../domain/task-details";
 import { iconButton } from "./icon-button";
@@ -18,6 +19,7 @@ type TaskListContext = Pick<PlannerContext, "displayedDays" | "plugin" | "date" 
 /** Daily, weekly-note, and grouped task presentation; mutations stay in the plugin API. */
 export class PlannerTaskLists {
   constructor(private context: TaskListContext) { }
+  private get colors() { return enabledActivityColors(this.context.plugin.data); }
   private eventMarker(row: HTMLElement) {
     row.addClass("is-event");
     row.createSpan({ cls: "tasktime-event-marker", attr: { role: "img", "aria-label": "Event", title: "Event" } });
@@ -30,6 +32,7 @@ export class PlannerTaskLists {
     const box = root.createDiv({ cls: "tasktime-pills" });
     const row = (label: string, entry: Slot, time: string) => {
       const card = box.createDiv({ cls: "tasktime-card" });
+      if (!entry.empty) tintActivity(card, entry.name, this.colors);
       markRepeat(card, entry);
       if (!entry.empty) bindTaskContext(card, point => this.context.plugin.showTaskMenu(point, this.context.date, entry));
       if (label === "Now") {
@@ -71,6 +74,7 @@ export class PlannerTaskLists {
     if (!items.length && this.context.mode !== "month") host.createDiv({ cls: "tasktime-all-day-empty", text: "Drop untimed tasks here" });
     for (const task of items) {
       const row = host.createDiv({ cls: "tasktime-all-day-task" });
+      tintActivity(row, task.name, this.colors);
       markRepeat(row, task);
       {
         const handle = row.createEl("button", { cls: "clickable-icon tasktime-all-day-grip", attr: { "aria-label": `Drag ${task.name} to a day or time`, title: "Drag to another day or onto a time slot" } });
@@ -122,6 +126,7 @@ export class PlannerTaskLists {
     body.createDiv({ cls: "tasktime-hint", text: error ?? (tasks.length ? "Drag to a day or time slot. Drop daily tasks here to return them to the week." : "No weekly tasks yet. Add a task or drop a daily task here.") });
     for (const task of tasks) {
       const row = body.createDiv({ cls: "tasktime-weekly-note-task", attr: { tabindex: "0", "aria-label": `Edit ${task.name}` } });
+      tintActivity(row, task.name, this.colors);
       bindTaskContext(row, point => this.context.plugin.showWeeklyTaskMenu(point, start, task, this.context.displayedDays));
       row.onclick = () => this.context.plugin.openWeeklyTaskDialog(start, task);
       row.onkeydown = event => {
@@ -210,6 +215,7 @@ export class PlannerTaskLists {
     for (const a of plan) {
       const active = nowMin !== null && nowMin >= a.start && nowMin < a.start + a.duration;
       const li = list.createEl("li", { cls: active ? "tasktime-item is-active" : "tasktime-item" });
+      const tint = tintActivity(li, a.name, this.colors);
       markRepeat(li, a);
       if (a.done) li.addClass("is-done");
       if (date < dateKey(new Date()) || (nowMin !== null && a.start + a.duration <= nowMin)) li.addClass("is-past");
@@ -227,7 +233,7 @@ export class PlannerTaskLists {
           check.disabled = false;
         };
         const dot = li.createSpan({ cls: "tasktime-dot" });
-        dot.style.background = slotColor(a) ?? "var(--text-faint)";
+        dot.style.background = tint ?? slotColor(a) ?? "var(--text-faint)";
       }
       const label = li.createSpan({ cls: "tasktime-item-label" });
       if (a.repeat) label.createSpan({ cls: "tasktime-repeat-label", text: a.repeat.conflict ? "↻ ⚠" : "↻", attr: { title: a.repeat.description } });

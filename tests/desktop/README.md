@@ -17,7 +17,7 @@ Future-note checks cover a manually renamed Daily Note and a note created by the
 
 The priority check switches a task to an event and back, verifies selector visibility and changes between a Tasks emoji and a tag while preserving unrelated text. In each single-format mode it also checks that an existing marker from the other format appears as the current value, can be replaced and can be cleared.
 
-The runner checks Day and Week Blocks, first-tile label placement, painting a two-tile event and a task in the free half of an hour, exact Markdown restoration after each stroke, copy and undo, and an expandable time strip. It simulates mobile navigation, long presses and the task sheet. It checks live appearance previews, unsaved color changes and saved preferences after restart. Focus mode checks cover a ticking countdown, note links, checkbox completion and switching to an event.
+The runner checks tag colors on Clock arcs, Day and Week timelines, lists, Month previews, compact markers, the agenda and Focus mode. It also checks Day and Week Blocks, first-tile label placement, painting a two-tile event and a task in the free half of an hour, exact Markdown restoration after each stroke, copy and undo, and an expandable time strip. It simulates mobile navigation, long presses and the task sheet. It checks live appearance previews, unsaved color changes and saved preferences after restart. Focus mode checks cover a ticking countdown, note links, checkbox completion and switching to an event.
 
 The settings check also saves 08:30–17:07 through native time inputs and checks both minute values after restart.
 

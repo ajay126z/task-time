@@ -113,6 +113,69 @@ __export(main_exports, {
 });
 module.exports = __toCommonJS(main_exports);
 
+// src/domain/activity-colors.ts
+var examples = [
+  { tag: "#work", color: "#4789e6" },
+  { tag: "#meeting", color: "#9968da" },
+  { tag: "#health", color: "#26976c" },
+  { tag: "#personal", color: "#d2a426" },
+  { tag: "#break", color: "#e7833c" }
+];
+function validActivityTag(value) {
+  return /^#[\p{L}\p{N}_-]+(?:\/[\p{L}\p{N}_-]+)*$/u.test(value) && !/^#\d+$/.test(value);
+}
+function activityColors(raw) {
+  const result = [];
+  const seen = /* @__PURE__ */ new Set();
+  const items = Array.isArray(raw) ? raw : examples;
+  for (const item of items) {
+    if (!item || typeof item !== "object" || !("tag" in item) || !("color" in item)) continue;
+    const { tag, color } = item;
+    if (typeof tag !== "string" || !validActivityTag(tag) || seen.has(tag.toLowerCase())) continue;
+    if (typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color)) continue;
+    seen.add(tag.toLowerCase());
+    result.push({ tag, color });
+  }
+  return result;
+}
+function activityColor(title, rules) {
+  const words = new Set(title.replace(/<!--.*?-->|\[\[.*?\]\]|\[[^\]]*\]\([^)]*\)|`[^`]*`/gu, " ").toLowerCase().split(/\s+/u));
+  return rules.find((rule) => words.has(rule.tag.toLowerCase()));
+}
+function activitySummary(days, plans, rules, from, to) {
+  var _a, _b, _c;
+  const colors = /* @__PURE__ */ new Map();
+  const totals = /* @__PURE__ */ new Map();
+  for (const day of days) {
+    const lastEnd = /* @__PURE__ */ new Map();
+    for (const a of [...(_a = plans[day]) != null ? _a : []].sort((x, y) => x.start - y.start)) {
+      if (a.allDay || a.start >= to || a.start + a.duration <= from) continue;
+      const rule = activityColor(a.name, rules);
+      if (!rule) continue;
+      colors.set(a, rule);
+      const start = Math.max(from, a.start, (_b = lastEnd.get(rule.tag)) != null ? _b : from);
+      const end = Math.min(to, a.start + a.duration);
+      if (end <= start) continue;
+      totals.set(rule.tag, ((_c = totals.get(rule.tag)) != null ? _c : 0) + end - start);
+      lastEnd.set(rule.tag, end);
+    }
+  }
+  return { colors, totals };
+}
+
+// src/ui/activity-tint.ts
+function enabledActivityColors(data) {
+  return data.activityColorsEnabled ? data.activityColors : void 0;
+}
+function tintActivity(el, title, rules) {
+  if (!(rules == null ? void 0 : rules.length)) return;
+  const match = activityColor(title, rules);
+  if (!match) return;
+  el.classList.add("tasktime-tinted");
+  el.style.setProperty("--tt-tint", match.color);
+  return match.color;
+}
+
 // src/ui/focus-modal.ts
 var import_obsidian = require("obsidian");
 
@@ -520,6 +583,7 @@ var FocusModal = class extends import_obsidian.Modal {
     this.updateTime = void 0;
     const stage = root.createDiv({ cls: "tasktime-focus-stage", attr: { "aria-live": "polite" } });
     if (current) {
+      tintActivity(stage, current.name, enabledActivityColors(plugin.data));
       const end = current.start + current.duration;
       const endLabel = end === 1440 && plugin.data.clockFormat === "24h" ? "24:00" : clock(end);
       stage.createDiv({ cls: "tasktime-focus-type", text: current.plainBullet ? "Event" : "Task" });
@@ -538,6 +602,7 @@ var FocusModal = class extends import_obsidian.Modal {
     }
     const upcoming = root.createDiv({ cls: "tasktime-focus-next" });
     if (next) {
+      tintActivity(upcoming, next.name, enabledActivityColors(plugin.data));
       upcoming.createSpan({ text: "Next \xB7 " + (state.tomorrow ? "Tomorrow " : "") + clock(next.start) });
       title(upcoming.createEl("strong"), next, state.tomorrow ? tomorrow : day);
     } else upcoming.setText("Nothing else scheduled through tomorrow");
@@ -2916,56 +2981,6 @@ function repeatNotePath(value) {
   return path + ".md";
 }
 
-// src/domain/activity-colors.ts
-var examples = [
-  { tag: "#work", color: "#4789e6" },
-  { tag: "#meeting", color: "#9968da" },
-  { tag: "#health", color: "#26976c" },
-  { tag: "#personal", color: "#d2a426" },
-  { tag: "#break", color: "#e7833c" }
-];
-function validActivityTag(value) {
-  return /^#[\p{L}\p{N}_-]+(?:\/[\p{L}\p{N}_-]+)*$/u.test(value) && !/^#\d+$/.test(value);
-}
-function activityColors(raw) {
-  const result = [];
-  const seen = /* @__PURE__ */ new Set();
-  const items = Array.isArray(raw) ? raw : examples;
-  for (const item of items) {
-    if (!item || typeof item !== "object" || !("tag" in item) || !("color" in item)) continue;
-    const { tag, color } = item;
-    if (typeof tag !== "string" || !validActivityTag(tag) || seen.has(tag.toLowerCase())) continue;
-    if (typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color)) continue;
-    seen.add(tag.toLowerCase());
-    result.push({ tag, color });
-  }
-  return result;
-}
-function activityColor(title, rules) {
-  const words = new Set(title.replace(/<!--.*?-->|\[\[.*?\]\]|\[[^\]]*\]\([^)]*\)|`[^`]*`/gu, " ").toLowerCase().split(/\s+/u));
-  return rules.find((rule) => words.has(rule.tag.toLowerCase()));
-}
-function activitySummary(days, plans, rules, from, to) {
-  var _a, _b, _c;
-  const colors = /* @__PURE__ */ new Map();
-  const totals = /* @__PURE__ */ new Map();
-  for (const day of days) {
-    const lastEnd = /* @__PURE__ */ new Map();
-    for (const a of [...(_a = plans[day]) != null ? _a : []].sort((x, y) => x.start - y.start)) {
-      if (a.allDay || a.start >= to || a.start + a.duration <= from) continue;
-      const rule = activityColor(a.name, rules);
-      if (!rule) continue;
-      colors.set(a, rule);
-      const start = Math.max(from, a.start, (_b = lastEnd.get(rule.tag)) != null ? _b : from);
-      const end = Math.min(to, a.start + a.duration);
-      if (end <= start) continue;
-      totals.set(rule.tag, ((_c = totals.get(rule.tag)) != null ? _c : 0) + end - start);
-      lastEnd.set(rule.tag, end);
-    }
-  }
-  return { colors, totals };
-}
-
 // src/domain/time-blocks.ts
 function timeBlocks(plan, duration, nowMin, hours) {
   const { from, to } = visibleHours(hours);
@@ -5236,6 +5251,7 @@ function drawDial(parent, o) {
       const shown = active2 ? active2.cur : { start: original.start, duration: original.duration };
       const label = range(shown.start, shown.duration);
       path.setAttribute("aria-label", `${original.plainBullet ? "Event \xB7 " : ""}${original.name} ${label}`);
+      tintActivity(path, original.name, o.activityColors);
       if (original.plainBullet) {
         path.classList.toggle("is-event", true);
         const [x, y] = pt((R_IN + R_OUT) / 2, slot.start + slot.duration / 2, cycle2);
@@ -6045,6 +6061,7 @@ function drawTimeline(parent, o) {
   for (const a of o.plan) {
     if (a.start >= to || a.start + a.duration <= from) continue;
     const bar = track.createDiv({ cls: "tasktime-bar" });
+    tintActivity(bar, a.name, o.activityColors);
     bar.dataset.id = a.id;
     place(bar, a.start, a.duration);
     bar.classList.add("tasktime-task-background");
@@ -6309,6 +6326,7 @@ function drawWeek(root, o) {
         pixelsPerMinute: pxPerMin,
         hideTimeLabels: true,
         pastDay: day < o.todayKey,
+        activityColors: o.activityColors,
         priorityTags: o.priorityTags,
         onMenu: o.onMenu ? (point, task) => o.onMenu(point, day, task) : void 0,
         onToAllDay: o.onToAllDay ? (id, to2) => o.onToAllDay(day, id, to2) : void 0,
@@ -6478,6 +6496,7 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
     for (const a of plan) {
       if (a.start >= to || a.start + a.duration <= from) continue;
       const block = col.createDiv({ cls: "tasktime-week-block" });
+      tintActivity(block, a.name, o.activityColors);
       block.style.top = `${(a.start - from) / 60 * hourPx}px`;
       block.style.height = `${Math.max(a.duration / 60 * hourPx, 12)}px`;
       block.classList.add("tasktime-task-background");
@@ -6838,14 +6857,14 @@ function blockSettings(plugin, group, row, refresh, preview) {
     await plugin.persist();
     refresh();
   };
-  row("Enable activity colors", "Color Day and Week blocks by tags in task and event titles. The first matching rule wins.", (setting) => {
+  row("Enable activity colors", "Color tasks and events across all planner views by tags in their titles. The first matching rule wins.", (setting) => {
     setting.addToggle((toggle) => toggle.setValue(d.activityColorsEnabled).onChange(async (value) => {
       d.activityColorsEnabled = value;
       await save();
     }));
   });
   if (!d.activityColorsEnabled) return;
-  row("Show activity legend", "Show scheduled time by tag below the grid. Select a tag to highlight it.", (setting) => {
+  row("Show activity legend", "Show scheduled time by tag below Day and Week Blocks. Select a tag to highlight it.", (setting) => {
     setting.addToggle((toggle) => toggle.setValue(d.showActivityLegend).onChange(async (value) => {
       d.showActivityLegend = value;
       preview();
@@ -7712,6 +7731,7 @@ function shiftMonth(date, offset) {
   return dateKey(value);
 }
 function drawMonth(root, options) {
+  var _a, _b;
   const days = monthDays(options.date, options.weekStartsOn);
   const cells = /* @__PURE__ */ new Map();
   const grid = root.createDiv({ cls: "tasktime-month-grid", attr: { "aria-label": "Month calendar" } });
@@ -7779,6 +7799,18 @@ function drawMonth(root, options) {
       top.createSpan({ cls: "tasktime-month-count", text: String(tasks.length) });
     }
     bindAllDayTarget(cell, () => ({ date: day, preserveTime: true }), (task, target) => options.move(task.date, task.id, target.date));
+    if ((_a = options.activityColors) == null ? void 0 : _a.length) {
+      const colors = /* @__PURE__ */ new Set();
+      for (const task of tasks) {
+        const color = (_b = activityColor(task.name, options.activityColors)) == null ? void 0 : _b.color;
+        if (color) colors.add(color);
+        if (colors.size === 3) break;
+      }
+      if (colors.size) {
+        const dots = cell.createSpan({ cls: "tasktime-month-colors", attr: { "aria-hidden": "true" } });
+        for (const color of colors) dots.createSpan().style.setProperty("--tt-tint", color);
+      }
+    }
     for (const task of tasks.slice(0, 2)) {
       const name = displayTaskName(task.name, options.priorityTags, task.plainBullet);
       const time = task.allDay ? "All-day" : formatClock(task.start, options.clockFormat);
@@ -7786,6 +7818,7 @@ function drawMonth(root, options) {
         cls: `tasktime-month-preview${task.done ? " is-done" : ""}${task.allDay ? " is-all-day" : ""}`,
         attr: { title: `${task.plainBullet ? "Event \xB7 " : ""}${time} \xB7 ${name} \u2014 Drag to another date` }
       });
+      tintActivity(preview, task.name, options.activityColors);
       if (task.plainBullet) preview.addClass("is-event");
       if (!task.allDay) preview.createSpan({ cls: "tasktime-month-start", text: time });
       preview.createSpan({ cls: "tasktime-month-name", text: name });
@@ -7802,14 +7835,14 @@ function drawMonth(root, options) {
     if (tasks.length > 2) cell.createSpan({ cls: "tasktime-month-more", text: `+${tasks.length - 2} more` });
     cell.onclick = () => options.select(day);
     cell.onkeydown = (event) => {
-      var _a;
+      var _a2;
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const step = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : event.key === "ArrowUp" ? -7 : event.key === "ArrowDown" ? 7 : 0;
       if (!step) return;
       event.preventDefault();
       const planner = root.closest(".tasktime-view");
       options.select(addDays(day, step));
-      (_a = planner == null ? void 0 : planner.querySelector('.tasktime-month-day[aria-pressed="true"]')) == null ? void 0 : _a.focus();
+      (_a2 = planner == null ? void 0 : planner.querySelector('.tasktime-month-day[aria-pressed="true"]')) == null ? void 0 : _a2.focus();
     };
   }
   return cells;
@@ -8018,13 +8051,13 @@ var PlannerCalendarBindings = class {
       blockSpacing: this.context.plugin.data.blockSpacing,
       showBlockLabels: this.context.plugin.data.showBlockLabels,
       showBlockProgress: this.context.plugin.data.showBlockProgress,
-      activityColors: this.context.plugin.data.activityColorsEnabled ? this.context.plugin.data.activityColors : void 0,
       showActivityLegend: this.context.plugin.data.showActivityLegend,
       blockHighlight: this.context.blockHighlight,
       blockSize: singleDay ? this.context.plugin.data.dayLayout === "blocks" ? this.context.plugin.data.blockDurations.day || 10 : void 0 : this.context.plugin.data.weekLayout === "blocks" ? this.context.plugin.data.blockDurations.week || 60 : void 0,
       onLink: (day, target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, day),
       days,
       plans,
+      activityColors: enabledActivityColors(this.context.plugin.data),
       priorityTags: this.context.priorityTags,
       hours: activeDayHours(this.context.plugin.data),
       clockFormat: this.context.plugin.data.clockFormat,
@@ -8075,6 +8108,7 @@ var PlannerCalendarBindings = class {
       zoom: this.context.zoom,
       selection: this.context.captureSpan,
       plan,
+      activityColors: enabledActivityColors(this.context.plugin.data),
       priorityTags: this.context.priorityTags,
       hours: activeDayHours(this.context.plugin.data),
       clockFormat: this.context.plugin.data.clockFormat,
@@ -8115,6 +8149,7 @@ var PlannerCalendarBindings = class {
       onLink: (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, this.context.date),
       pastDay: this.context.date < dateKey(/* @__PURE__ */ new Date()),
       plan,
+      activityColors: enabledActivityColors(this.context.plugin.data),
       priorityTags: this.context.priorityTags,
       hours: activeDayHours(this.context.plugin.data),
       clockFormat: this.context.plugin.data.clockFormat,
@@ -8201,6 +8236,9 @@ var PlannerTaskLists = class {
   constructor(context) {
     this.context = context;
   }
+  get colors() {
+    return enabledActivityColors(this.context.plugin.data);
+  }
   eventMarker(row) {
     row.addClass("is-event");
     row.createSpan({ cls: "tasktime-event-marker", attr: { role: "img", "aria-label": "Event", title: "Event" } });
@@ -8212,6 +8250,7 @@ var PlannerTaskLists = class {
     const box = root.createDiv({ cls: "tasktime-pills" });
     const row = (label, entry, time) => {
       const card = box.createDiv({ cls: "tasktime-card" });
+      if (!entry.empty) tintActivity(card, entry.name, this.colors);
       markRepeat(card, entry);
       if (!entry.empty) bindTaskContext(card, (point) => this.context.plugin.showTaskMenu(point, this.context.date, entry));
       if (label === "Now") {
@@ -8257,6 +8296,7 @@ var PlannerTaskLists = class {
     if (!items.length && this.context.mode !== "month") host.createDiv({ cls: "tasktime-all-day-empty", text: "Drop untimed tasks here" });
     for (const task of items) {
       const row = host.createDiv({ cls: "tasktime-all-day-task" });
+      tintActivity(row, task.name, this.colors);
       markRepeat(row, task);
       {
         const handle = row.createEl("button", { cls: "clickable-icon tasktime-all-day-grip", attr: { "aria-label": `Drag ${task.name} to a day or time`, title: "Drag to another day or onto a time slot" } });
@@ -8319,6 +8359,7 @@ var PlannerTaskLists = class {
     body.createDiv({ cls: "tasktime-hint", text: error != null ? error : tasks.length ? "Drag to a day or time slot. Drop daily tasks here to return them to the week." : "No weekly tasks yet. Add a task or drop a daily task here." });
     for (const task of tasks) {
       const row = body.createDiv({ cls: "tasktime-weekly-note-task", attr: { tabindex: "0", "aria-label": `Edit ${task.name}` } });
+      tintActivity(row, task.name, this.colors);
       bindTaskContext(row, (point) => this.context.plugin.showWeeklyTaskMenu(point, start, task, this.context.displayedDays));
       row.onclick = () => this.context.plugin.openWeeklyTaskDialog(start, task);
       row.onkeydown = (event) => {
@@ -8414,6 +8455,7 @@ var PlannerTaskLists = class {
     for (const a of plan) {
       const active2 = nowMin !== null && nowMin >= a.start && nowMin < a.start + a.duration;
       const li = list2.createEl("li", { cls: active2 ? "tasktime-item is-active" : "tasktime-item" });
+      const tint = tintActivity(li, a.name, this.colors);
       markRepeat(li, a);
       if (a.done) li.addClass("is-done");
       if (date < dateKey(/* @__PURE__ */ new Date()) || nowMin !== null && a.start + a.duration <= nowMin) li.addClass("is-past");
@@ -8431,7 +8473,7 @@ var PlannerTaskLists = class {
           check.disabled = false;
         };
         const dot = li.createSpan({ cls: "tasktime-dot" });
-        dot.style.background = (_a = slotColor(a)) != null ? _a : "var(--text-faint)";
+        dot.style.background = (_a = tint != null ? tint : slotColor(a)) != null ? _a : "var(--text-faint)";
       }
       const label = li.createSpan({ cls: "tasktime-item-label" });
       if (a.repeat) label.createSpan({ cls: "tasktime-repeat-label", text: a.repeat.conflict ? "\u21BB \u26A0" : "\u21BB", attr: { title: a.repeat.description } });
@@ -9038,6 +9080,7 @@ var TaskTimeView = class extends import_obsidian23.ItemView {
       const split2 = root.createDiv({ cls: "tasktime-split tasktime-month-split" });
       const upper2 = split2.createDiv({ cls: "tasktime-clock-pane" });
       const monthCells = drawMonth(upper2, {
+        activityColors: enabledActivityColors(this.plugin.data),
         hours: timeBlockHours(this.plugin.data, "month"),
         blockDuration: viewBlockDuration(this.plugin.data, "month"),
         weekendDays: this.plugin.data.weekendDays,

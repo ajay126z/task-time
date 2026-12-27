@@ -1,17 +1,17 @@
+import type { Activity, ActivityColor, Slot, TaskPriority, TaskTimeData } from "../../core/types";
+import { tintActivity } from "../activity-tint";
 import { armTimedTouch } from "./touch-hold";
 import { bindRangeSelection } from "./range-selection";
 import { TOUCH_HOLD_MS } from "./timed-touch";
 import { trackTaskDrag } from "./drag-lifecycle";
 import { fittedClockSize } from "./fit";
 import { markRepeat, bindTaskTooltip, taskIsPast } from "../task-tooltip";
-import type { TaskPriority, TaskTimeData } from "../../core/types";
 import { bindTaskContext } from "../task-actions";
 import type { TaskMenuPoint } from "../task-actions";
 import { bindAllDayTimeTarget, timedAllDayHover } from "./all-day-drag";
 import type { Span as AllDaySpan } from "../../domain/plan";
 import { outsideHours, visibleHours, hourBoundedPlan } from "../../domain/hours";
 import type { DayHours } from "../../domain/hours";
-import type { Activity, Slot } from "../../core/types";
 import type { DragMode, Span } from "../../domain/plan";
 import {
   applyDrag, findOverlap, snap, fillEmptyTime, formatClock, formatDuration, freeSlotAt, moveTarget, neighbours,
@@ -40,6 +40,7 @@ const DRAG_MIN = 2;
 
 export interface DialOptions {
   pastDay?: boolean;
+  activityColors?: ActivityColor[];
   priorityTags?: Record<TaskPriority, string>;
   onMenu?(point: TaskMenuPoint, task: Activity): void;
   onToAllDay?(id: string, to: string): Promise<boolean>;
@@ -361,6 +362,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
       const label = range(shown.start, shown.duration);
 
       path.setAttribute("aria-label", `${original.plainBullet ? "Event · " : ""}${original.name} ${label}`);
+      tintActivity(path, original.name, o.activityColors);
       if (original.plainBullet) {
         path.classList.toggle("is-event", true);
         const [x, y] = pt((R_IN + R_OUT) / 2, slot.start + slot.duration / 2, cycle);

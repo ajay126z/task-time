@@ -63,7 +63,7 @@ In **Mixed** mode, select a free slot and choose **Task** or **Event** under **T
 
 **[Personalize your planner](docs/USER_GUIDE.md#appearance-previews)** in Settings → TaskTime. Preview clock ticks and numbers in **Day view**, compare light and dark grid lines in **Toolbar and grid**, and try tile shapes, spacing, labels, progress fills and colors in **Time blocks**.
 
-**[Activity colors](docs/USER_GUIDE.md#activity-colors)** are optional in Day and Week Blocks. Under **Time blocks**, choose the density and spacing you prefer, then turn on **Enable activity colors** to color tasks and events by tags such as `#work`. Select a tag below the grid to highlight its scheduled time.
+**[Activity colors](docs/USER_GUIDE.md#activity-colors)** are off by default. In **Settings → TaskTime → Time blocks**, turn on **Enable activity colors** and assign colors to tags such as `#work`. The same color follows each activity across Day, Week, Month and Focus mode. In Blocks, select a tag in the legend to highlight its scheduled time.
 
 **[Focus mode](docs/USER_GUIDE.md#focus-mode)** shows your current activity, a live countdown and what’s next. Run **TaskTime: Open focus mode** from the command palette or tap **Now** in the activity row below today’s Clock. You can complete a checkbox task directly from the popup.
 

@@ -1,3 +1,4 @@
+import { enabledActivityColors } from "./activity-tint";
 import { mobileScreen } from "./planner/mobile-navigation";
 import { mobileUI } from "./mobile";
 import { displayedWeekDays, weekStep } from "./planner/week-display";
@@ -242,6 +243,7 @@ export class TaskTimeView extends ItemView {
       const split = root.createDiv({ cls: "tasktime-split tasktime-month-split" });
       const upper = split.createDiv({ cls: "tasktime-clock-pane" });
       const monthCells = drawMonth(upper, {
+        activityColors: enabledActivityColors(this.plugin.data),
         hours: timeBlockHours(this.plugin.data, "month"),
         blockDuration: viewBlockDuration(this.plugin.data, "month"),
         weekendDays: this.plugin.data.weekendDays,
