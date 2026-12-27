@@ -159,7 +159,7 @@ Delete and nested-item removal use Obsidian confirmation dialogs; dismissal canc
 
 The [Blocos](https://blocos.co/) idea of selecting units of time translates to hourly rows for Day and aligned date columns for Week. Tiles follow calendar visibility so hidden summary counts never remove scheduled entries. Summary settings supply the preferred duration. The layout remains usable with summaries off. The shared Block shape preference defaults to rectangles. Squares and circles stay centered in the same time slots, with equal width and height even in wide panes. A partially occupied tile protects the whole interval during selection. The editor preserves minute precision.
 
-Block density adjusts the row height before the pane fit and zoom calculation. Spacing changes the inset without changing the duration. Shared labels ignore pointer input so each tile retains its own edit and drag actions. Small circles and squares retain the type glyph. Completed tasks use a muted fill and checkmark.
+Block density adjusts the row height before the pane fit and zoom calculation. Spacing changes the inset without changing the duration. Rectangular labels start in the first tile and can use the width of a matching Day run or the height of a matching Week run. Shared labels ignore pointer input so each tile retains its own edit and drag actions. Small circles and squares retain the type glyph. Completed tasks use a muted fill and checkmark.
 
 Tag colors are opt-in and limited to the Blocks layouts. Untagged tasks and events keep their usual colors. The legend highlights matching entries in place, preserving the rest of the schedule and its drop targets. It measures visible scheduled minutes independently of progress-strip counting rules.
 

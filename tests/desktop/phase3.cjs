@@ -217,8 +217,33 @@ module.exports = class DesktopQA extends Plugin {
         assert.ok(root.querySelector(".tasktime-block-event.is-muted-activity"));
         root.querySelector(".tasktime-activity-legend button").click();
         assert.ok(!root.querySelector(".is-muted-activity"));
+        const firstText = element => {
+          const range = element.ownerDocument.createRange();
+          range.setStart(element.firstChild, 0);
+          range.setEnd(element.firstChild, 1);
+          return range.getBoundingClientRect();
+        };
+        t.getPlan = date => date === day(1) ? [{ id: "day-label", name: "Plan", start: 480, duration: 20 }] : [];
+        view.refresh();
+        const dayLabel = root.querySelector(".tasktime-block-label");
+        assert.equal(dayLabel.style.getPropertyValue("--tt-run"), "2");
+        assert.ok(Math.abs(firstText(dayLabel).left - dayLabel.closest("button").getBoundingClientRect().left) < 8);
+        t.getPlan = date => date === day(1) ? [
+          { id: "week-label", name: "Long scheduled activity ".repeat(20), start: 480, duration: 120 },
+          { id: "neighbor", name: "Next", start: 600, duration: 60 },
+        ] : [];
+        view.showPlanner("week-blocks");
+        view.selectDate(day(1));
+        view.refresh();
+        const [weekLabel, neighbor] = root.querySelectorAll(".tasktime-block-label");
+        const first = weekLabel.closest("button").getBoundingClientRect();
+        assert.equal(weekLabel.style.getPropertyValue("--tt-run"), "2");
+        assert.ok(Math.abs(firstText(weekLabel).top - first.top) < 8);
+        assert.ok(weekLabel.getBoundingClientRect().bottom > first.bottom);
+        assert.ok(weekLabel.getBoundingClientRect().bottom <= neighbor.closest("button").getBoundingClientRect().top);
+        assert.equal(getComputedStyle(weekLabel).pointerEvents, "none");
       } finally { t.getPlan = originalPlan; Object.assign(t.data, savedAppearance); }
-      pass("Shared label width and activity legend across refresh");
+      pass("First-tile label placement, bounded expansion and activity legend across refresh");
       report("Testing block gestures");
       const originalShape = t.data.blockShape;
       const originalMove = t.moveActivityToDay;

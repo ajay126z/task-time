@@ -1091,11 +1091,18 @@
   text-align: center; text-overflow: ellipsis; width: 100%; padding-inline: 2px;
 }
 .tasktime-shape-rectangle .tasktime-block-label {
-  position: absolute; z-index: 1; left: 0; top: 50%; transform: translateY(-50%);
+  position: absolute; z-index: 1; inset-inline-start: 0; text-align: start;
+  box-sizing: border-box; padding-inline: 4px;
   --tt-length: calc(var(--tt-run, 1) * (100% + var(--tt-gap)) - var(--tt-gap));
 }
-.tasktime-shape-rectangle[data-period="day"] .tasktime-block-label { width: var(--tt-length); }
-.tasktime-shape-rectangle[data-period="week"] .tasktime-block-label { top: calc(var(--tt-length) / 2); }
+.tasktime-shape-rectangle[data-period="day"] .tasktime-block-label {
+  top: 50%; transform: translateY(-50%); width: var(--tt-length);
+}
+.tasktime-shape-rectangle[data-period="week"] .tasktime-block-label {
+  top: 2px; white-space: normal; overflow-wrap: anywhere; line-height: 1.2;
+  max-height: calc(var(--tt-length) - 2px);
+  max-height: max(1lh, round(down, calc(var(--tt-length) - 2px), 1lh));
+}
 .tasktime-shape-circle .tasktime-block-tile button,
 .tasktime-shape-square .tasktime-block-tile button { container: tt-tile / inline-size; padding: 0; }
 @container tt-tile (width < 44px) {

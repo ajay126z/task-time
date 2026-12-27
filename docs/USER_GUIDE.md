@@ -253,7 +253,7 @@ Choose **Blocks** in the Day or Week layout selector.
 
 In **Settings → TaskTime → Time blocks → Block shape**, choose **Rectangle** (default), **Square** or **Circle**. The choice applies to both Day and Week and remains available when progress summaries are off. Use **Block density** to choose Compact, Standard or Roomy rows and **Block spacing** to change the gaps. Standard rows and Medium gaps are the defaults. Rows expand to fill the pane when there are only a few visible hours.
 
-Rectangular blocks center a shared label across consecutive tiles where it fits. Small squares and circles show only the task, event or completion symbol. Hover or focus for details, or tap to open the entry. Completed tasks use a softer fill.
+Rectangular blocks start the label in the first tile. Longer names extend across matching tiles in the same Day row or wrap down through matching tiles in the Week column. Small squares and circles show only the task, event or completion symbol. Hover or focus for details, or tap to open the entry. Completed tasks use a softer fill.
 
 Day groups each hour into a row. At 10 minutes per block, a full day has 144 blocks. Week gives each displayed date a column. The outlined block fills from left to right as minutes pass. Earlier blocks are filled. Hover over an empty block to see its exact time.
 
