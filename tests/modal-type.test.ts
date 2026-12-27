@@ -36,15 +36,31 @@ vi.mock("../src/ui/nested-editor", () => ({ NestedEditor: class {} }));
 vi.mock("../src/ui/confirm-action", () => ({ confirmAction: vi.fn() }));
 
 afterEach(() => { rows.clear(); vi.unstubAllGlobals(); });
-function openEditor(plainBullet: boolean, timedTaskFormat = "mixed", allDay = false, repeatsEnabled = false, prioritiesEnabled = false) {
+function openEditor(plainBullet: boolean, timedTaskFormat = "mixed", allDay = false, repeatsEnabled = false, prioritiesEnabled = false, activityColorsEnabled = false) {
   vi.stubGlobal("window", { setTimeout: vi.fn() });
-  const plugin = { data: configuration({ timedTaskFormat, prioritiesEnabled, repeatsEnabled, repeatNotePath: "Rules.md" }), startSeries: vi.fn(async () => true), saveActivityEdit: vi.fn(async () => true), getPlan: () => [] };
+  const plugin = { data: configuration({ timedTaskFormat, prioritiesEnabled, activityColorsEnabled, repeatsEnabled, repeatNotePath: "Rules.md" }), startSeries: vi.fn(async () => true), saveActivityEdit: vi.fn(async () => true), getPlan: () => [] };
   const entry = { id: "1", name: "[[Plan]] #work", start: 540, duration: 30, allDay, plainBullet, done: !plainBullet };
   const dialog = new ActivityModal({} as never, plugin as never, "2026-12-09", entry);
   Object.assign(dialog, { contentEl: { empty() {}, createEl: () => ({}), createDiv: () => ({ toggle() {}, setText() {}, empty() {}, createDiv() { return this; }, createEl() { return {}; } }), addEventListener() {} } });
   dialog.onOpen();
   return { plugin, save: () => (dialog as unknown as { save(): Promise<void> }).save() };
 }
+
+it.each([true, false])("synchronizes category with the title for event=%s", async event => {
+  openEditor(event);
+  expect(rows.has("Category")).toBe(false);
+  const { save, plugin } = openEditor(event, "mixed", false, false, false, true);
+  const category = rows.get("Category")!;
+  expect(category.value).toBe("#work");
+  rows.get("Name")!.change("Plan [[File]] #HEALTH #custom");
+  expect(category.value).toBe("#health");
+  category.change("");
+  expect(rows.get("Name")!.value).toBe("Plan [[File]] #custom");
+  category.change("#personal");
+  await save();
+  expect(plugin.saveActivityEdit).toHaveBeenCalledWith("2026-12-09", "2026-12-09",
+    expect.objectContaining({ name: "Plan [[File]] #custom #personal", plainBullet: event }));
+});
 
 it("can switch a completed task to an event and warns about losing completion", async () => {
   const { plugin, save } = openEditor(false);

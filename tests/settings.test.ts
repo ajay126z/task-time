@@ -469,6 +469,9 @@ it("keeps appearance independent of progress and retains colors when disabled", 
   const f = fixture();
   const names = () => f.definitions().map(d => d.name);
   expect(names()).not.toContain("Show activity legend");
+  expect(f.plugin.data.showPaintButton).toBe(true);
+  await f.render("Show Paint and Quick add").change(false);
+  expect(configuration(f.plugin.data).showPaintButton).toBe(false);
   await f.render("Block density").change("roomy");
   await f.render("Block spacing").change("2");
   await f.render("Enable activity colors").change(true);

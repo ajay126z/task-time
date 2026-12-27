@@ -1,6 +1,7 @@
 import type { Activity } from "../../core/types";
 import { visibleHours } from "../../domain/hours";
-import { findOverlap, formatDuration, MIN_ACTIVITY, type Span } from "../../domain/plan";
+import { endpointDate } from "../../domain/weekly";
+import { addDays, findOverlap, formatDuration, MIN_ACTIVITY, type Span } from "../../domain/plan";
 import { scrollDragPane, timedAllDayHover } from "./all-day-drag";
 import { trackTaskDrag } from "./drag-lifecycle";
 import { HOLD_MS, positionTouchPreview, registerTimeTouch } from "./touch-hold";
@@ -60,8 +61,11 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
       const action = copying ? "Copy" : mode === "move" ? "Move" : "Resize";
       const touch = down.pointerType === "touch";
       const doc = body.ownerDocument;
+      const weeklyStart = o.weeklyTarget && endpointDate(o.weeklyTarget);
+      const destinations = o.weeklyTarget && weeklyStart && !task.repeat && day >= weeklyStart && day < addDays(weeklyStart, 7)
+        ? [...o.days, o.weeklyTarget] : o.days;
       const allDay = timedAllDayHover(doc, !copying && mode === "move" && o.onToAllDay
-        ? to => o.onToAllDay!(day, task.id, to) : undefined, o.days);
+        ? to => o.onToAllDay!(day, task.id, to) : undefined, destinations);
       const win = doc.defaultView;
       const id = down.pointerId;
       const first = columns.get(day)!.find(t => t.start + t.duration > task.start)!.start;
@@ -85,7 +89,8 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
         clear();
         const element = doc.elementFromPoint(event.clientX, event.clientY);
         if (allDay.update(event, element)) {
-          showPreview(event, (task.plainBullet ? "Convert to all-day task" : "Move to all-day") + " · " + allDay.destination);
+          if (allDay.destination === o.weeklyTarget) showPreview(event, "Move to Weekly Tasks");
+          else showPreview(event, (task.plainBullet ? "Convert to all-day task" : "Move to all-day") + " · " + allDay.destination);
           return;
         }
         const hit = element?.closest(".tasktime-block-tile");

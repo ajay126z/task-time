@@ -7,6 +7,8 @@ import { mobileUI, presentTaskSheet } from "./mobile";
 import { NestedEditor } from "./nested-editor";
 import { nestedDraft } from "../notes/children";
 import { NoteLinkSuggest } from "./note-link-suggest";
+import { activityColor, withCategory } from "../domain/activity-colors";
+import { enabledActivityColors } from "./activity-tint";
 import { priorityChoice, TASKS_EMOJIS, withPriority } from "../domain/priority";
 import { validActivityInput } from "../domain/activity-input";
 import { App, Modal, Notice, Setting } from "obsidian";
@@ -78,7 +80,8 @@ export class ActivityModal extends Modal {
     };
 
     let nameInput: TextComponent | null = null;
-    const updateName = (value: string) => { this.name = value; syncPriority?.(); };
+    let syncCategory: (() => void) | undefined;
+    const updateName = (value: string) => { this.name = value; syncPriority?.(); syncCategory?.(); };
     new Setting(contentEl).setName("Name").addText((t) => {
       nameInput = t;
       t.setPlaceholder("Deep work").setValue(this.name).onChange(updateName);
@@ -88,6 +91,19 @@ export class ActivityModal extends Modal {
       }, 0);
     });
 
+    const rules = enabledActivityColors(this.plugin.data);
+    if (rules?.length) {
+      new Setting(contentEl).setName("Category").setDesc("Changing this replaces the configured category tags in the name.").addDropdown(dd => {
+        dd.addOption("", "None");
+        for (const { tag } of rules) dd.addOption(tag, tag);
+        syncCategory = () => { dd.setValue(activityColor(this.name, rules)?.tag ?? ""); };
+        syncCategory();
+        dd.onChange(tag => {
+          updateName(withCategory(this.name, tag, rules));
+          nameInput?.setValue(this.name);
+        });
+      });
+    }
     if (this.plugin.data.prioritiesEnabled) {
       const { priorityTags: tags, priorityFormat } = this.plugin.data;
       prioritySetting = new Setting(contentEl).setName("Priority").addDropdown(dd => {
@@ -113,9 +129,8 @@ export class ActivityModal extends Modal {
         };
         syncPriority();
         dd.onChange(value => {
-          this.name = withPriority(this.name, value, tags);
+          updateName(withPriority(this.name, value, tags));
           nameInput?.setValue(this.name);
-          syncPriority?.();
         });
       });
     }

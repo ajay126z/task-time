@@ -1,3 +1,4 @@
+import { activityLegend, type TrackActivity } from "./calendar/activity-legend";
 import { paintPalette } from "./planner/paint-palette";
 import { enabledActivityColors } from "./activity-tint";
 import { mobileScreen } from "./planner/mobile-navigation";
@@ -93,6 +94,7 @@ export class TaskTimeView extends ItemView {
   private centerTimeline = true;
   private readonly brush = { open: false, name: "", event: true };
   private readonly blockHighlight = {};
+  private clockActivities?: TrackActivity;
   private weekScroll: number | null = null;
   private horizontalWeekScroll = 0;
   private horizontalWeekTop = 0;
@@ -127,6 +129,7 @@ export class TaskTimeView extends ItemView {
       get centerTimeline() { return view.centerTimeline; }, set centerTimeline(value) { view.centerTimeline = value; },
       brush: view.brush,
       blockHighlight: view.blockHighlight,
+      clockActivities: view.clockActivities,
       get weekScroll() { return view.weekScroll; }, set weekScroll(value) { view.weekScroll = value; },
       get horizontalWeekScroll() { return view.horizontalWeekScroll; }, set horizontalWeekScroll(value) { view.horizontalWeekScroll = value; },
       get horizontalWeekTop() { return view.horizontalWeekTop; }, set horizontalWeekTop(value) { view.horizontalWeekTop = value; },
@@ -223,6 +226,7 @@ export class TaskTimeView extends ItemView {
     this.renderedDate = this.date;
     const oldDial = root.querySelector(".tasktime-dial-viewport");
     if (oldDial) this.dialScroll = { left: oldDial.scrollLeft, top: oldDial.scrollTop };
+    this.clockActivities = undefined;
     root.empty();
     root.style.setProperty("--tasktime-grid-light", String(this.plugin.data.gridLightVisibility / 100));
     root.style.setProperty("--tasktime-grid-dark", String(this.plugin.data.gridDarkVisibility / 100));
@@ -338,6 +342,8 @@ export class TaskTimeView extends ItemView {
       paintPalette(upper, this.renderContext, plan);
       this.drawAllDay(upper, this.date);
       const { from, to } = visibleHours(activeDayHours(this.plugin.data));
+      this.clockActivities = activityLegend(upper, [this.date], { [this.date]: plan }, enabledActivityColors(this.plugin.data),
+        from, to, this.blockHighlight, this.plugin.data.showActivityLegend);
       const half = to <= 720 ? 0 : from >= 720 ? 1 : this.half ?? (isToday && nowMin >= 720 ? 1 : 0);
       this.drawClock(upper, plan, half, isToday ? nowMin : null);
       if (isToday && plan.length) this.drawPills(upper, plan, nowMin);
@@ -484,14 +490,14 @@ export class TaskTimeView extends ItemView {
   }
 
   /** Keep a slot preview only while its task dialog is open. */
-  focusCapture(date = this.date, start?: number, duration = 30) {
+  focusCapture(date = this.date, start?: number, duration = 30, plainBullet?: boolean, name?: string) {
     const changed = this.date !== date;
     this.date = date;
     this.captureSpan = start === undefined ? undefined : { start, duration };
     if (changed) { this.half = null; this.centerTimeline = true; this.syncVisible(); }
     if (start !== undefined) this.half = start >= 720 ? 1 : 0;
     this.render();
-    if (start !== undefined) this.plugin.openActivityModal(date, undefined, { start, duration }, undefined, () => {
+    if (start !== undefined) this.plugin.openActivityModal(date, undefined, { start, duration, plainBullet, name }, undefined, () => {
       this.captureSpan = undefined; this.render();
     });
   }

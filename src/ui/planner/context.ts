@@ -21,6 +21,7 @@ export interface PlannerContext {
   captureSpan: { start: number; duration: number } | undefined;
   centerTimeline: boolean;
   readonly brush: import("../../domain/block-paint").Brush;
+  readonly clockActivities?: import("../calendar/activity-legend").TrackActivity;
   readonly blockHighlight: { tag?: string };
   weekScroll: number | null;
   horizontalWeekScroll: number;
@@ -39,7 +40,7 @@ export interface PlannerContext {
   selectDate(date: string): void;
   setZoom(value: number, point?: ZoomPoint): void;
   positionTimeline(): void;
-  focusCapture(date?: string, start?: number, duration?: number): void;
+  focusCapture(date?: string, start?: number, duration?: number, plainBullet?: boolean, name?: string): void;
   drawAllDay(root: HTMLElement, day: string): void;
   childDisclosure(day: string, id: string): { collapsed: boolean; onChange(collapsed: boolean): void };
 }

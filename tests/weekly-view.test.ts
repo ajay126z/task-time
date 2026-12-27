@@ -1589,3 +1589,29 @@ it.each(["vertical", "horizontal"] as const)("targets the selected date in Week 
   expect(vi.mocked(drawWeek).mock.lastCall![1].quickAdd).toBe(false);
   expect(root.querySelector(".tasktime-paint-name")).toBeNull();
 });
+
+it("clears an armed activity when the row is hidden and opens the editor without categories", () => {
+  vi.stubGlobal("document", { activeElement: null });
+  const data = configuration({ activityColorsEnabled: false });
+  const plugin = { data, getAllDay: () => [], getPlan: () => [], openActivityModal: vi.fn(), addActivity: vi.fn() };
+  const view = new TaskTimeView({} as never, plugin as never);
+  const root = new Node(), date = "2026-12-09";
+  Object.assign(view, { contentEl: root, date });
+  view.refresh();
+  root.querySelector(".tasktime-paint-choices")!.children[0].onclick!();
+  expect(vi.mocked(drawDial).mock.lastCall![1].quickAdd).toBe(true);
+  data.showPaintButton = false;
+  view.refresh();
+  expect(root.querySelector(".tasktime-paint")).toBeNull();
+  expect(vi.mocked(drawDial).mock.lastCall![1].quickAdd).toBe(false);
+  vi.mocked(drawDial).mock.lastCall![1].onNew(555, 25);
+  expect(plugin.openActivityModal).toHaveBeenCalledWith(date, undefined, expect.objectContaining({ start: 555, duration: 25 }),
+    undefined, expect.any(Function));
+  data.activityColorsEnabled = true;
+  data.activityColors = [];
+  data.dayLayout = "vertical";
+  view.refresh();
+  vi.mocked(drawWeek).mock.lastCall![1].onNew(date, 620, 15);
+  expect(plugin.openActivityModal).toHaveBeenCalledTimes(2);
+  expect(plugin.addActivity).not.toHaveBeenCalled();
+});

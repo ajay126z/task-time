@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { configuration } from "../src/core/config";
-import { activityColor, activityColors, activitySummary } from "../src/domain/activity-colors";
+import { activityColor, activityColors, activitySummary, withCategory } from "../src/domain/activity-colors";
 
 const rules = [
   { tag: "#work", color: "#1370ae" },
@@ -14,6 +14,15 @@ it("uses exact, case-insensitive standalone tags in rule order", () => {
     expect(activityColor(name, rules)).toBeUndefined();
   }
 });
+it("updates only configured category tokens and keeps the block ID last", () => {
+  const title = "Write #WORK #other [[Case #work A]] `#work` [see #work here](url) <!-- #work --> 🔼 ^abc-4";
+  const changed = withCategory(title, "#work/深度", rules);
+  expect(changed).toBe("Write #other [[Case #work A]] `#work` [see #work here](url) <!-- #work --> 🔼 #work/深度 ^abc-4");
+  expect(withCategory(changed, "", rules)).toBe(title.replace("#WORK ", ""));
+  expect(withCategory("A #work #work/深度 #workout", "#work", rules)).toBe("A #workout #work");
+  expect(withCategory(title, "#unknown", rules)).toBe(title);
+});
+
 it("persists only valid tag and color pairs, preserving intentionally empty lists", () => {
   expect(activityColors([null, {}, { ...rules[0], title: "private" }, { tag: "#WORK", color: "#abcdef" },
     { tag: "#bad", color: "url(x)" }, { tag: "", color: "#012345" }, { tag: "#two tags", color: "#abcdef" }])).toEqual([rules[0]]);

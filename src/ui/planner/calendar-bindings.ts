@@ -1,3 +1,5 @@
+import { pickCategory } from "./category-picker";
+import { weeklyKey, weekStart } from "../../domain/weekly";
 import { enabledActivityColors } from "../activity-tint";
 import { paintPalette, saveStroke } from "./paint-palette";
 import { activeDayHours, visibleHours } from "../../domain/hours";
@@ -7,13 +9,21 @@ import { drawDial } from "../calendar/dial";
 import { drawTimeline } from "../calendar/timeline";
 import { WEEK_HOUR_PX, drawWeek } from "../calendar/week";
 import type { PlannerContext } from "./context";
-type CalendarContext = Pick<PlannerContext, "brush" | "blockHighlight" | "displayedDays" | "date" | "plugin" | "zoom" | "captureSpan" | "priorityTags" | "hideAllDay" | "childDisclosure" | "drawAllDay" | "focusCapture" | "mode" | "selectDate" | "busy" | "dirty" | "render" | "horizontalWeekScroll" | "horizontalWeekTop" | "focusNow" | "weekScroll" | "half" | "contentEl" | "dialScroll" | "dayTimelineObserver" | "centerTimeline" | "tlScroll" | "positionTimeline">;
+type CalendarContext = Pick<PlannerContext, "brush" | "clockActivities" | "blockHighlight" | "displayedDays" | "date" | "plugin" | "zoom" | "captureSpan" | "priorityTags" | "hideAllDay" | "childDisclosure" | "drawAllDay" | "focusCapture" | "mode" | "selectDate" | "busy" | "dirty" | "render" | "horizontalWeekScroll" | "horizontalWeekTop" | "focusNow" | "weekScroll" | "half" | "contentEl" | "dialScroll" | "dayTimelineObserver" | "centerTimeline" | "tlScroll" | "positionTimeline">;
 
 /** Adapts view state and plugin actions to the calendar renderers and restores scroll. */
 export class PlannerCalendarBindings {
   constructor(private context: CalendarContext) { }
   private createEntry(day: string, start: number, duration: number) {
     const { brush, plugin, contentEl } = this.context;
+    if (!plugin.data.showPaintButton) {
+      const rules = enabledActivityColors(plugin.data);
+      if (rules?.length) {
+        return pickCategory(plugin, rules, day, start, duration,
+          (event, title) => this.context.focusCapture(day, start, duration, event, title));
+      }
+      return this.context.focusCapture(day, start, duration);
+    }
     if (!brush.open) return this.context.focusCapture(day, start, duration);
     if (!brush.name.trim()) {
       contentEl.querySelector<HTMLInputElement>(".tasktime-paint-name")?.focus();
@@ -32,6 +42,8 @@ export class PlannerCalendarBindings {
     const blocks = (singleDay ? plugin.data.dayLayout : plugin.data.weekLayout) === "blocks";
     paintPalette(root, this.context, Object.values(plans).flat(), blocks);
     drawWeek(root, {
+      weeklyTarget: !singleDay && plugin.data.weeklyTasksEnabled && !plugin.data.hideWeeklyNoteTasks
+        ? weeklyKey(weekStart(days[0], plugin.data.weekStartsOn)) : undefined,
       paint: blocks && brush.open ? { save: (day, start, duration) => this.createEntry(day, start, duration) } : undefined,
       quickAdd: !blocks && brush.open,
       showDayHeaders: !singleDay,
@@ -54,8 +66,7 @@ export class PlannerCalendarBindings {
       onLink: (day, target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, day),
       days,
       plans,
-
-      activityColors: enabledActivityColors(this.context.plugin.data),
+      activityColors: enabledActivityColors(plugin.data),
       priorityTags: this.context.priorityTags,
       hours: activeDayHours(this.context.plugin.data),
       clockFormat: this.context.plugin.data.clockFormat,
@@ -69,8 +80,7 @@ export class PlannerCalendarBindings {
       onMenu: (point, day, task) => this.context.plugin.showTaskMenu(point, day, task),
       onChildDone: (day, id, line, done) => this.context.plugin.markChildDone(day, id, line, done),
       onOpen: (date, a) => this.context.plugin.openActivityModal(date, a),
-      onNew: (date, startMin, duration) =>
-        this.createEntry(date, startMin, duration),
+      onNew: (date, start, duration) => this.createEntry(date, start, duration),
       onCopy: (from, id, to, start) => void this.context.plugin.copyActivity(from, id, to, start),
       onMove: (from, id, to, start, duration) =>
         void this.context.plugin.moveActivityToDay(from, id, to, start, duration),
@@ -100,6 +110,7 @@ export class PlannerCalendarBindings {
       onAllDayDrop: (from, id, span) => this.context.plugin.moveAllDay(from, id, this.context.date, span.start, span.duration),
       zoom: this.context.zoom, selection: this.context.captureSpan,
       plan,
+      trackActivity: this.context.clockActivities,
       activityColors: enabledActivityColors(this.context.plugin.data),
       priorityTags: this.context.priorityTags,
       hours: activeDayHours(this.context.plugin.data),
@@ -141,6 +152,7 @@ export class PlannerCalendarBindings {
       onLink: (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, this.context.date),
       pastDay: this.context.date < dateKey(new Date()),
       plan,
+      trackActivity: this.context.clockActivities,
       activityColors: enabledActivityColors(this.context.plugin.data),
       priorityTags: this.context.priorityTags,
       hours: activeDayHours(this.context.plugin.data),

@@ -175,5 +175,4 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
     const column = body.querySelector(".tasktime-block-column");
     if (column) body.style.setProperty("--tt-target-width", column.getBoundingClientRect().width / across + "px");
   }
-  appearance.highlight();
 }

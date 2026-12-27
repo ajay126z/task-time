@@ -26,7 +26,7 @@ async function run(provider) {
   const profile = join(dir, "profile"), vault = join(dir, "TestVault");
   const config = join(vault, ".obsidian"), plugins = join(config, "plugins"), qa = join(plugins, "qa");
   const report = join(dir, "report.json");
-  for (const path of [profile, qa, join(vault, "Days"), join(vault, "Journal")]) mkdirSync(path, { recursive: true });
+  for (const path of [profile, qa, join(vault, "Days"), join(vault, "Journal"), join(vault, "Weekly")]) mkdirSync(path, { recursive: true });
   for (const [id, source] of [["tasktime", repo], ["journals", journals]]) {
     mkdirSync(join(plugins, id));
     for (const file of ["main.js", "manifest.json", "styles.css"]) copyFileSync(join(source, file), join(plugins, id, file));
@@ -35,7 +35,8 @@ async function run(provider) {
   json(join(config, "core-plugins.json"), ["file-explorer", "daily-notes"]);
   json(join(config, "daily-notes.json"), { folder: "Days", format: "YYYY-MM-DD" });
   json(join(config, "community-plugins.json"), ["journals", "tasktime", "qa"]);
-  json(join(plugins, "journals/data.json"), { version: 5, journals: { QA: journal } });
+  json(join(plugins, "journals/data.json"), { version: 5, journals: { QA: journal,
+    QAWeek: { ...journal, name: "QAWeek", write: { type: "week" }, folder: "Weekly" } } });
   json(join(plugins, "tasktime/data.json"), { repeatsEnabled: true, repeatNotePath: "Rules.md", noteSource: provider, journalName: "QA" });
   json(join(qa, "manifest.json"), { id: "qa", name: "TaskTime QA", version: "1.0.0", minAppVersion: "1.13.4",
     description: "Isolated desktop test", author: "Local", isDesktopOnly: true });

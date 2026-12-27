@@ -631,9 +631,9 @@ describe("Blocks calendar", () => {
     expect(save).toHaveBeenCalledWith(day, 560, 15);
   });
 
-  function occupied(weekly = false) {
+  function occupied(weekly = false, weeklyTarget?: string) {
     const onToAllDay = vi.fn(async () => true);
-    const f = grid(weekly, [{ ...source, start: 530, duration: 30 }, { ...source, id: "other", start: 605, duration: 15 }], { onToAllDay });
+    const f = grid(weekly, [{ ...source, start: 530, duration: 30 }, { ...source, id: "other", start: 605, duration: 15 }], { onToAllDay, weeklyTarget });
     const { doc, root, col } = f;
     let target: Node | null = null;
     Object.assign(doc, { body: root, elementFromPoint: () => target });
@@ -684,6 +684,20 @@ describe("Blocks calendar", () => {
     expect(f.onToAllDay).not.toHaveBeenCalled();
     expect(f.onCopy).not.toHaveBeenCalled();
     expect(f.onMove).toHaveBeenCalledExactlyOnceWith(day, source.id, day, 575, 30);
+  });
+  it("allows weekly transfers only to the matching Weekly Tasks shelf and only for moves", () => {
+    const weekly = "weekly:2026-11-30";
+    const f = occupied(true, weekly);
+    bindAllDayTarget(f.zone as unknown as HTMLElement, () => ({ date: "weekly:2026-12-07" }), async () => true);
+    f.down(0, 20); f.move(0, f.zone); f.up();
+    bindAllDayTarget(f.zone as unknown as HTMLElement, () => ({ date: weekly }), async () => true);
+    f.down(0, 20, "mouse", true); f.move(0, f.zone); f.up();
+    f.down(0, 1); f.move(0, f.zone); f.up();
+    expect(f.onToAllDay).not.toHaveBeenCalled();
+    f.down(0, 20); f.move(0, f.zone);
+    expect(f.root.querySelector(".tasktime-all-day-drag-preview")?.textContent).toBe("Move to Weekly Tasks");
+    f.up();
+    expect(f.onToAllDay).toHaveBeenCalledExactlyOnceWith(day, source.id, weekly);
   });
   it("requires a touch hold to drop a block into all-day", () => {
     vi.useFakeTimers();

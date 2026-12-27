@@ -228,6 +228,21 @@ module.exports = class DesktopQA extends Plugin {
         ]) {
           view.showPlanner(mode);
           view.selectDate(day(1));
+          if (mode !== "week-list" && mode !== "month") {
+            const legends = root.querySelectorAll(".tasktime-activity-legend");
+            assert.equal(legends.length, 1, mode);
+            const work = legends[0].querySelector("button");
+            assert.equal(work.textContent, "#work · 30m");
+            work.click();
+            for (const selector of selectors) {
+              assert.ok(root.querySelector(selector + ".is-event.is-muted-activity"), mode + selector);
+              assert.ok(!root.querySelector(selector + ".is-muted-activity:not(.is-event)"));
+            }
+            view.refresh();
+            assert.ok(root.querySelector(".is-event.is-muted-activity"));
+            root.querySelector(".tasktime-activity-legend button").click();
+            assert.ok(!root.querySelector(".is-muted-activity"));
+          }
           for (const selector of selectors) {
             const task = root.querySelector(selector + ".tasktime-tinted:not(.is-event)");
             const event = root.querySelector(selector + ".tasktime-tinted.is-event");
@@ -470,47 +485,126 @@ module.exports = class DesktopQA extends Plugin {
       }
       pass("Blocks to all-day by mouse and touch, canceled cross-date creation and exact undo");
       report("Quick add on Clock and timelines");
-      for (const mode of ["day-clock", "day-timeline", "day-vertical", "week-horizontal", "week-vertical"]) {
-        view.showPlanner(mode);
-        view.selectDate(day(6));
-        await t.syncDays(dates);
-        view.refresh();
-        const root = view.contentEl;
-        assert.equal(root.querySelectorAll(".tasktime-paint").length, 1);
-        root.querySelector(".tasktime-paint-choices button").click();
-        assert.equal(root.querySelector(".tasktime-paint-name").value, "Work");
-        const clock = mode === "day-clock";
-        if (clock) {
-          const surface = root.querySelector(".tasktime-seg.is-empty");
-          const svg = surface.ownerSVGElement;
-          svg.scrollIntoView({ block: "center" });
-          const rect = svg.getBoundingClientRect();
-          for (const type of ["pointerdown", "pointermove", "pointerup"]) {
-            const start = type === "pointerdown";
-            const angle = (start ? 4 : 6) * Math.PI / 6;
-            (start ? surface : root.ownerDocument).dispatchEvent(new PointerEvent(type, {
-              bubbles: true, cancelable: true, pointerId: 61, isPrimary: true, pointerType: "mouse",
-              clientX: rect.left + rect.width * (0.5 + 0.41 * Math.sin(angle)),
-              clientY: rect.top + rect.height * (0.5 - 0.41 * Math.cos(angle)),
-            }));
+      for (const onDemand of [false, true]) {
+        for (const mode of ["day-clock", "day-timeline", "day-vertical", "week-horizontal", "week-vertical"]) {
+          t.data.showPaintButton = !onDemand;
+          t.data.activityColorsEnabled = onDemand;
+          view.showPlanner(mode);
+          view.selectDate(day(6));
+          await t.syncDays(dates);
+          view.refresh();
+          const root = view.contentEl;
+          assert.equal(root.querySelectorAll(".tasktime-paint").length, onDemand ? 0 : 1);
+          if (!onDemand) {
+            root.querySelector(".tasktime-paint-choices button").click();
+            assert.equal(root.querySelector(".tasktime-paint-name").value, "Work");
           }
-        } else {
-          const vertical = mode.endsWith("vertical");
-          const index = mode.startsWith("week") ? view.displayedDays.indexOf(day(6)) : 0;
-          const surface = root.querySelectorAll(vertical ? ".tasktime-week-col" : ".tasktime-tl-track")[index];
-          const rect = surface.getBoundingClientRect();
-          surface.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1,
-            clientX: rect.left + rect.width * (vertical ? 0.5 : 4 / 24),
-            clientY: rect.top + rect.height * (vertical ? 4 / 24 : 0.5) }));
+          const clock = mode === "day-clock";
+          if (clock) {
+            const surface = root.querySelector(".tasktime-seg.is-empty");
+            const svg = surface.ownerSVGElement;
+            svg.scrollIntoView({ block: "center" });
+            const rect = svg.getBoundingClientRect();
+            for (const type of ["pointerdown", "pointermove", "pointerup"]) {
+              const start = type === "pointerdown";
+              const angle = (start ? 4 : 6) * Math.PI / 6;
+              (start ? surface : root.ownerDocument).dispatchEvent(new PointerEvent(type, {
+                bubbles: true, cancelable: true, pointerId: 61, isPrimary: true, pointerType: "mouse",
+                clientX: rect.left + rect.width * (0.5 + 0.41 * Math.sin(angle)),
+                clientY: rect.top + rect.height * (0.5 - 0.41 * Math.cos(angle)),
+              }));
+            }
+          } else {
+            const vertical = mode.endsWith("vertical");
+            const index = mode.startsWith("week") ? view.displayedDays.indexOf(day(6)) : 0;
+            const surface = root.querySelectorAll(vertical ? ".tasktime-week-col" : ".tasktime-tl-track")[index];
+            const rect = surface.getBoundingClientRect();
+            surface.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1,
+              clientX: rect.left + rect.width * (vertical ? 0.5 : 4 / 24),
+              clientY: rect.top + rect.height * (vertical ? 4 / 24 : 0.5) }));
+          }
+          if (onDemand) {
+            await until(() => button("Work #work"));
+            assert.equal(await read(target), saved);
+            input('input[aria-label="Activity title"]', "Write [[Draft]]");
+            input("select", "task");
+            await click("Work #work");
+          }
+          const name = onDemand ? "Write [[Draft]] #work" : "Work";
+          await until(() => plan(6).some(a => a.name === name && !!a.plainBullet !== onDemand));
+          const time = clock ? "04:00 - 06:00 " : "04:00 - 04:30 ";
+          assert.ok((await read(target)).includes((onDemand ? "- [ ] " : "- ") + time + name), mode);
+          if (!onDemand) {
+            assert.ok(root.querySelector(".tasktime-quick-add"));
+            root.querySelector(".tasktime-paint-close").click();
+          }
+          assert.ok(await t.undoSchedule());
+          assert.equal(await read(target), saved);
         }
-        await until(() => plan(6).some(a => a.name === "Work" && a.plainBullet));
-        assert.ok((await read(target)).includes(clock ? "- 04:00 - 06:00 Work" : "- 04:00 - 04:30 Work"), mode);
-        assert.ok(root.querySelector(".tasktime-quick-add"));
-        root.querySelector(".tasktime-paint-close").click();
-        assert.ok(await t.undoSchedule());
-        assert.equal(await read(target), saved);
       }
-      pass("Quick add by Clock drag and timeline clicks with exact Markdown undo");
+      pass("Quick add and on-demand categories by Clock drag and timeline clicks with exact Markdown undo");
+      report("Checking category picker and full task dialog");
+      view.showPlanner("day-blocks");
+      view.selectDate(day(6));
+      await t.syncDays(dates);
+      t.data.showPaintButton = false;
+      t.data.activityColorsEnabled = true;
+      view.refresh();
+      const selectBlock = () => view.contentEl.querySelector(".tasktime-block-free").click();
+      assert.ok(!view.contentEl.querySelector(".tasktime-paint"));
+      selectBlock();
+      await click("Cancel");
+      assert.equal(await read(target), saved);
+      selectBlock();
+      await click("Open full dialog");
+      await until(() => button("Add event"));
+      await click("Cancel");
+      const quickTitle = 'input[aria-label="Activity title"]';
+      selectBlock();
+      input(quickTitle, "  Draft [[Project]] #other  ");
+      await click("Work #work");
+      await until(() => plan(6).some(a => a.name === "Draft [[Project]] #other #work" && a.duration === 10 && a.plainBullet));
+      assert.ok(await t.undoSchedule());
+      assert.equal(await read(target), saved);
+      selectBlock();
+      assert.equal(modal.contentEl.querySelector(quickTitle).value, "");
+      input(quickTitle, "   ");
+      await click("Work #work");
+      await until(() => plan(6).some(a => a.name === "Work #work" && a.duration === 10 && a.plainBullet));
+      assert.ok(await t.undoSchedule());
+      assert.equal(await read(target), saved);
+      view.showPlanner("week-blocks");
+      view.selectDate(day(6));
+      await t.syncDays(dates);
+      view.refresh();
+      view.contentEl.querySelectorAll(".tasktime-block-column")[view.displayedDays.indexOf(day(6))].querySelector(".tasktime-block-free").click();
+      input("select", "task");
+      input(quickTitle, "Review #work");
+      await click("Work #work");
+      await until(() => plan(6).some(a => a.name === "Review #work" && a.duration === 60 && !a.plainBullet));
+      assert.ok(await t.undoSchedule());
+      assert.equal(await read(target), saved);
+      view.contentEl.querySelectorAll(".tasktime-block-column")[view.displayedDays.indexOf(day(6))].querySelector(".tasktime-block-free").click();
+      input("select", "task");
+      input(quickTitle, "Review [[Plan]]");
+      await click("Open full dialog");
+      await until(() => button("Add task"));
+      assert.equal(modal.contentEl.querySelector('input[type="number"]').value, "60");
+      assert.equal(modal.contentEl.querySelector('input[placeholder="Deep work"]').value, "Review [[Plan]]");
+      input('input[placeholder="Deep work"]', "Report [[Plan]] #personal #other");
+      const category = [...modal.contentEl.querySelectorAll(".setting-item")].find(row =>
+        row.querySelector(".setting-item-name")?.textContent === "Category").querySelector("select");
+      assert.equal(category.value, "#personal");
+      category.value = "#work";
+      category.dispatchEvent(new Event("change", { bubbles: true }));
+      await click("Add task");
+      await until(() => plan(6).some(a => a.name === "Report [[Plan]] #other #work" && a.duration === 60));
+      assert.ok(await t.undoSchedule());
+      assert.equal(await read(target), saved);
+      t.data.showPaintButton = true;
+      t.data.activityColorsEnabled = false;
+      view.refresh();
+      pass("Quick category titles, blank fallback, tag deduplication and full editor handoff");
       report("Painting in Day and Week Blocks");
       for (const weekly of [false, true]) {
         view.showPlanner(weekly ? "week-blocks" : "day-blocks");
@@ -946,6 +1040,56 @@ module.exports = class DesktopQA extends Plugin {
         await vault.process(todayFile, () => previousText);
         t.data.repeatsEnabled = repeats;
         await t.syncDay(today);
+      }
+      report("Transferring a block to Weekly Tasks and back");
+      const weekJournal = await plugins.journals.api.ensureNote({ journal: "QAWeek", writeType: "week" }, day(6),
+        { confirm: false, prompt: false });
+      const weekFile = weekJournal.note.file;
+      const weekStart = weekJournal.note.date;
+      const originalSettings = { ...t.data };
+      const originalDay = await read(target);
+      const dayFile = vault.getFileByPath(target);
+      try {
+        Object.assign(t.data, { weeklyTasksEnabled: true, weeklyNoteSource: "journals", weeklyJournalName: "QAWeek",
+          hideWeeklyNoteTasks: false, weekStartsOn: moment(weekStart).day(), weekDaysShown: 7,
+          dayHoursEnabled: false, weekLayout: "blocks", showWeekTasks: false });
+        await vault.process(dayFile, text => text + "\n- [ ] 13:00 - 14:00 Transfer #work\n  - [ ] Read [[Plan]]\n");
+        view.showPlanner("week-blocks");
+        view.selectDate(day(6));
+        await t.syncDays(view.displayedDays);
+        view.refresh();
+        const calendar = view.contentEl;
+        const column = () => calendar.querySelectorAll(".tasktime-block-column")[view.displayedDays.indexOf(day(6))];
+        const drag = (from, to) => {
+          const grid = calendar.querySelector(".tasktime-block-grid");
+          const tile = from.closest(".tasktime-block-tile") || to.closest(".tasktime-block-tile");
+          grid.scrollTop += tile.getBoundingClientRect().top - grid.getBoundingClientRect().top - 30;
+          for (const type of ["pointerdown", "pointermove", "pointerup"]) {
+            const start = type === "pointerdown";
+            const r = (start ? from : to).getBoundingClientRect();
+            (start ? from : calendar.ownerDocument).dispatchEvent(new PointerEvent(type, {
+              bubbles: true, cancelable: true, pointerId: 85, isPrimary: true, pointerType: "mouse",
+              clientX: r.left + r.width / 2, clientY: r.top + r.height / 2,
+            }));
+            if (type === "pointermove") assert.ok(to.closest(".tasktime-all-day-drop-target"));
+          }
+        };
+        const scheduled = column().querySelector('[aria-label*="Transfer #work"]');
+        assert.ok(scheduled, "Scheduled transfer task");
+        drag(scheduled, calendar.querySelector(".tasktime-weekly-note-tasks .tasktime-task-list-header"));
+        await until(() => t.getWeeklyTasks(weekStart).some(a => a.name === "Transfer #work"));
+        assert.ok((await vault.read(weekFile)).includes("- [ ] Transfer #work\n  - [ ] Read [[Plan]]"));
+        assert.ok(!(await read(target)).includes("Transfer #work"));
+        const handle = calendar.querySelector(".tasktime-weekly-note-task .tasktime-all-day-grip");
+        drag(handle, column().children[15].querySelector("button"));
+        await until(() => plan(6).some(a => a.start === 900 && a.duration === 60 && a.name === "Transfer #work"));
+        assert.ok((await read(target)).includes("15:00 - 16:00 Transfer #work\n  - [ ] Read [[Plan]]"));
+        assert.ok(!(await vault.read(weekFile)).includes("Transfer #work"));
+        pass("Live weekly Journals note round trip preserves tag and nested checklist");
+      } finally {
+        Object.assign(t.data, originalSettings);
+        await vault.process(dayFile, () => originalDay);
+        await t.persist();
       }
       result.files = files();
       pass("Leap month end and conflict-filtered today command");

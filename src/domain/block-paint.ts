@@ -32,6 +32,11 @@ export function paintRange(gap: { freeStart: number; freeEnd: number }, anchor: 
   return { start, duration: end - start };
 }
 
+export function categoryTitle(tag: string) {
+  const words = tag.slice(1).split("/").pop()!.replace(/[-_]+/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1) + " " + tag;
+}
+
 export type PaintChoice = Pick<Brush, "name" | "event">;
 export function paintChoices(data: Pick<TaskTimeData, "timedTaskFormat" | "activityColorsEnabled" | "activityColors">,
   entries: readonly Activity[]): PaintChoice[] {
@@ -41,10 +46,7 @@ export function paintChoices(data: Pick<TaskTimeData, "timedTaskFormat" | "activ
     if (name && !choices.some(c => c.name === name && c.event === event)) choices.push({ name, event });
   }
   if (data.activityColorsEnabled && data.activityColors.length) {
-    for (const { tag } of data.activityColors) {
-      const words = tag.slice(1).split("/").pop()!.replace(/[-_]+/g, " ");
-      add(words.charAt(0).toUpperCase() + words.slice(1) + " " + tag, true);
-    }
+    for (const { tag } of data.activityColors) add(categoryTitle(tag), true);
   } else {
     for (const name of ["Work", "Meeting", "Break"]) add(name, true);
   }

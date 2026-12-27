@@ -22,6 +22,12 @@ export function blockSettings(plugin: TaskTimePlugin, group: (name: string) => v
         await plugin.persist();
       }));
   });
+  row("Show Paint and Quick add", "Show activity controls on the Clock, timelines and Blocks. Turn off to pick a category after selecting free time. Without activity colors, the full editor opens.", setting => {
+    setting.addToggle(toggle => toggle.setValue(d.showPaintButton).onChange(async value => {
+      d.showPaintButton = value;
+      await plugin.persist();
+    }));
+  });
   row("Show block labels", "Show activity names or symbols on tiles. Tooltips and accessible names stay available.", setting => {
     setting.addToggle(toggle => toggle.setValue(d.showBlockLabels).onChange(async value => {
       d.showBlockLabels = value;
@@ -45,7 +51,7 @@ export function blockSettings(plugin: TaskTimePlugin, group: (name: string) => v
     }));
   });
   if (!d.activityColorsEnabled) return;
-  row("Show activity legend", "Show scheduled time by tag below Day and Week Blocks. Select a tag to highlight it.", setting => {
+  row("Show activity legend", "Show time by category on the Clock, timelines and Blocks. Select a tag to highlight matching activities.", setting => {
     setting.addToggle(toggle => toggle.setValue(d.showActivityLegend).onChange(async value => {
       d.showActivityLegend = value;
       preview();

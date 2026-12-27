@@ -9,6 +9,10 @@ export function paintPalette(root: HTMLElement, context: Pick<PlannerContext, "b
   entries: Activity[], blocks = false) {
   const { brush, plugin } = context;
   const data = plugin.data;
+  if (!data.showPaintButton) {
+    brush.open = false;
+    return;
+  }
   const label = blocks ? "Paint activities" : "Quick add";
   const panel = root.createDiv({ cls: "tasktime-paint", attr: { role: "group", "aria-label": label } });
   const choices = paintChoices(data, entries);

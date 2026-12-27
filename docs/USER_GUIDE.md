@@ -279,7 +279,9 @@ The example grid and a swatch beside the rule preview your edits. The first samp
 2. To add a rule, enter a tag such as `#work/focus` in **Add activity color**, pick a color and press **Add**.
 3. Include the tag as a separate word in the title, for example `- [ ] 09:00 - 09:30 Draft proposal #work/focus`. Matching ignores case. A rule for `#work` only matches that whole tag. The first matching rule in Settings wins. Unmatched entries keep the usual task or event color.
 
-**Show activity legend** displays scheduled time for matching tags below the Day and Week Blocks grids. Select a tag to dim other activities and select it again to clear the highlight. The legend uses the dates and hours visible in the grid. A 15-minute meeting in an hourly tile counts as 15 minutes. Overlapping entries with the same color rule count shared minutes once. Completed tasks still count.
+With activity colors enabled and at least one rule configured, the task dialog includes **Category** for tasks, events, all-day entries and Weekly Tasks. Typing a matching tag in **Name** updates the dropdown. Choosing a category replaces all configured category tags in the title with one tag. Choose **None** to clear them. Other tags, links and trailing block IDs stay in place. Saving without changing the category preserves titles with multiple tags.
+
+**Show activity legend** displays scheduled time for matching tags on the Clock, Day and Week timelines and Blocks. Select a tag to dim other activities and select it again to clear the highlight. The Clock and its timeline share one highlight and one daily total across both rings. The legend uses the displayed dates and calendar hours. A 15-minute meeting in an hourly tile counts as 15 minutes. Overlapping entries with the same color rule count shared minutes once. Completed tasks still count.
 
 Disabling activity colors keeps your rules. Editing or removing a rule leaves tags in your notes untouched.
 
@@ -300,6 +302,8 @@ A red outline and a message explain why the change would overlap another entry, 
 
 ### Quick add
 
+To select time first and then enter a title, use the [quick category picker](#quick-category-picker). To select an activity first, leave **Show Paint and Quick add** on.
+
 Use **Quick add** on the Clock, its horizontal timeline, Day Vertical, Week Vertical or Week Horizontal. The Clock and its timeline share a single selection.
 
 1. Tap an activity in the scrollable row or choose **Quick add** and enter a title such as `Write [[Proposal]] #work`. Suggestions come from activity color tags and timed entries on the displayed dates. Without configured colors, the first choices are **Work**, **Meeting** and **Break**.
@@ -309,7 +313,19 @@ Use **Quick add** on the Clock, its horizontal timeline, Day Vertical, Week Vert
 
 The selection stays available for more entries in this pane. Choose **×** or switch layouts to return to the usual editor. Existing entries still open for editing. Blocks offers [Paint](#paint-activities) for tile-based scheduling.
 
+### Quick category picker
+
+In **Settings → TaskTime → Time blocks**, enable **Activity colors**, configure your tags and turn off **Show Paint and Quick add**. This hides the activity row across the Clock, Day and Week timelines and Blocks. The setting is on by default and keeps your previous **Show Paint button** preference.
+
+Tap free time on the Clock or a timeline for up to 30 minutes, or drag to select a range. In Blocks, select one or more free tiles. In Week, start on the date you want. The picker shows the date, time and duration before anything is saved. In Mixed mode choose **Event** (default) or **Task**.
+
+- Enter a **Title (optional)** and choose a category to save immediately. For example, enter `Review proposal` and choose **Work** to save `Review proposal #work`. Leave the title blank to save `Work #work`. The category you choose replaces configured category tags in the title and keeps unrelated tags and note links.
+- Choose **Open full dialog** to keep the title, selected date, time, duration and type while adding details or subtasks.
+- Choose **Cancel** to leave the note unchanged. With activity colors off or no configured tags, selection opens the full dialog directly.
+
 ### Paint activities
+
+With **Show Paint and Quick add** on, use the following steps.
 
 1. Choose **Paint** above the Day or Week Blocks grid. Pick **Work**, **Meeting** or **Break**, reuse a timed entry from the displayed dates, or type a title such as `Write [[Proposal]] #work`. If activity colors are enabled and configured, your tags supply the suggested activities in place of the three defaults.
 2. In Mixed mode choose **Task** or **Event**. A quick choice reuses the title and type only. Completion, nested items and repeat rules stay with the original entry. Single-format modes use the configured type.
@@ -334,7 +350,7 @@ TaskTime checks the affected notes before restoring them. If a note changed, rev
 
 ### Drag to select a duration
 
-These steps describe the default editor. Close [Quick add](#quick-add) first if it is active.
+These steps describe the default editor. Close [Quick add](#quick-add) first if it is active. If you use the [quick category picker](#quick-category-picker), select **Open full dialog** after dragging.
 
 1. Find an empty stretch of time in Day or Week. For a two-hour meeting, start at **09:00**.
 2. Drag to **11:00**. A highlight follows the pointer. On a touchscreen, hold empty time until the highlight appears, then drag.
@@ -704,6 +720,7 @@ Enable **Settings → TaskTime → Weekly notes → Enable Weekly Tasks**, then 
 A collapsible **Weekly Tasks** section appears above the Week calendar, including when the daily task pane is hidden. Use its **+** (Add task) button to open a dialog and save an untimed task under the configured weekly heading, with confirmation before creating a missing note. A canceled creation keeps the dialog draft available. It reads top-level checkboxes and timed entries under the configured heading, retaining nested checklists and bullets. Dated and undated tasks remain in this list until you move them; dates in task text do not automatically schedule tasks.
 
 - Drag a weekly task’s grip to a day’s **All-day** section or a time slot. **Plan…** offers visible days in the Weekly Note’s week as all-day destinations. For timed entries in Mixed mode it also offers type conversion.
+- In **Week Blocks**, drag the center of a saved block onto **Weekly Tasks**, even when the section is collapsed. Close Paint first. The preview says **Move to Weekly Tasks**. Drag the weekly task’s grip onto a free block to schedule it for the tile’s duration. A repeat preview must first be saved as a Daily Note entry.
 - Drag saved daily entries back to **Weekly Tasks** in the same week, or use **Move to weekly note** to send an entry to its own week. Returning a task removes its time range while preserving tags, date metadata, and children.
 - Moves transfer the Markdown entry between notes rather than creating a second task. Missing Daily or Weekly Notes require confirmation before the selected provider creates them. Canceled moves leave the source unchanged.
 - Click a weekly task row (or focus it and press Enter) to edit its name, optional priority, or completion in the task dialog. Save writes back to the same weekly note and preserves nested items. Delete asks for confirmation and removes the task with its nested items. Checkboxes, links, and drag grips keep their separate actions.

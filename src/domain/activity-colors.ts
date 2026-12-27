@@ -25,11 +25,30 @@ export function activityColors(raw: unknown): ActivityColor[] {
   return result;
 }
 
+/** Mask links, comments and inline code without moving token offsets. */
+function tagTokens(title: string) {
+  const visible = title.replace(/<!--.*?-->|\[\[.*?\]\]|\[[^\]]*\]\([^)]*\)|`[^`]*`/gu, part => " ".repeat(part.length));
+  return [...visible.matchAll(/#[\p{L}\p{N}_/-]+/gu)].filter(({ index, 0: word }) =>
+    (!index || /\s/.test(title[index - 1])) && (index + word.length === title.length || /\s/.test(title[index + word.length])));
+}
+
 /** Match whole tags in the title only. Settings order determines precedence. */
 export function activityColor(title: string, rules: ActivityColor[]) {
-  const words = new Set(title.replace(/<!--.*?-->|\[\[.*?\]\]|\[[^\]]*\]\([^)]*\)|`[^`]*`/gu, " ")
-    .toLowerCase().split(/\s+/u));
+  const words = new Set(tagTokens(title).map(match => match[0].toLowerCase()));
   return rules.find(rule => words.has(rule.tag.toLowerCase()));
+}
+
+/** Explicit dropdown changes replace configured categories only. */
+export function withCategory(title: string, tag: string, rules: ActivityColor[]) {
+  if (tag && !rules.some(rule => rule.tag === tag)) return title;
+  const categories = new Set(rules.map(rule => rule.tag.toLowerCase()));
+  for (const match of tagTokens(title).reverse()) {
+    if (!categories.has(match[0].toLowerCase())) continue;
+    title = title.slice(0, match.index) + title.slice(match.index + match[0].length).trimStart();
+  }
+  const clean = title.trim();
+  const id = clean.match(/(?:^|\s)(\^[\w-]+)$/u)?.[1];
+  return [id ? clean.slice(0, -id.length).trimEnd() : clean, tag, id].filter(Boolean).join(" ");
 }
 
 /** Count the union of scheduled minutes per tag per visible date, independent of tile size. */

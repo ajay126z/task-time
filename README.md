@@ -63,9 +63,11 @@ In **Mixed** mode, select a free slot and choose **Task** or **Event** under **T
 
 **[Paint activities](docs/USER_GUIDE.md#paint-activities)** in Day or Week Blocks. Choose **Paint**, pick an activity or type a title, then tap or drag across free time. Each stroke saves one task or event in the Daily Note. Partly filled tiles show where a shorter entry fits.
 
+**[Quick category picker](docs/USER_GUIDE.md#quick-category-picker)** lets you choose time first on the Clock, Day and Week timelines and Blocks. Configure activity colors and turn off **Show Paint and Quick add** in **Time blocks**. Tap or drag across free time, enter an optional title and pick a category to save. A blank title uses the category name.
+
 **[Personalize your planner](docs/USER_GUIDE.md#appearance-previews)** in Settings → TaskTime. Preview clock ticks and numbers in **Day view**, compare light and dark grid lines in **Toolbar and grid**, and try tile shapes, spacing, labels, progress fills and colors in **Time blocks**.
 
-**[Activity colors](docs/USER_GUIDE.md#activity-colors)** are off by default. In **Settings → TaskTime → Time blocks**, turn on **Enable activity colors** and assign colors to tags such as `#work`. The same color follows each activity across Day, Week, Month and Focus mode. In Blocks, select a tag in the legend to highlight its scheduled time.
+**[Activity colors](docs/USER_GUIDE.md#activity-colors)** are off by default. In **Settings → TaskTime → Time blocks**, turn on **Enable activity colors** and assign colors to tags such as `#work`. The same color follows each activity across Day, Week, Month and Focus mode. Pick a **Category** in the task dialog to add its tag. Select a legend tag on the Clock, timelines or Blocks to highlight matching activities. Select it again to clear.
 
 **[Focus mode](docs/USER_GUIDE.md#focus-mode)** shows your current activity, a live countdown and what’s next. Run **TaskTime: Open focus mode** from the command palette or tap **Now** in the activity row below today’s Clock. You can complete a checkbox task directly from the popup.
 
@@ -84,7 +86,7 @@ Use the eye icon to show or hide sections on mobile and in narrow desktop panes.
 - **Undo the last schedule change** with the curved arrow in the toolbar or the TaskTime command palette. Undo lasts for one change in the current session and checks for later note edits.
 - **Remove the time** by dragging a task from the Clock or a timeline into **All-day**, or choose **Move to all-day** from its menu. Drag it back onto the timeline when you’re ready to schedule it.
 - **Edit the details** by opening the task. Type `[[` to link a note, press Enter for another checklist item, or drag rows to reorder them.
-- **Plan before choosing a day** by turning on **Weekly notes → Enable Weekly Tasks** with Periodic Notes or Journals. Drag a task from your Weekly Note onto a day, or move it back to the weekly list.
+- **Plan before choosing a day** by turning on **Weekly notes → Enable Weekly Tasks** with Periodic Notes or Journals. Drag a weekly task onto a day or a free Week block. Drag the center of a scheduled block back to **Weekly Tasks** to remove its time and move it to the Weekly Note.
 
 Moving a task between dates transfers it between Daily Notes with its links, tags, and nested items. TaskTime asks before creating a missing note. Browsing dates alone never creates notes.
 

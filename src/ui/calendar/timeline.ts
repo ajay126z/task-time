@@ -1,5 +1,5 @@
 import type { Activity, ActivityColor, GridInterval, TaskPriority } from "../../core/types";
-import { tintActivity } from "../activity-tint";
+import { applyActivityTint, tintActivity } from "../activity-tint";
 import { mobileUI } from "../mobile";
 import { armTimedTouch } from "./touch-hold";
 import { bindRangeSelection } from "./range-selection";
@@ -33,6 +33,7 @@ export interface TimelineOptions {
   hideTimeLabels?: boolean;
   pastDay?: boolean;
   gridInterval?: GridInterval;
+  trackActivity?: import("./activity-legend").TrackActivity;
   activityColors?: ActivityColor[];
   priorityTags?: Record<TaskPriority, string>;
   onMenu?(point: TaskMenuPoint, task: Activity): void;
@@ -135,7 +136,8 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
   for (const a of o.plan) {
     if (a.start >= to || a.start + a.duration <= from) continue;
     const bar = track.createDiv({ cls: "tasktime-bar" });
-    tintActivity(bar, a.name, o.activityColors);
+    if (o.trackActivity) applyActivityTint(bar, o.trackActivity(bar, a));
+    else tintActivity(bar, a.name, o.activityColors);
     bar.dataset.id = a.id;
     place(bar, a.start, a.duration);
     bar.classList.add("tasktime-task-background");

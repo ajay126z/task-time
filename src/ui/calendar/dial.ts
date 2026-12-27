@@ -1,5 +1,5 @@
 import type { Activity, ActivityColor, Slot, TaskPriority, TaskTimeData } from "../../core/types";
-import { tintActivity } from "../activity-tint";
+import { applyActivityTint, tintActivity } from "../activity-tint";
 import { armTimedTouch } from "./touch-hold";
 import { bindRangeSelection } from "./range-selection";
 import { TOUCH_HOLD_MS } from "./timed-touch";
@@ -40,6 +40,7 @@ const DRAG_MIN = 2;
 
 export interface DialOptions {
   pastDay?: boolean;
+  trackActivity?: import("./activity-legend").TrackActivity;
   activityColors?: ActivityColor[];
   priorityTags?: Record<TaskPriority, string>;
   onMenu?(point: TaskMenuPoint, task: Activity): void;
@@ -364,7 +365,8 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
       const label = range(shown.start, shown.duration);
 
       path.setAttribute("aria-label", `${original.plainBullet ? "Event · " : ""}${original.name} ${label}`);
-      tintActivity(path, original.name, o.activityColors);
+      if (o.trackActivity) applyActivityTint(path, o.trackActivity(path, original));
+      else tintActivity(path, original.name, o.activityColors);
       if (original.plainBullet) {
         path.classList.toggle("is-event", true);
         const [x, y] = pt((R_IN + R_OUT) / 2, slot.start + slot.duration / 2, cycle);

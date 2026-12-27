@@ -1375,3 +1375,13 @@
 }
 .tasktime-quick-add .tasktime-selection-arc:not(.tasktime-drop-preview),
 .tasktime-quick-add .tasktime-dial-suggestion { fill: var(--tt-brush); stroke: var(--tt-brush); }
+
+.tasktime-highlightable.is-muted-activity:is(.tasktime-seg, .tasktime-week-block, .tasktime-bar):not(:hover, :focus-visible, .is-dragging),
+.tasktime-seg.is-muted-activity + .tasktime-dial-event { opacity: .25; }
+.tasktime-category-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.tasktime-category-picker button {
+  max-width: 100%; height: auto; min-height: 36px; white-space: normal; overflow-wrap: anywhere;
+  border-inline-start: 4px solid var(--tt-tint);
+  background: color-mix(in srgb, var(--tt-tint) 12%, var(--background-primary));
+}
+.tasktime-category-picker button:hover { box-shadow: inset 0 0 0 1px var(--tt-tint); }
