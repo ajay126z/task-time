@@ -2,6 +2,7 @@ import type { ChildItem } from "../notes/children";
 export type TimedTaskFormat = "checkbox" | "bullet";
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 export type BlockRange = "calendar" | "day-hours" | "full-day";
+export interface ActivityColor { tag: string; color: string }
 export type BlockDuration = 10 | 15 | 30 | 60;
 export type GridInterval = 10 | 15 | 30 | 60;
 export type TaskPriority = "low" | "medium" | "high";
@@ -24,6 +25,11 @@ export interface TaskTimeData {
   desktopViewOptions: "auto" | "buttons" | "menu";
   gridInterval: GridInterval;
   timeBlocksEnabled: boolean;
+  blockDensity: "compact" | "standard" | "roomy";
+  blockSpacing: 2 | 4 | 6;
+  activityColorsEnabled: boolean;
+  activityColors: ActivityColor[];
+  showActivityLegend: boolean;
   blockShape: "rectangle" | "square" | "circle";
   hideTimeBlocks: Record<"day" | "week" | "month", boolean>;
   weekBlockScope: "displayed" | "full-week" | "workweek";

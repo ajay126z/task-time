@@ -1,3 +1,4 @@
+import { activityColors } from "../domain/activity-colors";
 import { repeatNotePath } from "./repeat-path";
 import { DEFAULT_SLICES, parseSlices } from "../domain/day-slices";
 import { DEFAULT_WEEKEND } from "../domain/weekly";
@@ -53,6 +54,11 @@ export function configuration(raw: unknown): TaskTimeData {
     schemaVersion: DATA_VERSION,
     desktopViewOptions: d.desktopViewOptions === "buttons" || d.desktopViewOptions === "menu" ? d.desktopViewOptions : "auto",
     timeBlocksEnabled: d.timeBlocksEnabled === true,
+    blockDensity: d.blockDensity === "compact" || d.blockDensity === "roomy" ? d.blockDensity : "standard",
+    blockSpacing: d.blockSpacing === 2 || d.blockSpacing === 6 ? d.blockSpacing : 4,
+    activityColorsEnabled: d.activityColorsEnabled === true,
+    activityColors: activityColors(d.activityColors),
+    showActivityLegend: d.showActivityLegend !== false,
     blockShape: d.blockShape === "circle" || d.blockShape === "square" ? d.blockShape : "rectangle",
     hideTimeBlocks: {
       day: d.hideTimeBlocks?.day === true,

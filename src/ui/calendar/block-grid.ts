@@ -2,6 +2,7 @@ import type { Activity, BlockDuration } from "../../core/types";
 import { outsideHours, visibleHours } from "../../domain/hours";
 import { formatClock, MIN_ACTIVITY, type Span } from "../../domain/plan";
 import { displayTaskName } from "../../domain/priority";
+import { blockAppearance } from "./block-appearance";
 import { blockGestures } from "./block-gestures";
 import { bindTaskTooltip, markRepeat } from "../task-tooltip";
 import { bindAllDayTarget } from "./all-day-drag";
@@ -19,19 +20,22 @@ export function blockCells(plan: Activity[], from: number, to: number, size: Blo
 }
 
 /** Day wraps each hour into a row. Week stacks the same cells down each date. */
-export function drawBlockGrid(body: HTMLElement, o: WeekViewOptions, size: BlockDuration,
+export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewOptions, size: BlockDuration,
   gutter: string, weekendClass: (day: string) => string) {
   const { from, to } = visibleHours(o.hours);
   const single = o.showDayHeaders === false;
   const across = single ? 60 / size : 1;
   const step = size * across;
   const rows = Math.ceil((to - from) / step);
-  const height = Math.max(22, (single ? 64 : 30) * (o.zoom ?? 1), (body.clientHeight - 18) / rows);
+  const appearance = blockAppearance(wrap, o, from, to);
+  const density = o.blockDensity === "compact" ? 0.8 : o.blockDensity === "roomy" ? 1.4 : 1;
+  const height = Math.max(22, (single ? 64 : 30) * density * (o.zoom ?? 1), (body.clientHeight - 18) / rows);
   const clock = (m: number) => formatClock(m, o.clockFormat);
   const range = (a: Span) => clock(a.start) + "–" + clock(a.start + a.duration);
   body.addClass("tasktime-block-grid");
   body.addClass("tasktime-shape-" + (o.blockShape ?? "rectangle"));
   body.setAttribute("data-hour-px", String(height * 60 / step));
+  body.style.setProperty("--tt-gap", (o.blockSpacing ?? 4) + "px");
   body.style.setProperty("--tt-cell-height", height + "px");
   body.style.setProperty("--tt-cell-count", String(across));
   const axis = body.createDiv({ cls: "tasktime-block-axis" });
@@ -72,7 +76,8 @@ export function drawBlockGrid(body: HTMLElement, o: WeekViewOptions, size: Block
       onNew: (start, duration) => o.onNew(day, start, duration),
     });
     let labels = new Set<string>();
-    for (const cell of cells) {
+    const run = appearance.run(across, single);
+    for (const [index, cell] of cells.entries()) {
       const previous = labels;
       labels = new Set<string>();
       const { start, duration, entries } = cell;
@@ -92,6 +97,7 @@ export function drawBlockGrid(body: HTMLElement, o: WeekViewOptions, size: Block
         const label = day + " · " + range(cell) + (short ? " · Less than 10 minutes" : " · Add task or event");
         const button = tile.createEl("button", { cls: "tasktime-block-free",
           attr: { "aria-label": label, title: label } });
+        appearance.track(button);
         button.disabled = short;
         if (o.onAllDayDrop && !short) {
           bindAllDayTarget(tile, () => ({ date: day, start, duration, label: day + " · " + range(cell) }),
@@ -104,12 +110,13 @@ export function drawBlockGrid(body: HTMLElement, o: WeekViewOptions, size: Block
       for (const a of entries) {
         const name = displayTaskName(a.name, o.priorityTags, a.plainBullet);
         // Only the label is shared. Every tile still edits its original note entry.
-        const key = (a.plainBullet ? "event:" : "task:") + name.trim();
+        const key = (a.plainBullet ? "event:" : a.done ? "done:" : "task:") + name.trim();
         const continuation = previous.has(key);
         labels.add(key);
         const button = tile.createEl("button", { cls: a.plainBullet ? "tasktime-block-event" : "tasktime-block-task",
-          text: continuation ? "" : (a.plainBullet ? "◆ " : a.done ? "✓ " : "□ ") + name,
           attr: { "aria-label": [day, range(a), a.plainBullet ? "Event" : a.done ? "Completed task" : "Task", name].join(" · ") } });
+        appearance.track(button, a);
+        run(button, index, entries.length === 1, continuation, key, (a.plainBullet ? "◆ " : a.done ? "✓ " : "□ ") + name);
         markRepeat(button, a);
         bindTaskTooltip(button, a, range(a), o.priorityTags);
         gestures.bind(button, day, cell, a);
@@ -117,4 +124,5 @@ export function drawBlockGrid(body: HTMLElement, o: WeekViewOptions, size: Block
     }
     if (o.selection?.date === day) preview(o.selection);
   }
+  appearance.highlight();
 }

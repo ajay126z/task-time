@@ -1004,14 +1004,14 @@
   grid-auto-rows: var(--tt-cell-height);
 }
 .tasktime-block-tile {
-  display: flex; margin: 2px; min-width: 0; border-radius: 5px;
-  background: var(--background-secondary);
+  display: flex; margin: calc(var(--tt-gap) / 2); min-width: 0; border-radius: 5px;
+  background: var(--background-primary);
   box-shadow: inset 0 0 0 1px var(--background-modifier-border);
 }
 .tasktime-shape-square .tasktime-block-tile,
 .tasktime-shape-circle .tasktime-block-tile {
   place-self: center;
-  width: calc(min(100%, var(--tt-cell-height)) - 4px);
+  width: calc(min(100%, var(--tt-cell-height)) - var(--tt-gap));
   aspect-ratio: 1;
   margin: 0;
   overflow: hidden;
@@ -1027,22 +1027,71 @@
   display: block; flex: 1 1 0; min-width: 0; height: 100%; padding: 0 2px;
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer;
   border-radius: 5px; font-size: var(--font-ui-smaller); box-shadow: none;
-  --tt-fill: color-mix(in srgb, var(--text-muted) 25%, transparent);
+  position: relative;
+  --tt-fill: color-mix(in srgb, var(--text-muted) 21%, transparent);
   background: linear-gradient(to right, var(--tt-fill) var(--tt-progress, 0%), transparent var(--tt-progress, 0%));
   color: var(--text-normal);
 }
 .tasktime-block-tile button.tasktime-block-task { --tt-tint: var(--color-blue); }
 .tasktime-block-tile button.tasktime-block-event { --tt-tint: var(--tasktime-event); }
 .tasktime-block-tile.is-occupied button {
-  --tt-fill: color-mix(in srgb, var(--tt-tint) 30%, transparent);
-  background-color: color-mix(in srgb, var(--tt-tint) 21%, transparent);
+  --tt-fill: color-mix(in srgb, var(--tt-tint) 26%, transparent);
+  background-color: color-mix(in srgb, var(--tt-tint) 24%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tt-tint) 45%, transparent);
 }
-.tasktime-block-tile button:hover, .tasktime-block-tile button:focus-visible { box-shadow: inset 0 0 0 2px var(--interactive-accent); }
+.tasktime-block-tile.is-occupied button.is-block-done {
+  --tt-fill: color-mix(in srgb, var(--tt-tint) 10%, transparent);
+  background-color: color-mix(in srgb, var(--tt-tint) 12%, transparent);
+  color: var(--text-muted);
+}
+.tasktime-block-grid .tasktime-block-tile button:hover, .tasktime-block-grid .tasktime-block-tile button:focus-visible { box-shadow: inset 0 0 0 2px var(--interactive-accent); }
 .tasktime-block-tile.is-selected button,
 .tasktime-block-tile.tasktime-all-day-drop-target button { background: var(--interactive-accent); color: var(--text-on-accent); }
 .tasktime-block-tile.is-occupied button { cursor: grab; -webkit-touch-callout: none; }
 .tasktime-block-tile.is-occupied button.is-resizing { cursor: ns-resize; }
 .tasktime-day-layout .tasktime-block-tile.is-occupied button.is-resizing { cursor: ew-resize; }
 .tasktime-block-grid.is-block-dragging .tasktime-block-tile button { cursor: grabbing; }
-.tasktime-block-tile.is-block-preview { background: var(--background-modifier-active-hover); outline: 2px solid var(--interactive-accent); }
-.tasktime-block-tile.is-block-invalid { background: var(--background-modifier-error); outline: 2px solid var(--color-red); }
+.tasktime-block-tile.is-block-preview { outline-offset: -2px; background: var(--background-modifier-active-hover); outline: 2px solid var(--interactive-accent); }
+.tasktime-block-tile.is-block-invalid { outline-offset: -2px; background: var(--background-modifier-error); outline: 2px solid var(--color-red); }
+
+/* Keep labels out of pointer hit testing, including across the gaps between tiles. */
+.tasktime-shape-rectangle .tasktime-block-tile.is-occupied button { overflow: visible; }
+.tasktime-block-label {
+  display: block; pointer-events: none; white-space: nowrap; overflow: hidden;
+  text-align: center; text-overflow: ellipsis; width: 100%; padding-inline: 2px;
+}
+.tasktime-shape-rectangle .tasktime-block-label {
+  position: absolute; z-index: 1; left: 0; top: 50%; transform: translateY(-50%);
+  --tt-length: calc(var(--tt-run, 1) * (100% + var(--tt-gap)) - var(--tt-gap));
+}
+.tasktime-shape-rectangle[data-period="day"] .tasktime-block-label { width: var(--tt-length); }
+.tasktime-shape-rectangle[data-period="week"] .tasktime-block-label { top: calc(var(--tt-length) / 2); }
+.tasktime-shape-circle .tasktime-block-tile button,
+.tasktime-shape-square .tasktime-block-tile button { container: tt-tile / inline-size; padding: 0; }
+@container tt-tile (width < 44px) {
+  .tasktime-block-label { font-size: 0; }
+  .tasktime-block-label::before { content: "□"; font-size: var(--font-ui-smaller); }
+  .tasktime-block-event .tasktime-block-label::before { content: "◆"; }
+  .is-block-done .tasktime-block-label::before { content: "✓"; }
+}
+.tasktime-activity-legend {
+  display: flex; gap: 5px; padding: 5px 6px; overflow-x: auto; flex: none;
+  scrollbar-width: thin; border-top: 1px solid var(--background-modifier-border);
+}
+.tasktime-activity-legend button {
+  flex: none; gap: 5px; height: 26px; padding: 0 8px; border-radius: 13px;
+  font-size: var(--font-ui-smaller); color: var(--text-normal);
+  background: var(--background-secondary); box-shadow: none; white-space: nowrap;
+}
+.tasktime-activity-legend button::before {
+  content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--tt-tint);
+}
+.tasktime-activity-legend button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--tt-tint);
+  background: color-mix(in srgb, var(--tt-tint) 16%, transparent);
+}
+.tasktime-block-tile button.is-muted-activity:not(:hover):not(:focus-visible) { opacity: .28; }
+.tasktime-block-tile.is-selected button.is-muted-activity,
+.tasktime-block-tile.tasktime-all-day-drop-target button.is-muted-activity { opacity: 1; }
+.tasktime-color-rule .setting-item-control { flex-wrap: wrap; gap: 6px; }
+.tasktime-color-rule .setting-item-control input[type="text"] { width: 12em; max-width: 100%; }

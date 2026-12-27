@@ -216,7 +216,9 @@ Use the layout selector beside the view buttons to switch Day or Week layouts. T
 
 Choose **Blocks** in the Day or Week layout selector.
 
-In **Settings → TaskTime → Time blocks → Block shape**, choose **Rectangle** (default), **Square** or **Circle**. The choice applies to both Day and Week and remains available when progress summaries are off. Zoom in for more room to read short labels, or hover over a scheduled block to see the full entry.
+In **Settings → TaskTime → Time blocks → Block shape**, choose **Rectangle** (default), **Square** or **Circle**. The choice applies to both Day and Week and remains available when progress summaries are off. Use **Block density** to choose Compact, Standard or Roomy rows and **Block spacing** to change the gaps. Standard rows and Medium gaps are the defaults. Rows expand to fill the pane when there are only a few visible hours.
+
+Rectangular blocks center a shared label across consecutive tiles where it fits. Small squares and circles show only the task, event or completion symbol. Hover or focus for details, or tap to open the entry. Completed tasks use a softer fill.
 
 Day groups each hour into a row. At 10 minutes per block, a full day has 144 blocks. Week gives each displayed date a column. The outlined block fills from left to right as minutes pass. Earlier blocks are filled. Hover over an empty block to see its exact time.
 
@@ -227,6 +229,18 @@ Day groups each hour into a row. At 10 minutes per block, a full day has 144 blo
 - Even a short entry reserves its entire tile for selection. Shared tiles show separate buttons. To schedule a smaller gap, use the editor. A final block shorter than ten minutes cannot start a draft.
 
 Under **Settings → TaskTime → Time blocks**, enable the summary to adjust **Day blocks** and **Week blocks**. Hide the summary in View options to keep your preferred sizes. Choosing **Off** for a period uses the layout default of 10 minutes in Day or 60 minutes in Week. The grid follows visible calendar hours and dates even when the summary counts a different range.
+
+#### Activity colors
+
+In **Settings → TaskTime → Time blocks**, turn on **Enable activity colors**. This is off by default. It applies to timed tasks and events in Day and Week Blocks, independently of the progress summary.
+
+1. Start with `#work`, `#meeting`, `#health`, `#personal` or `#break`. Change a tag or pick a color and press **Save**. Use the trash icon to remove a rule.
+2. To add a rule, enter a tag such as `#work/focus` in **Add activity color**, pick a color and press **Add**.
+3. Include the tag as a separate word in the title, for example `- [ ] 09:00 - 09:30 Draft proposal #work/focus`. Matching ignores case. A rule for `#work` only matches that whole tag. The first matching rule in Settings wins. Unmatched entries keep the usual task or event color.
+
+**Show activity legend** displays scheduled time for matching tags below the grid. Select a tag to dim other activities and select it again to clear the highlight. The legend uses the dates and hours visible in the grid. A 15-minute meeting in an hourly tile counts as 15 minutes. Overlapping entries with the same color rule count shared minutes once. Completed tasks still count.
+
+Disabling activity colors keeps your rules. Editing or removing a rule leaves tags in your notes untouched.
 
 #### Move or resize a scheduled block
 

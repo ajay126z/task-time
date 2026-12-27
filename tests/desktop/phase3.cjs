@@ -45,6 +45,9 @@ module.exports = class DesktopQA extends Plugin {
       report("Verifying persisted state after desktop restart");
       assert.deepEqual([t.data.startHour, t.data.startMinute, t.data.endHour, t.data.endMinute], [8, 30, 17, 7]);
       pass("Minute-level day hours survive restart");
+      assert.equal(t.data.activityColorsEnabled, false);
+      assert.ok(t.data.activityColors.some(r => r.tag === "#design" && r.color === "#ab1234"));
+      pass("Disabled activity colors retain saved rules after restart");
       assert.equal(t.data.generateFutureRepeats, true);
       assert.equal((await read(folder + "/2037-02-03.md")).match(/Future event/g).length, 1);
       const before = files();
@@ -96,6 +99,37 @@ module.exports = class DesktopQA extends Plugin {
       }
       assert.deepEqual(files(), ["Rules.md"]);
       pass("Day, Week and Month browsing creates no notes");
+      report("Checking block appearance and activity highlights");
+      const originalPlan = t.getPlan;
+      const savedAppearance = { activityColorsEnabled: t.data.activityColorsEnabled, blockSpacing: t.data.blockSpacing,
+        blockDensity: t.data.blockDensity, blockShape: t.data.blockShape };
+      try {
+        t.getPlan = date => date === day(1) ? [
+          { id: "focus", name: "Focus #work", start: 480, duration: 30 },
+          { id: "walk", name: "Walk #health", start: 520, duration: 10, plainBullet: true },
+        ] : [];
+        Object.assign(t.data, { blockSpacing: 6, blockDensity: "roomy", blockShape: "rectangle" });
+        view.showPlanner("day-blocks");
+        view.selectDate(day(1));
+        const root = view.contentEl;
+        assert.ok(!root.querySelector(".tasktime-activity-legend"));
+        t.data.activityColorsEnabled = true;
+        view.refresh();
+        const label = root.querySelector(".tasktime-block-label");
+        const tile = label.closest("button");
+        assert.ok(label.getBoundingClientRect().width > tile.getBoundingClientRect().width * 2.8);
+        assert.equal(getComputedStyle(label).pointerEvents, "none");
+        const chip = root.querySelector(".tasktime-activity-legend button");
+        assert.equal(chip.textContent, "#work · 30m");
+        chip.click();
+        assert.ok(root.querySelector(".tasktime-block-event.is-muted-activity"));
+        assert.equal(chip.getAttribute("aria-pressed"), "true");
+        view.refresh();
+        assert.ok(root.querySelector(".tasktime-block-event.is-muted-activity"));
+        root.querySelector(".tasktime-activity-legend button").click();
+        assert.ok(!root.querySelector(".is-muted-activity"));
+      } finally { t.getPlan = originalPlan; Object.assign(t.data, savedAppearance); }
+      pass("Shared label width and activity legend across refresh");
       report("Testing block gestures");
       const originalShape = t.data.blockShape;
       const originalMove = t.moveActivityToDay;
@@ -465,6 +499,31 @@ module.exports = class DesktopQA extends Plugin {
       t.data.priorityFormat = "both";
       t.data.prioritiesEnabled = false;
       pass("Priority selector switches between tags and emojis and hides on events");
+      report("Checking block settings");
+      await app.setting.open();
+      await app.setting.openTabById("tasktime");
+      settingsRoot = app.setting.activeTab.containerEl.ownerDocument;
+      await until(() => settingRow("Time blocks"));
+      settingRow("Time blocks").click();
+      await until(() => settingRow("Enable activity colors"));
+      assert.ok(settingRow("Block density") && settingRow("Block spacing"));
+      assert.ok(!settingRow("Add activity color"));
+      settingRow("Enable activity colors").querySelector(".checkbox-container").click();
+      await until(() => settingRow("Add activity color"));
+      const newColor = settingRow("Add activity color");
+      const tag = newColor.querySelector('input[type="text"]');
+      tag.value = "#design";
+      tag.dispatchEvent(new Event("input", { bubbles: true }));
+      const picker = newColor.querySelector('input[type="color"]');
+      picker.value = "#ab1234";
+      for (const kind of ["input", "change"]) picker.dispatchEvent(new Event(kind, { bubbles: true }));
+      newColor.querySelector("button").click();
+      await until(() => settingRow("#design"));
+      assert.equal(t.data.activityColors.find(r => r.tag === "#design").color, "#ab1234");
+      settingRow("Enable activity colors").querySelector(".checkbox-container").click();
+      await until(() => !settingRow("Add activity color"));
+      app.setting.close();
+      pass("Optional tag and native color picker");
       report("Checking minute-level day hours");
       await app.setting.open();
       await app.setting.openTabById("tasktime");

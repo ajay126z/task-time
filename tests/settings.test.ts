@@ -464,3 +464,20 @@ it("persists optional repeat formatting independently of daily and weekly headin
   expect(configuration(f.plugin.data)).toMatchObject({ repeatHeading: "Meetings", repeatHeadingLevel: 4,
     repeatHeadingSeparator: true, dailyHeadingLevel: 2, weeklyHeadingLevel: 2 });
 });
+
+it("keeps appearance independent of progress and retains colors when disabled", async () => {
+  const f = fixture();
+  const names = () => f.definitions().map(d => d.name);
+  expect(names()).not.toContain("Show activity legend");
+  await f.render("Block density").change("roomy");
+  await f.render("Block spacing").change("2");
+  await f.render("Enable activity colors").change(true);
+  expect(names()).toContain("Add activity color");
+  await f.render("Show activity legend").change(false);
+  await f.render("Enable activity colors").change(false);
+  expect(names()).not.toContain("Add activity color");
+  expect(configuration(f.plugin.data)).toMatchObject({
+    blockSpacing: 2, blockDensity: "roomy", activityColorsEnabled: false,
+    showActivityLegend: false, timeBlocksEnabled: false, activityColors: configuration(null).activityColors,
+  });
+});

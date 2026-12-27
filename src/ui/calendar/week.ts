@@ -40,6 +40,11 @@ export interface WeekViewOptions {
   gridInterval?: GridInterval;
   blockSize?: BlockDuration;
   blockShape?: TaskTimeData["blockShape"];
+  blockDensity?: TaskTimeData["blockDensity"];
+  blockSpacing?: TaskTimeData["blockSpacing"];
+  activityColors?: TaskTimeData["activityColors"];
+  showActivityLegend?: boolean;
+  blockHighlight?: { tag?: string };
   priorityTags?: Record<TaskPriority, string>;
   onMenu?(point: TaskMenuPoint, day: string, task: Activity): void;
   onToAllDay?(from: string, id: string, to: string): Promise<boolean>;
@@ -165,7 +170,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
 
   const body = wrap.createDiv({ cls: "tasktime-week-body" });
   body.setAttribute("data-period", o.showDayHeaders === false ? "day" : "week");
-  if (o.blockSize) return drawBlockGrid(body, o, o.blockSize, gutterWidth, weekendClass);
+  if (o.blockSize) return drawBlockGrid(wrap, body, o, o.blockSize, gutterWidth, weekendClass);
   hourPx = fittedVerticalScale(to - from, body.clientHeight, zoom, !!o.hours?.hideOutsideHours, WEEK_HOUR_PX / 60) * 60;
   body.setAttribute("data-hour-px", String(hourPx));
   const gutter = body.createDiv({ cls: "tasktime-week-hours" });

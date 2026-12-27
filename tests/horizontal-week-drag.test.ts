@@ -592,7 +592,8 @@ describe("Blocks calendar", () => {
     const next = { ...source, id: "second", start: 545, duration: 15 };
     const { col, onOpen } = grid(false, [first, next, { ...next, id: "later", start: 575 }]);
     const buttons = col.children.map(tile => tile.children[0]);
-    expect(buttons.slice(0, 5).map(b => b.textContent)).toEqual(["□ Work", "", "", "", "□ Work"]);
+    expect(buttons.slice(0, 5).map(b => b.children[0]?.textContent ?? "")).toEqual(["□ Work", "", "", "", "□ Work"]);
+    expect(buttons[0].children[0].style["--tt-run"]).toBe("3");
     expect(parseFloat(col.children[0].style["--tt-progress"])).toBeCloseTo(100 * 10 / 15);
     buttons[2].onclick!({});
     expect(onOpen).toHaveBeenCalledWith(day, next);

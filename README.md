@@ -57,6 +57,8 @@ In **Mixed** mode, select a free slot and choose **Task** or **Event** under **T
 
 **[Blocks layout](docs/USER_GUIDE.md#blocks-layout)** · Choose **Blocks** in Day or Week. Drop an all-day task onto a free block to schedule it. For a new entry, tap one block or drag across several. Drag the center of a scheduled block to move it or its outer edges to resize it. On touchscreens, hold until highlighted before dragging. Day starts with 10-minute blocks and Week with 60-minute blocks. Choose rectangles, squares or circles under **Settings → TaskTime → Time blocks → Block shape**.
 
+**[Activity colors](docs/USER_GUIDE.md#activity-colors)** are optional in Day and Week Blocks. Under **Time blocks**, choose the density and spacing you prefer, then turn on **Enable activity colors** to color tasks and events by tags such as `#work`. Select a tag below the grid to highlight its scheduled time.
+
 **On your phone**, Week shows three days by default. Tap the next arrow to go from Monday–Wednesday to Thursday–Saturday, then Sunday–Tuesday. Desktop starts with seven days. Choose each device’s range separately under **Settings → TaskTime → Week view**.
 
 **Choose your weekend** under **Week view → Weekend days**. Saturday and Sunday are selected by default. If you work Sunday through Thursday, select Friday and Saturday instead. Choose **Workweek** to hide those dates in Week, or **Shade weekends** to mark them in Week and Month. [See how weekend settings work](docs/USER_GUIDE.md#weekend-days).

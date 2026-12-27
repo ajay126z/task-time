@@ -19,6 +19,7 @@ export interface PlannerContext {
   monthListJump: boolean;
   captureSpan: { start: number; duration: number } | undefined;
   centerTimeline: boolean;
+  readonly blockHighlight: { tag?: string };
   weekScroll: number | null;
   horizontalWeekScroll: number;
   horizontalWeekTop: number;

@@ -1,3 +1,4 @@
+import { blockSettings } from "./block-settings";
 import { repeatSettings } from "./repeat-settings";
 import { parseSlices } from "../domain/day-slices";
 import { BLOCK_DURATIONS, normalizeBlockRange, normalizeBlockDuration, HEADING_LEVELS, normalizeHeadingLevel, normalizeWeekDaysShown, WEEK_DAY_COUNTS } from "../core/config";
@@ -307,7 +308,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       });
     }
 
-    page(time, "Time blocks", () => enabled(d.timeBlocksEnabled), "Block shape, duration, progress and day slices");
+    page(time, "Time blocks", () => enabled(d.timeBlocksEnabled), "Block appearance, activity colors, duration, progress and day slices");
     group("Time blocks");
     row("Block shape", "Choose the shape of tiles in the Day and Week Blocks layouts.", setting => {
       setting.addDropdown(dd => dd.addOption("rectangle", "Rectangle").addOption("square", "Square")
@@ -316,6 +317,8 @@ export class TaskTimeSettingTab extends PluginSettingTab {
           await this.plugin.persist();
         }));
     });
+    blockSettings(this.plugin, group, row, () => this.update());
+    group("Progress summary");
     row("Enable time blocks", "Show progress and free blocks in Day, Week and Month.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.timeBlocksEnabled).onChange(async value => {
         d.timeBlocksEnabled = value;

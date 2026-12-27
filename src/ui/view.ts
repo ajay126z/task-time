@@ -84,6 +84,7 @@ export class TaskTimeView extends ItemView {
   private tlScroll: number | null = null;
   private dayTimelineObserver?: ResizeObserver;
   private centerTimeline = true;
+  private readonly blockHighlight = {};
   private weekScroll: number | null = null;
   private horizontalWeekScroll = 0;
   private horizontalWeekTop = 0;
@@ -115,6 +116,7 @@ export class TaskTimeView extends ItemView {
       get monthListJump() { return view.monthListJump; }, set monthListJump(value) { view.monthListJump = value; },
       get captureSpan() { return view.captureSpan; }, set captureSpan(value) { view.captureSpan = value; },
       get centerTimeline() { return view.centerTimeline; }, set centerTimeline(value) { view.centerTimeline = value; },
+      blockHighlight: view.blockHighlight,
       get weekScroll() { return view.weekScroll; }, set weekScroll(value) { view.weekScroll = value; },
       get horizontalWeekScroll() { return view.horizontalWeekScroll; }, set horizontalWeekScroll(value) { view.horizontalWeekScroll = value; },
       get horizontalWeekTop() { return view.horizontalWeekTop; }, set horizontalWeekTop(value) { view.horizontalWeekTop = value; },
