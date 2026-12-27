@@ -87,6 +87,68 @@ module.exports = class DesktopQA extends Plugin {
       await until(() => button(label));
     };
     try {
+      report("Checking mobile planner with simulated touch");
+      const body = app.workspace.containerEl.ownerDocument.body;
+      const leaf = app.workspace.getLeaf("tab");
+      body.addClass("is-mobile");
+      try {
+        await leaf.setViewState({ type: "tasktime-view", active: true });
+        const phone = leaf.view, root = phone.contentEl, parent = root.parentElement;
+        phone.showPlanner("day-vertical");
+        phone.selectDate(day(1));
+        await t.syncDays(dates);
+        phone.refresh();
+        const touch = (el, type, x, y) => el.dispatchEvent(new PointerEvent("pointer" + type,
+          { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 42, isPrimary: true, clientX: x, clientY: y }));
+        for (const width of [320, 360, 390]) {
+          root.style.maxWidth = width + "px";
+          for (const folded of [true, false]) {
+            root.classList.toggle("tasktime-nav-folded", folded);
+            for (const row of root.querySelectorAll(".tasktime-actions, .tasktime-tools-row")) {
+              assert.ok(row.scrollWidth <= row.clientWidth + 1 && row.offsetHeight < 60,
+                width + "px " + row.className + " folded=" + folded + " height=" + row.offsetHeight);
+            }
+          }
+        }
+        root.style.removeProperty("max-width");
+        const nav = root.querySelector(".tasktime-date-nav");
+        touch(nav, "down", 200, 50);
+        touch(nav, "move", 120, 50);
+        touch(nav, "up", 110, 50);
+        assert.equal(phone.date, day(2));
+        phone.screen.toggle();
+        assert.ok(root.closest(".tasktime-fullscreen"));
+        phone.screen.toggle();
+        assert.equal(root.parentElement, parent);
+        phone.selectDate(day(1));
+        await t.syncDays(dates);
+        phone.refresh();
+        await wait(180);
+        const block = root.querySelector(".tasktime-week-block");
+        const { x, y, width, height } = block.getBoundingClientRect();
+        touch(block, "down", x + width / 2, y + height / 2);
+        await wait(410);
+        assert.ok(body.querySelector(".tasktime-touch-preview"));
+        touch(body, "cancel", x, y);
+        assert.ok(!body.querySelector(".tasktime-touch-preview"));
+        t.openActivityModal(day(1), undefined, { start: 240, duration: 60, name: "Draft" });
+        await until(() => modal?.modalEl.querySelector(".tasktime-sheet-actions .mod-cta"));
+        const save = modal.modalEl.querySelector(".tasktime-sheet-actions .mod-cta");
+        assert.ok(!modal.contentEl.contains(save));
+        modal.containerEl.style.width = "320px";
+        modal.containerEl.style.height = "430px";
+        await wait(280);
+        const sheet = modal.modalEl.getBoundingClientRect();
+        assert.ok(sheet.width <= 321 && sheet.height <= 430);
+        assert.ok(Math.abs(sheet.bottom - modal.containerEl.getBoundingClientRect().bottom) <= 2);
+        assert.ok(save.getBoundingClientRect().height >= 44);
+        modal.close();
+        assert.deepEqual(files(), ["Rules.md"]);
+        pass("Simulated mobile date swipe, full screen, hold preview, cancellation and mobile sheet");
+      } finally {
+        body.removeClass("is-mobile");
+        await leaf.setViewState({ type: "empty", active: true });
+      }
       report("Checking calendar and note creation");
       await t.openInMainPane();
       const view = app.workspace.getLeavesOfType("tasktime-view")[0].view;

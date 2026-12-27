@@ -1,4 +1,5 @@
-import { freeSlotAt, toTime } from "../../domain/plan";
+import { positionTouchPreview } from "./touch-hold";
+import { formatDuration, freeSlotAt, toTime } from "../../domain/plan";
 import type { Activity } from "../../core/types";
 import type { Span } from "../../domain/plan";
 export interface AllDayDrag { date: string; id: string; name: string; preserveTime?: boolean }
@@ -88,7 +89,12 @@ export function bindAllDaySource(handle: HTMLElement, task: AllDayDrag, busy: (v
       highlighted = target?.node;
       highlighted?.classList.add("tasktime-all-day-drop-target");
       ghost!.textContent = target ? `${target.destination.label ?? `${target.destination.date} · ${task.preserveTime && target.destination.preserveTime ? "Keep time" : target.destination.start === undefined ? "All-day" : toTime(target.destination.start)}`} · ${task.name}` : "Drop on a day or free time slot";
-      ghost!.style.left = `${event.clientX + 12}px`; ghost!.style.top = `${event.clientY + 12}px`;
+      if (event.pointerType === "touch") {
+        if (target?.destination.duration) ghost!.textContent += " · " + formatDuration(target.destination.duration);
+        positionTouchPreview(ghost!, event);
+      } else {
+        ghost!.style.left = `${event.clientX + 12}px`; ghost!.style.top = `${event.clientY + 12}px`;
+      }
     };
     const tick = () => {
       frame = undefined;

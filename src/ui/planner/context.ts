@@ -5,6 +5,7 @@ import type { ZoomPoint } from "../calendar/zoom";
 /** Live adapter into view-owned transient state. Components accept only a Pick of what they need. */
 export interface PlannerContext {
   readonly plugin: TaskTimePlugin;
+  readonly screen?: { readonly active: boolean; toggle(): void };
   readonly priorityTags: Record<TaskPriority, string>;
   mode: "day" | "week" | "month";
   date: string;

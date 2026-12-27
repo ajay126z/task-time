@@ -2,6 +2,7 @@ import type { Activity, BlockDuration } from "../../core/types";
 import { outsideHours, visibleHours } from "../../domain/hours";
 import { formatClock, MIN_ACTIVITY, type Span } from "../../domain/plan";
 import { displayTaskName } from "../../domain/priority";
+import { mobileUI } from "../mobile";
 import { blockAppearance } from "./block-appearance";
 import { blockGestures } from "./block-gestures";
 import { bindTaskTooltip, markRepeat } from "../task-tooltip";
@@ -29,7 +30,8 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
   const rows = Math.ceil((to - from) / step);
   const appearance = blockAppearance(wrap, o, from, to);
   const density = o.blockDensity === "compact" ? 0.8 : o.blockDensity === "roomy" ? 1.4 : 1;
-  const height = Math.max(22, (single ? 64 : 30) * density * (o.zoom ?? 1), (body.clientHeight - 18) / rows);
+  const minimum = mobileUI(body.ownerDocument) ? (density < 1 ? 38 : density > 1 ? 52 : 44) : 22;
+  const height = Math.max(minimum, (single ? 64 : 30) * density * (o.zoom ?? 1), (body.clientHeight - 18) / rows);
   const clock = (m: number) => formatClock(m, o.clockFormat);
   const range = (a: Span) => clock(a.start) + "–" + clock(a.start + a.duration);
   body.addClass("tasktime-block-grid");
@@ -57,7 +59,7 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
     const blocked = cells.filter(c => c.entries.length || c.duration < MIN_ACTIVITY)
       .map(c => ({ id: String(c.start), name: "", start: c.start, duration: c.duration }));
     const suppress = bindRangeSelection(col, {
-      plan: blocked,
+      plan: blocked, clockFormat: o.clockFormat,
       ignore: ".is-occupied",
       minuteAt(event, previous) {
         const rect = col.getBoundingClientRect();
@@ -83,6 +85,7 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
       const { start, duration, entries } = cell;
       const end = start + duration;
       const tile = col.createDiv({ cls: "tasktime-block-tile" });
+      if (entries.length <= 1) tile.addClass("is-single");
       tiles.push(tile);
       gestures.register(tile, day, cell);
       const now = day === o.todayKey ? o.nowMin : null;
@@ -123,6 +126,10 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
       }
     }
     if (o.selection?.date === day) preview(o.selection);
+  }
+  if (mobileUI(body.ownerDocument)) {
+    const column = body.querySelector(".tasktime-block-column");
+    if (column) body.style.setProperty("--tt-target-width", column.getBoundingClientRect().width / across + "px");
   }
   appearance.highlight();
 }

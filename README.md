@@ -59,7 +59,9 @@ In **Mixed** mode, select a free slot and choose **Task** or **Event** under **T
 
 **[Activity colors](docs/USER_GUIDE.md#activity-colors)** are optional in Day and Week Blocks. Under **Time blocks**, choose the density and spacing you prefer, then turn on **Enable activity colors** to color tasks and events by tags such as `#work`. Select a tag below the grid to highlight its scheduled time.
 
-**On your phone**, Week shows three days by default. Tap the next arrow to go from Monday–Wednesday to Thursday–Saturday, then Sunday–Tuesday. Desktop starts with seven days. Choose each device’s range separately under **Settings → TaskTime → Week view**.
+**On your phone**, swipe the date bar to change dates. Tap a block to edit it in a bottom sheet, or hold until the preview appears to move or resize it. For extra room, open **View options → Full screen**.
+
+Week on mobile shows three days by default. Tap the next arrow to go from Monday–Wednesday to Thursday–Saturday, then Sunday–Tuesday. Desktop starts with seven days. Choose each device’s range separately under **Settings → TaskTime → Week view**.
 
 **Choose your weekend** under **Week view → Weekend days**. Saturday and Sunday are selected by default. If you work Sunday through Thursday, select Friday and Saturday instead. Choose **Workweek** to hide those dates in Week, or **Shade weekends** to mark them in Week and Month. [See how weekend settings work](docs/USER_GUIDE.md#weekend-days).
 

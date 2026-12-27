@@ -130,6 +130,8 @@ The planner strip uses `periodBlocks` and `timeBlocks` in `src/domain/time-block
 
 `configuration` copies a legacy `blockDuration` into missing view settings and allowlists only day, week and month in `blockDurations`. A zero value disables that view. `viewBlockDuration` resolves the master switch and the view choice before rendering.
 
+On mobile, `ui/mobile.ts` adapts the shared task dialog to the visual viewport and releases keyboard resize listeners on close. `ui/planner/mobile-navigation.ts` routes date swipes through period navigation and temporarily moves the same planner into a full-screen modal. `ui/calendar/touch-hold.ts` coordinates pending holds with `zoom.ts` through a document-scoped pointer registration. A swipe cancels a pending edit, a held edit owns movement, and a second pointer cancels the edit for pinch zoom. These interactions add no persisted state.
+
 The visibility controls in `ui/planner/visibility.ts` share callbacks between desktop buttons and the native Obsidian menu. The saved `desktopViewOptions` value selects individual buttons, a menu or automatic sizing. CSS uses the pane width in automatic mode and always shows the menu on mobile. The toolbar checks the master switch and configured duration to keep the visibility button accessible while hidden. The allowlisted `hideTimeBlocks` flags for Day, Week and Month suppress the effective duration in `viewBlockDuration` without changing saved durations.
 
 The dial calculates planned time for the visible ring independently of the time strip. The configuration allowlist stores `timeBlocksEnabled`, `timeBlockCalculationRanges`, `blockDurations`, `daySlicesEnabled` and the validated `daySliceSchedule` text. Calculations never write to notes or depend on calendar grid settings.

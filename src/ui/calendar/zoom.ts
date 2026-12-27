@@ -1,4 +1,5 @@
-import { selectingTime } from "./range-selection";
+import { selectingTime } from "./touch-hold";
+import { mobileUI, periodSwipe } from "../mobile";
 import type { App } from "obsidian";
 
 export const MIN_ZOOM = 0.5;
@@ -41,7 +42,7 @@ export function bindPlannerZoom(root: HTMLElement, getZoom: () => number,
   let pinchDistance = 0, pinchZoom = 1;
   let suppressClick = false;
   let resetTimer: number | undefined;
-  let pan: { id: number; x: number; y: number; left: number; top: number; host: HTMLElement } | null = null;
+  let pan: { time: number; id: number; x: number; y: number; left: number; top: number; host: HTMLElement } | null = null;
   const surface = (target: EventTarget | null) => (target as Element | null)?.closest?.(".tasktime-tl-scroll, .tasktime-week-body, .tasktime-dial-viewport") as HTMLElement | null;
   const points = () => [...touches.values()];
   const distance = () => { const [a, b] = points(); return Math.hypot(a.x - b.x, a.y - b.y); };
@@ -54,13 +55,14 @@ export function bindPlannerZoom(root: HTMLElement, getZoom: () => number,
   const down = (event: PointerEvent) => {
     if (event.pointerType !== "touch" || !surface(event.target)) return;
     if (touches.size >= 2) { event.preventDefault(); event.stopPropagation(); return; }
+    if (!touches.size) { suppressClick = false; window.clearTimeout(resetTimer); }
     touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (touches.size === 1) {
       const target = event.target as Element;
       const children = target.closest<HTMLElement>(".tasktime-week-block .tasktime-children");
-      if (children || !target.closest(".tasktime-bar, .tasktime-week-block, .tasktime-seg:not(.is-empty)")) {
-        const host = children ?? surface(event.target)!;
-        pan = { id: event.pointerId, x: event.clientX, y: event.clientY, left: host.scrollLeft, top: host.scrollTop, host };
+      if (children || mobileUI(doc) || !target.closest(".tasktime-bar, .tasktime-week-block, .tasktime-seg:not(.is-empty)")) {
+        const host = children ?? target.closest<HTMLElement>(".tasktime-week-horizontal") ?? surface(event.target)!;
+        pan = { time: event.timeStamp, id: event.pointerId, x: event.clientX, y: event.clientY, left: host.scrollLeft, top: host.scrollTop, host };
       }
       return;
     }
@@ -92,6 +94,16 @@ export function bindPlannerZoom(root: HTMLElement, getZoom: () => number,
   };
   const up = (event: PointerEvent) => {
     if (!touches.delete(event.pointerId)) return;
+    if (event.type === "pointerup" && pan?.id === event.pointerId && suppressClick && mobileUI(doc)) {
+      const host = pan.host;
+      const dx = event.clientX - pan.x, dy = event.clientY - pan.y;
+      const step = periodSwipe(dx, dy, event.timeStamp - pan.time);
+      if (step && host.matches(".tasktime-week-body") && host.scrollWidth <= host.clientWidth + 1) {
+        root.querySelector<HTMLButtonElement>(step > 0 ? ".tasktime-next-period" : ".tasktime-previous-period")?.click();
+      } else if (Math.abs(dy) > 50 && Math.abs(dy) > Math.abs(dx) && host.matches(".tasktime-week-body, .tasktime-week-horizontal")) {
+        if (dy > 0 || host.scrollTop > pan.top) root.classList.toggle("tasktime-nav-folded", dy < 0);
+      }
+    }
     try { root.releasePointerCapture(event.pointerId); } catch { /* optional */ }
     if (touches.size < 2) { pinchDistance = 0; pan = null; }
     if (!touches.size) resetTimer = window.setTimeout(() => { suppressClick = false; }, 300);

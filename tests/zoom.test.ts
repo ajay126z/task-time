@@ -1,3 +1,5 @@
+import { periodSwipe } from "../src/ui/mobile";
+import { armTimedTouch, HOLD_MS } from "../src/ui/calendar/touch-hold";
 import { bindRangeSelection } from "../src/ui/calendar/range-selection";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { bindPlannerZoom, clampZoom, loadZoom, saveZoom, zoomScroll } from "../src/ui/calendar/zoom";
@@ -34,6 +36,52 @@ function fixture() {
   return { root, change, dispose, touch, wheel };
 }
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+describe("mobile navigation", () => {
+  it("recognizes a quick horizontal swipe in either direction", () => {
+    expect(periodSwipe(-60, 10, 150)).toBe(1);
+    expect(periodSwipe(60, -10, 150)).toBe(-1);
+    expect(periodSwipe(54, 0, 150)).toBe(0);
+    expect(periodSwipe(60, 32, 150)).toBe(0);
+    expect(periodSwipe(-60, 0, 700)).toBe(0);
+  });
+
+  it.each(["vertical", "horizontal", "overflow", "cancel"])("pages only a fitted vertical grid (%s)", mode => {
+    const f = fixture(), click = vi.fn();
+    Object.assign(f.root.ownerDocument, { body: { classList: { contains: () => true } } });
+    Object.assign(f.root, {
+      matches: () => mode !== "horizontal", scrollWidth: mode === "overflow" ? 480 : 320, clientWidth: 320,
+      querySelector: (selector: string) => selector === ".tasktime-next-period" ? { click } : undefined,
+    });
+    f.touch("pointerdown", 1, 170);
+    f.touch("pointermove", 1, 90);
+    f.touch(mode === "cancel" ? "pointercancel" : "pointerup", 1, 80);
+    expect(click).toHaveBeenCalledTimes(mode === "vertical" ? 1 : 0);
+    f.dispose();
+  });
+
+  it.each(["tap", "pan", "hold"])("handles %s on occupied mobile time without stealing scroll", mode => {
+    vi.useFakeTimers();
+    const f = fixture(), remove = vi.fn(), toggle = vi.fn();
+    const doc = f.root.ownerDocument;
+    Object.assign(doc, { body: { classList: { contains: () => true },
+      createDiv: () => ({ ownerDocument: doc, style: {}, offsetWidth: 120, offsetHeight: 36, remove }) } });
+    Object.assign(f.root, { classList: { add: vi.fn(), remove: vi.fn(), toggle }, matches: () => true });
+    const down = f.touch("pointerdown", 1, 80);
+    const cancel = vi.fn((): void => { hold?.finish(); });
+    const hold = armTimedTouch(f.root as unknown as HTMLElement, down as unknown as PointerEvent,
+      "Move", { start: 540, duration: 60 }, "24h", cancel);
+    if (mode === "hold") vi.advanceTimersByTime(HOLD_MS);
+    if (mode !== "tap") f.touch("pointermove", 1, 80, 20);
+    f.touch("pointerup", 1, 80, mode === "tap" ? 100 : 20);
+    if (mode !== "pan") expect(hold?.finish()).toBe(mode === "hold");
+    expect(cancel).toHaveBeenCalledTimes(mode === "pan" ? 1 : 0);
+    expect(f.root.scrollTop).toBe(mode === "pan" ? 280 : 200);
+    expect(toggle).toHaveBeenCalledTimes(mode === "pan" ? 1 : 0);
+    expect(remove).toHaveBeenCalledTimes(mode === "hold" ? 1 : 0);
+    f.dispose();
+  });
+});
+
 describe("planner zoom", () => {
   it.each(["pan", "hold", "pinch", "escape"])("shares empty time with touch %s", action => {
     vi.useFakeTimers();

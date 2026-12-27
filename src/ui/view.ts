@@ -1,3 +1,5 @@
+import { mobileScreen } from "./planner/mobile-navigation";
+import { mobileUI } from "./mobile";
 import { displayedWeekDays, weekStep } from "./planner/week-display";
 import { viewBlockDuration } from "../core/config";
 import { drawBlockSummary, drawDaySlices } from "./planner/block-summary";
@@ -30,6 +32,7 @@ export const VIEW_TYPE = "tasktime-view";
 export type PlannerTarget = "day-blocks" | "week-blocks" | "day-clock" | "day-timeline" | "day-vertical" | "week-vertical" | "week-horizontal" | "week-list" | "month" | "today";
 
 export class TaskTimeView extends ItemView {
+  private screen?: ReturnType<typeof mobileScreen>;
   private disposed = false;
   private dayZoom: number;
   private weekZoom: number;
@@ -101,6 +104,7 @@ export class TaskTimeView extends ItemView {
     // eslint-disable-next-line @typescript-eslint/no-this-alias -- Accessor receivers are the adapter, so retain the view in the closure.
     const view = this;
     return {
+      screen: view.screen,
       get plugin() { return view.plugin; },
       get displayedDays() { return view.displayedDays; },
       get priorityTags() { return view.priorityTags; },
@@ -148,6 +152,10 @@ export class TaskTimeView extends ItemView {
     this.disposed = false;
     this.addAction("panel-top", "Open TaskTime in main pane", () => void this.plugin.openInMainPane());
     this.contentEl.addClass("tasktime-view");
+    if (mobileUI(this.contentEl.ownerDocument)) {
+      this.screen = mobileScreen(this.app, this.contentEl);
+      this.register(() => this.screen?.close());
+    }
     this.register(() => { this.disposed = true; cancelTaskDrags(this.contentEl); cancelAllDayDrag(this.contentEl); });
     this.register(() => this.dayTimelineObserver?.disconnect());
     this.register(bindPlannerZoom(this.contentEl, () => this.zoom, (zoom, point) => this.setZoom(zoom, point)));
@@ -346,6 +354,7 @@ export class TaskTimeView extends ItemView {
   }
 
   private selectDate(date: string) {
+    this.contentEl.classList.toggle("tasktime-nav-folded", false);
     this.monthListJump = true;
     const sameMonth = this.mode === "month" && date.slice(0, 7) === this.date.slice(0, 7);
     this.captureSpan = undefined;

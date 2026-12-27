@@ -3,6 +3,7 @@ import { dayCodes } from "../domain/recurrence";
 import { RepeatEditor } from "./repeat-editor";
 import { confirmAction } from "./confirm-action";
 import type { ActivityPreset } from "../domain/duplicate";
+import { mobileUI, presentTaskSheet } from "./mobile";
 import { NestedEditor } from "./nested-editor";
 import { nestedDraft } from "../notes/children";
 import { NoteLinkSuggest } from "./note-link-suggest";
@@ -25,6 +26,7 @@ export class ActivityModal extends Modal {
   private event: boolean;
   private repeats?: RepeatEditor;
   private saving = false;
+  private releaseSheet?: () => void;
   private noteSuggest?: NoteLinkSuggest;
   private nestedEditor?: NestedEditor;
   private nested: string;
@@ -48,6 +50,8 @@ export class ActivityModal extends Modal {
 
   onOpen() {
     const { contentEl } = this;
+    const mobile = mobileUI(contentEl.ownerDocument);
+    this.releaseSheet?.();
     this.noteSuggest?.destroy();
     this.nestedEditor?.destroy();
     contentEl.empty();
@@ -79,7 +83,9 @@ export class ActivityModal extends Modal {
       nameInput = t;
       t.setPlaceholder("Deep work").setValue(this.name).onChange(updateName);
       this.noteSuggest = new NoteLinkSuggest(this.app, t.inputEl, updateName);
-      window.setTimeout(() => t.inputEl.focus(), 0);
+      if (!mobile || !this.name) window.setTimeout(() => {
+        if (t.inputEl.isConnected) t.inputEl.focus();
+      }, 0);
     });
 
     if (this.plugin.data.prioritiesEnabled) {
@@ -192,7 +198,8 @@ export class ActivityModal extends Modal {
     row.addButton(b => { submit = b.setCta().onClick(() => void this.save()); });
     updateType();
 
-    contentEl.createEl("p", {
+    if (mobile) this.releaseSheet = presentTaskSheet(this, row.settingEl);
+    else contentEl.createEl("p", {
       cls: "tasktime-hint",
       text: this.existing
         ? "Tip: Mod+Enter saves."
@@ -284,5 +291,5 @@ export class ActivityModal extends Modal {
     } finally { this.saving = false; }
   }
 
-  onClose() { this.noteSuggest?.destroy(); this.nestedEditor?.destroy(); this.contentEl.empty(); this.onClosed?.(); }
+  onClose() { this.releaseSheet?.(); this.releaseSheet = undefined; this.noteSuggest?.destroy(); this.nestedEditor?.destroy(); this.contentEl.empty(); this.onClosed?.(); }
 }

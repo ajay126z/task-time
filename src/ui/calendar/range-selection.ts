@@ -2,27 +2,13 @@ import type { Activity } from "../../core/types";
 import { freeGapAt, selectedSpan, type Span } from "../../domain/plan";
 import { trackTaskDrag } from "./drag-lifecycle";
 
-export const HOLD_MS = 350;
-const touches = new WeakMap<Document, { id: number; ready(): boolean; cancel(): void }>();
-
-/** Share the hold threshold and swipe handoff across empty and occupied blocks. */
-export function registerTimeTouch(doc: Document, id: number, ready: () => boolean, cancel: () => void) {
-  const touch = { id, ready, cancel };
-  touches.set(doc, touch);
-  return () => { if (touches.get(doc) === touch) touches.delete(doc); };
-}
-
-/** The zoom listener runs first. A swipe before the hold threshold remains a pan. */
-export function selectingTime(doc: Document, event: PointerEvent) {
-  const touch = touches.get(doc);
-  if (!touch || touch.id !== event.pointerId) return false;
-  if (touch.ready()) return true;
-  touch.cancel();
-  return false;
-}
+import { mobileUI } from "../mobile";
+import { HOLD_MS, registerTimeTouch, touchPreview } from "./touch-hold";
+export { HOLD_MS, registerTimeTouch, selectingTime } from "./touch-hold";
 
 interface RangeOptions {
   plan: Activity[];
+  clockFormat?: "12h" | "24h";
   host?: Element;
   ignore?: string;
   resolve?: typeof selectedSpan;
@@ -35,6 +21,9 @@ interface RangeOptions {
 /** Leave ordinary taps to the existing click handler. A drag owns just its starting date. */
 export function bindRangeSelection(surface: HTMLElement | SVGPathElement, options: RangeOptions) {
   const host = options.host ?? surface;
+  if (mobileUI(host.ownerDocument)) surface.addEventListener("contextmenu", event => {
+    if (!options.ignore || !(event.target as Element).closest(options.ignore)) event.preventDefault();
+  });
   let suppress = false;
   surface.addEventListener("pointerdown", (down: PointerEvent) => {
     if (down.defaultPrevented || down.button !== 0 || down.ctrlKey || down.isPrimary === false) return;
@@ -47,6 +36,7 @@ export function bindRangeSelection(surface: HTMLElement | SVGPathElement, option
     const doc = host.ownerDocument;
     const touch = down.pointerType === "touch";
     const id = down.pointerId;
+    const tip = touch && mobileUI(doc) ? touchPreview(doc, "New", options.clockFormat ?? "24h") : undefined;
     let previous = anchor;
     let span: Span | undefined;
     let held = false;
@@ -58,7 +48,9 @@ export function bindRangeSelection(surface: HTMLElement | SVGPathElement, option
       capture();
       held = true;
       options.onBusy(true);
-      options.preview(resolve(gap, anchor, anchor));
+      const initial = resolve(gap, anchor, anchor);
+      options.preview(initial);
+      tip?.show(down, initial);
     }, HOLD_MS) : undefined;
 
     const move = (event: PointerEvent) => {
@@ -72,6 +64,7 @@ export function bindRangeSelection(surface: HTMLElement | SVGPathElement, option
       }
       previous = options.minuteAt(event, previous);
       const next = resolve(gap, anchor, previous);
+      tip?.show(event, next);
       if (span?.start === next.start && span.duration === next.duration) return;
       span = next;
       options.preview(span);
@@ -83,6 +76,7 @@ export function bindRangeSelection(surface: HTMLElement | SVGPathElement, option
       if (host.hasPointerCapture?.(id)) host.releasePointerCapture(id);
       untrack();
       releaseTouch?.();
+      tip?.hide();
       doc.removeEventListener("pointermove", move, true);
       doc.removeEventListener("pointerup", up, true);
       doc.removeEventListener("pointercancel", interrupted, true);

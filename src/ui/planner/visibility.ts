@@ -3,7 +3,7 @@ import { viewBlockDuration } from "../../core/config";
 import type { PlannerContext } from "./context";
 import { iconButton } from "./icon-button";
 
-type VisibilityContext = Pick<PlannerContext, "mode" | "plugin" | "centerTimeline" | "render" | "hideAllDay" | "showTasks">;
+type VisibilityContext = Pick<PlannerContext, "screen" | "mode" | "plugin" | "centerTimeline" | "render" | "hideAllDay" | "showTasks">;
 
 interface Option {
   title: string;
@@ -60,12 +60,15 @@ export function renderVisibilityControls(parent: HTMLElement, context: Visibilit
       data.hideTimeBlocks[mode] = !data.hideTimeBlocks[mode];
     }).addClass("tasktime-blocks-toggle");
   }
-  if (!options.length) return;
+  if (!options.length && !context.screen) return;
   const trigger = iconButton(parent, "eye", "View options", () => {
     const menu = new Menu();
     for (const option of options) {
       menu.addItem(item => item.setTitle(option.title).setIcon(option.icon).setChecked(option.checked).onClick(option.toggle));
     }
+    const screen = context.screen;
+    if (screen) menu.addItem(item => item.setTitle(screen.active ? "Exit full screen" : "Full screen")
+      .setIcon(screen.active ? "minimize-2" : "maximize-2").onClick(() => screen.toggle()));
     const bounds = trigger.getBoundingClientRect();
     trigger.setAttribute("aria-expanded", "true");
     menu.onHide(() => trigger.setAttribute("aria-expanded", "false"));

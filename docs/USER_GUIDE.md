@@ -200,6 +200,16 @@ Run **Check** again after each repair. Review handles one pending operation at a
 
 Use the **Day**, **Week** and **Month** buttons to switch views. The arrows move one day in Day and one month in Month. In Week they move by the number of days shown, except that Workweek moves by a full week. Click the center button (**Mon**, **W51** or **Dec**, for example) to return to today. The date picker beside the arrows shows `YYYY-MM-DD`. The default week begins on Monday. Change it under **Settings → TaskTime → Week view → Week starts on**. Click it to jump to a different date.
 
+### Planning on mobile
+
+- Swipe left or right on the date bar to go forward or back by the same step as the arrows. This works in Day, Week and Month. You can also swipe across a vertical or Blocks grid when it fits the pane width. Horizontal timelines keep sideways scrolling.
+- Swipe up to scroll later in a vertical or Blocks grid. The top row folds away. Scroll back or tap the down chevron beside the date to show it again.
+- Tap a task or event to edit it in a bottom sheet. Scroll the form to see details and subtasks. The action buttons stay below the form. Tap **Cancel** to discard the draft.
+- Hold a time slot or entry until the preview appears, then drag to select, move or resize. An immediate swipe scrolls or changes dates. Pinch to zoom and cancel a pending drag. On narrow screens the zoom controls can collapse to the percentage button. Tap it to reset zoom.
+- Choose **View options → Full screen** to expand the current planner. Tap **Exit full screen** to return to your pane.
+
+### View options on desktop
+
 In **Settings → TaskTime → Toolbar and grid → Desktop view options**, choose how Day, Week and Month display their visibility controls. **Automatic** (default) uses a menu in panes up to 400 px wide and individual buttons in wider panes. Choose **Dropdown menu** or **Individual buttons** to keep one style at every desktop width. Mobile always uses the menu. Switching styles preserves your visibility preferences.
 
 Open **View options** with the eye icon. A checkmark shows what is active. Select an item to toggle it. The menu includes only options available in the current layout, such as Weekly Tasks, All-day tasks, Tasks list, Day hours only and Time blocks. When no options apply, the eye is hidden. Open note and Add task stay on the toolbar when available.
@@ -339,7 +349,7 @@ Under **Settings → TaskTime → Day view**, **Clock ring** controls the dial a
 
 By default, the center shows planned time and separate counts for tasks and events on the visible portion of the ring. A task crossing noon contributes only its visible minutes to each half. Overlapping minutes count once. The red marker shows the current time when it falls within the displayed ring. The **Now** and **Next** rows below summarize today's current slot and next unfinished task across the day.
 
-On touchscreens, these gestures work on the Clock and on vertical and horizontal timelines in Day and Week. Tap a task to edit it. Drag its middle to move it or either edge to resize it. You can hold before dragging or resizing. Releasing a long press without moving leaves the task unchanged. For more actions, show the task list and tap **⋯** on the task row.
+On touchscreens, these gestures work on the Clock and on vertical and horizontal timelines in Day and Week. Tap a task to edit it. Drag its middle to move it or either edge to resize it. On mobile, hold until you see the time and duration preview before dragging or resizing. Releasing a long press without moving leaves the task unchanged. For more actions, show the task list and tap **⋯** on the task row.
 
 Hover over a free arc to preview a new task’s start and end, then click to open the dialog. Dragging a block or its edges updates the center with the proposed times. Use Tab to focus an arc and Enter or Space to edit a task or add one at the start of a free interval.
 

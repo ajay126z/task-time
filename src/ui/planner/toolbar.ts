@@ -5,7 +5,7 @@ import { setIcon, setTooltip } from "obsidian";
 import { weekStart } from "../../domain/weekly";
 import { renderPeriodNav } from "./period-nav";
 import type { PlannerContext } from "./context";
-type ToolbarContext = Pick<PlannerContext, "displayedDays" | "mode" | "monthListJump" | "captureSpan" | "centerTimeline" | "syncVisible" | "render" | "hideAllDay" | "plugin" | "showTasks" | "date" | "weekScroll" | "focusNow" | "zoom" | "setZoom" | "selectDate">;
+type ToolbarContext = Pick<PlannerContext, "screen" | "displayedDays" | "mode" | "monthListJump" | "captureSpan" | "centerTimeline" | "syncVisible" | "render" | "hideAllDay" | "plugin" | "showTasks" | "date" | "weekScroll" | "focusNow" | "zoom" | "setZoom" | "selectDate">;
 
 const layouts = {
   blocks: { name: "Blocks", icon: "layout-grid" },
@@ -69,6 +69,8 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
   iconButton(views, "plus", "Add task", () => context.plugin.openTaskFromList(context.mode === "week" ? selectedDate : context.date)).addClass("tasktime-add");
 
   const tools = toolbar.createDiv({ cls: "tasktime-nav tasktime-tools-row" });
+  if (context.screen) iconButton(tools, "chevron-down", "Show planner toolbar",
+    () => root.removeClass("tasktime-nav-folded")).addClass("tasktime-nav-restore");
   renderPeriodNav(context, tools, selectedDate, isToday);
   const zoomTools = tools.createDiv({ cls: "tasktime-nav tasktime-zoom-controls", attr: { "aria-label": "Schedule zoom" } });
   if (!hasTimeline) zoomTools.classList.toggle("tasktime-display-none", true);

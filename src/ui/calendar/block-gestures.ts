@@ -3,7 +3,7 @@ import { visibleHours } from "../../domain/hours";
 import { findOverlap, formatDuration, MIN_ACTIVITY, type Span } from "../../domain/plan";
 import { scrollDragPane } from "./all-day-drag";
 import { trackTaskDrag } from "./drag-lifecycle";
-import { HOLD_MS, registerTimeTouch } from "./range-selection";
+import { HOLD_MS, positionTouchPreview, registerTimeTouch } from "./touch-hold";
 import { bindTimelineTask } from "./timed-touch";
 import type { WeekViewOptions } from "./week";
 
@@ -43,6 +43,7 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
       const rect = button.getBoundingClientRect();
       const length = horizontal ? rect.width : rect.height;
       const pos = horizontal ? event.clientX - rect.left : event.clientY - rect.top;
+      if (pos < 0 || pos > length) return "move";
       const edge = Math.min(event.pointerType === "touch" ? 16 : 9, length * 0.28);
       return begins && pos <= edge ? "start" : ends && pos >= length - edge ? "end" : "move";
     };
@@ -89,8 +90,9 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
         popup.classList.toggle("is-invalid-preview", !valid);
         popup.textContent = [action, error, result?.day, result && result.duration > 0 ? range(result) : "",
           result && result.duration > 0 ? formatDuration(result.duration) : ""].filter(Boolean).join(" · ");
+        if (touch) { positionTouchPreview(popup, event); return valid ? result : undefined; }
         popup.style.left = Math.max(4, Math.min(event.clientX + 12, (win?.innerWidth ?? 0) - popup.offsetWidth - 6)) + "px";
-        popup.style.top = Math.max(4, event.clientY - (touch ? 70 : 16) - popup.offsetHeight) + "px";
+        popup.style.top = Math.max(4, event.clientY - 16 - popup.offsetHeight) + "px";
         return valid ? result : undefined;
       };
       const begin = () => {

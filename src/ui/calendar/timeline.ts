@@ -1,3 +1,5 @@
+import { mobileUI } from "../mobile";
+import { armTimedTouch } from "./touch-hold";
 import { bindRangeSelection } from "./range-selection";
 import { axisLabel, horizontalTicks } from "./axis";
 import { DEFAULT_GRID_INTERVAL } from "../../core/config";
@@ -149,7 +151,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
 
     markRepeat(bar, a);
     const gesture = bindTimelineTask(bar, point => o.onMenu?.(point, a));
-    const hw = handleWidth(a.duration);
+    const hw = mobileUI(track.ownerDocument) ? Math.min(16, a.duration * pxPerMin * 0.28) : handleWidth(a.duration);
     for (const side of ["l", "r"] as const) {
       const h = bar.createDiv({ cls: `tasktime-bar-h ${side}` });
       h.style.width = `${hw}px`;
@@ -190,10 +192,11 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
 
       const onMove = (ev: PointerEvent) => {
         if (ev.pointerId !== pointerId) return;
+        if (!moved && hold?.waiting(ev)) return;
         if (!moved && Math.abs(ev.clientX - startX) < 3
           && ((!o.dayDrag && !o.onToAllDay) || mode !== "move" || Math.abs(ev.clientY - startY) < 3)) return;
         if (!moved) { moved = true; if (!touch) o.onBusy(true); bar.addClass("is-dragging"); }
-        if (allDay.update(ev)) { tip.classList.toggle("tasktime-display-none", true); return; }
+        if (allDay.update(ev)) { hold?.hide(); tip.classList.toggle("tasktime-display-none", true); return; }
         const dMin = (ev.clientX - startX) / pxPerMin;
         if (copying) {
           const destination = o.dayDrag?.targetAt(ev.clientX, ev.clientY, a, grab, true);
@@ -214,7 +217,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
           const destination = o.dayDrag.targetAt(ev.clientX, ev.clientY, a, grab);
           valid = destination !== null;
           bar.classList.toggle("is-invalid-drop", !valid);
-          if (!destination) { highlight(null); tip.classList.toggle("tasktime-display-none", true); return; }
+          if (!destination) { hold?.hide(); highlight(null); tip.classList.toggle("tasktime-display-none", true); return; }
           targetDay = destination.date;
           cur = { start: destination.start, duration: orig.duration };
           if (bar.parentElement !== destination.track) destination.track.appendChild(bar);
@@ -227,13 +230,15 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
         }
         if (!copying) place(bar, cur.start, cur.duration);
         tip.setText(!valid ? "Copy · Unavailable" : `${copying ? "Copy" : mode === "move" ? "Move" : "Resize"} · ${targetDay && mode === "move" ? targetDay + " · " : ""}${range(cur.start, cur.duration)}`);
-        tip.classList.toggle("tasktime-display-none", false); tip.classList.add("tasktime-display-block");
+        if (hold) hold.show(ev, cur, targetDay);
+        else { tip.classList.toggle("tasktime-display-none", false); tip.classList.add("tasktime-display-block"); }
         tip.style.left = `${(cur.start - from) * pxPerMin}px`;
       };
 
       const finish = (commit: boolean, held = false) => {
         if (finished) return;
         finished = true;
+        if (hold?.finish()) held = true;
         untrack();
         doc.removeEventListener("pointermove", onMove, true);
         doc.removeEventListener("pointerup", onUp, true);
@@ -273,6 +278,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
       const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.preventDefault(); finish(false); } };
       // Reparenting across rows can release pointer capture. Document listeners
       // keep the gesture alive and ignore other fingers/pointers.
+      const hold = armTimedTouch(bar, e, mode === "move" ? "Move" : mode === "left" ? "Resize start" : "Resize end", orig, fmt, () => finish(false));
       const untrack = trackTaskDrag(track, () => finish(false));
       doc.addEventListener("pointermove", onMove, true);
       doc.addEventListener("pointerup", onUp, true);
@@ -284,7 +290,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
 
   let draft: HTMLElement | undefined;
   const suppressClick = bindRangeSelection(track, {
-    plan: interactionPlan, ignore: ".tasktime-bar", minuteAt, onBusy: busy => o.onBusy(busy), onNew: (start, duration) => o.onNew(start, duration),
+    clockFormat: fmt, plan: interactionPlan, ignore: ".tasktime-bar", minuteAt, onBusy: busy => o.onBusy(busy), onNew: (start, duration) => o.onNew(start, duration),
     preview(span) {
       ghost.classList.toggle("tasktime-display-none", true);
       if (!span) { draft?.remove(); draft = undefined; return; }

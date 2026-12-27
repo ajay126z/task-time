@@ -1,3 +1,5 @@
+import { bindDateSwipe } from "./mobile-navigation";
+import { mobileUI } from "../mobile";
 import { weekStep } from "./week-display";
 import { setTooltip } from "obsidian";
 import { addDays, dateKey, parseKey } from "../../domain/plan";
@@ -30,7 +32,8 @@ export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: s
   const period = shortWeek ? (count === 1 ? "day" : `${count} days`) : mode;
   const move = (step: number) => context.selectDate(mode === "month" ? shiftMonth(context.date, step)
     : addDays(shortWeek ? anchor : context.date, step * count));
-  iconButton(nav, "chevron-left", `Previous ${period}`, () => move(-1));
+  if (mobileUI(nav.ownerDocument)) bindDateSwipe(nav, move);
+  iconButton(nav, "chevron-left", `Previous ${period}`, () => move(-1)).addClass("tasktime-previous-period");
   const label = isToday && mode === "day" ? "Return to the current time" : "Return to today";
   const center = nav.createEl("button", { cls: "tasktime-today", attr: { "aria-label": label } });
   center.onclick = () => {
@@ -41,7 +44,7 @@ export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: s
     context.selectDate(dateKey(new Date()));
   };
   setTooltip(center, label);
-  iconButton(nav, "chevron-right", `Next ${period}`, () => move(1));
+  iconButton(nav, "chevron-right", `Next ${period}`, () => move(1)).addClass("tasktime-next-period");
   nav.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
   const jump = nav.createDiv({ cls: "tasktime-jump" });
   jump.createSpan({ cls: "tasktime-date-label", attr: { "aria-hidden": "true" } });

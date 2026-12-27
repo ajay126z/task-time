@@ -1,3 +1,4 @@
+import { armTimedTouch } from "./touch-hold";
 import { bindRangeSelection } from "./range-selection";
 import { TOUCH_HOLD_MS } from "./timed-touch";
 import { trackTaskDrag } from "./drag-lifecycle";
@@ -325,7 +326,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
           if (free) o.onNew(free.start, free.duration);
         };
         const suppressClick = bindRangeSelection(path, {
-          host: el, plan: interactionPlan, onNew: (start, duration) => o.onNew(start, duration), onBusy: busy => o.onBusy(busy),
+          host: el, clockFormat: fmt, plan: interactionPlan, onNew: (start, duration) => o.onNew(start, duration), onBusy: busy => o.onBusy(busy),
           minuteAt(event, previous) {
             const local = minuteAt(event);
             if (previous === undefined) return base + local;
@@ -434,13 +435,14 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
 
         const onPointerMove = (ev: PointerEvent) => {
           if (ev.pointerId !== state.pointerId || drag !== state) return;
+          if (!state.moved && hold?.waiting(ev)) return;
           if (!state.moved) {
             if (Math.abs(ev.clientX - downX) < DRAG_MIN && Math.abs(ev.clientY - downY) < DRAG_MIN) return;
             state.moved = true;
             if (!touch) o.onBusy(true);
           }
 
-          if (allDay.update(ev)) return;
+          if (allDay.update(ev)) { hold?.hide(); return; }
 
           // Follow the pointer angle continuously. Crossing the top of the
           // dial wraps local minutes; trackPointer keeps the absolute
@@ -461,6 +463,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
             ? { start: moveTarget(interactionPlan, state.id, state.orig, d), duration: state.orig.duration }
             : applyDrag(state.mode, state.orig, d, state.bounds);
 
+          hold?.show(ev, state.cur);
           // Show the half that owns the edge (or pointer) being dragged, so
           // resizing past noon flips AM to PM and keeps the edge visible. A
           // right edge exactly at noon is still the end of the AM block.
@@ -479,6 +482,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
         };
 
         const finish = (commit: boolean, held = false) => {
+          if (hold?.finish()) held = true;
           untrack();
           doc.removeEventListener("pointermove", onPointerMove, true);
           doc.removeEventListener("pointerup", onUp, true);
@@ -524,6 +528,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
         };
 
         const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); finish(false); } };
+        const hold = armTimedTouch(el, e, mode === "move" ? "Move" : mode === "left" ? "Resize start" : "Resize end", state.orig, fmt, () => finish(false));
         const untrack = trackTaskDrag(host, () => finish(false));
         doc.addEventListener("keydown", onKey, true);
         doc.addEventListener("pointermove", onPointerMove, true);

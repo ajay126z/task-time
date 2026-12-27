@@ -1,0 +1,37 @@
+import type { Modal } from "obsidian";
+
+/** Use the owning window's Obsidian UI mode so a narrow desktop leaf stays desktop. */
+export function mobileUI(doc?: Document) {
+  return !!doc?.body?.classList?.contains?.("is-mobile");
+}
+
+/** Keep one form and one set of actions. Only the presentation changes on phones. */
+export function presentTaskSheet(modal: Modal, actions: HTMLElement) {
+  const { modalEl, containerEl, contentEl } = modal;
+  const viewport = contentEl.ownerDocument.defaultView?.visualViewport;
+  containerEl.addClass("tasktime-sheet-host");
+  modalEl.addClass("tasktime-sheet");
+  actions.addClass("tasktime-sheet-actions");
+  modalEl.appendChild(actions);
+  const fit = () => {
+    if (!viewport) return;
+    containerEl.style.setProperty("--tt-viewport", viewport.height + "px");
+    containerEl.style.setProperty("--tt-viewport-top", viewport.offsetTop + "px");
+    const input = contentEl.ownerDocument.activeElement;
+    if (input && contentEl.contains(input)) input.scrollIntoView({ block: "nearest" });
+  };
+  fit();
+  viewport?.addEventListener("resize", fit);
+  viewport?.addEventListener("scroll", fit);
+  return () => {
+    viewport?.removeEventListener("resize", fit);
+    viewport?.removeEventListener("scroll", fit);
+    actions.remove();
+  };
+}
+
+/** A single horizontal gesture. Diagonal motion and slow edits stay with the calendar. */
+export function periodSwipe(dx: number, dy: number, elapsed: number) {
+  return elapsed >= 0 && elapsed < 650 && Math.abs(dx) >= 55 && Math.abs(dx) > 2 * Math.abs(dy)
+    ? (dx < 0 ? 1 : -1) : 0;
+}

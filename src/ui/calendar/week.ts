@@ -1,3 +1,5 @@
+import { mobileUI } from "../mobile";
+import { armTimedTouch } from "./touch-hold";
 import { bindRangeSelection } from "./range-selection";
 import { axisLabel, clockTicks, horizontalTicks } from "./axis";
 import { DEFAULT_GRID_INTERVAL } from "../../core/config";
@@ -218,7 +220,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
   const edgeModeAt = (block: HTMLElement, clientY: number): "move" | "top" | "bottom" => {
     const rect = block.getBoundingClientRect();
     const relY = clientY - rect.top;
-    const edge = Math.min(Math.max(3, rect.height / 4), 8);
+    const edge = Math.min(Math.max(3, rect.height / 4), mobileUI(block.ownerDocument) ? 14 : 8);
     return relY <= edge ? "top" : relY >= rect.height - edge ? "bottom" : "move";
   };
 
@@ -347,6 +349,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
         // across all seven days.
         const onPointerMove = (ev: PointerEvent) => {
           if (ev.pointerId !== pointerId) return;
+          if (!moved && hold?.waiting(ev)) return;
           if (!moved) {
             if (Math.abs(ev.clientX - downX) < 3 && Math.abs(ev.clientY - downY) < 3) return;
             moved = true;
@@ -354,7 +357,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
             block.classList.add("is-dragging");
           }
 
-          if (allDay.update(ev)) { tip?.remove(); tip = undefined; return; }
+          if (allDay.update(ev)) { hold?.hide(); tip?.remove(); tip = undefined; return; }
           const minute = minuteAt(ev.clientY);
           if (copying) {
             target = dayAt(ev.clientX);
@@ -384,7 +387,8 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
             cur = applyDrag(mode === "top" ? "left" : "right", orig, snap(minute) - anchor, bounds);
           }
 
-          if (doc.body) {
+          if (hold) hold.show(ev, cur, target);
+          else if (doc.body) {
             tip ??= doc.body.createDiv({ cls: "tasktime-all-day-drag-preview" });
             tip.classList.toggle("is-invalid-preview", copying && copyStart === undefined);
             tip.textContent = copying && copyStart === undefined ? "Copy · Unavailable"
@@ -401,6 +405,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
         };
 
         const finish = (commit: boolean, held = false) => {
+          if (hold?.finish()) held = true;
           untrack();
           ghost?.remove();
           tip?.remove();
@@ -446,6 +451,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
         };
 
         const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); finish(false); } };
+        const hold = armTimedTouch(block, e, mode === "move" ? "Move" : mode === "top" ? "Resize start" : "Resize end", orig, fmt, () => finish(false));
         const untrack = trackTaskDrag(col, () => finish(false));
         doc.addEventListener("keydown", onKey, true);
         doc.addEventListener("pointermove", onPointerMove, true);
@@ -457,7 +463,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
 
     let draft: HTMLElement | undefined;
     const suppressClick = bindRangeSelection(col, {
-      plan: interactionPlan, ignore: ".tasktime-week-block", onBusy: busy => o.onBusy(busy),
+      clockFormat: fmt, plan: interactionPlan, ignore: ".tasktime-week-block", onBusy: busy => o.onBusy(busy),
       minuteAt: event => from + (event.clientY - col.getBoundingClientRect().top) * 60 / hourPx,
       onNew: (start, duration) => o.onNew(day, start, duration),
       preview(span) {
