@@ -124,6 +124,10 @@ When adding or moving a task, `application/task-service.ts` selects the destinat
 
 The UI modules delegate task persistence to the task service. The public plugin methods remain stable delegates, so dialogs, views and integrations continue to use the same operations. One service instance owns the queue and caches for the plugin lifetime; extracting render components does not create additional queues or copies of task state.
 
+## Focus mode
+
+`src/domain/focus.ts` selects the active and next eligible timed entries from today and tomorrow. Intervals include the start and exclude the end. `src/ui/focus-modal.ts` reads the existing plans through the plugin facade, reloads the two dates at local midnight, and responds to note changes via `refreshViews`. The one-second callback derives remaining time from the local clock. It updates the countdown and progress in place between schedule boundaries. Closure or plugin unload clears the interval. Completion delegates to `markBlockDone` and its guarded Markdown write path. No additional state is persisted.
+
 ## Time block calculation
 
 The time strip in `ui/planner/block-summary.ts` reads each included date from the in-memory plan once per render. `periodSchedule` merges clipped intervals to measure scheduled minutes, reuses whole-day block occupancy for reservations and counts timed checkboxes separately from events. The native disclosure records its state synchronously before a pending note refresh can replace it. Each open view holds independent Day, Week and Month expansion flags in memory.

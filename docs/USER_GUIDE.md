@@ -202,6 +202,17 @@ The first toolbar row groups views, layouts, visibility controls and actions. Th
 
 Use the **Day**, **Week** and **Month** buttons to switch views. The arrows move one day in Day and one month in Month. In Week they move by the number of days shown, except that Workweek moves by a full week. Click the center button (**Mon**, **W51** or **Dec**, for example) to return to today. The date picker beside the arrows shows `YYYY-MM-DD`. The default week begins on Monday. Change it under **Settings → TaskTime → Week view → Week starts on**. Click it to jump to a different date.
 
+### Focus mode
+
+Run **TaskTime: Open focus mode** from the command palette, even when the planner is closed. You can also select **Open focus mode** from the eye menu or an active entry’s action menu, or tap the **Now** label below today’s Clock.
+
+Focus follows your local time, regardless of the date you’re browsing. It shows the current task or event, its scheduled range, a countdown and an elapsed progress bar. The next activity includes its start time. If today has no later entry, Focus looks through tomorrow. During a gap it shows **Free time**. It skips all-day entries and completed tasks.
+
+- For overlapping activities, Focus follows the most recently started entry. To choose another, open Focus from that entry’s menu.
+- **Complete** checks off the current task in its Daily Note. For a repeating preview, this follows the normal copy and note creation prompts. Events have no completion button.
+- At the scheduled end, Focus advances automatically. It leaves unfinished tasks unchecked.
+- Closing Focus leaves your schedule intact. Opening it creates no notes and starts no background timer after dismissal.
+
 ### Planning on mobile
 
 - Swipe left or right on the date bar to go forward or back by the same step as the arrows. This works in Day, Week and Month. You can also swipe across a vertical or Blocks grid when it fits the pane width. Horizontal timelines keep sideways scrolling.
@@ -713,6 +724,7 @@ The release script runs lint, both TypeScript checks, Vitest and the production 
 
 Search for **TaskTime** in Obsidian’s command palette. Enable repeats and select a rules note to unlock the repeat commands. The future-note command also requires future generation and an open Markdown file other than the rules note. TaskTime checks its date and provider when you run the command.
 
+- **Open focus mode** shows the [current and next activities](#focus-mode).
 - **Undo last schedule change** — [restore one scheduling change](#duplicate-and-undo) when the toolbar arrow is available.
 - **Create repeat rule** — [add a Markdown rule](#create-a-rule-without-saving-the-first-entry) without creating a Daily Note.
 - **Manage repeats** — [review a series](#manage-a-series), edit future dates and restore skips.

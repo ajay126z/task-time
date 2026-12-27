@@ -32,7 +32,11 @@ export class PlannerTaskLists {
       const card = box.createDiv({ cls: "tasktime-card" });
       markRepeat(card, entry);
       if (!entry.empty) bindTaskContext(card, point => this.context.plugin.showTaskMenu(point, this.context.date, entry));
-      card.createSpan({ cls: "tasktime-card-label", text: label });
+      if (label === "Now") {
+        const focus = card.createEl("button", { cls: "tasktime-card-label tasktime-focus-open", text: label,
+          attr: { "aria-label": "Open focus mode", title: "Open focus mode" } });
+        focus.onclick = () => this.context.plugin.openFocus();
+      } else card.createSpan({ cls: "tasktime-card-label", text: label });
       const title = card.createSpan({ cls: "tasktime-pill-name" });
       if (entry.plainBullet) card.addClass("is-event");
       renderTaskTitle(title, displayTaskName(entry.name, this.context.priorityTags, entry.plainBullet),

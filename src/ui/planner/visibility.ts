@@ -66,6 +66,7 @@ export function renderVisibilityControls(parent: HTMLElement, context: Visibilit
     for (const option of options) {
       menu.addItem(item => item.setTitle(option.title).setIcon(option.icon).setChecked(option.checked).onClick(option.toggle));
     }
+    menu.addItem(item => item.setTitle("Open focus mode").setIcon("focus").onClick(() => plugin.openFocus()));
     const screen = context.screen;
     if (screen) menu.addItem(item => item.setTitle(screen.active ? "Exit full screen" : "Full screen")
       .setIcon(screen.active ? "minimize-2" : "maximize-2").onClick(() => screen.toggle()));

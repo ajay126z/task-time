@@ -672,6 +672,39 @@ module.exports = class DesktopQA extends Plugin {
       await until(async () => (await t.loadData()).endMinute === 7);
       app.setting.close();
       pass("Day hours accept picker increments and exact typed minutes");
+      report("Checking focus mode and Daily Note completion");
+      const previousText = await read(daily);
+      const originalFiles = files();
+      const todayFile = vault.getFileByPath(daily);
+      const repeats = t.data.repeatsEnabled;
+      t.data.repeatsEnabled = false;
+      try {
+        const header = previousText.startsWith("---") ? previousText.split(/\n---\s*\n/)[0] + "\n---\n" : "";
+        const sample = header + "## TaskTime\n- [ ] 00:00 - 24:00 Focus [[Project|work]] #design\n  - [ ] Child\n";
+        await vault.process(todayFile, () => sample);
+        assert.ok(app.commands.executeCommandById("tasktime:open-focus"));
+        await until(() => modal?.contentEl.querySelector(".tasktime-focus-time"));
+        assert.equal(modal.contentEl.querySelector("h2").textContent, "Focus work #design");
+        const clock = () => modal.contentEl.querySelector(".tasktime-focus-time").textContent;
+        const initial = clock();
+        await until(() => clock() !== initial);
+        assert.equal(await read(daily), sample);
+        await click("Complete");
+        await until(async () => (await read(daily)).includes("- [x] 00:00"));
+        assert.equal(await read(daily), sample.replace("- [ ] 00:00", "- [x] 00:00"));
+        await until(() => modal.contentEl.querySelector("h2")?.textContent === "Free time");
+        await vault.process(todayFile, () => header + "## TaskTime\n- 00:00 - 24:00 Focus event\n");
+        await t.syncDay(today);
+        await until(() => modal.contentEl.querySelector("h2")?.textContent === "Focus event");
+        assert.ok(!button("Complete"));
+        modal.close();
+        assert.deepEqual(files(), originalFiles);
+        pass("Focus countdown, linked title, guarded checkbox completion, live event update and no new notes");
+      } finally {
+        await vault.process(todayFile, () => previousText);
+        t.data.repeatsEnabled = repeats;
+        await t.syncDay(today);
+      }
       result.files = files();
       pass("Leap month end and conflict-filtered today command");
     } catch (error) {

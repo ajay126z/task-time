@@ -1,0 +1,42 @@
+import { expect, it } from "vitest";
+import type { Activity } from "../src/core/types";
+import { activeAt, countdown, focusSchedule } from "../src/domain/focus";
+
+function task(start: number, extra: Partial<Activity> = {}): Activity {
+  return { id: String(start), name: "Plan", start, duration: 30, ...extra };
+}
+
+it("changes activities at exact schedule boundaries", () => {
+  const a = task(540), b = task(570, { plainBullet: true });
+  const plan = [b, a];
+  expect(focusSchedule(plan, [], 539)).toEqual({ current: undefined, next: a, tomorrow: false });
+  expect(focusSchedule(plan, [], 540)).toEqual({ current: a, next: b, tomorrow: false });
+  expect(focusSchedule(plan, [], 569).current).toBe(a);
+  expect(focusSchedule(plan, [], 570)).toEqual({ current: b, next: undefined, tomorrow: false });
+  expect(focusSchedule(plan, [], 600).current).toBeUndefined();
+  expect(plan).toEqual([b, a]);
+});
+
+it("skips completed tasks and untimed entries, showing tomorrow after the final activity", () => {
+  const plan = [task(0, { allDay: true, duration: 1440 }), task(540, { done: true }), task(600, { done: true })];
+  const event = task(0, { plainBullet: true });
+  expect(focusSchedule(plan, [task(720), event], 541)).toEqual({ current: undefined, next: event, tomorrow: true });
+  expect(focusSchedule([task(1410)], [event], 1439).next).toBe(event);
+  expect(focusSchedule([event], [], 0).current).toBe(event);
+  expect(focusSchedule([], plan, 0).next).toBeUndefined();
+});
+
+it("respects an explicit active overlap and falls back once it ends", () => {
+  const early = task(540), late = task(560), next = task(620);
+  const plan = [early, late, next];
+  expect(focusSchedule(plan, [], 560).current).toBe(late);
+  expect(focusSchedule(plan, [], 560, early.id).current).toBe(early);
+  expect(focusSchedule(plan, [], 570, early.id).current).toBe(late);
+  expect(focusSchedule(plan, [], 560, next.id).current).toBe(late);
+  expect(activeAt(task(540, { done: true }), 555)).toBe(false);
+});
+
+it.each([[86400, "24:00:00"], [3600, "01:00:00"], [3599, "59:59"], [5, "00:05"], [-1, "00:00"]] as const)(
+  "formats %i seconds of local schedule time", (seconds, expected) => {
+    expect(countdown(seconds)).toBe(expected);
+  });

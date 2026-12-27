@@ -53,6 +53,10 @@ Day, Week, and Month commands reuse a sidebar planner and preserve its selected 
 
 The Day and Week task panes are hidden by default and have separate saved visibility preferences. When shown, a divider adjusts calendar/list proportions. The Weekly Tasks toggle appears immediately before All-day so the shared calendar buttons stay aligned when switching between Day and Week. The Week toolbar saves Weekly Tasks visibility across panes and restarts. Folding the section is a separate, per-pane action. Its fold resets when the pane is recreated. Day and Week save separate all-day visibility preferences across restarts. Individual checklist and all-day section folds last for the current session. Day and Month place the Daily Note button before Add task. Week shows a Weekly Note button there only when Weekly Tasks is enabled.
 
+## Focus mode
+
+The Focus dialog gives the current activity and remaining time visual priority. The next entry sits in a separate, quieter row. In a gap, the dialog keeps the next start time visible. The horizon ends tomorrow. The dialog uses the local clock and the planner’s timed entry format independently of the selected date, zoom, time blocks or visible hours. Only active checkbox tasks offer completion. Closing the dialog returns to the previous workspace without changing the selected date.
+
 ## Task creation and editing
 
 Clicking free time opens a timed draft of up to 30 minutes. Dragging previews the selected interval and opens the same editor on release. Touch uses a brief hold to distinguish selection from scrolling. Add-task controls open an untimed form. The selected span is a preview, not a saved task, and disappears on close. A rejected save leaves the dialog draft available for correction.

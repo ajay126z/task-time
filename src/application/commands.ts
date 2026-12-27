@@ -15,6 +15,7 @@ export function registerPlannerCommands(plugin: TaskTimePlugin, openSidebar: () 
       return true;
     },
   });
+  plugin.addCommand({ id: "open-focus", name: "Open focus mode", callback: () => plugin.openFocus() });
   plugin.addCommand({ id: "add-activity", name: "Add timed task for today", callback: () => plugin.openActivityModal(dateKey(new Date())) });
   plugin.addCommand({ id: "sync-daily-notes", name: "Reload Daily Notes", callback: () => void plugin.syncAll() });
   for (const [id, name, run] of [

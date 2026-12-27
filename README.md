@@ -59,6 +59,8 @@ In **Mixed** mode, select a free slot and choose **Task** or **Event** under **T
 
 **[Activity colors](docs/USER_GUIDE.md#activity-colors)** are optional in Day and Week Blocks. Under **Time blocks**, choose the density and spacing you prefer, then turn on **Enable activity colors** to color tasks and events by tags such as `#work`. Select a tag below the grid to highlight its scheduled time.
 
+**[Focus mode](docs/USER_GUIDE.md#focus-mode)** shows your current activity, a live countdown and what’s next. Run **TaskTime: Open focus mode** from the command palette or tap **Now** in the activity row below today’s Clock. You can complete a checkbox task directly from the popup.
+
 **On your phone**, swipe the date bar to change dates. Tap a block to edit it in a bottom sheet, or hold until the preview appears to move or resize it. For extra room, open **View options → Full screen**.
 
 Week on mobile shows three days by default. Tap the next arrow to go from Monday–Wednesday to Thursday–Saturday, then Sunday–Tuesday. Desktop starts with seven days. Choose each device’s range separately under **Settings → TaskTime → Week view**.

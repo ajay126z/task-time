@@ -1278,7 +1278,7 @@ it("remembers block visibility separately without changing durations or the shar
 it("offers checked visibility actions for the active layout and saves changes from the menu", () => {
   vi.stubGlobal("document", { activeElement: null });
   const data = configuration({ dayHoursEnabled: true, weeklyTasksEnabled: true, timeBlocksEnabled: true, hideOutsideHours: false });
-  const plugin = { data, getPlan: () => [], getAllDay: () => [], getWeeklyTasks: () => [], getWeeklyError: () => undefined, persist: vi.fn() };
+  const plugin = { data, getPlan: () => [], getAllDay: () => [], getWeeklyTasks: () => [], getWeeklyError: () => undefined, persist: vi.fn(), openFocus: vi.fn() };
   const view = new TaskTimeView({} as never, plugin as never), root = new Node();
   const open = (mode: string) => {
     Object.assign(view, { contentEl: root, mode, date: "2099-12-09" });
@@ -1286,7 +1286,9 @@ it("offers checked visibility actions for the active layout and saves changes fr
     const button = root.querySelector(".tasktime-visibility-menu")!;
     expect(button.attrs["aria-haspopup"]).toBe("menu");
     button.onclick!();
-    return Object.fromEntries(menuItems.map(item => [item.title, item.checked]));
+    menuItems.find(item => item.title === "Open focus mode")!.click();
+    expect(plugin.openFocus).toHaveBeenCalled();
+    return Object.fromEntries(menuItems.filter(item => item.title !== "Open focus mode").map(item => [item.title, item.checked]));
   };
   expect(open("day")).toEqual({ "All-day tasks": true, "Tasks list": false, "Day hours only": false, "Time blocks": true });
   menuItems.find(i => i.title === "Tasks list")!.click();

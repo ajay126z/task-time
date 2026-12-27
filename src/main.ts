@@ -1,3 +1,5 @@
+import { FocusModal } from "./ui/focus-modal";
+import { activeAt } from "./domain/focus";
 import { SeriesManager } from "./ui/series-manager";
 import { activeSegment, type SeriesEdit } from "./notes/series";
 import { duplicatePreset, type ActivityPreset } from "./domain/duplicate";
@@ -30,6 +32,7 @@ export default class TaskTimePlugin extends Plugin {
     getApp: () => this.app, getData: () => this.data, onChange: () => this.refreshViews(),
   });
 
+  private focusModal?: FocusModal;
   private refreshTimer?: number;
   private generationTimer?: number;
   private futureRepeats?: FutureRepeats;
@@ -131,6 +134,7 @@ export default class TaskTimePlugin extends Plugin {
   }
   onunload() {
     this.stopped = true;
+    this.focusModal?.close();
     this.futureRepeats?.stop();
     if (this.generationTimer !== undefined) window.clearTimeout(this.generationTimer);
     if (this.refreshTimer !== undefined) window.clearTimeout(this.refreshTimer);
@@ -142,7 +146,14 @@ export default class TaskTimePlugin extends Plugin {
   resetNoteCache() { return this.tasks.resetNoteCache(); }
   private context() { return { app: this.app, noteSource: this.data.noteSource, journalName: this.data.journalName }; }
 
+  openFocus(preferred?: string) {
+    if (this.focusModal) return;
+    this.focusModal = new FocusModal(this, () => { this.focusModal = undefined; }, preferred);
+    this.focusModal.open();
+  }
+
   private refreshViews() {
+    this.focusModal?.refresh();
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) if (leaf.view instanceof TaskTimeView) leaf.view.refresh();
   }
   async persist() { await this.saveData(configuration(this.data)); await this.syncAll(); this.refreshViews(); }
@@ -360,6 +371,10 @@ export default class TaskTimePlugin extends Plugin {
   showTaskMenu(point: TaskMenuPoint, date: string, task: Activity) {
     const menu = new Menu();
     menu.addItem((item) => item.setTitle(task.plainBullet ? "Edit event…" : "Edit task…").setIcon("pencil").onClick(() => this.openActivityModal(date, task)));
+    const now = new Date();
+    if (date === dateKey(now) && activeAt(task, now.getHours() * 60 + now.getMinutes())) {
+      menu.addItem(item => item.setTitle("Open focus mode").setIcon("focus").onClick(() => this.openFocus(task.id)));
+    }
     menu.addItem(item => item.setTitle(task.plainBullet ? "Duplicate event…" : "Duplicate task…").setIcon("copy")
       .onClick(() => this.duplicateActivity(date, task)));
     if (task.repeat) {
