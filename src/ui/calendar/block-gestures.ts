@@ -1,6 +1,6 @@
 import type { Activity } from "../../core/types";
 import { visibleHours } from "../../domain/hours";
-import { findOverlap, MIN_ACTIVITY, type Span } from "../../domain/plan";
+import { findOverlap, formatDuration, MIN_ACTIVITY, type Span } from "../../domain/plan";
 import { scrollDragPane } from "./all-day-drag";
 import { trackTaskDrag } from "./drag-lifecycle";
 import { HOLD_MS, registerTimeTouch } from "./range-selection";
@@ -54,7 +54,9 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
       if (!gesture.begin(down) || down.button !== 0 || down.isPrimary === false) return;
       down.preventDefault();
       down.stopPropagation();
-      const mode = modeAt(down);
+      const copying = !!down.altKey;
+      const mode = copying ? "move" : modeAt(down);
+      const action = copying ? "Copy" : mode === "move" ? "Move" : "Resize";
       const touch = down.pointerType === "touch";
       const doc = body.ownerDocument;
       const win = doc.defaultView;
@@ -74,13 +76,19 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
         const tile = hit && tiles.get(hit);
         if (!tile) { popup?.remove(); popup = undefined; return; }
         const result = blockDestination(mode, task, source, tile, first);
-        const valid = result && result.duration >= MIN_ACTIVITY && result.start >= from && result.start + result.duration <= to
-          && !findOverlap(o.plans[result.day] ?? [], result.start, result.duration, day === result.day ? task.id : undefined);
+        const error = !result ? "Resize on the original day"
+          : result.duration < MIN_ACTIVITY ? "Minimum duration is 10 minutes"
+          : result.start < from || result.start + result.duration > to ? "Outside visible hours"
+          : findOverlap(o.plans[result.day] ?? [], result.start, result.duration, !copying && day === result.day ? task.id : undefined)
+            ? "Time occupied" : undefined;
+        const valid = result && !error;
         painted = valid ? columns.get(result.day)!.filter(t => t.start < result.start + result.duration &&
           t.start + t.duration > result.start).map(t => t.element) : [tile.element];
         for (const el of painted) el.addClass(valid ? "is-block-preview" : "is-block-invalid");
         popup ??= doc.body.createDiv({ cls: "tasktime-all-day-drag-preview" });
-        popup.textContent = valid ? result.day + " · " + range(result) : "Unavailable";
+        popup.classList.toggle("is-invalid-preview", !valid);
+        popup.textContent = [action, error, result?.day, result && result.duration > 0 ? range(result) : "",
+          result && result.duration > 0 ? formatDuration(result.duration) : ""].filter(Boolean).join(" · ");
         popup.style.left = Math.max(4, Math.min(event.clientX + 12, (win?.innerWidth ?? 0) - popup.offsetWidth - 6)) + "px";
         popup.style.top = Math.max(4, event.clientY - (touch ? 70 : 16) - popup.offsetHeight) + "px";
         return valid ? result : undefined;
@@ -132,7 +140,8 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
         if (active) o.onBusy(false);
         if (up && !active && !gesture.held(down, up)) o.onOpen(day, task);
         if (result && (result.day !== day || result.start !== task.start || result.duration !== task.duration)) {
-          o.onMove(day, task.id, result.day, result.start, result.duration);
+          if (copying) o.onCopy?.(day, task.id, result.day, result.start);
+          else o.onMove(day, task.id, result.day, result.start, result.duration);
         }
       };
       const release = (event: PointerEvent) => { if (event.pointerId === id) finish(event); };

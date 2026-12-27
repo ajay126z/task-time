@@ -2,6 +2,7 @@ import { history, remainingPattern, type SeriesEdit } from "../notes/series";
 import { dayCodes } from "../domain/recurrence";
 import { RepeatEditor } from "./repeat-editor";
 import { confirmAction } from "./confirm-action";
+import type { ActivityPreset } from "../domain/duplicate";
 import { NestedEditor } from "./nested-editor";
 import { nestedDraft } from "../notes/children";
 import { NoteLinkSuggest } from "./note-link-suggest";
@@ -30,13 +31,14 @@ export class ActivityModal extends Modal {
   private originalNested: string;
   private allDay: boolean;
 
-  constructor(app: App, private plugin: TaskTimePlugin, private date: string, private existing?: Activity, preset?: { start: number; duration: number; allDay?: boolean; name?: string }, private onSaved?: () => void, private onClosed?: () => void, private weekly = false, private series?: SeriesEdit) {
+  constructor(app: App, private plugin: TaskTimePlugin, private date: string, private existing?: Activity, preset?: ActivityPreset, private onSaved?: () => void, private onClosed?: () => void, private weekly = false, private series?: SeriesEdit) {
     super(app);
     this.nested = this.originalNested = existing?.repeat?.nested ?? nestedDraft((existing as Partial<NoteEntry> | undefined)?.raw ?? []);
+    if (!existing && preset?.nested) this.nested = preset.nested;
     this.name = existing?.name ?? preset?.name ?? "";
     this.allDay = existing ? !!existing.allDay : preset?.allDay ?? false;
     this.done = !!existing?.done;
-    this.event = existing ? !!existing.plainBullet : !weekly && plugin.data.timedTaskFormat === "bullet";
+    this.event = existing ? !!existing.plainBullet : !weekly && (preset?.plainBullet ?? plugin.data.timedTaskFormat === "bullet");
     const start = existing?.start ?? preset?.start ?? 9 * 60;
     this.duration = String(existing?.duration ?? preset?.duration ?? 30);
     this.selectedDate = date;

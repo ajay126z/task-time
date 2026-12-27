@@ -68,6 +68,8 @@ Use the eye icon to show or hide sections on mobile and in narrow desktop panes.
 ## Change your plans
 
 - **Reschedule** by dragging a task to another slot or date. Drag an edge to change its duration. On a touchscreen, hold the task and then drag.
+- **[Duplicate a task or event](docs/USER_GUIDE.md#duplicate-and-undo)** from its action menu. To copy directly, hold Option on Mac or Alt on Windows or Linux before dragging a timed entry to a free slot in Day or Week.
+- **Undo the last schedule change** with the curved arrow in the toolbar or the TaskTime command palette. Undo lasts for one change in the current session and checks for later note edits.
 - **Remove the time** by dropping the task into **All-day**. Drag it back onto the timeline when you’re ready to schedule it.
 - **Edit the details** by opening the task. Type `[[` to link a note, press Enter for another checklist item, or drag rows to reorder them.
 - **Plan before choosing a day** by turning on **Weekly notes → Enable Weekly Tasks** with Periodic Notes or Journals. Drag a task from your Weekly Note onto a day, or move it back to the weekly list.

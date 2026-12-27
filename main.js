@@ -1061,6 +1061,29 @@ var SeriesManager = class extends import_obsidian2.Modal {
   }
 };
 
+// src/domain/duplicate.ts
+function duplicatePreset(task, start, siblings = []) {
+  var _a, _b, _c;
+  const stripId = (text) => text.replace(/[ \t]+\^[\w-]+[ \t]*$/gm, "");
+  const nested = (_c = (_a = task.repeat) == null ? void 0 : _a.nested) != null ? _c : nestedDraft((_b = task.raw) != null ? _b : []);
+  const lines = nested.split("\n");
+  const fenced = fencedLines(lines.map((line) => line.trimStart()));
+  const base = stripId(task.name);
+  let name = base;
+  if (task.allDay) {
+    name = base + " (copy)";
+    for (let i = 2; siblings.some((a) => a.name === name); i++) name = base + " (copy " + i + ")";
+  }
+  return {
+    name,
+    start,
+    duration: task.allDay ? 30 : task.duration,
+    allDay: !!task.allDay,
+    plainBullet: task.plainBullet,
+    nested: lines.map((line, i) => fenced.has(i) ? line : stripId(line).replace(/^(\s*(?:[-*+]|\d+[.)])\s+\[)[xX]\]/, "$1 ]")).join("\n")
+  };
+}
+
 // src/application/repeat-transaction.ts
 function ruleFile(vault, data) {
   const file = data.repeatsEnabled && data.repeatNotePath && vault.getFileByPath(data.repeatNotePath);
@@ -1265,6 +1288,15 @@ function registerPlannerCommands(plugin, openSidebar) {
   plugin.addRibbonIcon("clock", "Open TaskTime", () => void openSidebar());
   plugin.addCommand({ id: "open-sidebar", name: "Open weekly planner in sidebar", callback: () => void openSidebar() });
   plugin.addCommand({ id: "open-main-pane", name: "Open weekly planner in main pane", callback: () => void plugin.openInMainPane() });
+  plugin.addCommand({
+    id: "undo-schedule",
+    name: "Undo last schedule change",
+    checkCallback: (checking) => {
+      if (!plugin.canUndoSchedule) return false;
+      if (!checking) void plugin.undoSchedule();
+      return true;
+    }
+  });
   plugin.addCommand({ id: "add-activity", name: "Add timed task for today", callback: () => plugin.openActivityModal(dateKey(/* @__PURE__ */ new Date())) });
   plugin.addCommand({ id: "sync-daily-notes", name: "Reload Daily Notes", callback: () => void plugin.syncAll() });
   for (const [id, name, run] of [
@@ -1790,6 +1822,49 @@ var FutureRepeats = class {
   }
 };
 
+// src/application/schedule-undo.ts
+var ScheduleUndo = class {
+  constructor(writes, dates, signature) {
+    this.dates = dates;
+    this.signature = signature;
+    this.writes = writes.map((write) => ({ ...write, path: write.file.path })).reverse();
+  }
+  async restore(vault, current) {
+    const check = (write, text) => {
+      if (!current() || write.file.path !== write.path || text !== write.after || vault.getFileByPath && vault.getFileByPath(write.path) !== write.file) {
+        throw new Error("Undo stopped because a note or its settings changed. Check the schedule.");
+      }
+    };
+    const seen = /* @__PURE__ */ new Set();
+    for (const write of this.writes) {
+      if (!seen.has(write.path)) check(write, await vault.read(write.file));
+      seen.add(write.path);
+    }
+    const applied = [];
+    try {
+      for (const write of this.writes) {
+        await vault.process(write.file, (latest) => {
+          check(write, latest);
+          return write.before;
+        });
+        applied.push(write);
+      }
+    } catch (error) {
+      const failed = this.writes[applied.length];
+      if (applied.length && await vault.read(failed.file) !== failed.after) {
+        throw new Error("Undo interrupted. Review the affected notes before retrying.");
+      }
+      for (const write of applied.reverse()) {
+        await vault.process(write.file, (latest) => {
+          if (write.file.path !== write.path || latest !== write.before) throw new Error("Undo interrupted. Review both notes.");
+          return write.after;
+        });
+      }
+      throw error;
+    }
+  }
+};
+
 // src/application/task-service.ts
 var import_obsidian7 = require("obsidian");
 
@@ -1888,6 +1963,43 @@ var TaskService = class {
     this.queue = Promise.resolve();
     this.revision = 0;
   }
+  get canUndoSchedule() {
+    var _a;
+    return ((_a = this.lastSchedule) == null ? void 0 : _a.signature) === this.signature();
+  }
+  undoSchedule() {
+    const action = this.lastSchedule;
+    return this.enqueue(async () => {
+      if (!action || action !== this.lastSchedule) return false;
+      this.lastSchedule = void 0;
+      let restored = false;
+      try {
+        await action.restore(this.app.vault, () => this.signature() === action.signature);
+        restored = true;
+      } catch (error) {
+        this.report(error);
+      }
+      if (this.data.repeatsEnabled) await this.refreshPreview();
+      for (const date of action.dates) {
+        try {
+          await this.readDay(date);
+        } catch (error) {
+          this.report(error);
+        }
+      }
+      this.host.onChange();
+      return restored;
+    });
+  }
+  copyActivity(from, id, to, start) {
+    const task = this.getPlan(from).find((a) => a.id === id);
+    if (!task || !weekDays(from, this.data.weekStartsOn).includes(to)) {
+      this.report("This entry or week changed. Refresh before copying.");
+      return Promise.resolve(false);
+    }
+    const preset = duplicatePreset(task, start);
+    return this.addActivity(to, { name: preset.name, start, duration: task.duration, plainBullet: task.plainBullet }, preset.nested);
+  }
   get app() {
     return this.host.getApp();
   }
@@ -1917,6 +2029,7 @@ var TaskService = class {
     return this.weeklyErrors.get(start);
   }
   resetNoteCache() {
+    this.lastSchedule = void 0;
     this.preview = new RepeatPreview();
     this.weeklyPlans.clear();
     this.weeklyErrors.clear();
@@ -2210,7 +2323,7 @@ ${this.data.weekStartsOn}`;
   async mutate(from, to, original, change, child, allowAnyDate = false, nested, occurrence, pattern, automatic) {
     const signature = this.signature();
     return this.enqueue(async () => {
-      var _a, _b;
+      var _a, _b, _c, _d;
       let uncertainWrite = false;
       const writes = [];
       try {
@@ -2367,12 +2480,21 @@ ${this.data.weekStartsOn}`;
             if (await this.app.vault.read(saved.file) !== saved.after) throw new Error("A note changed while saving.");
           }
           await write(repeat.file, repeat.pending, repeat.after);
+        }
+        const scheduled = change && !pattern && !automatic && (scheduling || !original || from !== to || !!original.allDay !== !!change.allDay);
+        const undo = scheduled && writes.length ? new ScheduleUndo(
+          writes,
+          Array.from(/* @__PURE__ */ new Set([(_d = from != null ? from : (_c = preview == null ? void 0 : preview.occurrence) == null ? void 0 : _c.date) != null ? _d : to, to])),
+          signature
+        ) : void 0;
+        if (repeat) {
           writes.length = 0;
         }
         guard();
         if (repeat) await this.refreshPreview();
         if (from) await this.readDay(from);
         if (from !== to) await this.readDay(to);
+        if (!automatic) this.lastSchedule = undo;
         this.host.onChange();
         return true;
       } catch (error) {
@@ -3690,7 +3812,7 @@ var NestedEditor = class {
 var import_obsidian9 = require("obsidian");
 var ActivityModal = class extends import_obsidian9.Modal {
   constructor(app, plugin, date, existing, preset, onSaved, onClosed, weekly = false, series) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k;
     super(app);
     this.plugin = plugin;
     this.date = date;
@@ -3701,12 +3823,13 @@ var ActivityModal = class extends import_obsidian9.Modal {
     this.series = series;
     this.saving = false;
     this.nested = this.originalNested = (_c = (_a = existing == null ? void 0 : existing.repeat) == null ? void 0 : _a.nested) != null ? _c : nestedDraft((_b = existing == null ? void 0 : existing.raw) != null ? _b : []);
+    if (!existing && (preset == null ? void 0 : preset.nested)) this.nested = preset.nested;
     this.name = (_e = (_d = existing == null ? void 0 : existing.name) != null ? _d : preset == null ? void 0 : preset.name) != null ? _e : "";
     this.allDay = existing ? !!existing.allDay : (_f = preset == null ? void 0 : preset.allDay) != null ? _f : false;
     this.done = !!(existing == null ? void 0 : existing.done);
-    this.event = existing ? !!existing.plainBullet : !weekly && plugin.data.timedTaskFormat === "bullet";
-    const start = (_h = (_g = existing == null ? void 0 : existing.start) != null ? _g : preset == null ? void 0 : preset.start) != null ? _h : 9 * 60;
-    this.duration = String((_j = (_i = existing == null ? void 0 : existing.duration) != null ? _i : preset == null ? void 0 : preset.duration) != null ? _j : 30);
+    this.event = existing ? !!existing.plainBullet : !weekly && ((_g = preset == null ? void 0 : preset.plainBullet) != null ? _g : plugin.data.timedTaskFormat === "bullet");
+    const start = (_i = (_h = existing == null ? void 0 : existing.start) != null ? _h : preset == null ? void 0 : preset.start) != null ? _i : 9 * 60;
+    this.duration = String((_k = (_j = existing == null ? void 0 : existing.duration) != null ? _j : preset == null ? void 0 : preset.duration) != null ? _k : 30);
     this.selectedDate = date;
     this.start = toTime(start);
   }
@@ -5595,7 +5718,7 @@ function drawDial(parent, o) {
   const range = (start, duration) => `${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)} \xB7 ${formatDuration(duration)}`;
   const previewPlan = () => {
     const active2 = drag;
-    if (!active2) return o.plan;
+    if (!active2 || active2.copying) return o.plan;
     return o.plan.map((a) => a.id === active2.id ? { ...a, start: active2.cur.start, duration: active2.cur.duration } : a).sort((a, b) => a.start - b.start);
   };
   const paint = () => {
@@ -5607,8 +5730,10 @@ function drawDial(parent, o) {
     const startBound = Math.max(from, base), endBound = Math.min(to, base + cycle2);
     showCenter = dialCenter(el, slots, base, startBound, endBound, fmt);
     const selection = o.selection && o.selection.start < endBound && o.selection.start + o.selection.duration > startBound ? o.selection : void 0;
-    if (drag) showCenter(drag.cur, drag.mode === "move" ? "Move" : "Resize");
-    else if (draft) showCenter(draft, formatDuration(draft.duration));
+    if (drag) {
+      const action = drag.copying ? "Copy" : drag.mode === "move" ? "Move" : "Resize";
+      showCenter(drag.cur, drag.valid ? action + " \xB7 " + formatDuration(drag.cur.duration) : "Unavailable");
+    } else if (draft) showCenter(draft, formatDuration(draft.duration));
     else showCenter(selection);
     el.setAttribute("aria-label", fullDay ? "24-hour dial" : `${half ? "PM" : "AM"} dial`);
     for (const originalSlot of slots) {
@@ -5695,7 +5820,7 @@ function drawDial(parent, o) {
       }
       const original = o.plan.find((a) => a.id === slot.id);
       if (!original) continue;
-      const active2 = drag && drag.id === slot.id ? drag : null;
+      const active2 = drag && !drag.copying && drag.id === slot.id ? drag : null;
       const shown = active2 ? active2.cur : { start: original.start, duration: original.duration };
       const label = range(shown.start, shown.duration);
       path.setAttribute("aria-label", `${original.plainBullet ? "Event \xB7 " : ""}${original.name} ${label}`);
@@ -5725,7 +5850,7 @@ function drawDial(parent, o) {
       const grab = Math.max(2, Math.min(EDGE_MIN, original.duration / 4));
       path.addEventListener("pointermove", (e) => {
         if (drag) return;
-        const mode = visibleEdgeMode(minuteAt(e), original.start, original.start + original.duration, base, grab, cycle2);
+        const mode = e.altKey ? "move" : visibleEdgeMode(minuteAt(e), original.start, original.start + original.duration, base, grab, cycle2);
         path.classList.toggle("tasktime-cursor-move", mode === "move");
         path.classList.toggle("tasktime-cursor-resize", !(mode === "move"));
       });
@@ -5744,7 +5869,7 @@ function drawDial(parent, o) {
         const touch = e.pointerType === "touch";
         touchMenuAttempted = false;
         const downLocal = minuteAt(e);
-        const mode = visibleEdgeMode(
+        const mode = e.altKey ? "move" : visibleEdgeMode(
           downLocal,
           original.start,
           original.start + original.duration,
@@ -5753,6 +5878,8 @@ function drawDial(parent, o) {
           cycle2
         );
         const state = {
+          copying: !!e.altKey,
+          valid: true,
           id: original.id,
           mode,
           orig: { start: original.start, duration: original.duration },
@@ -5767,7 +5894,7 @@ function drawDial(parent, o) {
         drag = state;
         if (touch) o.onBusy(true);
         const doc = el.ownerDocument;
-        const allDay = timedAllDayHover(doc, mode === "move" && o.onToAllDay ? (to2) => o.onToAllDay(original.id, to2) : void 0);
+        const allDay = timedAllDayHover(doc, !state.copying && mode === "move" && o.onToAllDay ? (to2) => o.onToAllDay(original.id, to2) : void 0);
         const downX = e.clientX;
         const downY = e.clientY;
         try {
@@ -5786,7 +5913,13 @@ function drawDial(parent, o) {
           state.abs = tracked.abs;
           state.lastLocal = tracked.local;
           const d = state.abs - state.downAbs;
-          state.cur = state.mode === "move" ? { start: moveTarget(interactionPlan, state.id, state.orig, d), duration: state.orig.duration } : applyDrag(state.mode, state.orig, d, state.bounds);
+          if (state.copying) {
+            const start2 = snap(state.orig.start + d);
+            const r = el.getBoundingClientRect();
+            const radius = Math.hypot(ev.clientX - r.left - r.width / 2, ev.clientY - r.top - r.height / 2) * SIZE / r.width;
+            state.valid = radius >= R_IN && radius <= R_OUT && start2 >= from && start2 + state.orig.duration <= to && !findOverlap(o.plan, start2, state.orig.duration);
+            state.cur = { start: start2, duration: state.orig.duration };
+          } else state.cur = state.mode === "move" ? { start: moveTarget(interactionPlan, state.id, state.orig, d), duration: state.orig.duration } : applyDrag(state.mode, state.orig, d, state.bounds);
           const focus = state.mode === "move" ? state.abs : state.mode === "left" ? state.cur.start : state.cur.start + state.cur.duration;
           const next = state.mode === "right" ? focus > HALF ? 1 : 0 : focus >= HALF ? 1 : 0;
           if (!fullDay && next !== half) {
@@ -5796,7 +5929,7 @@ function drawDial(parent, o) {
           paint();
         };
         const finish = (commit, held = false) => {
-          var _a3;
+          var _a3, _b2;
           untrack();
           doc.removeEventListener("pointermove", onPointerMove, true);
           doc.removeEventListener("pointerup", onUp, true);
@@ -5818,6 +5951,12 @@ function drawDial(parent, o) {
             return;
           }
           const changed = state2.cur.start !== state2.orig.start || state2.cur.duration !== state2.orig.duration;
+          if (state2.copying) {
+            paint();
+            o.onBusy(false);
+            if (commit && changed && state2.valid) (_b2 = o.onCopy) == null ? void 0 : _b2.call(o, state2.id, state2.cur.start);
+            return;
+          }
           if (!commit || !changed) {
             paint();
             o.onBusy(false);
@@ -5852,7 +5991,7 @@ function drawDial(parent, o) {
     for (const span of outsideHours(o.hours, Math.max(base, from), Math.min(base + cycle2, to))) {
       svg(el, "path", { d: band(span.start - base, span.duration, cycle2), class: "tasktime-hours-arc", "aria-hidden": "true" });
     }
-    const highlighted = draft != null ? draft : o.selection;
+    const highlighted = (drag == null ? void 0 : drag.copying) && drag.valid ? drag.cur : draft != null ? draft : o.selection;
     if (highlighted) {
       const start = Math.max(base, from, highlighted.start);
       const end = Math.min(base + cycle2, to, highlighted.start + highlighted.duration);
@@ -6065,14 +6204,16 @@ function drawTimeline(parent, o) {
       e.preventDefault();
       e.stopPropagation();
       const target = e.target;
-      const mode = target.classList.contains("l") ? "left" : target.classList.contains("r") ? "right" : "move";
+      const copying = !!e.altKey;
+      let copyPreview;
+      const mode = copying ? "move" : target.classList.contains("l") ? "left" : target.classList.contains("r") ? "right" : "move";
       const orig = { start: a.start, duration: a.duration };
       const bounds = neighbours(interactionPlan, a.id);
       const startX = e.clientX;
       const startY = e.clientY;
       const grab = minuteAt(e) - orig.start;
       const doc = bar.ownerDocument;
-      const allDay = timedAllDayHover(doc, mode === "move" && o.onToAllDay ? (to2) => o.onToAllDay(a.id, to2) : void 0);
+      const allDay = timedAllDayHover(doc, !copying && mode === "move" && o.onToAllDay ? (to2) => o.onToAllDay(a.id, to2) : void 0);
       const pointerId = e.pointerId;
       const touch = e.pointerType === "touch";
       if (touch) o.onBusy(true);
@@ -6093,6 +6234,7 @@ function drawTimeline(parent, o) {
       } catch (e2) {
       }
       const onMove = (ev) => {
+        var _a3, _b3, _c2;
         if (ev.pointerId !== pointerId) return;
         if (!moved && Math.abs(ev.clientX - startX) < 3 && (!o.dayDrag && !o.onToAllDay || mode !== "move" || Math.abs(ev.clientY - startY) < 3)) return;
         if (!moved) {
@@ -6105,7 +6247,20 @@ function drawTimeline(parent, o) {
           return;
         }
         const dMin = (ev.clientX - startX) / pxPerMin;
-        if (mode === "move" && o.dayDrag) {
+        if (copying) {
+          const destination = (_a3 = o.dayDrag) == null ? void 0 : _a3.targetAt(ev.clientX, ev.clientY, a, grab, true);
+          const start = (_b3 = destination == null ? void 0 : destination.start) != null ? _b3 : snap(minuteAt(ev) - grab);
+          const rect = track.getBoundingClientRect();
+          valid = o.dayDrag ? !!destination : ev.clientX >= rect.left && ev.clientX <= rect.right && ev.clientY >= rect.top && ev.clientY <= rect.bottom && start >= from && start + orig.duration <= to && !findOverlap(o.plan, start, orig.duration);
+          targetDay = destination == null ? void 0 : destination.date;
+          cur = { start, duration: orig.duration };
+          const host = (_c2 = destination == null ? void 0 : destination.track) != null ? _c2 : track;
+          copyPreview != null ? copyPreview : copyPreview = host.createDiv({ cls: "tasktime-selection tasktime-selection-horizontal" });
+          if (copyPreview.parentElement !== host) host.appendChild(copyPreview);
+          copyPreview.classList.toggle("tasktime-display-none", !valid);
+          if (valid) place(copyPreview, start, orig.duration);
+          if (tip.parentElement !== host) host.appendChild(tip);
+        } else if (mode === "move" && o.dayDrag) {
           const destination = o.dayDrag.targetAt(ev.clientX, ev.clientY, a, grab);
           valid = destination !== null;
           bar.classList.toggle("is-invalid-drop", !valid);
@@ -6122,14 +6277,14 @@ function drawTimeline(parent, o) {
         } else {
           cur = mode === "move" ? { start: moveTarget(interactionPlan, a.id, orig, dMin), duration: orig.duration } : applyDrag(mode, orig, dMin, bounds);
         }
-        place(bar, cur.start, cur.duration);
-        tip.setText(`${targetDay && mode === "move" ? targetDay + " \xB7 " : ""}${range(cur.start, cur.duration)}`);
+        if (!copying) place(bar, cur.start, cur.duration);
+        tip.setText(!valid ? "Copy \xB7 Unavailable" : `${copying ? "Copy" : mode === "move" ? "Move" : "Resize"} \xB7 ${targetDay && mode === "move" ? targetDay + " \xB7 " : ""}${range(cur.start, cur.duration)}`);
         tip.classList.toggle("tasktime-display-none", false);
         tip.classList.add("tasktime-display-block");
         tip.style.left = `${(cur.start - from) * pxPerMin}px`;
       };
       const finish = (commit, held = false) => {
-        var _a3, _b3;
+        var _a3, _b3, _c2;
         if (finished) return;
         finished = true;
         untrack();
@@ -6145,6 +6300,7 @@ function drawTimeline(parent, o) {
         tip.classList.toggle("tasktime-display-none", true);
         highlight(null);
         bar.removeClass("is-dragging", "is-invalid-drop");
+        copyPreview == null ? void 0 : copyPreview.remove();
         track.appendChild(bar);
         track.appendChild(tip);
         place(bar, orig.start, orig.duration);
@@ -6157,7 +6313,11 @@ function drawTimeline(parent, o) {
         o.onBusy(false);
         if (converted) return;
         if (!commit || !valid) return;
-        if (targetDay === ((_b3 = o.dayDrag) == null ? void 0 : _b3.date) && cur.start === orig.start && cur.duration === orig.duration) return;
+        if (copying) {
+          (_b3 = o.onCopy) == null ? void 0 : _b3.call(o, a.id, cur.start, targetDay);
+          return;
+        }
+        if (targetDay === ((_c2 = o.dayDrag) == null ? void 0 : _c2.date) && cur.start === orig.start && cur.duration === orig.duration) return;
         if (mode === "move" && o.dayDrag && targetDay !== void 0) {
           o.dayDrag.onMove(a.id, targetDay, cur.start, cur.duration);
         } else o.onMove(a.id, cur.start, cur.duration);
@@ -6331,7 +6491,9 @@ function blockGestures(body, o, horizontal, range) {
       if (!gesture.begin(down) || down.button !== 0 || down.isPrimary === false) return;
       down.preventDefault();
       down.stopPropagation();
-      const mode = modeAt(down);
+      const copying = !!down.altKey;
+      const mode = copying ? "move" : modeAt(down);
+      const action = copying ? "Copy" : mode === "move" ? "Move" : "Resize";
       const touch = down.pointerType === "touch";
       const doc = body.ownerDocument;
       const win = doc.defaultView;
@@ -6356,11 +6518,19 @@ function blockGestures(body, o, horizontal, range) {
           return;
         }
         const result = blockDestination(mode, task, source, tile, first);
-        const valid = result && result.duration >= MIN_ACTIVITY && result.start >= from && result.start + result.duration <= to && !findOverlap((_b = o.plans[result.day]) != null ? _b : [], result.start, result.duration, day === result.day ? task.id : void 0);
+        const error = !result ? "Resize on the original day" : result.duration < MIN_ACTIVITY ? "Minimum duration is 10 minutes" : result.start < from || result.start + result.duration > to ? "Outside visible hours" : findOverlap((_b = o.plans[result.day]) != null ? _b : [], result.start, result.duration, !copying && day === result.day ? task.id : void 0) ? "Time occupied" : void 0;
+        const valid = result && !error;
         painted = valid ? columns.get(result.day).filter((t) => t.start < result.start + result.duration && t.start + t.duration > result.start).map((t) => t.element) : [tile.element];
         for (const el of painted) el.addClass(valid ? "is-block-preview" : "is-block-invalid");
         popup != null ? popup : popup = doc.body.createDiv({ cls: "tasktime-all-day-drag-preview" });
-        popup.textContent = valid ? result.day + " \xB7 " + range(result) : "Unavailable";
+        popup.classList.toggle("is-invalid-preview", !valid);
+        popup.textContent = [
+          action,
+          error,
+          result == null ? void 0 : result.day,
+          result && result.duration > 0 ? range(result) : "",
+          result && result.duration > 0 ? formatDuration(result.duration) : ""
+        ].filter(Boolean).join(" \xB7 ");
         popup.style.left = Math.max(4, Math.min(event.clientX + 12, ((_c = win == null ? void 0 : win.innerWidth) != null ? _c : 0) - popup.offsetWidth - 6)) + "px";
         popup.style.top = Math.max(4, event.clientY - (touch ? 70 : 16) - popup.offsetHeight) + "px";
         return valid ? result : void 0;
@@ -6400,7 +6570,7 @@ function blockGestures(body, o, horizontal, range) {
         if (frame === void 0) frame = (_a = win == null ? void 0 : win.requestAnimationFrame) == null ? void 0 : _a.call(win, scroll);
       };
       const finish = (up) => {
-        var _a;
+        var _a, _b;
         if (finished) return;
         finished = true;
         const result = up && moved ? paint(up) : void 0;
@@ -6420,7 +6590,8 @@ function blockGestures(body, o, horizontal, range) {
         if (active2) o.onBusy(false);
         if (up && !active2 && !gesture.held(down, up)) o.onOpen(day, task);
         if (result && (result.day !== day || result.start !== task.start || result.duration !== task.duration)) {
-          o.onMove(day, task.id, result.day, result.start, result.duration);
+          if (copying) (_b = o.onCopy) == null ? void 0 : _b.call(o, day, task.id, result.day, result.start);
+          else o.onMove(day, task.id, result.day, result.start, result.duration);
         }
       };
       const release = (event) => {
@@ -6669,7 +6840,7 @@ function drawWeek(root, o) {
         selection: ((_d = o.selection) == null ? void 0 : _d.date) === day ? o.selection : void 0,
         dayDrag: {
           date: day,
-          targetAt: (x, y, activity, grab) => {
+          targetAt: (x, y, activity, grab, copy) => {
             var _a2;
             if (wrap2.clientWidth) {
               const viewport = wrap2.getBoundingClientRect();
@@ -6680,7 +6851,8 @@ function drawWeek(root, o) {
               if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) continue;
               const plan = (_a2 = o.plans[date]) != null ? _a2 : [];
               const minute = from + (x - target.track.getBoundingClientRect().left) / pxPerMin - grab;
-              const start = nearestFreeStart(hourBoundedPlan(plan, o.hours), snap(minute), activity.duration, date === day ? activity.id : void 0);
+              const start = copy ? snap(minute) : nearestFreeStart(hourBoundedPlan(plan, o.hours), snap(minute), activity.duration, date === day ? activity.id : void 0);
+              if (copy && (start === null || start < from || start + activity.duration > to || findOverlap(plan, start, activity.duration))) return null;
               return start === null ? null : { date, track: target.track, start };
             }
             return null;
@@ -6693,6 +6865,10 @@ function drawWeek(root, o) {
         onBusy: (busy) => o.onBusy(busy),
         onOpen: (a) => o.onOpen(day, a),
         onNew: (start, duration) => o.onNew(day, start, duration),
+        onCopy: (id, start, target) => {
+          var _a2;
+          return (_a2 = o.onCopy) == null ? void 0 : _a2.call(o, day, id, target != null ? target : day, start);
+        },
         onMove: (id, start, duration) => o.onMove(day, id, day, start, duration),
         onLink: o.onLink ? (target, newLeaf) => o.onLink(day, target, newLeaf) : void 0
       });
@@ -6875,26 +7051,30 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
         e.stopPropagation();
         const rect = block.getBoundingClientRect();
         const relY = e.clientY - rect.top;
-        const mode = ((_b2 = (_a2 = e.target) == null ? void 0 : _a2.closest) == null ? void 0 : _b2.call(_a2, ".tasktime-block-grip")) ? "move" : edgeModeAt(block, e.clientY);
+        const copying = !!e.altKey;
+        const mode = copying || ((_b2 = (_a2 = e.target) == null ? void 0 : _a2.closest) == null ? void 0 : _b2.call(_a2, ".tasktime-block-grip")) ? "move" : edgeModeAt(block, e.clientY);
         const grab = relY / hourPx * 60;
         const downX = e.clientX;
         const downY = e.clientY;
         const orig = { start: a.start, duration: a.duration };
         const bounds = neighbours(interactionPlan, a.id);
         const doc = block.ownerDocument;
-        const allDay = timedAllDayHover(doc, mode === "move" && o.onToAllDay ? (to2) => o.onToAllDay(day, a.id, to2) : void 0);
+        const allDay = timedAllDayHover(doc, !copying && mode === "move" && o.onToAllDay ? (to2) => o.onToAllDay(day, a.id, to2) : void 0);
         const pointerId = e.pointerId;
         const touch = e.pointerType === "touch";
         if (touch) o.onBusy(true);
         let cur = { ...orig };
         let target = day;
+        let ghost;
+        let copyStart;
+        let tip;
         let moved = false;
         try {
           block.setPointerCapture(pointerId);
         } catch (e2) {
         }
         const onPointerMove = (ev) => {
-          var _a3;
+          var _a3, _b3, _c3, _d2;
           if (ev.pointerId !== pointerId) return;
           if (!moved) {
             if (Math.abs(ev.clientX - downX) < 3 && Math.abs(ev.clientY - downY) < 3) return;
@@ -6902,12 +7082,26 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
             if (!touch) o.onBusy(true);
             block.classList.add("is-dragging");
           }
-          if (allDay.update(ev)) return;
+          if (allDay.update(ev)) {
+            tip == null ? void 0 : tip.remove();
+            tip = void 0;
+            return;
+          }
           const minute = minuteAt(ev.clientY);
-          if (mode === "move") {
+          if (copying) {
+            target = dayAt(ev.clientX);
+            const start = snap(minute - grab);
+            const r = cols.getBoundingClientRect();
+            const invalid = ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom || start < from || start + orig.duration > to || findOverlap((_a3 = o.plans[target]) != null ? _a3 : [], start, orig.duration);
+            copyStart = invalid ? void 0 : start;
+            cur = { start, duration: orig.duration };
+            ghost != null ? ghost : ghost = col.createDiv({ cls: "tasktime-selection tasktime-selection-vertical" });
+            ghost.classList.toggle("tasktime-display-none", !!invalid);
+            if (!invalid) placeBlock(ghost, target, start, orig.duration);
+          } else if (mode === "move") {
             const next = dayAt(ev.clientX);
             const start = nearestFreeStart(
-              hourBoundedPlan((_a3 = o.plans[next]) != null ? _a3 : [], o.hours),
+              hourBoundedPlan((_b3 = o.plans[next]) != null ? _b3 : [], o.hours),
               snap(minute - grab),
               orig.duration,
               next === day ? a.id : void 0
@@ -6920,14 +7114,29 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
             const anchor = mode === "top" ? orig.start : orig.start + orig.duration;
             cur = applyDrag(mode === "top" ? "left" : "right", orig, snap(minute) - anchor, bounds);
           }
+          if (doc.body) {
+            tip != null ? tip : tip = doc.body.createDiv({ cls: "tasktime-all-day-drag-preview" });
+            tip.classList.toggle("is-invalid-preview", copying && copyStart === void 0);
+            tip.textContent = copying && copyStart === void 0 ? "Copy \xB7 Unavailable" : [
+              copying ? "Copy" : mode === "move" ? "Move" : "Resize",
+              target,
+              formatClock(cur.start, fmt) + "\u2013" + formatClock(cur.start + cur.duration, fmt),
+              formatDuration(cur.duration)
+            ].join(" \xB7 ");
+            tip.style.left = Math.max(4, Math.min(ev.clientX + 10, ((_d2 = (_c3 = doc.defaultView) == null ? void 0 : _c3.innerWidth) != null ? _d2 : 0) - tip.offsetWidth - 6)) + "px";
+            tip.style.top = Math.max(4, ev.clientY - tip.offsetHeight - (touch ? 65 : 12)) + "px";
+          }
+          if (copying) return;
           placeBlock(block, target, cur.start, cur.duration);
           block.title = titleFor(a, cur.start, cur.duration);
           const time = block.querySelector(".tasktime-week-block-time");
           if (time) time.textContent = `${formatClock(cur.start, fmt)}\u2013${formatClock(cur.start + cur.duration, fmt)}`;
         };
         const finish = (commit, held = false) => {
-          var _a3;
+          var _a3, _b3;
           untrack();
+          ghost == null ? void 0 : ghost.remove();
+          tip == null ? void 0 : tip.remove();
           doc.removeEventListener("pointermove", onPointerMove, true);
           doc.removeEventListener("pointerup", onUp, true);
           doc.removeEventListener("pointercancel", onCancel, true);
@@ -6946,6 +7155,10 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
             return;
           }
           o.onBusy(false);
+          if (copying) {
+            if (commit && copyStart !== void 0) (_b3 = o.onCopy) == null ? void 0 : _b3.call(o, day, a.id, target, copyStart);
+            return;
+          }
           const unchanged = target === day && cur.start === orig.start && cur.duration === orig.duration;
           if (!commit || unchanged) {
             placeBlock(block, day, orig.start, orig.duration);
@@ -7050,6 +7263,7 @@ var PlannerCalendarBindings = class {
       onChildDone: (day, id, line, done) => this.context.plugin.markChildDone(day, id, line, done),
       onOpen: (date, a) => this.context.plugin.openActivityModal(date, a),
       onNew: (date, startMin, duration) => this.context.focusCapture(date, startMin, duration),
+      onCopy: (from, id, to, start) => void this.context.plugin.copyActivity(from, id, to, start),
       onMove: (from, id, to, start, duration) => void this.context.plugin.moveActivityToDay(from, id, to, start, duration),
       onOpenDay: (date) => {
         this.context.mode = "day";
@@ -7094,6 +7308,7 @@ var PlannerCalendarBindings = class {
       nowMin,
       onOpen: (a) => this.context.plugin.openActivityModal(this.context.date, a),
       onNew: (start, duration) => this.context.focusCapture(this.context.date, start, duration),
+      onCopy: (id, start) => void this.context.plugin.copyActivity(this.context.date, id, this.context.date, start),
       onMove: (id, start, duration) => void this.context.plugin.moveActivity(this.context.date, id, start, duration),
       onHalf: (half2) => {
         this.context.half = half2;
@@ -7128,6 +7343,7 @@ var PlannerCalendarBindings = class {
       nowMin,
       onOpen: (a) => this.context.plugin.openActivityModal(this.context.date, a),
       onNew: (start, duration) => this.context.focusCapture(this.context.date, start, duration),
+      onCopy: (id, start) => void this.context.plugin.copyActivity(this.context.date, id, this.context.date, start),
       onMove: (id, start, duration) => void this.context.plugin.moveActivity(this.context.date, id, start, duration),
       onBusy: (busy) => {
         this.context.busy = busy;
@@ -7637,6 +7853,7 @@ function renderPlannerToolbar(context, root, isToday) {
   views.createDiv({ cls: "tasktime-spacer" });
   const hasTimeline = context.mode === "day" || context.mode === "week" && context.plugin.data.weekLayout !== "list";
   renderVisibilityControls(views, context, hasTimeline);
+  if (context.plugin.canUndoSchedule) iconButton(views, "undo-2", "Undo last schedule change", () => void context.plugin.undoSchedule());
   if (context.mode !== "week") {
     iconButton(views, "file-text", "Open selected Daily Note", () => void context.plugin.openDailyNote(context.date));
   } else if (context.plugin.data.weeklyTasksEnabled) {
@@ -8568,6 +8785,10 @@ var TaskTimePlugin = class extends import_obsidian22.Plugin {
   }
   showWeeklyTaskMenu(point, start, task, days) {
     const menu = new import_obsidian22.Menu();
+    if (task.allDay) menu.addItem((item) => item.setTitle("Duplicate task\u2026").setIcon("copy").onClick(() => {
+      const preset = duplicatePreset(task, 0, this.getWeeklyTasks(start));
+      new ActivityModal(this.app, this, start, void 0, preset, void 0, void 0, true).open();
+    }));
     this.addTypeConversion(menu, start, task, true);
     for (const day of days.filter((date) => weekStart(date, this.data.weekStartsOn) === start)) menu.addItem((item) => item.setTitle(`Move to ${day} (all-day)`).setIcon("calendar").onClick(() => {
       void this.transferWeekly(start, true, task.id, day);
@@ -8591,6 +8812,21 @@ var TaskTimePlugin = class extends import_obsidian22.Plugin {
   }
   scheduleAllDay(date, activity) {
     this.openActivityModal(date, { ...activity, allDay: false, start: 9 * 60, duration: 30 });
+  }
+  get canUndoSchedule() {
+    return this.tasks.canUndoSchedule;
+  }
+  async undoSchedule() {
+    const restored = await this.tasks.undoSchedule();
+    if (restored) new import_obsidian22.Notice("Schedule change undone.");
+    return restored;
+  }
+  copyActivity(from, id, to, start) {
+    return this.tasks.copyActivity(from, id, to, start);
+  }
+  duplicateActivity(date, task) {
+    const start = task.allDay ? 540 : nearestFreeStart(this.getPlan(date), task.start + task.duration, task.duration);
+    this.openActivityModal(start === null ? addDays(date, 1) : date, void 0, duplicatePreset(task, start != null ? start : task.start, task.allDay ? this.getAllDay(date) : []));
   }
   async moveActivity(date, id, start, duration) {
     return this.tasks.moveActivity(date, id, start, duration);
@@ -8750,6 +8986,7 @@ var TaskTimePlugin = class extends import_obsidian22.Plugin {
   showTaskMenu(point, date, task) {
     const menu = new import_obsidian22.Menu();
     menu.addItem((item) => item.setTitle(task.plainBullet ? "Edit event\u2026" : "Edit task\u2026").setIcon("pencil").onClick(() => this.openActivityModal(date, task)));
+    menu.addItem((item) => item.setTitle(task.plainBullet ? "Duplicate event\u2026" : "Duplicate task\u2026").setIcon("copy").onClick(() => this.duplicateActivity(date, task)));
     if (task.repeat) {
       menu.addItem((item) => item.setTitle("Create copy").setIcon("file-plus").onClick(() => {
         void this.saveActivityEdit(date, date, task);

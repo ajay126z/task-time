@@ -152,3 +152,9 @@ Block density adjusts the row height before the pane fit and zoom calculation. S
 Tag colors are opt-in and limited to the Blocks layouts. Untagged tasks and events keep their usual colors. The legend highlights matching entries in place, preserving the rest of the schedule and its drop targets. It measures visible scheduled minutes independently of progress-strip counting rules.
 
 Block moves preserve duration and the distance from the first tile to the tile grabbed. Resizing follows reading order in Day and the vertical time axis in Week. Only the outer edges of each individual entry resize it. A repeated label can be hidden without joining the underlying entries. Touch uses a hold before dragging so immediate swipes scroll. A highlighted projection and floating time range show the proposed change, while invalid drops clear the preview without saving.
+
+## Safe scheduling gestures
+
+The pointer-down modifier selects copy for the whole gesture. A copy previews a second slot and keeps the source occupied. The Clock center, timeline labels and Blocks popup identify the action and proposed time. Invalid Blocks previews explain the conflict. Keyboard and touch users can duplicate from task actions and edit the proposed time.
+
+A single undo button appears when there is a schedule change to restore. The same action is available from the command palette. It leaves the editor’s native undo shortcut alone. The planner keeps no history across sessions.

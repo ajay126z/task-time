@@ -13,7 +13,7 @@ import type { DayHours } from "../../domain/hours";
 import type { Activity, Slot } from "../../core/types";
 import type { DragMode, Span } from "../../domain/plan";
 import {
-  applyDrag, fillEmptyTime, formatClock, formatDuration, freeSlotAt, moveTarget, neighbours,
+  applyDrag, findOverlap, snap, fillEmptyTime, formatClock, formatDuration, freeSlotAt, moveTarget, neighbours,
   splitHalves,
 } from "../../domain/plan";
 
@@ -53,12 +53,15 @@ export interface DialOptions {
   nowMin: number | null; // absolute minute, or null when not today
   onOpen(a: Activity): void;
   onNew(start: number, duration: number): void;
+  onCopy?(id: string, start: number): void;
   onMove(id: string, start: number, duration: number): void;
   onHalf(half: 0 | 1): void;
   onBusy(busy: boolean): void;
 }
 
 interface DragState {
+  copying: boolean;
+  valid: boolean;
   id: string;
   mode: DragMode;
   orig: Span;
@@ -253,7 +256,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
   /** The plan as it should look while a drag is in progress. */
   const previewPlan = (): Activity[] => {
     const active = drag;
-    if (!active) return o.plan;
+    if (!active || active.copying) return o.plan;
     return o.plan
       .map((a) => (a.id === active.id ? { ...a, start: active.cur.start, duration: active.cur.duration } : a))
       .sort((a, b) => a.start - b.start);
@@ -269,7 +272,10 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
     const startBound = Math.max(from, base), endBound = Math.min(to, base + cycle);
     showCenter = dialCenter(el, slots, base, startBound, endBound, fmt);
     const selection = o.selection && o.selection.start < endBound && o.selection.start + o.selection.duration > startBound ? o.selection : undefined;
-    if (drag) showCenter(drag.cur, drag.mode === "move" ? "Move" : "Resize");
+    if (drag) {
+      const action = drag.copying ? "Copy" : drag.mode === "move" ? "Move" : "Resize";
+      showCenter(drag.cur, drag.valid ? action + " · " + formatDuration(drag.cur.duration) : "Unavailable");
+    }
     else if (draft) showCenter(draft, formatDuration(draft.duration));
     else showCenter(selection);
     el.setAttribute("aria-label", fullDay ? "24-hour dial" : `${half ? "PM" : "AM"} dial`);
@@ -347,7 +353,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
 
       const original = o.plan.find((a) => a.id === slot.id);
       if (!original) continue;
-      const active = drag && drag.id === slot.id ? drag : null;
+      const active = drag && !drag.copying && drag.id === slot.id ? drag : null;
       const shown = active ? active.cur : { start: original.start, duration: original.duration };
       const label = range(shown.start, shown.duration);
 
@@ -377,7 +383,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
 
       path.addEventListener("pointermove", (e: PointerEvent) => {
         if (drag) return;
-        const mode = visibleEdgeMode(minuteAt(e), original.start, original.start + original.duration, base, grab, cycle);
+        const mode = e.altKey ? "move" : visibleEdgeMode(minuteAt(e), original.start, original.start + original.duration, base, grab, cycle);
         path.classList.toggle("tasktime-cursor-move", mode === "move");
         path.classList.toggle("tasktime-cursor-resize", !(mode === "move"));
       });
@@ -399,10 +405,11 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
         const touch = e.pointerType === "touch";
         touchMenuAttempted = false;
         const downLocal = minuteAt(e);
-        const mode = visibleEdgeMode(
+        const mode = e.altKey ? "move" : visibleEdgeMode(
           downLocal, original.start, original.start + original.duration, base, grab, cycle,
         );
         const state: DragState = {
+          copying: !!e.altKey, valid: true,
           id: original.id,
           mode,
           orig: { start: original.start, duration: original.duration },
@@ -418,7 +425,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
         if (touch) o.onBusy(true);
 
         const doc = el.ownerDocument;
-        const allDay = timedAllDayHover(doc, mode === "move" && o.onToAllDay ? (to) => o.onToAllDay!(original.id, to) : undefined);
+        const allDay = timedAllDayHover(doc, !state.copying && mode === "move" && o.onToAllDay ? (to) => o.onToAllDay!(original.id, to) : undefined);
         const downX = e.clientX;
         const downY = e.clientY;
         // Capture on the stable <svg> so repainting the segments mid-drag
@@ -443,7 +450,14 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
           state.lastLocal = tracked.local;
           const d = state.abs - state.downAbs;
 
-          state.cur = state.mode === "move"
+          if (state.copying) {
+            const start = snap(state.orig.start + d);
+            const r = el.getBoundingClientRect();
+            const radius = Math.hypot(ev.clientX - r.left - r.width / 2, ev.clientY - r.top - r.height / 2) * SIZE / r.width;
+            state.valid = radius >= R_IN && radius <= R_OUT && start >= from && start + state.orig.duration <= to
+              && !findOverlap(o.plan, start, state.orig.duration);
+            state.cur = { start, duration: state.orig.duration };
+          } else state.cur = state.mode === "move"
             ? { start: moveTarget(interactionPlan, state.id, state.orig, d), duration: state.orig.duration }
             : applyDrag(state.mode, state.orig, d, state.bounds);
 
@@ -484,6 +498,12 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
 
           if (allDay.finish(commit)) { paint(); o.onBusy(false); return; }
           const changed = state.cur.start !== state.orig.start || state.cur.duration !== state.orig.duration;
+          if (state.copying) {
+            paint();
+            o.onBusy(false);
+            if (commit && changed && state.valid) o.onCopy?.(state.id, state.cur.start);
+            return;
+          }
           if (!commit || !changed) {
             paint();
             o.onBusy(false);
@@ -519,7 +539,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
       svg(el, "path", { d: band(span.start - base, span.duration, cycle), class: "tasktime-hours-arc", "aria-hidden": "true" });
     }
 
-    const highlighted = draft ?? o.selection;
+    const highlighted = drag?.copying && drag.valid ? drag.cur : draft ?? o.selection;
     if (highlighted) {
       const start = Math.max(base, from, highlighted.start);
       const end = Math.min(base + cycle, to, highlighted.start + highlighted.duration);

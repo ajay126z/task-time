@@ -241,6 +241,47 @@ module.exports = class DesktopQA extends Plugin {
       assert.match(saved, /\[x\].*Moved/);
       assert.ok(saved.includes("- [ ] Read"));
       pass("Canceled and confirmed move via " + folder);
+      report("Copying blocks and undoing schedule changes");
+      view.showPlanner("day-blocks");
+      view.selectDate(day(6));
+      await t.syncDay(day(6));
+      view.refresh();
+      const scheduled = view.contentEl.querySelector(".tasktime-block-task.is-block-done");
+      const grid = scheduled.closest(".tasktime-block-grid");
+      grid.scrollTop += scheduled.getBoundingClientRect().top - grid.getBoundingClientRect().top - 35;
+      const copyTarget = scheduled.closest(".tasktime-block-column").children[72].querySelector("button");
+      for (const type of ["pointerdown", "pointermove", "pointerup"]) {
+        const start = type === "pointerdown";
+        const rect = (start ? scheduled : copyTarget).getBoundingClientRect();
+        (start ? scheduled : scheduled.ownerDocument).dispatchEvent(new PointerEvent(type, {
+          bubbles: true, cancelable: true, pointerId: 33, isPrimary: true, pointerType: "mouse", altKey: true,
+          clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2,
+        }));
+        if (type === "pointermove") assert.ok(scheduled.ownerDocument.querySelector(".tasktime-all-day-drag-preview").textContent.includes("Copy"));
+      }
+      await until(() => plan(6).some(a => a.start === 720 && a.name === "Moved"));
+      assert.equal((await read(target)).split("- [ ] Read").length, 3);
+      assert.ok(plan(6).find(a => a.start === 660).done);
+      assert.ok(!plan(6).find(a => a.start === 720).done);
+      assert.ok(app.commands.executeCommandById("tasktime:undo-schedule"));
+      await until(async () => (await read(target)) === saved && !t.canUndoSchedule);
+      const sourceTask = plan(6).find(a => a.start === 660);
+      assert.ok(await t.moveActivity(day(6), sourceTask.id, 660, 50));
+      await until(() => view.contentEl.querySelector('[aria-label="Undo last schedule change"]'));
+      view.contentEl.querySelector('[aria-label="Undo last schedule change"]').click();
+      await until(async () => (await read(target)) === saved && !t.canUndoSchedule);
+      pass("Option-drag copy, nested Markdown, command and toolbar undo");
+      await t.syncDay(day(6));
+      t.duplicateActivity(day(6), plan(6).find(a => a.start === 660));
+      await until(() => button("Add task"));
+      assert.equal(modal.contentEl.querySelector('input[placeholder="Deep work"]').value, "Moved");
+      assert.equal(modal.contentEl.querySelector('input[type="time"]').value, "11:30");
+      await click("Add task");
+      await until(() => plan(6).some(a => a.start === 690));
+      assert.equal((await read(target)).split("- [ ] Read").length, 3);
+      assert.ok(await t.undoSchedule());
+      assert.equal(await read(target), saved);
+      pass("Duplicate draft proposes free time, saves children and undoes cleanly");
       report("Editing this and following");
       await manager();
       input("input[type=date]", day(2));

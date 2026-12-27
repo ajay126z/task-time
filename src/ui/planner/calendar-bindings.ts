@@ -52,6 +52,7 @@ export class PlannerCalendarBindings {
       onOpen: (date, a) => this.context.plugin.openActivityModal(date, a),
       onNew: (date, startMin, duration) =>
         this.context.focusCapture(date, startMin, duration),
+      onCopy: (from, id, to, start) => void this.context.plugin.copyActivity(from, id, to, start),
       onMove: (from, id, to, start, duration) =>
         void this.context.plugin.moveActivityToDay(from, id, to, start, duration),
       onOpenDay: (date) => { this.context.mode = "day"; this.context.selectDate(date); },
@@ -89,6 +90,7 @@ export class PlannerCalendarBindings {
       nowMin,
       onOpen: (a) => this.context.plugin.openActivityModal(this.context.date, a),
       onNew: (start, duration) => this.context.focusCapture(this.context.date, start, duration),
+      onCopy: (id, start) => void this.context.plugin.copyActivity(this.context.date, id, this.context.date, start),
       onMove: (id, start, duration) => void this.context.plugin.moveActivity(this.context.date, id, start, duration),
       onHalf: (half) => {
         this.context.half = half;
@@ -122,6 +124,7 @@ export class PlannerCalendarBindings {
       nowMin,
       onOpen: (a) => this.context.plugin.openActivityModal(this.context.date, a),
       onNew: (start, duration) => this.context.focusCapture(this.context.date, start, duration),
+      onCopy: (id, start) => void this.context.plugin.copyActivity(this.context.date, id, this.context.date, start),
       onMove: (id, start, duration) => void this.context.plugin.moveActivity(this.context.date, id, start, duration),
       onBusy: (busy) => {
         this.context.busy = busy;

@@ -209,7 +209,7 @@ it.each([[12, 660, 780], [12, 780, 660], [24, 660, 780]] as const)(
     } finally { vi.unstubAllGlobals(); }
   });
 
-function touchClock(start: number) {
+function touchClock(start: number, altKey = false) {
   const listeners = new Map<string, (event: unknown) => void>();
   vi.stubGlobal("document", {
     createElementNS: (_ns: string, tag: string) => new Node(tag),
@@ -218,9 +218,9 @@ function touchClock(start: number) {
   });
   const parent = new Node("div");
   const task = { id: "work", name: "Review", start: 120, duration: 120 };
-  const onMenu = vi.fn(), onOpen = vi.fn(), onMove = vi.fn(), onBusy = vi.fn();
+  const onMenu = vi.fn(), onOpen = vi.fn(), onMove = vi.fn(), onBusy = vi.fn(), onCopy = vi.fn();
   drawDial(parent as unknown as HTMLElement, {
-    plan: [task], half: 0, clockFormat: "24h", nowMin: null,
+    onCopy, plan: [task], half: 0, clockFormat: "24h", nowMin: null,
     onMenu, onOpen, onBusy, onMove, onNew() {}, onHalf() {},
   });
   const svg = parent.children[0].children[0];
@@ -231,7 +231,7 @@ function touchClock(start: number) {
       clientX: 140 + 116 * Math.sin(angle), clientY: 140 - 116 * Math.cos(angle),
       preventDefault: vi.fn(), stopPropagation: vi.fn() };
   };
-  arc.listeners.pointerdown(point(start, 0));
+  arc.listeners.pointerdown({ ...point(start, 0), altKey });
   const menu = () => {
     const event = { preventDefault: vi.fn(), stopPropagation: vi.fn() };
     svg.listeners.contextmenu(event);
@@ -239,7 +239,7 @@ function touchClock(start: number) {
     expect(event.stopPropagation).toHaveBeenCalledOnce();
     expect(onMenu).not.toHaveBeenCalled();
   };
-  return { task, onMenu, onOpen, onBusy, onMove, menu, listeners, point };
+  return { task, onMenu, onOpen, onBusy, onMove, onCopy, menu, listeners, point };
 }
 
 it.each([
@@ -328,5 +328,18 @@ it("opens occurrence editing and menus from preview arcs", () => {
     expect(arc.listeners.keydown).toBeDefined();
     expect(arc.listeners.contextmenu).toBeDefined();
     expect(arc.listeners.focus).toBeDefined();
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it("Option-drag on the clock keeps the original occupied and copies to a free arc", () => {
+  try {
+    for (const end of [210, 360]) {
+      const f = touchClock(180, true);
+      f.listeners.get("pointermove")!(f.point(end, 100));
+      f.listeners.get("pointerup")!(f.point(end, 200));
+      expect(f.onMove).not.toHaveBeenCalled();
+      if (end === 210) expect(f.onCopy).not.toHaveBeenCalled();
+      else expect(f.onCopy).toHaveBeenCalledWith("work", 300);
+    }
   } finally { vi.unstubAllGlobals(); }
 });

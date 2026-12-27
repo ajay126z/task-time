@@ -89,3 +89,24 @@ it("uses the mixed dialog's event choice only for timed entries", async () => {
   await form.save();
   expect(plugin.addActivity).toHaveBeenLastCalledWith("2026-12-09", { name: "Meeting", start: 0, duration: 0, allDay: true });
 });
+
+it("saves a duplicate event as an independent draft including unchanged nested rows", async () => {
+  const addActivity = vi.fn(async () => true);
+  const plugin = { data: configuration(null), getPlan: () => [], addActivity };
+  const form = new ActivityModal({} as never, plugin as never, "2026-12-09", undefined, {
+    name: "Meet [[Team]] #work", start: 605, duration: 25, plainBullet: true, nested: "- Review\n  - [ ] Read",
+  }) as unknown as Form;
+  await form.save();
+  expect(addActivity).toHaveBeenCalledWith("2026-12-09", {
+    name: "Meet [[Team]] #work", start: 605, duration: 25, allDay: false, plainBullet: true,
+  }, "- Review\n  - [ ] Read");
+});
+
+it("keeps fenced examples intact and avoids ambiguous untimed duplicate names", async () => {
+  const { duplicatePreset } = await import("../src/domain/duplicate");
+  const a = { name: "Review", start: 0, duration: 0, allDay: true, id: "task",
+    raw: ["- [ ] Review", "  - [x] Read", "  ```md", "  - [x] Example ^abc", "  ```"] };
+  expect(duplicatePreset(a, 540, [{ ...a, name: "Review (copy)" }])).toMatchObject({
+    name: "Review (copy 2)", nested: "- [ ] Read\n```md\n- [x] Example ^abc\n```",
+  });
+});

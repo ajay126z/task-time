@@ -22,7 +22,7 @@ import { renderTaskTitle } from "../task-links";
 import type { Activity } from "../../core/types";
 import type { Span } from "../../domain/plan";
 import {
-  applyDrag, formatClock, formatDuration, freeSlotAt, nearestFreeStart, neighbours, parseKey, snap,
+  applyDrag, findOverlap, formatClock, formatDuration, freeSlotAt, nearestFreeStart, neighbours, parseKey, snap,
   weekdayName,
 } from "../../domain/plan";
 
@@ -66,6 +66,7 @@ export interface WeekViewOptions {
   nowMin: number | null;
   onOpen(date: string, a: Activity): void;
   onNew(date: string, start: number, duration: number): void;
+  onCopy?(from: string, id: string, to: string, start: number): void;
   onMove(from: string, id: string, to: string, start: number, duration: number): void;
   onOpenDay(date: string): void;
   onBusy(busy: boolean): void;
@@ -113,7 +114,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
         hours: o.hours, zoom, selection: o.selection?.date === day ? o.selection : undefined,
         dayDrag: {
           date: day,
-          targetAt: (x, y, activity, grab) => {
+          targetAt: (x, y, activity, grab, copy) => {
             if (wrap.clientWidth) {
               const viewport = wrap.getBoundingClientRect();
               if (x < viewport.left + fixedWidth || x > viewport.right || y < heading.getBoundingClientRect().bottom || y > viewport.bottom) return null;
@@ -123,7 +124,8 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
               if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) continue;
               const plan = o.plans[date] ?? [];
               const minute = from + (x - target.track.getBoundingClientRect().left) / pxPerMin - grab;
-              const start = nearestFreeStart(hourBoundedPlan(plan, o.hours), snap(minute), activity.duration, date === day ? activity.id : undefined);
+              const start = copy ? snap(minute) : nearestFreeStart(hourBoundedPlan(plan, o.hours), snap(minute), activity.duration, date === day ? activity.id : undefined);
+              if (copy && (start === null || start < from || start + activity.duration > to || findOverlap(plan, start, activity.duration))) return null;
               return start === null ? null : { date, track: target.track, start };
             }
             return null;
@@ -133,6 +135,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
         plan: o.plans[day] ?? [], clockFormat: o.clockFormat, nowMin: day === o.todayKey ? o.nowMin : null,
         onBusy: busy => o.onBusy(busy),
         onOpen: (a) => o.onOpen(day, a), onNew: (start, duration) => o.onNew(day, start, duration),
+        onCopy: (id, start, target) => o.onCopy?.(day, id, target ?? day, start),
         onMove: (id, start, duration) => o.onMove(day, id, day, start, duration),
         onLink: o.onLink ? (target, newLeaf) => o.onLink!(day, target, newLeaf) : undefined,
       });
@@ -315,19 +318,23 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
 
         const rect = block.getBoundingClientRect();
         const relY = e.clientY - rect.top;
-        const mode = (e.target as HTMLElement)?.closest?.(".tasktime-block-grip") ? "move" : edgeModeAt(block, e.clientY);
+        const copying = !!e.altKey;
+        const mode = (copying || (e.target as HTMLElement)?.closest?.(".tasktime-block-grip")) ? "move" : edgeModeAt(block, e.clientY);
         const grab = (relY / hourPx) * 60;
         const downX = e.clientX;
         const downY = e.clientY;
         const orig: Span = { start: a.start, duration: a.duration };
         const bounds = neighbours(interactionPlan, a.id);
         const doc = block.ownerDocument;
-        const allDay = timedAllDayHover(doc, mode === "move" && o.onToAllDay ? (to) => o.onToAllDay!(day, a.id, to) : undefined);
+        const allDay = timedAllDayHover(doc, !copying && mode === "move" && o.onToAllDay ? (to) => o.onToAllDay!(day, a.id, to) : undefined);
         const pointerId = e.pointerId;
         const touch = e.pointerType === "touch";
         if (touch) o.onBusy(true);
         let cur: Span = { ...orig };
         let target = day;
+        let ghost: HTMLElement | undefined;
+        let copyStart: number | undefined;
+        let tip: HTMLElement | undefined;
         let moved = false;
 
         // Keep events flowing if the pointer leaves the block; the document
@@ -347,9 +354,20 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
             block.classList.add("is-dragging");
           }
 
-          if (allDay.update(ev)) return;
+          if (allDay.update(ev)) { tip?.remove(); tip = undefined; return; }
           const minute = minuteAt(ev.clientY);
-          if (mode === "move") {
+          if (copying) {
+            target = dayAt(ev.clientX);
+            const start = snap(minute - grab);
+            const r = cols.getBoundingClientRect();
+            const invalid = ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom ||
+              start < from || start + orig.duration > to || findOverlap(o.plans[target] ?? [], start, orig.duration);
+            copyStart = invalid ? undefined : start;
+            cur = { start, duration: orig.duration };
+            ghost ??= col.createDiv({ cls: "tasktime-selection tasktime-selection-vertical" });
+            ghost.classList.toggle("tasktime-display-none", !!invalid);
+            if (!invalid) placeBlock(ghost, target, start, orig.duration);
+          } else if (mode === "move") {
             const next = dayAt(ev.clientX);
             const start = nearestFreeStart(
               hourBoundedPlan(o.plans[next] ?? [], o.hours),
@@ -366,6 +384,16 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
             cur = applyDrag(mode === "top" ? "left" : "right", orig, snap(minute) - anchor, bounds);
           }
 
+          if (doc.body) {
+            tip ??= doc.body.createDiv({ cls: "tasktime-all-day-drag-preview" });
+            tip.classList.toggle("is-invalid-preview", copying && copyStart === undefined);
+            tip.textContent = copying && copyStart === undefined ? "Copy · Unavailable"
+              : [copying ? "Copy" : mode === "move" ? "Move" : "Resize", target,
+                formatClock(cur.start, fmt) + "–" + formatClock(cur.start + cur.duration, fmt), formatDuration(cur.duration)].join(" · ");
+            tip.style.left = Math.max(4, Math.min(ev.clientX + 10, (doc.defaultView?.innerWidth ?? 0) - tip.offsetWidth - 6)) + "px";
+            tip.style.top = Math.max(4, ev.clientY - tip.offsetHeight - (touch ? 65 : 12)) + "px";
+          }
+          if (copying) return;
           placeBlock(block, target, cur.start, cur.duration);
           block.title = titleFor(a, cur.start, cur.duration);
           const time = block.querySelector<HTMLElement>(".tasktime-week-block-time");
@@ -374,6 +402,8 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
 
         const finish = (commit: boolean, held = false) => {
           untrack();
+          ghost?.remove();
+          tip?.remove();
           doc.removeEventListener("pointermove", onPointerMove, true);
           doc.removeEventListener("pointerup", onUp, true);
           doc.removeEventListener("pointercancel", onCancel, true);
@@ -391,6 +421,10 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
             o.onBusy(false); return;
           }
           o.onBusy(false);
+          if (copying) {
+            if (commit && copyStart !== undefined) o.onCopy?.(day, a.id, target, copyStart);
+            return;
+          }
           const unchanged = target === day && cur.start === orig.start && cur.duration === orig.duration;
           if (!commit || unchanged) {
             placeBlock(block, day, orig.start, orig.duration);

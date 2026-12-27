@@ -254,7 +254,21 @@ On a touchscreen, touch and hold the center or edge until the preview appears, t
 
 Moves snap to the block grid and preserve the original duration. A resize stays on the same date and changes only the dragged endpoint. For example, on a 10-minute grid, dragging the end of a 09:00–09:30 task onto the 09:40 block extends it through 09:50.
 
-A red outline and **Unavailable** mean the change would overlap another entry, exceed visible hours or violate the ten-minute minimum. Release there or outside the grid to cancel. Escape also cancels. Moving to a date with no Daily Note prompts you before creating it.
+A red outline and a message explain why the change would overlap another entry, exceed visible hours or violate the ten-minute minimum. Release there or outside the grid to cancel. Escape also cancels. Moving to a date with no Daily Note prompts you before creating it.
+
+### Duplicate and undo
+
+**Duplicate from the menu.** Right-click a Daily Note entry or tap **⋯** on its task list row. Choose **Duplicate task…** or **Duplicate event…**. Review the proposed date, time and details in the add dialog. TaskTime suggests a nearby free time for a timed entry. If that day has no suitable gap, it suggests the following day. You can change the date and time before saving. Cancel discards the draft.
+
+Untimed tasks stay untimed and get a `(copy)` suffix. The menu for an untimed Weekly Task also offers duplication in the same Weekly Note.
+
+**Copy by dragging.** Hold **Option** on Mac or **Alt** on Windows or Linux before pressing a timed entry. Drag to a free slot on the Clock, a Day or Week timeline, or the Blocks grid. In Week you can copy across dates in the same calendar week. Look for **Copy** in the preview. Release to save directly, or press Escape to cancel. The source stays occupied. The copy keeps its duration. If the destination note is missing, TaskTime asks before creating it.
+
+Both methods preserve the entry type, title, tags, note links, nested checklists and bullets. Copied checkboxes start unchecked. TaskTime omits trailing Obsidian block IDs from the copy. Text metadata such as Tasks due dates stays unchanged. Duplicating a planned repeat makes a separate one-off entry and leaves the occurrence available. **Create copy** on a planned repeat instead saves that occurrence and records it in the rules note.
+
+**Undo.** Select the curved arrow in the toolbar or run **TaskTime: Undo last schedule change**. TaskTime remembers a single scheduling change in memory, including an addition, copy, move or resize. Undo restores the entire saved change, including any other fields edited at the same time. A later task edit can replace or clear that record. Restarting or reloading TaskTime clears it. Deletions and series management are outside this command.
+
+TaskTime checks the affected notes before restoring them. If a note changed, review it manually. Undo keeps any newly created note and its original template. No undo history is written to plugin settings.
 
 ### Drag to select a duration
 
@@ -680,6 +694,7 @@ The release script runs lint, both TypeScript checks, Vitest and the production 
 
 Search for **TaskTime** in Obsidian’s command palette. Enable repeats and select a rules note to unlock the repeat commands. The future-note command also requires future generation and an open Markdown file other than the rules note. TaskTime checks its date and provider when you run the command.
 
+- **Undo last schedule change** — [restore one scheduling change](#duplicate-and-undo) when the toolbar arrow is available.
 - **Create repeat rule** — [add a Markdown rule](#create-a-rule-without-saving-the-first-entry) without creating a Daily Note.
 - **Manage repeats** — [review a series](#manage-a-series), edit future dates and restore skips.
 - **Add repeats to open future Daily Note** — review matching tasks and events for the open note when future generation is enabled.

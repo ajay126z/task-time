@@ -7,6 +7,14 @@ export function registerPlannerCommands(plugin: TaskTimePlugin, openSidebar: () 
   plugin.addRibbonIcon("clock", "Open TaskTime", () => void openSidebar());
   plugin.addCommand({ id: "open-sidebar", name: "Open weekly planner in sidebar", callback: () => void openSidebar() });
   plugin.addCommand({ id: "open-main-pane", name: "Open weekly planner in main pane", callback: () => void plugin.openInMainPane() });
+  plugin.addCommand({
+    id: "undo-schedule", name: "Undo last schedule change",
+    checkCallback: checking => {
+      if (!plugin.canUndoSchedule) return false;
+      if (!checking) void plugin.undoSchedule();
+      return true;
+    },
+  });
   plugin.addCommand({ id: "add-activity", name: "Add timed task for today", callback: () => plugin.openActivityModal(dateKey(new Date())) });
   plugin.addCommand({ id: "sync-daily-notes", name: "Reload Daily Notes", callback: () => void plugin.syncAll() });
   for (const [id, name, run] of [

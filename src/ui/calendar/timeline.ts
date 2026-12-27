@@ -17,7 +17,7 @@ import { renderTaskTitle } from "../task-links";
 import type { OpenTaskLink } from "../task-links";
 import type { Activity } from "../../core/types";
 import {
-  DragMode, applyDrag, formatClock, formatDuration, freeSlotAt, moveTarget, neighbours,
+  DragMode, applyDrag, snap, findOverlap, formatClock, formatDuration, freeSlotAt, moveTarget, neighbours,
 } from "../../domain/plan";
 
 export const PX_PER_MIN = 1; // TaskTime draws the day 1440px wide
@@ -41,7 +41,7 @@ export interface TimelineOptions {
   selection?: { start: number; duration: number };
   dayDrag?: {
     date: string;
-    targetAt(x: number, y: number, activity: Activity, grab: number): TimelineDayTarget | null;
+    targetAt(x: number, y: number, activity: Activity, grab: number, copy?: boolean): TimelineDayTarget | null;
     onMove(id: string, date: string, start: number, duration: number): void;
   };
   onLink?: OpenTaskLink;
@@ -50,6 +50,7 @@ export interface TimelineOptions {
   nowMin: number | null;
   onOpen(a: Activity): void;
   onNew(start: number, duration: number): void;
+  onCopy?(id: string, start: number, target?: string): void;
   onMove(id: string, start: number, duration: number): void;
   onBusy(busy: boolean): void;
 }
@@ -160,14 +161,16 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
       e.stopPropagation();
 
       const target = e.target as HTMLElement;
-      const mode: DragMode = target.classList.contains("l") ? "left" : target.classList.contains("r") ? "right" : "move";
+      const copying = !!e.altKey;
+      let copyPreview: HTMLElement | undefined;
+      const mode: DragMode = copying ? "move" : target.classList.contains("l") ? "left" : target.classList.contains("r") ? "right" : "move";
       const orig = { start: a.start, duration: a.duration };
       const bounds = neighbours(interactionPlan, a.id);
       const startX = e.clientX;
       const startY = e.clientY;
       const grab = minuteAt(e) - orig.start;
       const doc = bar.ownerDocument;
-      const allDay = timedAllDayHover(doc, mode === "move" && o.onToAllDay ? (to) => o.onToAllDay!(a.id, to) : undefined);
+      const allDay = timedAllDayHover(doc, !copying && mode === "move" && o.onToAllDay ? (to) => o.onToAllDay!(a.id, to) : undefined);
       const pointerId = e.pointerId;
       const touch = e.pointerType === "touch";
       if (touch) o.onBusy(true);
@@ -192,7 +195,22 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
         if (!moved) { moved = true; if (!touch) o.onBusy(true); bar.addClass("is-dragging"); }
         if (allDay.update(ev)) { tip.classList.toggle("tasktime-display-none", true); return; }
         const dMin = (ev.clientX - startX) / pxPerMin;
-        if (mode === "move" && o.dayDrag) {
+        if (copying) {
+          const destination = o.dayDrag?.targetAt(ev.clientX, ev.clientY, a, grab, true);
+          const start = destination?.start ?? snap(minuteAt(ev) - grab);
+          const rect = track.getBoundingClientRect();
+          valid = o.dayDrag ? !!destination : ev.clientX >= rect.left && ev.clientX <= rect.right &&
+            ev.clientY >= rect.top && ev.clientY <= rect.bottom && start >= from && start + orig.duration <= to &&
+            !findOverlap(o.plan, start, orig.duration);
+          targetDay = destination?.date;
+          cur = { start, duration: orig.duration };
+          const host = destination?.track ?? track;
+          copyPreview ??= host.createDiv({ cls: "tasktime-selection tasktime-selection-horizontal" });
+          if (copyPreview.parentElement !== host) host.appendChild(copyPreview);
+          copyPreview.classList.toggle("tasktime-display-none", !valid);
+          if (valid) place(copyPreview, start, orig.duration);
+          if (tip.parentElement !== host) host.appendChild(tip);
+        } else if (mode === "move" && o.dayDrag) {
           const destination = o.dayDrag.targetAt(ev.clientX, ev.clientY, a, grab);
           valid = destination !== null;
           bar.classList.toggle("is-invalid-drop", !valid);
@@ -207,8 +225,8 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
             ? { start: moveTarget(interactionPlan, a.id, orig, dMin), duration: orig.duration }
             : applyDrag(mode, orig, dMin, bounds);
         }
-        place(bar, cur.start, cur.duration);
-        tip.setText(`${targetDay && mode === "move" ? targetDay + " · " : ""}${range(cur.start, cur.duration)}`);
+        if (!copying) place(bar, cur.start, cur.duration);
+        tip.setText(!valid ? "Copy · Unavailable" : `${copying ? "Copy" : mode === "move" ? "Move" : "Resize"} · ${targetDay && mode === "move" ? targetDay + " · " : ""}${range(cur.start, cur.duration)}`);
         tip.classList.toggle("tasktime-display-none", false); tip.classList.add("tasktime-display-block");
         tip.style.left = `${(cur.start - from) * pxPerMin}px`;
       };
@@ -227,6 +245,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
         highlight(null);
         bar.removeClass("is-dragging", "is-invalid-drop");
         // Restore before async note confirmation: only a successful save moves the task.
+        copyPreview?.remove();
         track.appendChild(bar); track.appendChild(tip);
         place(bar, orig.start, orig.duration);
         if (!moved) {
@@ -238,6 +257,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
         o.onBusy(false);
         if (converted) return;
         if (!commit || !valid) return;
+        if (copying) { o.onCopy?.(a.id, cur.start, targetDay); return; }
         if (targetDay === o.dayDrag?.date && cur.start === orig.start && cur.duration === orig.duration) return;
         if (mode === "move" && o.dayDrag && targetDay !== undefined) {
           o.dayDrag.onMove(a.id, targetDay, cur.start, cur.duration);

@@ -1095,3 +1095,4 @@
 .tasktime-block-tile.tasktime-all-day-drop-target button.is-muted-activity { opacity: 1; }
 .tasktime-color-rule .setting-item-control { flex-wrap: wrap; gap: 6px; }
 .tasktime-color-rule .setting-item-control input[type="text"] { width: 12em; max-width: 100%; }
+.tasktime-all-day-drag-preview.is-invalid-preview { border-color: var(--color-red); color: var(--text-error); }

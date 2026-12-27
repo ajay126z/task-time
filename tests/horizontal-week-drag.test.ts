@@ -86,7 +86,7 @@ describe.each(["Day vertical", "Day horizontal", "Week vertical", "Week horizont
   function setup() {
     const doc = new Doc(), root = new Node(doc);
     const options = {
-      onMenu: vi.fn(), onOpen: vi.fn(), onMove: vi.fn(), onBusy: vi.fn(), onNew: vi.fn(),
+      onCopy: vi.fn(), onMenu: vi.fn(), onOpen: vi.fn(), onMove: vi.fn(), onBusy: vi.fn(), onNew: vi.fn(),
       clockFormat: "24h" as const, nowMin: null,
     };
     if (horizontal && !weekly) {
@@ -108,6 +108,27 @@ describe.each(["Day vertical", "Day horizontal", "Week vertical", "Week horizont
     });
     return { ...options, root, block, doc, event };
   }
+
+  it("previews an independent copy on Option-drag and never moves the original", () => {
+    const f = setup();
+    const event = (minutes: number) => ({
+      ...f.event(0), pointerType: "mouse", altKey: true,
+      clientX: horizontal ? minutes : 20, clientY: horizontal ? 20 : minutes * 44 / 60,
+    });
+    if (!horizontal) f.root.querySelector(".tasktime-week-cols")!.rect.bottom = 1056;
+    f.block.fire("pointerdown", event(570));
+    f.doc.fire("pointermove", event(690));
+    expect(f.root.querySelector(".tasktime-selection")).toBeTruthy();
+    f.doc.fire("pointerup", event(690));
+    expect(f.onMove).not.toHaveBeenCalled();
+    if (horizontal && !weekly) expect(f.onCopy).toHaveBeenCalledWith("block", 660, undefined);
+    else expect(f.onCopy).toHaveBeenCalledWith("2026-12-05", "block", "2026-12-05", 660);
+    f.block.fire("pointerdown", event(570));
+    f.doc.fire("pointermove", event(580));
+    f.doc.fire("pointerup", event(580));
+    expect(f.onCopy).toHaveBeenCalledTimes(1);
+    expect(f.root.querySelector(".tasktime-selection")).toBeNull();
+  });
 
   it.each([false, true])("selects two hours and suppresses the trailing click (reverse %s)", reverse => {
     const f = setup();
@@ -503,9 +524,9 @@ describe("Blocks calendar", () => {
   const day = "2026-12-05";
   function grid(weekly: boolean, entries: Activity[] = []) {
     const doc = new Doc(), root = new Node(doc), onNew = vi.fn(), onOpen = vi.fn();
-    const onAllDayDrop = vi.fn(async () => true), onMove = vi.fn(), onBusy = vi.fn();
+    const onAllDayDrop = vi.fn(async () => true), onMove = vi.fn(), onBusy = vi.fn(), onCopy = vi.fn();
     drawWeek(root as unknown as HTMLElement, {
-      onAllDayDrop, showDayHeaders: weekly, days: weekly ? [day, "2026-12-06"] : [day], plans: { [day]: entries },
+      onAllDayDrop, onCopy, showDayHeaders: weekly, days: weekly ? [day, "2026-12-06"] : [day], plans: { [day]: entries },
       blockSize: weekly ? 60 : 15, zoom: 1, hours: { startHour: 8, startMinute: 35, endHour: 11, hideOutsideHours: true },
       clockFormat: "24h", todayKey: day, nowMin: 525, onNew, onOpen, onMove, onOpenDay() {}, onBusy,
     });
@@ -516,7 +537,7 @@ describe("Blocks calendar", () => {
       doc.fire("pointermove", point(endX, endY));
       doc.fire("pointerup", point(endX, endY));
     };
-    return { root, col, onNew, onOpen, drag, doc, onAllDayDrop, onBusy, onMove };
+    return { root, col, onNew, onOpen, drag, doc, onAllDayDrop, onBusy, onMove, onCopy };
   }
   function occupied(weekly = false) {
     const f = grid(weekly, [{ ...source, start: 530, duration: 30 }, { ...source, id: "other", start: 605, duration: 15 }]);
@@ -526,11 +547,11 @@ describe("Blocks calendar", () => {
     const point = (x: number, y: number, pointerType = "mouse") => ({
       clientX: x, clientY: y, pointerId: 1, button: 0, pointerType, timeStamp: 100, preventDefault() {}, stopPropagation() {},
     });
-    const down = (index: number, offset: number, type = "mouse") => {
+    const down = (index: number, offset: number, type = "mouse", altKey = false) => {
       target = col.children[index];
       const button = target.children[0];
       button.rect.width = 40;
-      button.fire("pointerdown", point(weekly ? 20 : offset, weekly ? offset : 20, type));
+      button.fire("pointerdown", { ...point(weekly ? 20 : offset, weekly ? offset : 20, type), altKey });
     };
     const move = (index: number, column = col) => {
       target = column.children[index] ?? null;
@@ -539,6 +560,22 @@ describe("Blocks calendar", () => {
     const up = () => doc.fire("pointerup", point(90, 90));
     return { ...f, down, move, up };
   }
+  it("copies with Alt from a continuation and refuses a drop over its own source", () => {
+    const f = occupied();
+    f.down(2, 20, "mouse", true); f.move(3);
+    expect(f.root.querySelector(".is-block-invalid")).toBeTruthy();
+    f.up();
+    expect(f.onCopy).not.toHaveBeenCalled();
+    f.down(2, 20, "mouse", true); f.move(5);
+    expect(f.root.querySelector(".tasktime-all-day-drag-preview")!.textContent).toContain("Copy · 2026-12-05 · 09:35–10:05 · 30m");
+    f.up();
+    expect(f.onCopy).toHaveBeenCalledWith(day, source.id, day, 575);
+    expect(f.onMove).not.toHaveBeenCalled();
+    const w = occupied(true);
+    w.down(0, 20, "mouse", true); w.move(1, w.root.querySelectorAll(".tasktime-block-column")[1]); w.up();
+    expect(w.onCopy).toHaveBeenCalledWith(day, source.id, "2026-12-06", 575);
+    expect(w.onMove).not.toHaveBeenCalled();
+  });
   it("moves from a continuation and preserves the grabbed offset across an hour", () => {
     const f = occupied();
     f.down(2, 20); f.move(5);

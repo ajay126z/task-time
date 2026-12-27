@@ -22,7 +22,11 @@ function fixture() {
   vi.clearAllMocks();
   const data = configuration({ repeatsEnabled: true, repeatNotePath: path });
   const files = new Map([[path, template], [start, "# Original\n"], [next, "# Destination\n"]]);
-  const file = (path: string) => ({ path } as TFile);
+  const handles = new Map<string, TFile>();
+  const file = (path: string) => {
+    if (!handles.has(path)) handles.set(path, { path } as TFile);
+    return handles.get(path)!;
+  };
   const lookup = async (day: string) => files.has(day) ? file(day) : null;
   daily.lookup.mockImplementation(lookup);
   daily.confirm.mockResolvedValue(false);
@@ -696,4 +700,15 @@ it("rejects pending copies for dates outside the template cadence", () => {
   const pending = "pending: " + next + " " + next + " copy:" + "a".repeat(64) + ":" + "b".repeat(64) + ":scope";
   const invalid = template.replace("frequency: daily", "frequency: weekly\n" + pending);
   expect(() => parseRepeatRules(invalid)).toThrow("Invalid pending copy date");
+});
+
+it("undoes a projected move through the pending ledger and restores the preview", async () => {
+  const f = fixture();
+  f.data.showFutureRepeats = true;
+  await f.service.syncDay(start);
+  const before = new Map(f.files);
+  expect(await f.move()).toBe(true);
+  expect(await f.service.undoSchedule()).toBe(true);
+  expect(f.files).toEqual(before);
+  expect(f.service.getAllDay(start)[0].repeat).toBeDefined();
 });

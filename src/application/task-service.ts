@@ -1,3 +1,5 @@
+import { ScheduleUndo, type NoteWrite } from "./schedule-undo";
+import { duplicatePreset } from "../domain/duplicate";
 import type { App, TFile } from "obsidian";
 import { Notice } from "obsidian";
 import type { Activity, TaskTimeData } from "../core/types";
@@ -42,6 +44,35 @@ export class TaskService {
   private plans = new Map<string, NoteEntry[]>();
   private queue: Promise<unknown> = Promise.resolve();
   private revision = 0;
+  private lastSchedule?: ScheduleUndo;
+  get canUndoSchedule() { return this.lastSchedule?.signature === this.signature(); }
+  undoSchedule() {
+    const action = this.lastSchedule;
+    return this.enqueue(async () => {
+      if (!action || action !== this.lastSchedule) return false;
+      this.lastSchedule = undefined;
+      let restored = false;
+      try {
+        await action.restore(this.app.vault, () => this.signature() === action.signature);
+        restored = true;
+      } catch (error) { this.report(error); }
+      if (this.data.repeatsEnabled) await this.refreshPreview();
+      for (const date of action.dates) {
+        try { await this.readDay(date); } catch (error) { this.report(error); }
+      }
+      this.host.onChange();
+      return restored;
+    });
+  }
+  copyActivity(from: string, id: string, to: string, start: number) {
+    const task = this.getPlan(from).find(a => a.id === id);
+    if (!task || !weekDays(from, this.data.weekStartsOn).includes(to)) {
+      this.report("This entry or week changed. Refresh before copying.");
+      return Promise.resolve(false);
+    }
+    const preset = duplicatePreset(task, start);
+    return this.addActivity(to, { name: preset.name, start, duration: task.duration, plainBullet: task.plainBullet }, preset.nested);
+  }
   constructor(private host: TaskServiceHost) { }
   private get app() { return this.host.getApp(); }
   private get data() { return this.host.getData(); }
@@ -58,7 +89,7 @@ export class TaskService {
   getAllDay(date: string): Activity[] { return this.displayDay(date).filter(entry => entry.allDay); }
   getWeeklyTasks(start: string): Activity[] { return this.data.weeklyTasksEnabled ? this.weeklyPlans.get(start) ?? [] : []; }
   getWeeklyError(start: string) { return this.weeklyErrors.get(start); }
-  resetNoteCache() { this.preview = new RepeatPreview(); this.weeklyPlans.clear(); this.weeklyErrors.clear(); this.revision++; for (const day of this.plans.keys()) this.plans.set(day, []); this.host.onChange(); }
+  resetNoteCache() { this.lastSchedule = undefined; this.preview = new RepeatPreview(); this.weeklyPlans.clear(); this.weeklyErrors.clear(); this.revision++; for (const day of this.plans.keys()) this.plans.set(day, []); this.host.onChange(); }
   private acceptsEntry(entry: Activity) {
     return entry.allDay || this.data.timedTaskFormat === "mixed" || !!entry.plainBullet === (this.data.timedTaskFormat === "bullet");
   }
@@ -307,7 +338,7 @@ export class TaskService {
     const signature = this.signature();
     return this.enqueue(async () => {
       let uncertainWrite = false;
-      const writes: { file: TFile; before: string; after: string }[] = [];
+      const writes: NoteWrite[] = [];
       try {
         const guard = () => { if ((automatic && !automatic.current()) || signature !== this.signature()) throw new Error("Daily-note settings changed. Please retry."); };
         guard();
@@ -463,12 +494,19 @@ export class TaskService {
             if (await this.app.vault.read(saved.file) !== saved.after) throw new Error("A note changed while saving.");
           }
           await write(repeat.file, repeat.pending, repeat.after);
+        }
+        const scheduled = change && !pattern && !automatic &&
+          (scheduling || !original || from !== to || !!original.allDay !== !!change.allDay);
+        const undo = scheduled && writes.length ? new ScheduleUndo(writes,
+          Array.from(new Set([from ?? preview?.occurrence?.date ?? to, to])), signature) : undefined;
+        if (repeat) {
           writes.length = 0; // The transaction committed. A display refresh must never undo it.
         }
         guard();
         if (repeat) await this.refreshPreview();
         if (from) await this.readDay(from);
         if (from !== to) await this.readDay(to);
+        if (!automatic) this.lastSchedule = undo;
         this.host.onChange();
         return true;
       } catch (error) {

@@ -60,6 +60,7 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
   views.createDiv({ cls: "tasktime-spacer" });
   const hasTimeline = context.mode === "day" || (context.mode === "week" && context.plugin.data.weekLayout !== "list");
   renderVisibilityControls(views, context, hasTimeline);
+  if (context.plugin.canUndoSchedule) iconButton(views, "undo-2", "Undo last schedule change", () => void context.plugin.undoSchedule());
   if (context.mode !== "week") {
     iconButton(views, "file-text", "Open selected Daily Note", () => void context.plugin.openDailyNote(context.date));
   } else if (context.plugin.data.weeklyTasksEnabled) {

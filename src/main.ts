@@ -1,6 +1,7 @@
 import { SeriesManager } from "./ui/series-manager";
 import { activeSegment, type SeriesEdit } from "./notes/series";
-import { addDays, dateKey } from "./domain/plan";
+import { duplicatePreset, type ActivityPreset } from "./domain/duplicate";
+import { addDays, dateKey, nearestFreeStart } from "./domain/plan";
 import { ruleVersion } from "./application/recurrence-service";
 import type { Pattern } from "./notes/repeat-pattern";
 import { activeDayHours, configuredHours, DEFAULT_HOURS } from "./domain/hours";
@@ -185,6 +186,10 @@ export default class TaskTimePlugin extends Plugin {
   async markWeeklyDone(start: string, id: string, done: boolean, childLine?: number) { return this.tasks.markWeeklyDone(start, id, done, childLine); }
   showWeeklyTaskMenu(point: TaskMenuPoint, start: string, task: Activity, days: string[]) {
     const menu = new Menu();
+    if (task.allDay) menu.addItem(item => item.setTitle("Duplicate task…").setIcon("copy").onClick(() => {
+      const preset = duplicatePreset(task, 0, this.getWeeklyTasks(start));
+      new ActivityModal(this.app, this, start, undefined, preset, undefined, undefined, true).open();
+    }));
     this.addTypeConversion(menu, start, task, true);
     for (const day of days.filter(date => weekStart(date, this.data.weekStartsOn) === start)) menu.addItem(item => item.setTitle(`Move to ${day} (all-day)`).setIcon("calendar").onClick(() => {
       void this.transferWeekly(start, true, task.id, day);
@@ -202,12 +207,25 @@ export default class TaskTimePlugin extends Plugin {
   scheduleAllDay(date: string, activity: Activity) {
     this.openActivityModal(date, { ...activity, allDay: false, start: 9 * 60, duration: 30 });
   }
+  get canUndoSchedule() { return this.tasks.canUndoSchedule; }
+  async undoSchedule() {
+    const restored = await this.tasks.undoSchedule();
+    if (restored) new Notice("Schedule change undone.");
+    return restored;
+  }
+  copyActivity(from: string, id: string, to: string, start: number) {
+    return this.tasks.copyActivity(from, id, to, start);
+  }
+  private duplicateActivity(date: string, task: Activity) {
+    const start = task.allDay ? 540 : nearestFreeStart(this.getPlan(date), task.start + task.duration, task.duration);
+    this.openActivityModal(start === null ? addDays(date, 1) : date, undefined, duplicatePreset(task, start ?? task.start, task.allDay ? this.getAllDay(date) : []));
+  }
   async moveActivity(date: string, id: string, start: number, duration: number): Promise<boolean> { return this.tasks.moveActivity(date, id, start, duration); }
   async moveActivityToDay(from: string, id: string, to: string, start: number, duration: number): Promise<boolean> { return this.tasks.moveActivityToDay(from, id, to, start, duration); }
   openTaskFromList(date: string) {
     new ActivityModal(this.app, this, date, undefined, { start: configuredHours(activeDayHours(this.data) ?? DEFAULT_HOURS).from, duration: 30, allDay: true }).open();
   }
-  openActivityModal(date: string, activity?: Activity, preset?: { start: number; duration: number; allDay?: boolean; name?: string }, onSaved?: () => void, onClosed?: () => void) {
+  openActivityModal(date: string, activity?: Activity, preset?: ActivityPreset, onSaved?: () => void, onClosed?: () => void) {
     new ActivityModal(this.app, this, date, activity, preset, onSaved, onClosed).open();
   }
   async openTaskLink(target: string, newLeaf: boolean, date?: string) {
@@ -342,6 +360,8 @@ export default class TaskTimePlugin extends Plugin {
   showTaskMenu(point: TaskMenuPoint, date: string, task: Activity) {
     const menu = new Menu();
     menu.addItem((item) => item.setTitle(task.plainBullet ? "Edit event…" : "Edit task…").setIcon("pencil").onClick(() => this.openActivityModal(date, task)));
+    menu.addItem(item => item.setTitle(task.plainBullet ? "Duplicate event…" : "Duplicate task…").setIcon("copy")
+      .onClick(() => this.duplicateActivity(date, task)));
     if (task.repeat) {
       menu.addItem(item => item.setTitle("Create copy").setIcon("file-plus").onClick(() => { void this.saveActivityEdit(date, date, task); }));
       menu.addItem(item => item.setTitle("Skip this occurrence").setIcon("skip-forward").onClick(() => { void this.skipOccurrence(task); }));

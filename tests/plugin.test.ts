@@ -949,3 +949,93 @@ it("asks once for a missing note and leaves all due copies planned on cancellati
   expect(process).not.toHaveBeenCalled();
   expect(createNoteFor).not.toHaveBeenCalled();
 });
+
+it("undoes the latest resize once and never saves undo data in configuration", async () => {
+  const { plugin, notes } = fixture();
+  await plugin.syncDay(sunday);
+  expect(plugin.canUndoSchedule).toBe(false);
+  expect(await plugin.moveActivity(sunday, plugin.getPlan(sunday)[0].id, 540, 90)).toBe(true);
+  const resized = notes.get(sunday);
+  expect(await plugin.moveActivity(sunday, plugin.getPlan(sunday)[0].id, 610, 90)).toBe(true);
+  expect(plugin.canUndoSchedule).toBe(true);
+  expect(await Promise.all([plugin.undoSchedule(), plugin.undoSchedule()])).toEqual([true, false]);
+  expect(notes.get(sunday)).toBe(resized);
+  expect(plugin.canUndoSchedule).toBe(false);
+  await plugin.persist();
+  expect(JSON.stringify(vi.mocked(plugin.saveData).mock.calls)).not.toContain("Afterword");
+});
+
+it("restores both sides of a move, keeping the new note and its template", async () => {
+  const { plugin, notes } = fixture();
+  await plugin.syncDay(sunday);
+  await plugin.moveActivityToDay(sunday, plugin.getPlan(sunday)[0].id, saturday, 600, 60);
+  expect(await plugin.undoSchedule()).toBe(true);
+  expect(notes.get(sunday)).toBe(original);
+  expect(notes.get(saturday)).toBe("# Created by Journals\n");
+  expect(plugin.getPlan(saturday)).toEqual([]);
+});
+
+it.each([saturday, sunday])("rejects undo without writing if %s changed after a move", async date => {
+  const { plugin, notes, process } = fixture();
+  await plugin.syncDay(sunday);
+  await plugin.moveActivityToDay(sunday, plugin.getPlan(sunday)[0].id, saturday, 600, 60);
+  notes.set(date, notes.get(date) + "Edit\n");
+  const edited = new Map(notes);
+  process.mockClear();
+  expect(await plugin.undoSchedule()).toBe(false);
+  expect(notes).toEqual(edited);
+  expect(process).not.toHaveBeenCalled();
+});
+
+it("copies without overwriting the source or duplicating block IDs and resets checkboxes", async () => {
+  const { plugin, notes } = fixture();
+  const source = "## TaskTime\n- [x] 09:00 - 10:00 Work [[A]] #work ^one\n  - [x] Read ^two\n    - Detail\n";
+  notes.set(sunday, source);
+  await plugin.syncDay(sunday);
+  const id = plugin.getPlan(sunday)[0].id;
+  expect(await plugin.copyActivity(sunday, id, sunday, 550)).toBe(false);
+  expect(await plugin.copyActivity(sunday, id, saturday, 600)).toBe(true);
+  expect(notes.get(sunday)).toBe(source);
+  expect(notes.get(saturday)).toContain("- [ ] 10:00 - 11:00 Work [[A]] #work\n  - [ ] Read\n    - Detail");
+  expect(await plugin.undoSchedule()).toBe(true);
+  expect(notes.get(saturday)).toBe("# Created by Journals\n");
+});
+
+it("opens an independent event draft from the menu without writing", async () => {
+  const { plugin, notes, process } = fixture();
+  notes.set(sunday, "## TaskTime\n- 09:00 - 10:00 Review [[A]] #meeting\n  - Notes\n");
+  await plugin.syncDay(sunday);
+  const open = vi.spyOn(plugin, "openActivityModal").mockImplementation(() => {});
+  plugin.showTaskMenu({ x: 0, y: 0 }, sunday, plugin.getPlan(sunday)[0]);
+  menuState.actions.get("Duplicate event…")!();
+  expect(open).toHaveBeenCalledWith(sunday, undefined, expect.objectContaining({
+    start: 600, duration: 60, name: "Review [[A]] #meeting", plainBullet: true, nested: "- Notes",
+  }));
+  expect(process).not.toHaveBeenCalled();
+});
+
+it("rolls back a partial undo if the destination cannot be written", async () => {
+  const { plugin, notes, process } = fixture();
+  await plugin.syncDay(sunday);
+  expect(await plugin.moveActivityToDay(sunday, plugin.getPlan(sunday)[0].id, saturday, 600, 60)).toBe(true);
+  const moved = new Map(notes);
+  const write = process.getMockImplementation()!;
+  process.mockImplementationOnce(write).mockRejectedValueOnce(new Error("Write failed"));
+  expect(await plugin.undoSchedule()).toBe(false);
+  expect(notes).toEqual(moved);
+});
+
+it("refuses undo when note settings change and keeps a failed copy from modifying the source", async () => {
+  const { plugin, notes } = fixture();
+  await plugin.syncDay(sunday);
+  vi.mocked(confirmDailyNoteCreation).mockResolvedValueOnce(false);
+  expect(await plugin.copyActivity(sunday, plugin.getPlan(sunday)[0].id, saturday, 615)).toBe(false);
+  expect(notes.has(saturday)).toBe(false);
+  expect(notes.get(sunday)).toBe(original);
+  expect(await plugin.moveActivity(sunday, plugin.getPlan(sunday)[0].id, 600, 60)).toBe(true);
+  const edited = notes.get(sunday);
+  plugin.data.noteHeading = "Changed";
+  expect(plugin.canUndoSchedule).toBe(false);
+  expect(await plugin.undoSchedule()).toBe(false);
+  expect(notes.get(sunday)).toBe(edited);
+});
