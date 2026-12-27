@@ -917,7 +917,7 @@
   .tasktime-block-panel > summary.tasktime-block-summary {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 12px;
     grid-template-areas: "ordinal percent caret" "progress progress progress" "scheduled available available";
-    column-gap: 4px;
+    gap: 5px 4px;
   }
 }
 @container (max-width: 425px) {
@@ -1101,7 +1101,11 @@
 .tasktime-shape-rectangle[data-period="week"] .tasktime-block-label {
   top: 2px; white-space: normal; overflow-wrap: anywhere; line-height: 1.2;
   max-height: calc(var(--tt-length) - 2px);
-  max-height: max(1lh, round(down, calc(var(--tt-length) - 2px), 1lh));
+}
+@supports (max-height: round(down, 2lh, 1lh)) {
+  .tasktime-shape-rectangle[data-period="week"] .tasktime-block-label {
+    max-height: max(1lh, round(down, calc(var(--tt-length) - 2px), 1lh));
+  }
 }
 .tasktime-shape-circle .tasktime-block-tile button,
 .tasktime-shape-square .tasktime-block-tile button { container: tt-tile / inline-size; padding: 0; }
