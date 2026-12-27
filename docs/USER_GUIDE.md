@@ -288,6 +288,7 @@ Disabling activity colors keeps your rules. Editing or removing a rule leaves ta
 | Gesture | Day | Week |
 | --- | --- | --- |
 | Move | Drag the center of any block in the entry, including an unlabeled continuation. | Drag the center up or down, or across to another displayed date. |
+| Remove the time | Drag the center to **All-day** above the grid. | Drag the center to the **All-day** section of the destination day. |
 | Change the start | Drag the left edge of the first block. | Drag the top edge of the first block. |
 | Change the end | Drag the right edge of the last block. | Drag the bottom edge of the last block. |
 
@@ -441,7 +442,9 @@ Use the grip beside an all-day task to drag it:
 - Onto a free tile in Day or Week **Blocks** to use the tile’s date, start time and duration. For example, dropping on the 09:00 tile in an hourly Week grid schedules 09:00–10:00.
 - Onto a free time slot on a horizontal/vertical timeline or Clock ring: move it to that date and write a normal start/end time range. The default duration is 30 minutes, shortened when necessary to fit the available slot (minimum 10 minutes).
 
-To return a timed task to **All-day**, drag the middle of a timeline entry or clock arc onto an all-day section. In Week timelines, you can drop on another day within the selected week. In Blocks, choose **Move to all-day** from the entry menu. Edge dragging continues to resize. The drop removes only the parent's time range; checkbox status, tags, metadata, child checklists, and bullet items remain intact. Dropping onto an all-day section on another date moves the entry to that Daily Note, with the usual missing-note confirmation.
+To return a timed task to **All-day**, drag the middle of a timeline entry, clock arc or scheduled block onto the highlighted all-day section. In Week, you can target a different displayed day within the selected week. In Blocks, close **Paint** first. A collapsed all-day header accepts drops too. The preview shows the destination date. Edge drags resize and Alt/Option drags copy, so neither can remove a time. You can also choose **Move to all-day** from the entry menu.
+
+The drop removes the parent’s time range and preserves checkbox status, tags, links, metadata, child checklists and bullet items. A timed event becomes an unchecked all-day task. Dropping onto an all-day section on another date moves the entry to that Daily Note, with the usual missing-note confirmation.
 
 The **Schedule** button provides a date/time editor as an alternative to dragging. If an untimed task is outside the schedule heading, scheduling it on the same day relocates it into that heading. Child lists, tags, and embedded Tasks metadata travel with it. The destination Daily Note determines its calendar date; existing due-date metadata is not rewritten.
 

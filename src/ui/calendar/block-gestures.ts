@@ -1,7 +1,7 @@
 import type { Activity } from "../../core/types";
 import { visibleHours } from "../../domain/hours";
 import { findOverlap, formatDuration, MIN_ACTIVITY, type Span } from "../../domain/plan";
-import { scrollDragPane } from "./all-day-drag";
+import { scrollDragPane, timedAllDayHover } from "./all-day-drag";
 import { trackTaskDrag } from "./drag-lifecycle";
 import { HOLD_MS, positionTouchPreview, registerTimeTouch } from "./touch-hold";
 import { bindTimelineTask } from "./timed-touch";
@@ -60,6 +60,8 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
       const action = copying ? "Copy" : mode === "move" ? "Move" : "Resize";
       const touch = down.pointerType === "touch";
       const doc = body.ownerDocument;
+      const allDay = timedAllDayHover(doc, !copying && mode === "move" && o.onToAllDay
+        ? to => o.onToAllDay!(day, task.id, to) : undefined, o.days);
       const win = doc.defaultView;
       const id = down.pointerId;
       const first = columns.get(day)!.find(t => t.start + t.duration > task.start)!.start;
@@ -71,9 +73,22 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
         for (const el of painted) el.classList.remove("is-block-preview", "is-block-invalid");
         painted = [];
       };
+      const showPreview = (event: PointerEvent, text: string, invalid = false) => {
+        popup ??= doc.body.createDiv({ cls: "tasktime-all-day-drag-preview" });
+        popup.classList.toggle("is-invalid-preview", invalid);
+        popup.textContent = text;
+        if (touch) return positionTouchPreview(popup, event);
+        popup.style.left = Math.max(4, Math.min(event.clientX + 12, (win?.innerWidth ?? 0) - popup.offsetWidth - 6)) + "px";
+        popup.style.top = Math.max(4, event.clientY - 16 - popup.offsetHeight) + "px";
+      };
       const paint = (event: PointerEvent): Target | undefined => {
         clear();
-        const hit = doc.elementFromPoint(event.clientX, event.clientY)?.closest(".tasktime-block-tile");
+        const element = doc.elementFromPoint(event.clientX, event.clientY);
+        if (allDay.update(event, element)) {
+          showPreview(event, (task.plainBullet ? "Convert to all-day task" : "Move to all-day") + " · " + allDay.destination);
+          return;
+        }
+        const hit = element?.closest(".tasktime-block-tile");
         const tile = hit && tiles.get(hit);
         if (!tile) { popup?.remove(); popup = undefined; return; }
         const result = blockDestination(mode, task, source, tile, first);
@@ -86,13 +101,8 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
         painted = valid ? columns.get(result.day)!.filter(t => t.start < result.start + result.duration &&
           t.start + t.duration > result.start).map(t => t.element) : [tile.element];
         for (const el of painted) el.addClass(valid ? "is-block-preview" : "is-block-invalid");
-        popup ??= doc.body.createDiv({ cls: "tasktime-all-day-drag-preview" });
-        popup.classList.toggle("is-invalid-preview", !valid);
-        popup.textContent = [action, error, result?.day, result && result.duration > 0 ? range(result) : "",
-          result && result.duration > 0 ? formatDuration(result.duration) : ""].filter(Boolean).join(" · ");
-        if (touch) { positionTouchPreview(popup, event); return valid ? result : undefined; }
-        popup.style.left = Math.max(4, Math.min(event.clientX + 12, (win?.innerWidth ?? 0) - popup.offsetWidth - 6)) + "px";
-        popup.style.top = Math.max(4, event.clientY - 16 - popup.offsetHeight) + "px";
+        showPreview(event, [action, error, result?.day, result && result.duration > 0 ? range(result) : "",
+          result && result.duration > 0 ? formatDuration(result.duration) : ""].filter(Boolean).join(" · "), !valid);
         return valid ? result : undefined;
       };
       const begin = () => {
@@ -139,7 +149,9 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
         clear();
         popup?.remove();
         body.classList.remove("is-block-dragging");
+        const converted = allDay.finish(!!up && moved);
         if (active) o.onBusy(false);
+        if (converted) return;
         if (up && !active && !gesture.held(down, up)) o.onOpen(day, task);
         if (result && (result.day !== day || result.start !== task.start || result.duration !== task.duration)) {
           if (copying) o.onCopy?.(day, task.id, result.day, result.start);

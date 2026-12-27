@@ -135,20 +135,21 @@ export function bindAllDaySource(handle: HTMLElement, task: AllDayDrag, busy: (v
 }
 
 /** Reuse all-day drop zones from existing calendar move gestures, never edge resizes. */
-export function timedAllDayHover(doc: Document, drop?: (date: string) => Promise<boolean>) {
+export function timedAllDayHover(doc: Document, drop?: (date: string) => Promise<boolean>, days?: readonly string[]) {
   let hovered: Element | undefined;
   let date: string | undefined;
   const clear = () => { hovered?.classList.remove("tasktime-all-day-drop-target"); hovered = undefined; date = undefined; };
   return {
-    update(point: { clientX: number; clientY: number }): boolean {
+    get destination() { return date; },
+    update(point: { clientX: number; clientY: number }, hit?: Element | null): boolean {
       clear();
       if (!drop) return false;
-      let node = doc.elementFromPoint?.(point.clientX, point.clientY);
+      let node = hit === undefined ? doc.elementFromPoint?.(point.clientX, point.clientY) : hit;
       while (node) {
         const zone = zones.get(node);
         if (zone) {
           const target = zone.resolve(point);
-          if (!target || target.start !== undefined || target.preserveTime) return false;
+          if (!target || target.start !== undefined || target.preserveTime || (days && !days.includes(target.date))) return false;
           hovered = node; date = target.date;
           hovered.classList.add("tasktime-all-day-drop-target");
           return true;

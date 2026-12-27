@@ -3822,7 +3822,7 @@ function bindAllDaySource(handle, task, busy) {
     (_a = doc.defaultView) == null ? void 0 : _a.addEventListener("blur", abort);
   });
 }
-function timedAllDayHover(doc, drop) {
+function timedAllDayHover(doc, drop, days) {
   let hovered;
   let date;
   const clear = () => {
@@ -3831,16 +3831,19 @@ function timedAllDayHover(doc, drop) {
     date = void 0;
   };
   return {
-    update(point) {
+    get destination() {
+      return date;
+    },
+    update(point, hit) {
       var _a;
       clear();
       if (!drop) return false;
-      let node = (_a = doc.elementFromPoint) == null ? void 0 : _a.call(doc, point.clientX, point.clientY);
+      let node = hit === void 0 ? (_a = doc.elementFromPoint) == null ? void 0 : _a.call(doc, point.clientX, point.clientY) : hit;
       while (node) {
         const zone = zones.get(node);
         if (zone) {
           const target = zone.resolve(point);
-          if (!target || target.start !== void 0 || target.preserveTime) return false;
+          if (!target || target.start !== void 0 || target.preserveTime || days && !days.includes(target.date)) return false;
           hovered = node;
           date = target.date;
           hovered.classList.add("tasktime-all-day-drop-target");
@@ -5638,6 +5641,7 @@ function blockGestures(body, o, horizontal, range) {
       const action = copying ? "Copy" : mode === "move" ? "Move" : "Resize";
       const touch = down.pointerType === "touch";
       const doc = body.ownerDocument;
+      const allDay = timedAllDayHover(doc, !copying && mode === "move" && o.onToAllDay ? (to2) => o.onToAllDay(day, task.id, to2) : void 0, o.days);
       const win = doc.defaultView;
       const id = down.pointerId;
       const first = columns.get(day).find((t) => t.start + t.duration > task.start).start;
@@ -5649,10 +5653,24 @@ function blockGestures(body, o, horizontal, range) {
         for (const el of painted) el.classList.remove("is-block-preview", "is-block-invalid");
         painted = [];
       };
+      const showPreview = (event, text, invalid = false) => {
+        var _a;
+        popup != null ? popup : popup = doc.body.createDiv({ cls: "tasktime-all-day-drag-preview" });
+        popup.classList.toggle("is-invalid-preview", invalid);
+        popup.textContent = text;
+        if (touch) return positionTouchPreview(popup, event);
+        popup.style.left = Math.max(4, Math.min(event.clientX + 12, ((_a = win == null ? void 0 : win.innerWidth) != null ? _a : 0) - popup.offsetWidth - 6)) + "px";
+        popup.style.top = Math.max(4, event.clientY - 16 - popup.offsetHeight) + "px";
+      };
       const paint = (event) => {
-        var _a, _b, _c;
+        var _a;
         clear();
-        const hit = (_a = doc.elementFromPoint(event.clientX, event.clientY)) == null ? void 0 : _a.closest(".tasktime-block-tile");
+        const element = doc.elementFromPoint(event.clientX, event.clientY);
+        if (allDay.update(event, element)) {
+          showPreview(event, (task.plainBullet ? "Convert to all-day task" : "Move to all-day") + " \xB7 " + allDay.destination);
+          return;
+        }
+        const hit = element == null ? void 0 : element.closest(".tasktime-block-tile");
         const tile = hit && tiles.get(hit);
         if (!tile) {
           popup == null ? void 0 : popup.remove();
@@ -5660,25 +5678,17 @@ function blockGestures(body, o, horizontal, range) {
           return;
         }
         const result = blockDestination(mode, task, source, tile, first);
-        const error = !result ? "Resize on the original day" : result.duration < MIN_ACTIVITY ? "Minimum duration is 10 minutes" : result.start < from || result.start + result.duration > to ? "Outside visible hours" : findOverlap((_b = o.plans[result.day]) != null ? _b : [], result.start, result.duration, !copying && day === result.day ? task.id : void 0) ? "Time occupied" : void 0;
+        const error = !result ? "Resize on the original day" : result.duration < MIN_ACTIVITY ? "Minimum duration is 10 minutes" : result.start < from || result.start + result.duration > to ? "Outside visible hours" : findOverlap((_a = o.plans[result.day]) != null ? _a : [], result.start, result.duration, !copying && day === result.day ? task.id : void 0) ? "Time occupied" : void 0;
         const valid = result && !error;
         painted = valid ? columns.get(result.day).filter((t) => t.start < result.start + result.duration && t.start + t.duration > result.start).map((t) => t.element) : [tile.element];
         for (const el of painted) el.addClass(valid ? "is-block-preview" : "is-block-invalid");
-        popup != null ? popup : popup = doc.body.createDiv({ cls: "tasktime-all-day-drag-preview" });
-        popup.classList.toggle("is-invalid-preview", !valid);
-        popup.textContent = [
+        showPreview(event, [
           action,
           error,
           result == null ? void 0 : result.day,
           result && result.duration > 0 ? range(result) : "",
           result && result.duration > 0 ? formatDuration(result.duration) : ""
-        ].filter(Boolean).join(" \xB7 ");
-        if (touch) {
-          positionTouchPreview(popup, event);
-          return valid ? result : void 0;
-        }
-        popup.style.left = Math.max(4, Math.min(event.clientX + 12, ((_c = win == null ? void 0 : win.innerWidth) != null ? _c : 0) - popup.offsetWidth - 6)) + "px";
-        popup.style.top = Math.max(4, event.clientY - 16 - popup.offsetHeight) + "px";
+        ].filter(Boolean).join(" \xB7 "), !valid);
         return valid ? result : void 0;
       };
       const begin = () => {
@@ -5733,7 +5743,9 @@ function blockGestures(body, o, horizontal, range) {
         clear();
         popup == null ? void 0 : popup.remove();
         body.classList.remove("is-block-dragging");
+        const converted = allDay.finish(!!up && moved);
         if (active2) o.onBusy(false);
+        if (converted) return;
         if (up && !active2 && !gesture.held(down, up)) o.onOpen(day, task);
         if (result && (result.day !== day || result.start !== task.start || result.duration !== task.duration)) {
           if (copying) (_b = o.onCopy) == null ? void 0 : _b.call(o, day, task.id, result.day, result.start);

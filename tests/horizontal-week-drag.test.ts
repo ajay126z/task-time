@@ -608,7 +608,8 @@ describe("Blocks calendar", () => {
   });
 
   function occupied(weekly = false) {
-    const f = grid(weekly, [{ ...source, start: 530, duration: 30 }, { ...source, id: "other", start: 605, duration: 15 }]);
+    const onToAllDay = vi.fn(async () => true);
+    const f = grid(weekly, [{ ...source, start: 530, duration: 30 }, { ...source, id: "other", start: 605, duration: 15 }], { onToAllDay });
     const { doc, root, col } = f;
     let target: Node | null = null;
     Object.assign(doc, { body: root, elementFromPoint: () => target });
@@ -626,8 +627,51 @@ describe("Blocks calendar", () => {
       doc.fire("pointermove", point(90, 90));
     };
     const up = () => doc.fire("pointerup", point(90, 90));
-    return { ...f, down, move, up };
+    const zone = root.createDiv();
+    zone.createEl("button");
+    bindAllDayTarget(zone as unknown as HTMLElement, () => ({ date: weekly ? "2026-12-06" : day, convertToAllDay: true }), async () => true);
+    return { ...f, down, move, up, zone, onToAllDay };
   }
+  it.each([false, true])("returns a block to the highlighted all-day header only on release (week %s)", weekly => {
+    const f = occupied(weekly);
+    const to = weekly ? "2026-12-06" : day;
+    f.down(weekly ? 0 : 2, 20);
+    f.move(0, f.zone);
+    expect(f.onToAllDay).not.toHaveBeenCalled();
+    expect(f.zone.classList.contains("tasktime-all-day-drop-target")).toBe(true);
+    expect(f.root.querySelector(".is-block-preview")).toBeNull();
+    expect(f.root.querySelector(".tasktime-all-day-drag-preview")?.textContent).toBe("Move to all-day · " + to);
+    f.up();
+    expect(f.zone.classList.contains("tasktime-all-day-drop-target")).toBe(false);
+    expect(f.onToAllDay).toHaveBeenCalledExactlyOnceWith(day, source.id, to);
+    expect(f.onMove).not.toHaveBeenCalled();
+    expect(f.onOpen).not.toHaveBeenCalled();
+    expect(f.onBusy).toHaveBeenLastCalledWith(false);
+  });
+  it("clears all-day drops on cancel or return to grid and excludes copy and resize gestures", () => {
+    const f = occupied();
+    f.down(1, 20); f.move(0, f.zone);
+    f.doc.fire("keydown", { key: "Escape", preventDefault() {} });
+    expect(f.zone.classList.contains("tasktime-all-day-drop-target")).toBe(false);
+    f.down(1, 1); f.move(0, f.zone); f.up();
+    f.down(2, 39); f.move(0, f.zone); f.up();
+    f.down(1, 20, "mouse", true); f.move(0, f.zone); f.up();
+    f.down(1, 20); f.move(0, f.zone); f.move(4); f.up();
+    expect(f.onToAllDay).not.toHaveBeenCalled();
+    expect(f.onCopy).not.toHaveBeenCalled();
+    expect(f.onMove).toHaveBeenCalledExactlyOnceWith(day, source.id, day, 575, 30);
+  });
+  it("requires a touch hold to drop a block into all-day", () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("window", globalThis);
+    try {
+      const f = occupied(true);
+      f.down(0, 20, "touch"); f.move(0, f.zone); f.up();
+      expect(f.onToAllDay).not.toHaveBeenCalled();
+      f.down(0, 20, "touch"); vi.advanceTimersByTime(400); f.move(0, f.zone); f.up();
+      expect(f.onToAllDay).toHaveBeenCalledExactlyOnceWith(day, source.id, "2026-12-06");
+    } finally { vi.unstubAllGlobals(); vi.useRealTimers(); }
+  });
   it("copies with Alt from a continuation and refuses a drop over its own source", () => {
     const f = occupied();
     f.down(2, 20, "mouse", true); f.move(3);

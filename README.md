@@ -57,7 +57,7 @@ In **Mixed** mode, select a free slot and choose **Task** or **Event** under **T
 | **Week** | Choose Vertical, Horizontal, Blocks or Tasks list. Drag tasks between days to balance your week. |
 | **Month** | Select a date to see its agenda, drag a task to another date, or select a week number to open Week view. |
 
-**Try Blocks.** Choose **Blocks** from the layout selector in Day or Week. Day starts with 10-minute tiles and Week with hourly tiles. In Week, drag across the 09:00 and 10:00 tiles to plan a two-hour activity ending at 11:00. Drop an all-day task on one empty tile to schedule it for that tile’s duration. Blocks works even when the optional Time blocks summary is off.
+**Try Blocks.** Choose **Blocks** from the layout selector in Day or Week. Day starts with 10-minute tiles and Week with hourly tiles. In Week, drag across the 09:00 and 10:00 tiles to plan a two-hour activity ending at 11:00. Drop an all-day task on one empty tile to schedule it for that tile’s duration. Drag the center of a scheduled block back to **All-day** to remove its time. Blocks works even when the optional Time blocks summary is off.
 
 **[Paint activities](docs/USER_GUIDE.md#paint-activities)** in Day or Week Blocks. Choose **Paint**, pick an activity or type a title, then tap or drag across free time. Each stroke saves one task or event in the Daily Note. Partly filled tiles show where a shorter entry fits.
 

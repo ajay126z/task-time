@@ -424,6 +424,51 @@ module.exports = class DesktopQA extends Plugin {
       assert.ok(await t.undoSchedule());
       assert.equal(await read(target), saved);
       pass("Duplicate draft proposes free time, saves children and undoes cleanly");
+      report("Returning timed blocks to all-day");
+      for (const weekly of [false, true]) {
+        view.showPlanner(weekly ? "week-blocks" : "day-blocks");
+        view.selectDate(day(6));
+        await t.syncDays(dates);
+        view.refresh();
+        const root = view.contentEl;
+        const drop = async date => {
+          const button = root.querySelector(".tasktime-block-task.is-block-done");
+          const grid = button.closest(".tasktime-block-grid");
+          grid.scrollTop += button.getBoundingClientRect().top - grid.getBoundingClientRect().top - 35;
+          const header = () => root.querySelectorAll(".tasktime-week-all-day-band .tasktime-all-day-toggle")[weekly ? view.displayedDays.indexOf(date) : 0];
+          const touch = weekly;
+          for (const type of ["pointerdown", "pointermove", "pointerup"]) {
+            const start = type === "pointerdown";
+            const rect = (start ? button : header()).getBoundingClientRect();
+            (start ? button : button.ownerDocument).dispatchEvent(new PointerEvent(type, {
+              bubbles: true, cancelable: true, pointerId: 53, isPrimary: true, pointerType: touch ? "touch" : "mouse",
+              clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2,
+            }));
+            if (start && touch) await wait(410);
+            if (type === "pointermove") {
+              assert.ok(header().closest(".tasktime-all-day-drop-target"), JSON.stringify({
+                date, rect, connected: button.isConnected, hit: root.ownerDocument.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)?.className,
+                preview: root.ownerDocument.querySelector(".tasktime-all-day-drag-preview")?.textContent,
+              }));
+              assert.ok(button.ownerDocument.querySelector(".tasktime-all-day-drag-preview").textContent.includes(date));
+            }
+          }
+          assert.ok(!root.querySelector(".tasktime-all-day-drop-target"));
+        };
+        if (weekly) {
+          await drop(day(5));
+          await click("Cancel");
+          await until(() => !root.ownerDocument.querySelector(".modal-container"));
+          assert.equal(await read(target), saved);
+          assert.ok(!files().includes(folder + "/" + day(5) + ".md"));
+        }
+        await drop(day(6));
+        await until(() => t.getAllDay(day(6)).some(a => a.done && a.name === "Moved"));
+        assert.equal(await read(target), saved.replace("11:00 - 11:30 ", ""));
+        assert.ok(await t.undoSchedule());
+        assert.equal(await read(target), saved);
+      }
+      pass("Blocks to all-day by mouse and touch, canceled cross-date creation and exact undo");
       report("Painting in Day and Week Blocks");
       for (const weekly of [false, true]) {
         view.showPlanner(weekly ? "week-blocks" : "day-blocks");
