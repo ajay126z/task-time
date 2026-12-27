@@ -103,7 +103,7 @@ it.each([12, 24] as const)("renders ten-minute ticks on a %s-hour clock at norma
     expect(ticks).toHaveLength(ringHours * 6);
     expect(ticks.filter(n => n.attrs.class.endsWith("is-hour"))).toHaveLength(ringHours);
     expect(ticks.filter(n => n.attrs.class.endsWith("is-half-hour"))).toHaveLength(ringHours);
-    expect(ticks.filter(n => n.attrs.class.endsWith("is-ten-minute"))).toHaveLength(ringHours * 4);
+    expect(ticks.filter(n => n.attrs.class.endsWith("is-minor"))).toHaveLength(ringHours * 4);
   } finally { vi.unstubAllGlobals(); }
 });
 
@@ -343,3 +343,19 @@ it("Option-drag on the clock keeps the original occupied and copies to a free ar
     }
   } finally { vi.unstubAllGlobals(); }
 });
+
+it.each([[12, 15, 3, 48, 4], [24, 30, 0, 48, 0], [24, 60, 1, 24, 24]] as const)(
+  "renders a %i-hour clock with %i-minute ticks and label interval %i", (ringHours, clockTickInterval, clockLabelInterval, ticks, labels) => {
+    vi.stubGlobal("document", { createElementNS: (_ns: string, tag: string) => new Node(tag) });
+    try {
+      const parent = new Node("div");
+      drawDial(parent as unknown as HTMLElement, {
+        ringHours, clockTickInterval, clockLabelInterval, plan: [], half: 0, clockFormat: "24h", nowMin: 560,
+        onOpen() {}, onNew() {}, onMove() {}, onHalf() {}, onBusy() {},
+      });
+      const marks = parent.children[0].children[0].children;
+      expect(marks.filter(n => n.attrs.class?.startsWith("tasktime-dial-minute"))).toHaveLength(ticks);
+      expect(marks.filter(n => n.attrs.class?.startsWith("tasktime-num"))).toHaveLength(labels);
+      expect(marks.some(n => n.attrs.class === "tasktime-hand")).toBe(true);
+    } finally { vi.unstubAllGlobals(); }
+  });

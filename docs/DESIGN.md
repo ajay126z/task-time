@@ -36,7 +36,7 @@ Daily and weekly task sections have separate heading controls. Defaults preserve
 
 | View | Intended use | Layout behavior |
 | --- | --- | --- |
-| Day: Clock | Understand the shape of a day. | 12-hour AM/PM or 24-hour ring, ten-minute ticks, optional collapsible horizontal timeline. |
+| Day: Clock | Understand the shape of a day. | 12-hour AM/PM or 24-hour ring, configurable ticks and hour labels, optional collapsible horizontal timeline. |
 | Day: Vertical | Place and adjust tasks along a time axis. | Single-day column, all-day section and optional task pane. |
 | Week: Vertical | Compare days side by side. | Shared time axis, one column per visible day and optional task pane. |
 | Week: Horizontal | Compare days in stacked rows. | One horizontal time axis and fixed day/all-day columns. Hiding all-day removes that column. |
@@ -128,6 +128,12 @@ Day hours are opt-in. While disabled, the timer is hidden and the calendar shows
 Day and Week have independent zoom levels. Buttons, wheel and pinch update the same saved preference for each view. A new pane restores the last used scales for this vault and device. Existing panes keep their own zoom. Day displays a 0.5 rendering scale as 100%, and Week displays 1 as 100%. Horizontal calendars fill available pane width up to the fit threshold and expand above it. Vertical calendars never shrink below their available height. Cropped-hour vertical views fit that time range at 100%; full-day views retain their normal density until they reach the viewport-height floor. Drawing, placement and zoom anchoring share the same effective scale.
 
 The grid interval is configurable to 10, 15, 30 or 60 minutes. Hour lines are strongest, half-hour lines intermediate, and minor lines faint. Separate light/dark visibility controls change contrast without changing task times or snapping. Labels adapt to available space independently of grid lines. Outside-hours shading and hiding are display settings; they do not delete tasks outside the range.
+
+## Appearance previews
+
+The Day view, Toolbar and grid, and Time blocks pages show local samples beside their controls. A fixed sample schedule makes comparisons repeatable. The grid shows light and dark examples together. The clock and tile examples use the calendar renderers with editing and keyboard focus disabled. A local color swatch keeps the pending color visible when the grid scrolls out of view.
+
+Clock labels and ticks are independent of grid lines, block duration and drag snapping. Hiding block labels keeps each tile’s accessible name and tooltip. Removing progress fills keeps the current outline and activity tint. All appearance defaults preserve the existing planner.
 
 ## Compactness and accessibility
 

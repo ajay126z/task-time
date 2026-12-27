@@ -4,7 +4,7 @@ import { TOUCH_HOLD_MS } from "./timed-touch";
 import { trackTaskDrag } from "./drag-lifecycle";
 import { fittedClockSize } from "./fit";
 import { markRepeat, bindTaskTooltip, taskIsPast } from "../task-tooltip";
-import type { TaskPriority } from "../../core/types";
+import type { TaskPriority, TaskTimeData } from "../../core/types";
 import { bindTaskContext } from "../task-actions";
 import type { TaskMenuPoint } from "../task-actions";
 import { bindAllDayTimeTarget, timedAllDayHover } from "./all-day-drag";
@@ -51,6 +51,8 @@ export interface DialOptions {
   clockFormat: "24h" | "12h";
   half: 0 | 1;
   ringHours?: 12 | 24;
+  clockTickInterval?: TaskTimeData["clockTickInterval"];
+  clockLabelInterval?: TaskTimeData["clockLabelInterval"];
   nowMin: number | null; // absolute minute, or null when not today
   onOpen(a: Activity): void;
   onNew(start: number, duration: number): void;
@@ -559,18 +561,20 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
       if (offset === 0 && endBound === base + cycle) return true;
       return base + offset >= startBound && base + offset <= endBound;
     };
-    // Ten-minute ticks are always visible; longer hour and half-hour marks aid scanning.
-    for (let minute = 0; minute < cycle; minute += 10) {
+    // Display intervals are independent of drag snapping and timeline divisions.
+    const tickStep = o.clockTickInterval ?? 10;
+    for (let minute = 0; minute < cycle; minute += tickStep) {
       if (!visibleMark(minute)) continue;
       const hour = minute % 60 === 0, halfHour = minute % 30 === 0;
       const length = hour ? 10 : halfHour ? 6 : 3;
       const [x1, y1] = pt(R_IN - 1, minute, cycle);
       const [x2, y2] = pt(R_IN - 1 - length, minute, cycle);
-      svg(el, "line", { x1, y1, x2, y2, class: `tasktime-dial-minute ${hour ? "is-hour" : halfHour ? "is-half-hour" : "is-ten-minute"}` });
+      svg(el, "line", { x1, y1, x2, y2, class: `tasktime-dial-minute ${hour ? "is-hour" : halfHour ? "is-half-hour" : "is-minor"}` });
     }
-    // Label every hour; emphasize three-hour landmarks and keep minor labels smaller.
+    const labelStep = o.clockLabelInterval ?? 1;
     const hours = fullDay ? Array.from({ length: 24 }, (_, i) => i) : Array.from({ length: 12 }, (_, i) => i || 12);
     for (const h of hours) {
+      if (!labelStep || h % labelStep !== 0) continue;
       if (!visibleMark((fullDay ? h : h % 12) * 60)) continue;
       const [x, y] = pt(R_IN - 22, fullDay ? h * 60 : (h % 12) * 60, cycle);
       const t = svg(el, "text", { x, y, class: h % 3 === 0 ? "tasktime-num is-major" : "tasktime-num is-minor", "text-anchor": "middle", "dominant-baseline": "central" });

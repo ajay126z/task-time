@@ -57,6 +57,8 @@ In **Mixed** mode, select a free slot and choose **Task** or **Event** under **T
 
 **[Blocks layout](docs/USER_GUIDE.md#blocks-layout)** · Choose **Blocks** in Day or Week. Drop an all-day task onto a free block to schedule it. For a new entry, tap one block or drag across several. Drag the center of a scheduled block to move it or its outer edges to resize it. On touchscreens, hold until highlighted before dragging. Day starts with 10-minute blocks and Week with 60-minute blocks. Choose rectangles, squares or circles under **Settings → TaskTime → Time blocks → Block shape**.
 
+**[Personalize your planner](docs/USER_GUIDE.md#appearance-previews)** in Settings → TaskTime. Preview clock ticks and numbers in **Day view**, compare light and dark grid lines in **Toolbar and grid**, and try tile shapes, spacing, labels, progress fills and colors in **Time blocks**.
+
 **[Activity colors](docs/USER_GUIDE.md#activity-colors)** are optional in Day and Week Blocks. Under **Time blocks**, choose the density and spacing you prefer, then turn on **Enable activity colors** to color tasks and events by tags such as `#work`. Select a tag below the grid to highlight its scheduled time.
 
 **[Focus mode](docs/USER_GUIDE.md#focus-mode)** shows your current activity, a live countdown and what’s next. Run **TaskTime: Open focus mode** from the command palette or tap **Now** in the activity row below today’s Clock. You can complete a checkbox task directly from the popup.

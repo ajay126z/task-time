@@ -48,6 +48,9 @@ module.exports = class DesktopQA extends Plugin {
       assert.equal(t.data.activityColorsEnabled, false);
       assert.ok(t.data.activityColors.some(r => r.tag === "#design" && r.color === "#ab1234"));
       pass("Disabled activity colors retain saved rules after restart");
+      assert.deepEqual([t.data.clockTickInterval, t.data.clockLabelInterval, t.data.showBlockLabels, t.data.showBlockProgress],
+        [15, 3, false, false]);
+      pass("Appearance preferences survive restart");
       assert.equal(t.data.generateFutureRepeats, true);
       assert.equal((await read(folder + "/2037-02-03.md")).match(/Future event/g).length, 1);
       const before = files();
@@ -626,6 +629,36 @@ module.exports = class DesktopQA extends Plugin {
       t.data.priorityFormat = "both";
       t.data.prioritiesEnabled = false;
       pass("Priority selector switches between tags and emojis and hides on events");
+      report("Checking live appearance previews");
+      const openAppearance = async page => {
+        await app.setting.open();
+        await app.setting.openTabById("tasktime");
+        settingsRoot = app.setting.activeTab.containerEl.ownerDocument;
+        await until(() => settingRow(page));
+        settingRow(page).click();
+      };
+      await openAppearance("Day view");
+      await until(() => settingRow("Clock ticks"));
+      const preview = name => settingRow(name + " preview").querySelector(".tasktime-example");
+      assert.ok(preview("Clock").inert && preview("Clock").offsetHeight > 0);
+      selectValue(settingRow("Clock ring").querySelector("select"), "24");
+      selectValue(settingRow("Clock ticks").querySelector("select"), "15");
+      selectValue(settingRow("Clock numbers").querySelector("select"), "3");
+      assert.equal(preview("Clock").querySelectorAll(".tasktime-dial-minute").length, 96);
+      assert.equal(preview("Clock").querySelectorAll(".tasktime-num").length, 8);
+      app.setting.close();
+      await openAppearance("Toolbar and grid");
+      await until(() => settingRow("Grid line interval"));
+      selectValue(settingRow("Grid line interval").querySelector("select"), "15");
+      assert.equal(preview("Grid").querySelectorAll(".tasktime-tl-grid-line").length, 24);
+      for (const mode of ["Light", "Dark"]) {
+        const slider = settingRow(mode + " mode line visibility").querySelector("input");
+        slider.value = "64";
+        for (const kind of ["input", "change"]) slider.dispatchEvent(new Event(kind, { bubbles: true }));
+        const pane = preview("Grid").querySelector(".tasktime-example-grid-" + mode.toLowerCase());
+        assert.equal(pane.style.getPropertyValue("--tasktime-grid-" + mode.toLowerCase()), "0.64");
+      }
+      app.setting.close();
       report("Checking block settings");
       await app.setting.open();
       await app.setting.openTabById("tasktime");
@@ -634,6 +667,17 @@ module.exports = class DesktopQA extends Plugin {
       settingRow("Time blocks").click();
       await until(() => settingRow("Enable activity colors"));
       assert.ok(settingRow("Block density") && settingRow("Block spacing"));
+      assert.ok(preview("Block").inert && preview("Block").offsetHeight > 0);
+      selectValue(settingRow("Block shape").querySelector("select"), "circle");
+      selectValue(settingRow("Block spacing").querySelector("select"), "6");
+      const sampleGrid = () => preview("Block").querySelector(".tasktime-shape-circle");
+      assert.equal(sampleGrid().style.getPropertyValue("--tt-gap"), "6px");
+      assert.ok(sampleGrid().querySelector(".tasktime-block-label"));
+      for (const name of ["Show block labels", "Show block progress"]) settingRow(name).querySelector(".checkbox-container").click();
+      assert.ok(!sampleGrid().querySelector(".tasktime-block-label"));
+      assert.ok(!sampleGrid().querySelector(".is-elapsed"));
+      assert.ok(sampleGrid().querySelector(".is-current"));
+      assert.ok(sampleGrid().querySelector(".tasktime-block-task").getAttribute("aria-label").includes("Plan"));
       assert.ok(!settingRow("Add activity color"));
       settingRow("Enable activity colors").querySelector(".checkbox-container").click();
       await until(() => settingRow("Add activity color"));
@@ -644,6 +688,13 @@ module.exports = class DesktopQA extends Plugin {
       const picker = newColor.querySelector('input[type="color"]');
       picker.value = "#ab1234";
       for (const kind of ["input", "change"]) picker.dispatchEvent(new Event(kind, { bubbles: true }));
+      await wait(200);
+      const badge = newColor.querySelector(".tasktime-color-sample");
+      assert.equal(badge?.style.getPropertyValue("--tt-tint"), "#ab1234", "Inline draft tint");
+      assert.equal(settingRow("Block preview").querySelectorAll(".tasktime-example").length, 1);
+      assert.equal(sampleGrid().querySelector(".tasktime-block-task").style.getPropertyValue("--tt-tint"), "#ab1234");
+      assert.ok(!t.data.activityColors.some(r => r.tag === "#design"));
+      pass("Live clock, grid and tile previews, accessible hidden labels and unsaved color draft");
       newColor.querySelector("button").click();
       await until(() => settingRow("#design"));
       assert.equal(t.data.activityColors.find(r => r.tag === "#design").color, "#ab1234");

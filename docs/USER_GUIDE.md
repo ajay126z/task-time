@@ -235,6 +235,18 @@ Use the layout selector beside the view buttons to switch Day or Week layouts. T
 - On Week timelines, drag entries between days or drag their edges to resize.
 - Optionally enable priority tags and Tasks emojis. Priorities are off by default.
 
+### Appearance previews
+
+Open **Settings → TaskTime** and choose a page below. The examples use sample activities so you can adjust the appearance without opening a Daily Note. Changes apply immediately, except for activity color rules, which use **Add** or **Save**.
+
+| Settings page | Preview and controls |
+| --- | --- |
+| **Day view** | Try the 12-hour or 24-hour ring. **Clock ticks** offers 10, 15 or 30 minutes, or **Hours only**. **Clock numbers** offers every hour, every three hours or none. Defaults are 10-minute ticks and hourly numbers. The time below the sample uses your clock format. |
+| **Toolbar and grid** | Compare three hours of light and dark grid lines side by side. Change the interval or either visibility slider. Hour lines stay stronger than subdivisions. |
+| **Time blocks** | Preview two hours of sample 10-minute tiles. Try different shapes, densities, spacing, colors and legend settings. **Show block labels** and **Show block progress** both start on. |
+
+Turn off **Show block labels** to hide names and symbols. You can still focus or hover over tiles for details and select them to edit. Turn off **Show block progress** to remove elapsed fills while keeping the current tile outlined. These controls apply to Day and Week Blocks even if you hide the progress summary. They leave task durations, drag snapping, scheduling and the elapsed percentage in the time strip unchanged.
+
 ### Blocks layout
 
 Choose **Blocks** in the Day or Week layout selector.
@@ -256,6 +268,8 @@ Under **Settings → TaskTime → Time blocks**, enable the summary to adjust **
 #### Activity colors
 
 In **Settings → TaskTime → Time blocks**, turn on **Enable activity colors**. This is off by default. It applies to timed tasks and events in Day and Week Blocks, independently of the progress summary.
+
+The example grid and a swatch beside the rule preview your edits. The first sample task shows the color being edited. The live planner keeps the saved color until you choose **Add** or **Save**.
 
 1. Start with `#work`, `#meeting`, `#health`, `#personal` or `#break`. Change a tag or pick a color and press **Save**. Use the trash icon to remove a rule.
 2. To add a rule, enter a tag such as `#work/focus` in **Add activity color**, pick a color and press **Add**.
@@ -366,7 +380,7 @@ On touchscreens, these gestures work on the Clock and on vertical and horizontal
 
 Hover over a free arc to preview a new task’s start and end, then click to open the dialog. Dragging a block or its edges updates the center with the proposed times. Use Tab to focus an arc and Enter or Space to edit a task or add one at the start of a free interval.
 
-All Day layouts show the date once, beside the abbreviated weekday. Click the time at the upper left of the clock to jump to now. On other dates this button reads **Now**. It returns to today, selects the current AM/PM half, and reveals the timeline. In Day Vertical, click the abbreviated weekday to return to today and center the current time. The clock always shows 10-minute ticks, with longer half-hour and hour marks. Use **Settings → TaskTime → Day view → Show horizontal timeline in Day** to hide the timeline, or **Settings → TaskTime → Week view → Enable horizontal Week view** to remove that layout. Both are enabled by default. Turning off Week Horizontal switches it to Vertical. Hover over or focus a Clock or horizontal task for a styled popup with its name, time, priority (when enabled), completion, subtasks, and bullets. Long lists show the first ten items with a remaining count; open the task for the full list.
+All Day layouts show the date once, beside the abbreviated weekday. Click the time at the upper left of the clock to jump to now. On other dates this button reads **Now**. It returns to today, selects the current AM/PM half, and reveals the timeline. In Day Vertical, click the abbreviated weekday to return to today and center the current time. The clock defaults to 10-minute ticks with longer half-hour and hour marks. Adjust **Clock ticks** and **Clock numbers** in [Day view settings](#appearance-previews). Use **Settings → TaskTime → Day view → Show horizontal timeline in Day** to hide the timeline, or **Settings → TaskTime → Week view → Enable horizontal Week view** to remove that layout. Both are enabled by default. Turning off Week Horizontal switches it to Vertical. Hover over or focus a Clock or horizontal task for a styled popup with its name, time, priority (when enabled), completion, subtasks, and bullets. Long lists show the first ten items with a remaining count; open the task for the full list.
 
 Timed tasks whose end time has passed, including tasks on previous dates, appear faded in calendar blocks and task lists. Current and future tasks keep their normal emphasis. All-day tasks are not faded based on time. This is display-only; notes and completion status are unchanged.
 

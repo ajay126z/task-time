@@ -481,3 +481,18 @@ it("keeps appearance independent of progress and retains colors when disabled", 
     showActivityLegend: false, timeBlocksEnabled: false, activityColors: configuration(null).activityColors,
   });
 });
+
+it("keeps appearance defaults and saves independent clock and block preferences", async () => {
+  const f = fixture({ clockTickInterval: 0, clockLabelInterval: 8, showBlockLabels: "no", showBlockProgress: null });
+  expect(f.plugin.data).toMatchObject({ clockTickInterval: 10, clockLabelInterval: 1, showBlockLabels: true, showBlockProgress: true });
+  expect(f.definitions().map(item => item.name)).toEqual(expect.arrayContaining(["Clock preview", "Grid preview", "Block preview"]));
+  await f.render("Clock ticks").change("15");
+  await f.render("Clock numbers").change("0");
+  await f.render("Show block labels").change(false);
+  await f.render("Show block progress").change(false);
+  expect(configuration(f.plugin.data)).toMatchObject({
+    clockTickInterval: 15, clockLabelInterval: 0, gridInterval: 30, blockDurations: { day: 10, week: 60 },
+    showBlockLabels: false, showBlockProgress: false, timeBlocksEnabled: false,
+  });
+  expect(f.plugin.persist).toHaveBeenCalledTimes(4);
+});

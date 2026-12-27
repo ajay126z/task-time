@@ -103,6 +103,12 @@ flowchart TD
     Main -->|configuration only| JSON[(data.json)]
 ```
 
+## Settings previews
+
+`src/ui/appearance-preview.ts` renders examples when Obsidian mounts a searchable setting. Each settings tab holds weak references to the sample elements and reuses the existing element on conditional updates. The clock and blocks examples call `drawDial` and `drawWeek` with inert sample schedules. The grid examples share the planner’s light and dark contrast variables. Color drafts stay local to the editor until validated and saved. Previews never read the vault.
+
+`clockTickInterval`, `clockLabelInterval`, `showBlockLabels` and `showBlockProgress` pass through the configuration allowlist. Calendar bindings forward these options to Day and Week renderers. The time strip and snapping logic use independent inputs.
+
 ## View composition and state ownership
 
 `domain/weekly.ts` separates the full planning week (`weekDays`) from the dates displayed in Week (`visibleWeekDays`). The planner adapter in `ui/planner/week-display.ts` uses `Platform.isMobile` to choose `mobileWeekDaysShown` or the existing desktop `weekDaysShown`. Calendar layouts, list groups, the default Time Blocks scope, date selection and weekly scheduling menus share this filter. For one to six consecutive days, the view keeps a transient page start separate from the selected task date. Arrows shift that start by the device’s page size. The view synchronizes the first date’s calendar week plus any visible dates across the boundary. The Weekly Tasks section uses the week of the first displayed date. Its scheduling menu filters out other weeks. Time-grid drops check the source week, and weekly transfers check the Weekly Note’s week. Dialog edits, Month dates and list date headings allow cross-week moves.

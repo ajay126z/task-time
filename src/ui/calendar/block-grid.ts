@@ -89,10 +89,11 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
       tiles.push(tile);
       gestures.register(tile, day, cell);
       const now = day === o.todayKey ? o.nowMin : null;
-      if (day < o.todayKey || (now !== null && now >= end)) tile.addClass("is-elapsed");
-      else if (now !== null && now >= start) {
+      if (day < o.todayKey || (now !== null && now >= end)) {
+        if (o.showBlockProgress !== false) tile.addClass("is-elapsed");
+      } else if (now !== null && now >= start) {
         tile.addClass("is-current");
-        tile.style.setProperty("--tt-progress", (100 * (now - start) / duration) + "%");
+        if (o.showBlockProgress !== false) tile.style.setProperty("--tt-progress", (100 * (now - start) / duration) + "%");
       }
       if (shaded.some(s => start >= s.start && end <= s.start + s.duration)) tile.addClass("is-outside");
       if (!entries.length) {
@@ -119,7 +120,7 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
         const button = tile.createEl("button", { cls: a.plainBullet ? "tasktime-block-event" : "tasktime-block-task",
           attr: { "aria-label": [day, range(a), a.plainBullet ? "Event" : a.done ? "Completed task" : "Task", name].join(" · ") } });
         appearance.track(button, a);
-        run(button, index, entries.length === 1, continuation, key, (a.plainBullet ? "◆ " : a.done ? "✓ " : "□ ") + name);
+        if (o.showBlockLabels !== false) run(button, index, entries.length === 1, continuation, key, (a.plainBullet ? "◆ " : a.done ? "✓ " : "□ ") + name);
         markRepeat(button, a);
         bindTaskTooltip(button, a, range(a), o.priorityTags);
         gestures.bind(button, day, cell, a);

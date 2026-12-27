@@ -1,3 +1,4 @@
+import { AppearancePreviews } from "./appearance-preview";
 import { blockSettings } from "./block-settings";
 import { repeatSettings } from "./repeat-settings";
 import { parseSlices } from "../domain/day-slices";
@@ -11,10 +12,13 @@ import type TaskTimePlugin from "../main";
 import { DEFAULT_NOTE_HEADING } from "../notes/note";
 
 export class TaskTimeSettingTab extends PluginSettingTab {
+  // Obsidian may reuse preview rows when it rebuilds conditional settings.
+  private readonly previews = new AppearancePreviews(() => this.plugin.data);
   constructor(app: App, private plugin: TaskTimePlugin) { super(app, plugin); }
 
   getSettingDefinitions(): SettingDefinitionItem[] {
     const d = this.plugin.data;
+    const previews = this.previews;
     const notes: SettingDefinitionPage[] = [];
     const calendar: SettingDefinitionPage[] = [];
     const time: SettingDefinitionPage[] = [];
@@ -167,30 +171,50 @@ export class TaskTimeSettingTab extends PluginSettingTab {
     });
 
     group("Calendar grid");
+    row("Grid preview", "Three hours in light and dark themes.", setting => previews.mount("grid", setting));
     row("Grid line interval", "Time divisions in Day and Week calendars. Does not change task times or drag snapping.", setting => {
       setting.addDropdown(dd => {
         for (const value of [10, 15, 30, 60]) dd.addOption(String(value), `${value} minutes`);
-        dd.setValue(String(d.gridInterval)).onChange(async value => { d.gridInterval = Number(value) as 10 | 15 | 30 | 60; await this.plugin.persist(); });
+        dd.setValue(String(d.gridInterval)).onChange(async value => { d.gridInterval = Number(value) as 10 | 15 | 30 | 60; previews.paint("grid"); await this.plugin.persist(); });
       });
     });
     for (const [name, key] of [["Light mode line visibility", "gridLightVisibility"], ["Dark mode line visibility", "gridDarkVisibility"]] as const) {
       row(name, "Set to 0 to hide lines or 100 for maximum contrast. Hour lines remain stronger than minor divisions.", setting => {
-        setting.addSlider(slider => slider.setLimits(0, 100, 1).setValue(d[key]).onChange(async value => { d[key] = value; await this.plugin.persist(); }));
+        setting.addSlider(slider => slider.setLimits(0, 100, 1).setValue(d[key]).onChange(async value => { d[key] = value; previews.paint("grid"); await this.plugin.persist(); }));
       });
     }
 
     page(calendar, "Day view", () => d.ringHours + "-hour ring", "Clock, time format and timeline");
     group("Clock and timeline");
+    row("Clock preview", "Sample morning schedule at 09:25.", setting => previews.mount("clock", setting));
     row("Show horizontal timeline in Day", "Show the collapsible timeline beneath the Clock view.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.showDayTimeline).onChange(async value => { d.showDayTimeline = value; await this.plugin.persist(); }));
     });
     row("Clock ring", "Show separate AM/PM halves or the entire day on one ring.", setting => {
       setting.addDropdown(dd => dd.addOption("12", "12 hours (AM/PM)").addOption("24", "24 hours (full day)").setValue(String(d.ringHours))
-        .onChange(async value => { d.ringHours = value === "24" ? 24 : 12; await this.plugin.persist(); }));
+        .onChange(async value => { d.ringHours = value === "24" ? 24 : 12; previews.paint("clock"); await this.plugin.persist(); }));
+    });
+    row("Clock ticks", "Set the interval between tick marks independently of the timeline grid.", setting => {
+      setting.addDropdown(dd => {
+        for (const minutes of BLOCK_DURATIONS) dd.addOption(String(minutes), minutes === 60 ? "Hours only" : minutes + " minutes");
+        dd.setValue(String(d.clockTickInterval)).onChange(async value => {
+          d.clockTickInterval = normalizeBlockDuration(Number(value));
+          previews.paint("clock");
+          await this.plugin.persist();
+        });
+      });
+    });
+    row("Clock numbers", "Choose how many hour labels to show on the ring.", setting => {
+      setting.addDropdown(dd => dd.addOption("1", "Every hour").addOption("3", "Every 3 hours").addOption("0", "None")
+        .setValue(String(d.clockLabelInterval)).onChange(async value => {
+          d.clockLabelInterval = value === "0" ? 0 : value === "3" ? 3 : 1;
+          previews.paint("clock");
+          await this.plugin.persist();
+        }));
     });
     row("Clock format", "Time label format.", setting => {
       setting.addDropdown(dd => dd.addOption("24h", "24-hour").addOption("12h", "12-hour").setValue(d.clockFormat)
-        .onChange(async value => { d.clockFormat = value === "12h" ? "12h" : "24h"; await this.plugin.persist(); }));
+        .onChange(async value => { d.clockFormat = value === "12h" ? "12h" : "24h"; previews.paint("clock"); await this.plugin.persist(); }));
     });
 
     page(calendar, "Week view", () => weekdays[d.weekStartsOn] + " start", "Visible days, weekends and layout");
@@ -310,14 +334,16 @@ export class TaskTimeSettingTab extends PluginSettingTab {
 
     page(time, "Time blocks", () => enabled(d.timeBlocksEnabled), "Block appearance, activity colors, duration, progress and day slices");
     group("Time blocks");
+    row("Block preview", "Two sample hours with 10-minute tiles.", setting => previews.mount("blocks", setting));
     row("Block shape", "Choose the shape of tiles in the Day and Week Blocks layouts.", setting => {
       setting.addDropdown(dd => dd.addOption("rectangle", "Rectangle").addOption("square", "Square")
         .addOption("circle", "Circle").setValue(d.blockShape).onChange(async value => {
           d.blockShape = value === "circle" || value === "square" ? value : "rectangle";
+          previews.paint("blocks");
           await this.plugin.persist();
         }));
     });
-    blockSettings(this.plugin, group, row, () => this.update());
+    blockSettings(this.plugin, group, row, () => this.update(), draft => previews.paint("blocks", draft));
     group("Progress summary");
     row("Enable time blocks", "Show progress and free blocks in Day, Week and Month.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.timeBlocksEnabled).onChange(async value => {

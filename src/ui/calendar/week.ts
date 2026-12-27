@@ -44,6 +44,8 @@ export interface WeekViewOptions {
   blockShape?: TaskTimeData["blockShape"];
   blockDensity?: TaskTimeData["blockDensity"];
   blockSpacing?: TaskTimeData["blockSpacing"];
+  showBlockLabels?: boolean;
+  showBlockProgress?: boolean;
   activityColors?: TaskTimeData["activityColors"];
   showActivityLegend?: boolean;
   blockHighlight?: { tag?: string };

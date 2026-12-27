@@ -24,7 +24,8 @@ class Node extends Events {
   dataset: Record<string, string> = {};
   textContent = "";
   onclick?: (event: any) => void;
-  setAttribute(_key: string, _value: string) {}
+  attrs: Record<string, string> = {};
+  setAttribute(key: string, value: string) { this.attrs[key] = value; }
   className = "";
   rect = { left: 0, right: 1440, top: 0, bottom: 44, width: 1440, height: 44 };
   scrollLeft = 0;
@@ -34,8 +35,8 @@ class Node extends Events {
     contains: (name: string) => this.className.split(" ").includes(name),
     toggle: (name: string, on: boolean) => on ? this.addClass(name) : this.removeClass(name),
   };
-  constructor(public ownerDocument: Doc, options: { cls?: string; text?: string } = {}) {
-    super(); this.className = options.cls ?? ""; this.textContent = options.text ?? "";
+  constructor(public ownerDocument: Doc, options: { cls?: string; text?: string; attr?: Record<string, string> } = {}) {
+    super(); this.attrs = options.attr ?? {}; this.className = options.cls ?? ""; this.textContent = options.text ?? "";
   }
   addClass(...names: string[]) { this.className = [...new Set([...this.className.split(" "), ...names])].join(" "); }
   removeClass(...names: string[]) { this.className = this.className.split(" ").filter((name) => !names.includes(name)).join(" "); }
@@ -522,11 +523,11 @@ it.each(["horizontal", "vertical"] as const)("enables drag and resize controls o
 
 describe("Blocks calendar", () => {
   const day = "2026-12-05";
-  function grid(weekly: boolean, entries: Activity[] = []) {
+  function grid(weekly: boolean, entries: Activity[] = [], appearance = {}) {
     const doc = new Doc(), root = new Node(doc), onNew = vi.fn(), onOpen = vi.fn();
     const onAllDayDrop = vi.fn(async () => true), onMove = vi.fn(), onBusy = vi.fn(), onCopy = vi.fn();
     drawWeek(root as unknown as HTMLElement, {
-      onAllDayDrop, onCopy, showDayHeaders: weekly, days: weekly ? [day, "2026-12-06"] : [day], plans: { [day]: entries },
+      ...appearance, onAllDayDrop, onCopy, showDayHeaders: weekly, days: weekly ? [day, "2026-12-06"] : [day], plans: { [day]: entries },
       blockSize: weekly ? 60 : 15, zoom: 1, hours: { startHour: 8, startMinute: 35, endHour: 11, hideOutsideHours: true },
       clockFormat: "24h", todayKey: day, nowMin: 525, onNew, onOpen, onMove, onOpenDay() {}, onBusy,
     });
@@ -539,6 +540,17 @@ describe("Blocks calendar", () => {
     };
     return { root, col, onNew, onOpen, drag, doc, onAllDayDrop, onBusy, onMove, onCopy };
   }
+  it.each([false, true])("keeps current time, accessible names and editing with hidden labels and fills (week %s)", weekly => {
+    const f = grid(weekly, [{ ...source, start: 515, duration: 30 }], { showBlockLabels: false, showBlockProgress: false });
+    const tile = f.col.children[0], button = tile.children[0];
+    expect(tile.classList.contains("is-current")).toBe(true);
+    expect(tile.style["--tt-progress"]).toBeUndefined();
+    expect(tile.querySelector(".tasktime-block-label")).toBeNull();
+    expect(button.attrs["aria-label"]).toContain(source.name);
+    button.onclick!({ detail: 0 });
+    expect(f.onOpen).toHaveBeenCalledTimes(1);
+  });
+
   function occupied(weekly = false) {
     const f = grid(weekly, [{ ...source, start: 530, duration: 30 }, { ...source, id: "other", start: 605, duration: 15 }]);
     const { doc, root, col } = f;

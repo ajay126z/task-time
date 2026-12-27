@@ -27,6 +27,8 @@ export interface TaskTimeData {
   timeBlocksEnabled: boolean;
   blockDensity: "compact" | "standard" | "roomy";
   blockSpacing: 2 | 4 | 6;
+  showBlockLabels: boolean;
+  showBlockProgress: boolean;
   activityColorsEnabled: boolean;
   activityColors: ActivityColor[];
   showActivityLegend: boolean;
@@ -84,6 +86,8 @@ export interface TaskTimeData {
   noteSource: "daily" | "journals";
   journalName: string;
   ringHours: 12 | 24;
+  clockTickInterval: GridInterval;
+  clockLabelInterval: 0 | 1 | 3;
   clockFormat: "24h" | "12h";
   timedTaskFormat: TimedTaskFormat | "mixed";
   noteHeading: string;
