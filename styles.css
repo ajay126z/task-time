@@ -1365,3 +1365,13 @@
   .tasktime-month-colors { position: absolute; top: 4px; inset-inline-start: 3px; display: grid; gap: 2px; pointer-events: none; }
   .tasktime-month-colors span { width: 4px; height: 4px; border-radius: 50%; background: var(--tt-tint); }
 }
+
+/* Quick add shares one activity selection between the clock and its timeline. */
+.tasktime-paint-row > .tasktime-paint-choices { min-width: 0; }
+.tasktime-quick-add .tasktime-selection:not(.tasktime-drop-preview),
+.tasktime-quick-add .tasktime-ghost {
+  border-color: var(--tt-brush);
+  background-color: color-mix(in srgb, var(--tt-brush) 22%, var(--background-primary));
+}
+.tasktime-quick-add .tasktime-selection-arc:not(.tasktime-drop-preview),
+.tasktime-quick-add .tasktime-dial-suggestion { fill: var(--tt-brush); stroke: var(--tt-brush); }

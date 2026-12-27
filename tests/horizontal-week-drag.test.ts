@@ -84,10 +84,10 @@ function fixture(target: Activity[] = [], cut = false, zoom = 1, selection?: { d
 describe.each(["Day vertical", "Day horizontal", "Week vertical", "Week horizontal"])("%s touch gestures", layout => {
   const horizontal = layout.endsWith("horizontal");
   const weekly = layout.startsWith("Week");
-  function setup() {
+  function setup(quickAdd = false) {
     const doc = new Doc(), root = new Node(doc);
     const options = {
-      onCopy: vi.fn(), onMenu: vi.fn(), onOpen: vi.fn(), onMove: vi.fn(), onBusy: vi.fn(), onNew: vi.fn(),
+      quickAdd, onCopy: vi.fn(), onMenu: vi.fn(), onOpen: vi.fn(), onMove: vi.fn(), onBusy: vi.fn(), onNew: vi.fn(),
       clockFormat: "24h" as const, nowMin: null,
     };
     if (horizontal && !weekly) {
@@ -109,6 +109,30 @@ describe.each(["Day vertical", "Day horizontal", "Week vertical", "Week horizont
     });
     return { ...options, root, block, doc, event };
   }
+
+  it("limits Quick add to the starting surface and cancels outside releases on touch", () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("window", globalThis);
+    try {
+      const f = setup(true);
+      const host = f.root.querySelector(horizontal ? ".tasktime-tl-track" : ".tasktime-week-col")!;
+      let hit = f.root;
+      Object.assign(f.doc, { body: f.root, elementFromPoint: () => hit });
+      Object.assign(host, { contains: (node: Node) => node === host });
+      const at = (minutes: number) => ({ ...f.event(0), target: host,
+        clientX: horizontal ? minutes : 10, clientY: horizontal ? 10 : minutes * 44 / 60 });
+      for (hit of [f.root, host]) {
+        host.fire("pointerdown", at(420));
+        vi.advanceTimersByTime(400);
+        f.doc.fire("pointermove", at(600));
+        expect(f.root.querySelector(".tasktime-touch-preview")?.textContent).toContain("Quick add");
+        f.doc.fire("pointerup", at(600));
+        expect(f.onNew).toHaveBeenCalledTimes(hit === host ? 1 : 0);
+        expect(f.root.querySelector(".tasktime-touch-preview")).toBeNull();
+      }
+      expect(f.onNew.mock.calls[0].slice(-2)).toEqual([420, 120]);
+    } finally { vi.unstubAllGlobals(); vi.useRealTimers(); }
+  });
 
   it("previews an independent copy on Option-drag and never moves the original", () => {
     const f = setup();

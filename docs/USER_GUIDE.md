@@ -298,6 +298,17 @@ Moves snap to the block grid and preserve the original duration. A resize stays 
 
 A red outline and a message explain why the change would overlap another entry, exceed visible hours or violate the ten-minute minimum. Release there or outside the grid to cancel. Escape also cancels. Moving to a date with no Daily Note prompts you before creating it.
 
+### Quick add
+
+Use **Quick add** on the Clock, its horizontal timeline, Day Vertical, Week Vertical or Week Horizontal. The Clock and its timeline share a single selection.
+
+1. Tap an activity in the scrollable row or choose **Quick add** and enter a title such as `Write [[Proposal]] #work`. Suggestions come from activity color tags and timed entries on the displayed dates. Without configured colors, the first choices are **Work**, **Meeting** and **Break**.
+2. In Mixed mode, choose **Task** or **Event**. Reusing an activity takes its title and type only. TaskTime leaves completion, subtasks and repeat rules with the original.
+3. Tap free time to schedule up to 30 minutes or drag to select a duration. On touchscreens, hold before dragging. In Week, stay in the same date column or row. Release outside the starting surface or press Escape during a drag to cancel.
+4. **Each tap or completed drag saves immediately.** TaskTime asks before creating a missing Daily Note. Use **Undo last schedule change** to reverse the last addition.
+
+The selection stays available for more entries in this pane. Choose **×** or switch layouts to return to the usual editor. Existing entries still open for editing. Blocks offers [Paint](#paint-activities) for tile-based scheduling.
+
 ### Paint activities
 
 1. Choose **Paint** above the Day or Week Blocks grid. Pick **Work**, **Meeting** or **Break**, reuse a timed entry from the displayed dates, or type a title such as `Write [[Proposal]] #work`. If activity colors are enabled and configured, your tags supply the suggested activities in place of the three defaults.
@@ -322,6 +333,8 @@ Both methods preserve the entry type, title, tags, note links, nested checklists
 TaskTime checks the affected notes before restoring them. If a note changed, review it manually. Undo keeps any newly created note and its original template. No undo history is written to plugin settings.
 
 ### Drag to select a duration
+
+These steps describe the default editor. Close [Quick add](#quick-add) first if it is active.
 
 1. Find an empty stretch of time in Day or Week. For a two-hour meeting, start at **09:00**.
 2. Drag to **11:00**. A highlight follows the pointer. On a touchscreen, hold empty time until the highlight appears, then drag.

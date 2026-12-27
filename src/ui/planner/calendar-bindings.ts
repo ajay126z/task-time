@@ -12,6 +12,16 @@ type CalendarContext = Pick<PlannerContext, "brush" | "blockHighlight" | "displa
 /** Adapts view state and plugin actions to the calendar renderers and restores scroll. */
 export class PlannerCalendarBindings {
   constructor(private context: CalendarContext) { }
+  private createEntry(day: string, start: number, duration: number) {
+    const { brush, plugin, contentEl } = this.context;
+    if (!brush.open) return this.context.focusCapture(day, start, duration);
+    if (!brush.name.trim()) {
+      contentEl.querySelector<HTMLInputElement>(".tasktime-paint-name")?.focus();
+      return;
+    }
+    void saveStroke(brush, plugin, day, start, duration);
+  }
+
   renderWeek(root: HTMLElement, nowMin: number, today: string, singleDay = false) {
     const days = singleDay ? [this.context.date] : this.context.displayedDays;
 
@@ -20,14 +30,10 @@ export class PlannerCalendarBindings {
 
     const { brush, plugin } = this.context;
     const blocks = (singleDay ? plugin.data.dayLayout : plugin.data.weekLayout) === "blocks";
-    if (blocks) paintPalette(root, this.context, Object.values(plans).flat());
+    paintPalette(root, this.context, Object.values(plans).flat(), blocks);
     drawWeek(root, {
-      paint: blocks && brush.open ? {
-        save: (day, start, duration) => {
-          if (!brush.name.trim()) { root.querySelector<HTMLInputElement>(".tasktime-paint-name")?.focus(); return; }
-          void saveStroke(brush, plugin, day, start, duration);
-        },
-      } : undefined,
+      paint: blocks && brush.open ? { save: (day, start, duration) => this.createEntry(day, start, duration) } : undefined,
+      quickAdd: !blocks && brush.open,
       showDayHeaders: !singleDay,
       weekendDays: this.context.plugin.data.weekendDays,
       shadeWeekends: !singleDay && this.context.plugin.data.shadeWeekends,
@@ -64,7 +70,7 @@ export class PlannerCalendarBindings {
       onChildDone: (day, id, line, done) => this.context.plugin.markChildDone(day, id, line, done),
       onOpen: (date, a) => this.context.plugin.openActivityModal(date, a),
       onNew: (date, startMin, duration) =>
-        this.context.focusCapture(date, startMin, duration),
+        this.createEntry(date, startMin, duration),
       onCopy: (from, id, to, start) => void this.context.plugin.copyActivity(from, id, to, start),
       onMove: (from, id, to, start, duration) =>
         void this.context.plugin.moveActivityToDay(from, id, to, start, duration),
@@ -105,7 +111,8 @@ export class PlannerCalendarBindings {
       clockLabelInterval: this.context.plugin.data.clockLabelInterval,
       nowMin,
       onOpen: (a) => this.context.plugin.openActivityModal(this.context.date, a),
-      onNew: (start, duration) => this.context.focusCapture(this.context.date, start, duration),
+      quickAdd: this.context.brush.open,
+      onNew: (start, duration) => this.createEntry(this.context.date, start, duration),
       onCopy: (id, start) => void this.context.plugin.copyActivity(this.context.date, id, this.context.date, start),
       onMove: (id, start, duration) => void this.context.plugin.moveActivity(this.context.date, id, start, duration),
       onHalf: (half) => {
@@ -140,7 +147,8 @@ export class PlannerCalendarBindings {
       clockFormat: this.context.plugin.data.clockFormat,
       nowMin,
       onOpen: (a) => this.context.plugin.openActivityModal(this.context.date, a),
-      onNew: (start, duration) => this.context.focusCapture(this.context.date, start, duration),
+      quickAdd: this.context.brush.open,
+      onNew: (start, duration) => this.createEntry(this.context.date, start, duration),
       onCopy: (id, start) => void this.context.plugin.copyActivity(this.context.date, id, this.context.date, start),
       onMove: (id, start, duration) => void this.context.plugin.moveActivity(this.context.date, id, start, duration),
       onBusy: (busy) => {

@@ -40,6 +40,7 @@ export interface TimelineOptions {
   onAllDayDrop?(from: string, id: string, span: AllDaySpan): Promise<boolean>;
   hours?: DayHours;
   zoom?: number;
+  quickAdd?: boolean;
   selection?: { start: number; duration: number };
   dayDrag?: {
     date: string;
@@ -291,6 +292,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
 
   let draft: HTMLElement | undefined;
   const suppressClick = bindRangeSelection(track, {
+    quickAdd: o.quickAdd,
     clockFormat: fmt, plan: interactionPlan, ignore: ".tasktime-bar", minuteAt, onBusy: busy => o.onBusy(busy), onNew: (start, duration) => o.onNew(start, duration),
     preview(span) {
       ghost.classList.toggle("tasktime-display-none", true);

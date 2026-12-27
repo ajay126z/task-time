@@ -59,6 +59,7 @@ export interface WeekViewOptions {
   onAllDayDrop?(from: string, id: string, day: string, span: Span): Promise<boolean>;
   onChildDone?(day: string, id: string, line: number, done: boolean): Promise<boolean>;
   zoom?: number;
+  quickAdd?: boolean;
   selection?: { date: string; start: number; duration: number };
   layout?: "vertical" | "horizontal";
   onLink?(date: string, target: string, newLeaf: boolean): void;
@@ -113,6 +114,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
       const scroll = drawTimeline(row, {
         gridInterval: o.gridInterval,
         pixelsPerMinute: pxPerMin, hideTimeLabels: true, pastDay: day < o.todayKey,
+        quickAdd: o.quickAdd,
         activityColors: o.activityColors,
         priorityTags: o.priorityTags,
         onMenu: o.onMenu ? (point, task) => o.onMenu!(point, day, task) : undefined,
@@ -469,6 +471,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
 
     let draft: HTMLElement | undefined;
     const suppressClick = bindRangeSelection(col, {
+      quickAdd: o.quickAdd,
       clockFormat: fmt, plan: interactionPlan, ignore: ".tasktime-week-block", onBusy: busy => o.onBusy(busy),
       minuteAt: event => from + (event.clientY - col.getBoundingClientRect().top) * 60 / hourPx,
       onNew: (start, duration) => o.onNew(day, start, duration),

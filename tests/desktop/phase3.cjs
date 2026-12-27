@@ -469,6 +469,48 @@ module.exports = class DesktopQA extends Plugin {
         assert.equal(await read(target), saved);
       }
       pass("Blocks to all-day by mouse and touch, canceled cross-date creation and exact undo");
+      report("Quick add on Clock and timelines");
+      for (const mode of ["day-clock", "day-timeline", "day-vertical", "week-horizontal", "week-vertical"]) {
+        view.showPlanner(mode);
+        view.selectDate(day(6));
+        await t.syncDays(dates);
+        view.refresh();
+        const root = view.contentEl;
+        assert.equal(root.querySelectorAll(".tasktime-paint").length, 1);
+        root.querySelector(".tasktime-paint-choices button").click();
+        assert.equal(root.querySelector(".tasktime-paint-name").value, "Work");
+        const clock = mode === "day-clock";
+        if (clock) {
+          const surface = root.querySelector(".tasktime-seg.is-empty");
+          const svg = surface.ownerSVGElement;
+          svg.scrollIntoView({ block: "center" });
+          const rect = svg.getBoundingClientRect();
+          for (const type of ["pointerdown", "pointermove", "pointerup"]) {
+            const start = type === "pointerdown";
+            const angle = (start ? 4 : 6) * Math.PI / 6;
+            (start ? surface : root.ownerDocument).dispatchEvent(new PointerEvent(type, {
+              bubbles: true, cancelable: true, pointerId: 61, isPrimary: true, pointerType: "mouse",
+              clientX: rect.left + rect.width * (0.5 + 0.41 * Math.sin(angle)),
+              clientY: rect.top + rect.height * (0.5 - 0.41 * Math.cos(angle)),
+            }));
+          }
+        } else {
+          const vertical = mode.endsWith("vertical");
+          const index = mode.startsWith("week") ? view.displayedDays.indexOf(day(6)) : 0;
+          const surface = root.querySelectorAll(vertical ? ".tasktime-week-col" : ".tasktime-tl-track")[index];
+          const rect = surface.getBoundingClientRect();
+          surface.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1,
+            clientX: rect.left + rect.width * (vertical ? 0.5 : 4 / 24),
+            clientY: rect.top + rect.height * (vertical ? 4 / 24 : 0.5) }));
+        }
+        await until(() => plan(6).some(a => a.name === "Work" && a.plainBullet));
+        assert.ok((await read(target)).includes(clock ? "- 04:00 - 06:00 Work" : "- 04:00 - 04:30 Work"), mode);
+        assert.ok(root.querySelector(".tasktime-quick-add"));
+        root.querySelector(".tasktime-paint-close").click();
+        assert.ok(await t.undoSchedule());
+        assert.equal(await read(target), saved);
+      }
+      pass("Quick add by Clock drag and timeline clicks with exact Markdown undo");
       report("Painting in Day and Week Blocks");
       for (const weekly of [false, true]) {
         view.showPlanner(weekly ? "week-blocks" : "day-blocks");

@@ -47,6 +47,7 @@ export interface DialOptions {
   onAllDayDrop?(from: string, id: string, span: AllDaySpan): Promise<boolean>;
   hours?: DayHours;
   zoom?: number;
+  quickAdd?: boolean;
   selection?: Span;
   plan: Activity[]; // sorted by start
   clockFormat: "24h" | "12h";
@@ -318,7 +319,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
           preview ??= svg(el, "path", { class: "tasktime-dial-suggestion", "aria-hidden": "true" });
           const start = Math.max(base, free.start), end = Math.min(base + cycle, free.start + free.duration);
           preview.setAttribute("d", band(start - base, end - start, cycle));
-          showCenter(free);
+          showCenter(free, o.quickAdd ? "Quick add" : undefined);
         };
         path.addEventListener("pointermove", e => suggest(minuteAt(e) + base));
         path.addEventListener("pointerleave", clear);
@@ -329,6 +330,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
           if (free) o.onNew(free.start, free.duration);
         };
         const suppressClick = bindRangeSelection(path, {
+          quickAdd: o.quickAdd,
           host: el, clockFormat: fmt, plan: interactionPlan, onNew: (start, duration) => o.onNew(start, duration), onBusy: busy => o.onBusy(busy),
           minuteAt(event, previous) {
             const local = minuteAt(event);

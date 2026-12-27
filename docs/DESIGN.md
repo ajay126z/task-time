@@ -165,6 +165,10 @@ Activity colors are opt-in across Day, Week, Month and Focus mode. The Clock use
 
 Moves within the time grid preserve duration and the distance from the first tile to the tile grabbed. Dragging the center to All-day replaces the tile preview with a highlighted destination and a dated action label. Only move gestures can remove a time. A collapsed All-day header remains a target. Resizing follows reading order in Day and the vertical time axis in Week. Only the outer edges of each individual entry resize it. A repeated label can be hidden without joining the underlying entries. Touch uses a hold before dragging so immediate swipes scroll. A highlighted projection and floating time range show the proposed change, while invalid drops clear the preview without saving.
 
+## Quick add
+
+The Clock and its timeline share one activity picker. Day Vertical and both Week timelines use the same picker. The compact row exposes one-tap suggestions alongside the custom title action. Choosing an activity arms direct scheduling. The expanded controls explain that tapping or dragging free time saves immediately. The selected tag colors the preview. Switching layouts or closing the picker restores the dialog. In Blocks, Paint uses the same choices with tile-based timing.
+
 ## Safe scheduling gestures
 
 The pointer-down modifier selects copy for the whole gesture. A copy previews a second slot and keeps the source occupied. The Clock center, timeline labels and Blocks popup identify the action and proposed time. Invalid Blocks previews explain the conflict. Keyboard and touch users can duplicate from task actions and edit the proposed time.

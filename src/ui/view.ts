@@ -1,3 +1,4 @@
+import { paintPalette } from "./planner/paint-palette";
 import { enabledActivityColors } from "./activity-tint";
 import { mobileScreen } from "./planner/mobile-navigation";
 import { mobileUI } from "./mobile";
@@ -81,6 +82,7 @@ export class TaskTimeView extends ItemView {
   private half: 0 | 1 | null = null; // null = follow the current time (today) or AM (other days)
   private lastMinute = -1;
   private renderedDate = "";
+  private renderedLayout = "";
   private clockRatio = 60;
   private weekRatio = 60;
   private monthRatio = 70;
@@ -208,9 +210,9 @@ export class TaskTimeView extends ItemView {
     if (this.mode === "week" && oldScroll) { this.horizontalWeekScroll = oldScroll.scrollLeft; this.horizontalWeekTop = oldScroll.scrollTop; }
     const oldWeek = root.querySelector(".tasktime-week-body");
     const layout = this.mode === "day" ? this.plugin.data.dayLayout : this.plugin.data.weekLayout;
-    if (this.mode === "month" || layout !== "blocks" || (oldWeek && oldWeek.getAttribute("data-period") !== this.mode)) {
-      this.brush.open = false;
-    }
+    const layoutKey = this.mode + "/" + layout;
+    if (this.renderedLayout !== layoutKey) this.brush.open = false;
+    this.renderedLayout = layoutKey;
     if (oldWeek && !this.focusNow) {
       const sameGrid = oldWeek.classList.contains("tasktime-block-grid") === (layout === "blocks")
         && oldWeek.getAttribute("data-period") === this.mode;
@@ -332,8 +334,9 @@ export class TaskTimeView extends ItemView {
 
     const split = root.createDiv({ cls: "tasktime-split" });
     const upper = split.createDiv({ cls: "tasktime-clock-pane" });
-    if (this.plugin.data.dayLayout === "circle") this.drawAllDay(upper, this.date);
     if (this.plugin.data.dayLayout === "circle") {
+      paintPalette(upper, this.renderContext, plan);
+      this.drawAllDay(upper, this.date);
       const { from, to } = visibleHours(activeDayHours(this.plugin.data));
       const half = to <= 720 ? 0 : from >= 720 ? 1 : this.half ?? (isToday && nowMin >= 720 ? 1 : 0);
       this.drawClock(upper, plan, half, isToday ? nowMin : null);
