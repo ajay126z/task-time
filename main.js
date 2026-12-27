@@ -1293,6 +1293,8 @@ function registerPlannerCommands(plugin, openSidebar) {
     }
   });
   const views = [
+    ["day-blocks", "Open Day: Blocks"],
+    ["week-blocks", "Open Week: Blocks"],
     ["day-clock", "Open Day: Clock"],
     ["day-timeline", "Open Day: Timeline"],
     ["day-vertical", "Open Day: Vertical"],
@@ -2748,6 +2750,7 @@ function configuration(raw) {
     schemaVersion: DATA_VERSION,
     desktopViewOptions: d.desktopViewOptions === "buttons" || d.desktopViewOptions === "menu" ? d.desktopViewOptions : "auto",
     timeBlocksEnabled: d.timeBlocksEnabled === true,
+    blockShape: d.blockShape === "circle" || d.blockShape === "square" ? d.blockShape : "rectangle",
     hideTimeBlocks: {
       day: ((_a = d.hideTimeBlocks) == null ? void 0 : _a.day) === true,
       week: ((_b = d.hideTimeBlocks) == null ? void 0 : _b.week) === true,
@@ -2800,8 +2803,8 @@ function configuration(raw) {
     weekendDays: normalizeWeekendDays(d.weekendDays),
     shadeWeekends: d.shadeWeekends === true,
     weekStartsOn: Number.isInteger(d.weekStartsOn) && d.weekStartsOn >= 0 && d.weekStartsOn <= 6 ? d.weekStartsOn : 1,
-    dayLayout: d.dayLayout === "vertical" ? d.dayLayout : "circle",
-    weekLayout: d.weekLayout === "list" ? "list" : d.weekLayout === "horizontal" && d.enableWeekHorizontal !== false ? "horizontal" : "vertical",
+    dayLayout: d.dayLayout === "blocks" || d.dayLayout === "vertical" ? d.dayLayout : "circle",
+    weekLayout: d.weekLayout === "blocks" || d.weekLayout === "list" ? d.weekLayout : d.weekLayout === "horizontal" && d.enableWeekHorizontal !== false ? "horizontal" : "vertical",
     prioritiesEnabled: d.prioritiesEnabled === true,
     priorityFormat: d.priorityFormat === "tags" || d.priorityFormat === "emoji" ? d.priorityFormat : "both",
     priorityTags: Object.fromEntries(["high", "medium", "low"].map((key) => {
@@ -4588,8 +4591,14 @@ var TaskTimeSettingTab = class extends import_obsidian12.PluginSettingTab {
         }));
       });
     }
-    page(time, "Time blocks", () => enabled(d.timeBlocksEnabled), "Block duration, progress and day slices");
+    page(time, "Time blocks", () => enabled(d.timeBlocksEnabled), "Block shape, duration, progress and day slices");
     group("Time blocks");
+    row("Block shape", "Choose the shape of tiles in the Day and Week Blocks layouts.", (setting) => {
+      setting.addDropdown((dd) => dd.addOption("rectangle", "Rectangle").addOption("square", "Square").addOption("circle", "Circle").setValue(d.blockShape).onChange(async (value) => {
+        d.blockShape = value === "circle" || value === "square" ? value : "rectangle";
+        await this.plugin.persist();
+      }));
+    });
     row("Enable time blocks", "Show progress and free blocks in Day, Week and Month.", (setting) => {
       setting.addToggle((toggle) => toggle.setValue(d.timeBlocksEnabled).onChange(async (value) => {
         d.timeBlocksEnabled = value;
@@ -4600,8 +4609,8 @@ var TaskTimeSettingTab = class extends import_obsidian12.PluginSettingTab {
     if (d.timeBlocksEnabled) {
       group("Block duration and calculation range");
       for (const [mode, label, desc] of [
-        ["day", "Day", "Applies to the Clock, vertical timeline and day slices."],
-        ["week", "Week", "Applies to all Week layouts."],
+        ["day", "Day", "Sets the Day strip, day slices and Blocks layout. With Off, the layout uses 10 minutes."],
+        ["week", "Week", "Sets the Week strip and Blocks layout. With Off, the layout uses 60 minutes."],
         ["month", "Month", "Applies to the month summary and date tooltips."]
       ]) {
         row(`${label} blocks`, desc, (setting) => {
@@ -4639,7 +4648,7 @@ var TaskTimeSettingTab = class extends import_obsidian12.PluginSettingTab {
         }));
       });
       if (d.blockDurations.day) group("Day slices");
-      if (d.blockDurations.day) row("Enable day slices", "Group blocks into named parts of the day in both Day layouts.", (setting) => {
+      if (d.blockDurations.day) row("Enable day slices", "Group blocks into named parts of the day in all Day layouts.", (setting) => {
         setting.addToggle((toggle) => toggle.setValue(d.daySlicesEnabled).onChange(async (value) => {
           d.daySlicesEnabled = value;
           await this.plugin.persist();
@@ -4989,6 +4998,13 @@ function cancelTaskDrags(root) {
 // src/ui/calendar/range-selection.ts
 var HOLD_MS = 350;
 var touches = /* @__PURE__ */ new WeakMap();
+function registerTimeTouch(doc, id, ready, cancel) {
+  const touch = { id, ready, cancel };
+  touches.set(doc, touch);
+  return () => {
+    if (touches.get(doc) === touch) touches.delete(doc);
+  };
+}
 function selectingTime(doc, event) {
   const touch = touches.get(doc);
   if (!touch || touch.id !== event.pointerId) return false;
@@ -5001,13 +5017,14 @@ function bindRangeSelection(surface, options) {
   const host = (_a = options.host) != null ? _a : surface;
   let suppress = false;
   surface.addEventListener("pointerdown", (down) => {
-    var _a2;
+    var _a2, _b;
     if (down.defaultPrevented || down.button !== 0 || down.ctrlKey || down.isPrimary === false) return;
     suppress = false;
     if (options.ignore && down.target.closest(options.ignore)) return;
     const anchor = options.minuteAt(down);
     const gap = freeGapAt(options.plan, anchor);
     if (!gap) return;
+    const resolve = (_a2 = options.resolve) != null ? _a2 : selectedSpan;
     const doc = host.ownerDocument;
     const touch = down.pointerType === "touch";
     const id = down.pointerId;
@@ -5025,7 +5042,7 @@ function bindRangeSelection(surface, options) {
       capture();
       held = true;
       options.onBusy(true);
-      options.preview(selectedSpan(gap, anchor, anchor));
+      options.preview(resolve(gap, anchor, anchor));
     }, HOLD_MS) : void 0;
     const move = (event) => {
       if (event.pointerId !== id) return;
@@ -5040,24 +5057,24 @@ function bindRangeSelection(surface, options) {
         capture();
       }
       previous = options.minuteAt(event, previous);
-      const next = selectedSpan(gap, anchor, previous);
+      const next = resolve(gap, anchor, previous);
       if ((span == null ? void 0 : span.start) === next.start && span.duration === next.duration) return;
       span = next;
       options.preview(span);
     };
     const finish = (commit) => {
-      var _a3, _b;
+      var _a3, _b2;
       if (finished) return;
       finished = true;
       if (timer !== void 0) window.clearTimeout(timer);
       if ((_a3 = host.hasPointerCapture) == null ? void 0 : _a3.call(host, id)) host.releasePointerCapture(id);
       untrack();
-      if (touch) touches.delete(doc);
+      releaseTouch == null ? void 0 : releaseTouch();
       doc.removeEventListener("pointermove", move, true);
       doc.removeEventListener("pointerup", up, true);
       doc.removeEventListener("pointercancel", interrupted, true);
       doc.removeEventListener("keydown", key, true);
-      (_b = doc.defaultView) == null ? void 0 : _b.removeEventListener("blur", cancel);
+      (_b2 = doc.defaultView) == null ? void 0 : _b2.removeEventListener("blur", cancel);
       suppress = !commit || !!span || held;
       if (span || held) {
         options.preview();
@@ -5081,12 +5098,12 @@ function bindRangeSelection(surface, options) {
       }
     };
     const untrack = trackTaskDrag(host, cancel);
-    if (touch) touches.set(doc, { id, ready: () => held, cancel });
+    const releaseTouch = touch ? registerTimeTouch(doc, id, () => held, cancel) : void 0;
     doc.addEventListener("pointermove", move, { capture: true, passive: false });
     doc.addEventListener("pointerup", up, true);
     doc.addEventListener("pointercancel", interrupted, true);
     doc.addEventListener("keydown", key, true);
-    (_a2 = doc.defaultView) == null ? void 0 : _a2.addEventListener("blur", cancel);
+    (_b = doc.defaultView) == null ? void 0 : _b.addEventListener("blur", cancel);
   });
   return () => suppress;
 }
@@ -6091,6 +6108,283 @@ function drawTimeline(parent, o) {
   return scroll;
 }
 
+// src/ui/calendar/block-gestures.ts
+function blockDestination(mode, task, source, target, first) {
+  if (mode !== "move" && source.day !== target.day) return;
+  if (source.start === target.start && source.day === target.day) {
+    return { day: source.day, start: task.start, duration: task.duration };
+  }
+  const start = mode === "move" ? target.start - (source.start - first) : mode === "start" ? target.start : task.start;
+  const end = mode === "end" ? target.start + target.duration : task.start + task.duration;
+  return { day: target.day, start, duration: mode === "move" ? task.duration : end - start };
+}
+function blockGestures(body, o, horizontal, range) {
+  const { from, to } = visibleHours(o.hours);
+  const tiles = /* @__PURE__ */ new Map();
+  const columns = /* @__PURE__ */ new Map();
+  function register(element, day, span) {
+    const tile = { element, day, start: span.start, duration: span.duration };
+    tiles.set(element, tile);
+    if (!columns.has(day)) columns.set(day, []);
+    columns.get(day).push(tile);
+  }
+  function bind(button, day, cell, task) {
+    const source = { day, start: cell.start, duration: cell.duration };
+    const begins = task.start >= cell.start;
+    const ends = task.start + task.duration <= cell.start + cell.duration;
+    const gesture = bindTimelineTask(button, (point) => {
+      var _a;
+      return (_a = o.onMenu) == null ? void 0 : _a.call(o, point, day, task);
+    });
+    const modeAt = (event) => {
+      const rect = button.getBoundingClientRect();
+      const length = horizontal ? rect.width : rect.height;
+      const pos = horizontal ? event.clientX - rect.left : event.clientY - rect.top;
+      const edge = Math.min(event.pointerType === "touch" ? 16 : 9, length * 0.28);
+      return begins && pos <= edge ? "start" : ends && pos >= length - edge ? "end" : "move";
+    };
+    button.addEventListener("pointermove", (event) => {
+      button.classList.toggle("is-resizing", modeAt(event) !== "move");
+    });
+    button.onclick = (event) => {
+      if (!event.detail) o.onOpen(day, task);
+    };
+    button.addEventListener("pointerdown", (down) => {
+      if (!gesture.begin(down) || down.button !== 0 || down.isPrimary === false) return;
+      down.preventDefault();
+      down.stopPropagation();
+      const mode = modeAt(down);
+      const touch = down.pointerType === "touch";
+      const doc = body.ownerDocument;
+      const win = doc.defaultView;
+      const id = down.pointerId;
+      const first = columns.get(day).find((t) => t.start + t.duration > task.start).start;
+      let active2 = false, moved = false, finished = false;
+      let popup, frame;
+      let last = down;
+      let painted = [];
+      const clear = () => {
+        for (const el of painted) el.classList.remove("is-block-preview", "is-block-invalid");
+        painted = [];
+      };
+      const paint = (event) => {
+        var _a, _b, _c;
+        clear();
+        const hit = (_a = doc.elementFromPoint(event.clientX, event.clientY)) == null ? void 0 : _a.closest(".tasktime-block-tile");
+        const tile = hit && tiles.get(hit);
+        if (!tile) {
+          popup == null ? void 0 : popup.remove();
+          popup = void 0;
+          return;
+        }
+        const result = blockDestination(mode, task, source, tile, first);
+        const valid = result && result.duration >= MIN_ACTIVITY && result.start >= from && result.start + result.duration <= to && !findOverlap((_b = o.plans[result.day]) != null ? _b : [], result.start, result.duration, day === result.day ? task.id : void 0);
+        painted = valid ? columns.get(result.day).filter((t) => t.start < result.start + result.duration && t.start + t.duration > result.start).map((t) => t.element) : [tile.element];
+        for (const el of painted) el.addClass(valid ? "is-block-preview" : "is-block-invalid");
+        popup != null ? popup : popup = doc.body.createDiv({ cls: "tasktime-all-day-drag-preview" });
+        popup.textContent = valid ? result.day + " \xB7 " + range(result) : "Unavailable";
+        popup.style.left = Math.max(4, Math.min(event.clientX + 12, ((_c = win == null ? void 0 : win.innerWidth) != null ? _c : 0) - popup.offsetWidth - 6)) + "px";
+        popup.style.top = Math.max(4, event.clientY - (touch ? 70 : 16) - popup.offsetHeight) + "px";
+        return valid ? result : void 0;
+      };
+      const begin = () => {
+        active2 = true;
+        o.onBusy(true);
+        try {
+          button.setPointerCapture(id);
+        } catch (e) {
+        }
+        body.addClass("is-block-dragging");
+        paint(down);
+      };
+      const timer = touch ? window.setTimeout(begin, HOLD_MS) : void 0;
+      const scroll = () => {
+        frame = void 0;
+        if (finished || !body.isConnected) return;
+        const rect = body.getBoundingClientRect();
+        if (last.clientX < rect.left || last.clientX > rect.right || !scrollDragPane(body, last.clientY)) return;
+        paint(last);
+        frame = win == null ? void 0 : win.requestAnimationFrame(scroll);
+      };
+      const move = (event) => {
+        var _a;
+        if (event.pointerId !== id) return;
+        if (!moved && Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) < 6) return;
+        if (touch && !active2) {
+          cancel();
+          return;
+        }
+        event.preventDefault();
+        if (!active2) begin();
+        moved = true;
+        last = event;
+        paint(event);
+        if (frame === void 0) frame = (_a = win == null ? void 0 : win.requestAnimationFrame) == null ? void 0 : _a.call(win, scroll);
+      };
+      const finish = (up) => {
+        var _a;
+        if (finished) return;
+        finished = true;
+        const result = up && moved ? paint(up) : void 0;
+        if (timer !== void 0) window.clearTimeout(timer);
+        if (frame !== void 0) win == null ? void 0 : win.cancelAnimationFrame(frame);
+        releaseTouch == null ? void 0 : releaseTouch();
+        untrack();
+        doc.removeEventListener("pointermove", move, true);
+        doc.removeEventListener("pointerup", release, true);
+        doc.removeEventListener("pointercancel", interrupted, true);
+        doc.removeEventListener("keydown", key, true);
+        win == null ? void 0 : win.removeEventListener("blur", cancel);
+        if ((_a = button.hasPointerCapture) == null ? void 0 : _a.call(button, id)) button.releasePointerCapture(id);
+        clear();
+        popup == null ? void 0 : popup.remove();
+        body.classList.remove("is-block-dragging");
+        if (active2) o.onBusy(false);
+        if (up && !active2 && !gesture.held(down, up)) o.onOpen(day, task);
+        if (result && (result.day !== day || result.start !== task.start || result.duration !== task.duration)) {
+          o.onMove(day, task.id, result.day, result.start, result.duration);
+        }
+      };
+      const release = (event) => {
+        if (event.pointerId === id) finish(event);
+      };
+      const cancel = () => finish();
+      const interrupted = (event) => {
+        if (event.pointerId === id) cancel();
+      };
+      const key = (event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          cancel();
+        }
+      };
+      const untrack = trackTaskDrag(button, cancel);
+      const releaseTouch = touch ? registerTimeTouch(doc, id, () => active2, cancel) : void 0;
+      doc.addEventListener("pointermove", move, { capture: true, passive: false });
+      doc.addEventListener("pointerup", release, true);
+      doc.addEventListener("pointercancel", interrupted, true);
+      doc.addEventListener("keydown", key, true);
+      win == null ? void 0 : win.addEventListener("blur", cancel);
+    });
+  }
+  return { register, bind };
+}
+
+// src/ui/calendar/block-grid.ts
+function blockCells(plan, from, to, size) {
+  const cells = [];
+  for (let start = from; start < to; start += size) {
+    const end = Math.min(to, start + size);
+    const entries = plan.filter((a) => a.start < end && a.start + a.duration > start);
+    cells.push({ start, duration: end - start, entries });
+  }
+  return cells;
+}
+function drawBlockGrid(body, o, size, gutter, weekendClass) {
+  var _a, _b, _c, _d;
+  const { from, to } = visibleHours(o.hours);
+  const single = o.showDayHeaders === false;
+  const across = single ? 60 / size : 1;
+  const step = size * across;
+  const rows2 = Math.ceil((to - from) / step);
+  const height = Math.max(22, (single ? 64 : 30) * ((_a = o.zoom) != null ? _a : 1), (body.clientHeight - 18) / rows2);
+  const clock = (m) => formatClock(m, o.clockFormat);
+  const range = (a) => clock(a.start) + "\u2013" + clock(a.start + a.duration);
+  body.addClass("tasktime-block-grid");
+  body.addClass("tasktime-shape-" + ((_b = o.blockShape) != null ? _b : "rectangle"));
+  body.setAttribute("data-hour-px", String(height * 60 / step));
+  body.style.setProperty("--tt-cell-height", height + "px");
+  body.style.setProperty("--tt-cell-count", String(across));
+  const axis = body.createDiv({ cls: "tasktime-block-axis" });
+  axis.style.flexBasis = gutter;
+  for (let m = from; m < to; m += step) axis.createDiv({ text: clock(m) });
+  axis.createSpan({ text: to === 1440 && o.clockFormat === "24h" ? "24:00" : clock(to) });
+  const shaded = outsideHours(o.hours);
+  const gestures2 = blockGestures(body, o, single, range);
+  for (const day of o.days) {
+    const col = body.createDiv({ cls: "tasktime-block-column" + weekendClass(day) });
+    const cells = blockCells((_c = o.plans[day]) != null ? _c : [], from, to, size);
+    const tiles = [];
+    const preview = (span) => tiles.forEach((tile, i) => {
+      const cell = cells[i];
+      tile.classList.toggle("is-selected", !!span && cell.start < span.start + span.duration && cell.start + cell.duration > span.start);
+    });
+    const blocked = cells.filter((c) => c.entries.length || c.duration < MIN_ACTIVITY).map((c) => ({ id: String(c.start), name: "", start: c.start, duration: c.duration }));
+    const suppress = bindRangeSelection(col, {
+      plan: blocked,
+      ignore: ".is-occupied",
+      minuteAt(event, previous) {
+        const rect = col.getBoundingClientRect();
+        const x = Math.min(across - 1, Math.max(0, Math.floor((event.clientX - rect.left) / rect.width * across)));
+        const y = Math.floor((event.clientY - rect.top) / height);
+        if (previous === void 0 && y * across + x >= cells.length) return NaN;
+        return cells[Math.min(cells.length - 1, Math.max(0, y * across + x))].start;
+      },
+      resolve(gap, anchor, at) {
+        const start = Math.max(gap.freeStart, Math.min(anchor, at));
+        const end = Math.min(gap.freeEnd, to, Math.max(anchor, at) + size);
+        return { start, duration: end - start };
+      },
+      preview,
+      onBusy: (busy) => o.onBusy(busy),
+      onNew: (start, duration) => o.onNew(day, start, duration)
+    });
+    let labels = /* @__PURE__ */ new Set();
+    for (const cell of cells) {
+      const previous = labels;
+      labels = /* @__PURE__ */ new Set();
+      const { start, duration, entries } = cell;
+      const end = start + duration;
+      const tile = col.createDiv({ cls: "tasktime-block-tile" });
+      tiles.push(tile);
+      gestures2.register(tile, day, cell);
+      const now = day === o.todayKey ? o.nowMin : null;
+      if (day < o.todayKey || now !== null && now >= end) tile.addClass("is-elapsed");
+      else if (now !== null && now >= start) {
+        tile.addClass("is-current");
+        tile.style.setProperty("--tt-progress", 100 * (now - start) / duration + "%");
+      }
+      if (shaded.some((s) => start >= s.start && end <= s.start + s.duration)) tile.addClass("is-outside");
+      if (!entries.length) {
+        const short = duration < MIN_ACTIVITY;
+        const label = day + " \xB7 " + range(cell) + (short ? " \xB7 Less than 10 minutes" : " \xB7 Add task or event");
+        const button = tile.createEl("button", {
+          cls: "tasktime-block-free",
+          attr: { "aria-label": label, title: label }
+        });
+        button.disabled = short;
+        if (o.onAllDayDrop && !short) {
+          bindAllDayTarget(
+            tile,
+            () => ({ date: day, start, duration, label: day + " \xB7 " + range(cell) }),
+            (task) => o.onAllDayDrop(task.date, task.id, day, { start, duration })
+          );
+        }
+        button.onclick = (event) => {
+          if (!short && (!event.detail || !suppress())) o.onNew(day, start, duration);
+        };
+        continue;
+      }
+      tile.addClass("is-occupied");
+      for (const a of entries) {
+        const name = displayTaskName(a.name, o.priorityTags, a.plainBullet);
+        const key = (a.plainBullet ? "event:" : "task:") + name.trim();
+        const continuation = previous.has(key);
+        labels.add(key);
+        const button = tile.createEl("button", {
+          cls: a.plainBullet ? "tasktime-block-event" : "tasktime-block-task",
+          text: continuation ? "" : (a.plainBullet ? "\u25C6 " : a.done ? "\u2713 " : "\u25A1 ") + name,
+          attr: { "aria-label": [day, range(a), a.plainBullet ? "Event" : a.done ? "Completed task" : "Task", name].join(" \xB7 ") }
+        });
+        markRepeat(button, a);
+        bindTaskTooltip(button, a, range(a), o.priorityTags);
+        gestures2.bind(button, day, cell, a);
+      }
+    }
+    if (((_d = o.selection) == null ? void 0 : _d.date) === day) preview(o.selection);
+  }
+}
+
 // src/ui/children-view.ts
 function drawChildItems(parent, items, toggle, open, disclosure) {
   var _a;
@@ -6223,7 +6517,7 @@ function drawWeek(root, o) {
     return;
   }
   const fmt = o.clockFormat;
-  const gutterWidth = zoom >= 1.5 || fmt === "12h" && (from % 60 || to % 60) ? "60px" : "34px";
+  const gutterWidth = o.blockSize ? fmt === "12h" ? "63px" : "42px" : zoom >= 1.5 || fmt === "12h" && (from % 60 || to % 60) ? "60px" : "34px";
   const wrap = root.createDiv({ cls: "tasktime-week" });
   root.classList.add("tasktime-has-week");
   if ((_f = o.showDayHeaders) != null ? _f : o.days.length > 1) {
@@ -6247,6 +6541,8 @@ function drawWeek(root, o) {
     }
   }
   const body = wrap.createDiv({ cls: "tasktime-week-body" });
+  body.setAttribute("data-period", o.showDayHeaders === false ? "day" : "week");
+  if (o.blockSize) return drawBlockGrid(body, o, o.blockSize, gutterWidth, weekendClass);
   hourPx = fittedVerticalScale(to - from, body.clientHeight, zoom, !!((_g = o.hours) == null ? void 0 : _g.hideOutsideHours), WEEK_HOUR_PX / 60) * 60;
   body.setAttribute("data-hour-px", String(hourPx));
   const gutter = body.createDiv({ cls: "tasktime-week-hours" });
@@ -6544,7 +6840,9 @@ var PlannerCalendarBindings = class {
       gridInterval: this.context.plugin.data.gridInterval,
       zoom: this.context.zoom,
       selection: this.context.captureSpan ? { date: this.context.date, ...this.context.captureSpan } : void 0,
-      layout: singleDay || this.context.plugin.data.weekLayout === "list" || !this.context.plugin.data.enableWeekHorizontal ? "vertical" : this.context.plugin.data.weekLayout,
+      layout: !singleDay && this.context.plugin.data.enableWeekHorizontal && this.context.plugin.data.weekLayout === "horizontal" ? "horizontal" : "vertical",
+      blockShape: this.context.plugin.data.blockShape,
+      blockSize: singleDay ? this.context.plugin.data.dayLayout === "blocks" ? this.context.plugin.data.blockDurations.day || 10 : void 0 : this.context.plugin.data.weekLayout === "blocks" ? this.context.plugin.data.blockDurations.week || 60 : void 0,
       onLink: (day, target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, day),
       days,
       plans,
@@ -6585,7 +6883,8 @@ var PlannerCalendarBindings = class {
       const minutesFromStart = nowMin - visibleHours(activeDayHours(this.context.plugin.data)).from;
       if (this.context.focusNow) this.context.weekScroll = Math.max(0, minutesFromStart / 60 * hourPx - (body.clientHeight || 176) / 2);
       this.context.focusNow = false;
-      body.scrollTop = (_a = this.context.weekScroll) != null ? _a : Math.max(0, minutesFromStart / 60 * hourPx - 2 * hourPx);
+      const lead = body.classList.contains("tasktime-block-grid") ? Math.min(2 * hourPx, body.clientHeight / 2) : 2 * hourPx;
+      body.scrollTop = (_a = this.context.weekScroll) != null ? _a : Math.max(0, minutesFromStart / 60 * hourPx - lead);
     }
   }
   renderDial(root, plan, half, nowMin) {
@@ -7009,7 +7308,7 @@ function renderPeriodNav(context, tools, date, isToday) {
   const label = isToday && mode === "day" ? "Return to the current time" : "Return to today";
   const center = nav.createEl("button", { cls: "tasktime-today", attr: { "aria-label": label } });
   center.onclick = () => {
-    if (mode === "day" && context.plugin.data.dayLayout === "vertical") {
+    if (mode === "day" && context.plugin.data.dayLayout !== "circle") {
       context.focusNow = true;
       context.weekScroll = null;
     }
@@ -7100,6 +7399,7 @@ function renderVisibilityControls(parent, context, hasTimeline) {
 // src/ui/planner/toolbar.ts
 var import_obsidian19 = require("obsidian");
 var layouts = {
+  blocks: { name: "Blocks", icon: "layout-grid" },
   circle: { name: "Clock", icon: "clock" },
   vertical: { name: "Vertical", icon: "columns-3" },
   horizontal: { name: "Horizontal", icon: "rows-3" },
@@ -7130,7 +7430,7 @@ function renderPlannerToolbar(context, root, isToday) {
     const symbol = picker.createSpan({ cls: "clickable-icon", attr: { "aria-hidden": "true" } });
     const layout = picker.createEl("select", { attr: { "aria-label": "Schedule layout" } });
     const data = context.plugin.data;
-    const options = context.mode === "day" ? ["circle", "vertical"] : data.enableWeekHorizontal ? ["vertical", "horizontal", "list"] : ["vertical", "list"];
+    const options = context.mode === "day" ? ["circle", "vertical", "blocks"] : data.enableWeekHorizontal ? ["vertical", "horizontal", "blocks", "list"] : ["vertical", "blocks", "list"];
     for (const value of options) layout.createEl("option", { value, text: layouts[value].name });
     const selected2 = context.mode === "day" ? data.dayLayout : data.weekLayout === "horizontal" && !data.enableWeekHorizontal ? "vertical" : data.weekLayout;
     layout.value = selected2;
@@ -7477,7 +7777,11 @@ var TaskTimeView = class extends import_obsidian20.ItemView {
       this.horizontalWeekTop = oldScroll.scrollTop;
     }
     const oldWeek = root.querySelector(".tasktime-week-body");
-    if (oldWeek && !this.focusNow) this.weekScroll = oldWeek.scrollTop;
+    const layout = this.mode === "day" ? this.plugin.data.dayLayout : this.plugin.data.weekLayout;
+    if (oldWeek && !this.focusNow) {
+      const sameGrid = oldWeek.classList.contains("tasktime-block-grid") === (layout === "blocks") && oldWeek.getAttribute("data-period") === this.mode;
+      this.weekScroll = sameGrid ? oldWeek.scrollTop : null;
+    }
     const listScroll = this.renderedDate === this.date ? (_d = (_c = root.querySelector(".tasktime-task-pane")) == null ? void 0 : _c.scrollTop) != null ? _d : 0 : 0;
     const upperScroll = this.renderedDate === this.date ? (_f = (_e = root.querySelector(".tasktime-clock-pane")) == null ? void 0 : _e.scrollTop) != null ? _f : 0 : 0;
     this.renderedDate = this.date;
@@ -7599,7 +7903,7 @@ var TaskTimeView = class extends import_obsidian20.ItemView {
     }
     const split = root.createDiv({ cls: "tasktime-split" });
     const upper = split.createDiv({ cls: "tasktime-clock-pane" });
-    if (this.plugin.data.dayLayout !== "vertical") this.drawAllDay(upper, this.date);
+    if (this.plugin.data.dayLayout === "circle") this.drawAllDay(upper, this.date);
     if (this.plugin.data.dayLayout === "circle") {
       const { from, to } = visibleHours(activeDayHours(this.plugin.data));
       const half = to <= 720 ? 0 : from >= 720 ? 1 : (_g = this.half) != null ? _g : isToday && nowMin >= 720 ? 1 : 0;
@@ -7625,9 +7929,9 @@ var TaskTimeView = class extends import_obsidian20.ItemView {
       this.resizePanes(split, upper, divider, lower, false);
     } else {
       upper.classList.add("tasktime-fill-pane");
-      if (this.plugin.data.dayLayout === "vertical") upper.addClass("tasktime-calendar-expanded");
+      if (this.plugin.data.dayLayout !== "circle") upper.addClass("tasktime-calendar-expanded");
     }
-    if (this.plugin.data.dayLayout === "vertical") {
+    if (this.plugin.data.dayLayout !== "circle") {
       upper.addClass("tasktime-vertical-pane");
       this.renderWeek(upper, nowMin, today, true);
     }
@@ -7681,11 +7985,11 @@ var TaskTimeView = class extends import_obsidian20.ItemView {
     const previousDay = this.plugin.data.dayLayout, previousWeek = this.plugin.data.weekLayout;
     if (target.startsWith("day-")) {
       this.mode = "day";
-      this.plugin.data.dayLayout = target === "day-vertical" ? "vertical" : "circle";
+      this.plugin.data.dayLayout = target === "day-blocks" ? "blocks" : target === "day-vertical" ? "vertical" : "circle";
       if (target === "day-timeline") this.showCircleTimeline = true;
     } else if (target.startsWith("week-")) {
       this.mode = "week";
-      this.plugin.data.weekLayout = target === "week-list" ? "list" : target === "week-horizontal" ? "horizontal" : "vertical";
+      this.plugin.data.weekLayout = target === "week-blocks" ? "blocks" : target === "week-list" ? "list" : target === "week-horizontal" ? "horizontal" : "vertical";
     } else this.mode = "month";
     this.captureSpan = void 0;
     this.monthListJump = true;
@@ -7715,7 +8019,7 @@ var TaskTimeView = class extends import_obsidian20.ItemView {
       const r = timeline == null ? void 0 : timeline.getBoundingClientRect();
       if (r && point.x >= r.left && point.x <= r.right && point.y >= r.top && point.y <= r.bottom) layout = "horizontal";
     }
-    const selector = layout === "circle" ? ".tasktime-dial-viewport" : layout === "vertical" ? ".tasktime-week-body" : this.mode === "week" ? ".tasktime-week-horizontal" : ".tasktime-tl-scroll";
+    const selector = layout === "circle" ? ".tasktime-dial-viewport" : layout === "vertical" || layout === "blocks" ? ".tasktime-week-body" : this.mode === "week" ? ".tasktime-week-horizontal" : ".tasktime-tl-scroll";
     const hosts = Array.from(this.contentEl.querySelectorAll(selector));
     const host = point ? (_a = hosts.find((el) => {
       const r = el.getBoundingClientRect();
@@ -7760,7 +8064,7 @@ var TaskTimeView = class extends import_obsidian20.ItemView {
     if (layout === "horizontal") {
       this.tlScroll = left;
       this.horizontalWeekScroll = left;
-    } else if (layout === "vertical") this.weekScroll = top;
+    } else if (layout === "vertical" || layout === "blocks") this.weekScroll = top;
     else this.dialScroll = { left, top };
   }
   positionTimeline() {

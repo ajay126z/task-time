@@ -27,7 +27,7 @@ import { bindPlannerZoom, clampZoom, loadZoom, saveZoom, zoomScroll } from "./ca
 import { weekDays } from "../domain/weekly";
 
 export const VIEW_TYPE = "tasktime-view";
-export type PlannerTarget = "day-clock" | "day-timeline" | "day-vertical" | "week-vertical" | "week-horizontal" | "week-list" | "month" | "today";
+export type PlannerTarget = "day-blocks" | "week-blocks" | "day-clock" | "day-timeline" | "day-vertical" | "week-vertical" | "week-horizontal" | "week-list" | "month" | "today";
 
 export class TaskTimeView extends ItemView {
   private disposed = false;
@@ -186,7 +186,12 @@ export class TaskTimeView extends ItemView {
     if (oldScroll && !this.centerTimeline) this.tlScroll = oldScroll.scrollLeft;
     if (this.mode === "week" && oldScroll) { this.horizontalWeekScroll = oldScroll.scrollLeft; this.horizontalWeekTop = oldScroll.scrollTop; }
     const oldWeek = root.querySelector(".tasktime-week-body");
-    if (oldWeek && !this.focusNow) this.weekScroll = oldWeek.scrollTop;
+    const layout = this.mode === "day" ? this.plugin.data.dayLayout : this.plugin.data.weekLayout;
+    if (oldWeek && !this.focusNow) {
+      const sameGrid = oldWeek.classList.contains("tasktime-block-grid") === (layout === "blocks")
+        && oldWeek.getAttribute("data-period") === this.mode;
+      this.weekScroll = sameGrid ? oldWeek.scrollTop : null;
+    }
     const listScroll = this.renderedDate === this.date ? root.querySelector(".tasktime-task-pane")?.scrollTop ?? 0 : 0;
     const upperScroll = this.renderedDate === this.date ? root.querySelector(".tasktime-clock-pane")?.scrollTop ?? 0 : 0;
     this.renderedDate = this.date;
@@ -300,7 +305,7 @@ export class TaskTimeView extends ItemView {
 
     const split = root.createDiv({ cls: "tasktime-split" });
     const upper = split.createDiv({ cls: "tasktime-clock-pane" });
-    if (this.plugin.data.dayLayout !== "vertical") this.drawAllDay(upper, this.date);
+    if (this.plugin.data.dayLayout === "circle") this.drawAllDay(upper, this.date);
     if (this.plugin.data.dayLayout === "circle") {
       const { from, to } = visibleHours(activeDayHours(this.plugin.data));
       const half = to <= 720 ? 0 : from >= 720 ? 1 : this.half ?? (isToday && nowMin >= 720 ? 1 : 0);
@@ -322,10 +327,10 @@ export class TaskTimeView extends ItemView {
 
     } else {
       upper.classList.add("tasktime-fill-pane");
-      if (this.plugin.data.dayLayout === "vertical") upper.addClass("tasktime-calendar-expanded");
+      if (this.plugin.data.dayLayout !== "circle") upper.addClass("tasktime-calendar-expanded");
     }
 
-    if (this.plugin.data.dayLayout === "vertical") {
+    if (this.plugin.data.dayLayout !== "circle") {
       upper.addClass("tasktime-vertical-pane");
       this.renderWeek(upper, nowMin, today, true);
     }
@@ -375,11 +380,11 @@ export class TaskTimeView extends ItemView {
     const previousDay = this.plugin.data.dayLayout, previousWeek = this.plugin.data.weekLayout;
     if (target.startsWith("day-")) {
       this.mode = "day";
-      this.plugin.data.dayLayout = target === "day-vertical" ? "vertical" : "circle";
+      this.plugin.data.dayLayout = target === "day-blocks" ? "blocks" : target === "day-vertical" ? "vertical" : "circle";
       if (target === "day-timeline") this.showCircleTimeline = true;
     } else if (target.startsWith("week-")) {
       this.mode = "week";
-      this.plugin.data.weekLayout = target === "week-list" ? "list" : target === "week-horizontal" ? "horizontal" : "vertical";
+      this.plugin.data.weekLayout = target === "week-blocks" ? "blocks" : target === "week-list" ? "list" : target === "week-horizontal" ? "horizontal" : "vertical";
     } else this.mode = "month";
     this.captureSpan = undefined; this.monthListJump = true;
     this.weekScroll = null; this.tlScroll = null; this.horizontalWeekScroll = 0;
@@ -405,7 +410,7 @@ export class TaskTimeView extends ItemView {
       const r = timeline?.getBoundingClientRect();
       if (r && point.x >= r.left && point.x <= r.right && point.y >= r.top && point.y <= r.bottom) layout = "horizontal";
     }
-    const selector = layout === "circle" ? ".tasktime-dial-viewport" : layout === "vertical" ? ".tasktime-week-body" : this.mode === "week" ? ".tasktime-week-horizontal" : ".tasktime-tl-scroll";
+    const selector = layout === "circle" ? ".tasktime-dial-viewport" : layout === "vertical" || layout === "blocks" ? ".tasktime-week-body" : this.mode === "week" ? ".tasktime-week-horizontal" : ".tasktime-tl-scroll";
     const hosts = Array.from(this.contentEl.querySelectorAll<HTMLElement>(selector));
     const host = point ? hosts.find((el) => { const r = el.getBoundingClientRect(); return point.x >= r.left && point.x <= r.right && point.y >= r.top && point.y <= r.bottom; }) ?? hosts[0] : hosts[0];
     const rect = host?.getBoundingClientRect();
@@ -431,7 +436,7 @@ export class TaskTimeView extends ItemView {
       if (layout !== "horizontal") el.scrollTop = top;
     });
     if (layout === "horizontal") { this.tlScroll = left; this.horizontalWeekScroll = left; }
-    else if (layout === "vertical") this.weekScroll = top;
+    else if (layout === "vertical" || layout === "blocks") this.weekScroll = top;
     else this.dialScroll = { left, top };
   }
 

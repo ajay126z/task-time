@@ -156,6 +156,17 @@ it("defaults day hours off and retains the saved range and timer across toggles"
   expect(f.tab.update).toHaveBeenCalledTimes(2);
 });
 
+it("remembers the shared Blocks shape even when progress summaries are off", async () => {
+  const f = fixture({ timeBlocksEnabled: false });
+  expect(configuration(null).blockShape).toBe("rectangle");
+  expect(configuration({ blockShape: "unknown" }).blockShape).toBe("rectangle");
+  for (const shape of ["circle", "square", "rectangle"]) {
+    await f.render("Block shape").change(shape);
+    expect(configuration(f.plugin.data)).toMatchObject({ blockShape: shape, timeBlocksEnabled: false });
+  }
+  expect(f.plugin.persist).toHaveBeenCalledTimes(3);
+});
+
 it("persists time blocks independently of grid settings and hides duration when disabled", async () => {
   const f = fixture({ gridInterval: 30 });
   const hasDuration = () => f.definitions().some(row => row.name === "Day blocks");

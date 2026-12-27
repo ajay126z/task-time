@@ -3,7 +3,8 @@ import { axisLabel, clockTicks, horizontalTicks } from "./axis";
 import { DEFAULT_GRID_INTERVAL } from "../../core/config";
 import { moment } from "../../integrations/moment";
 import { trackTaskDrag } from "./drag-lifecycle";
-import type { GridInterval } from "../../core/types";
+import { drawBlockGrid } from "./block-grid";
+import type { BlockDuration, GridInterval, TaskTimeData } from "../../core/types";
 import { fittedHorizontalScale, fittedVerticalScale } from "./fit";
 import { markRepeat, taskIsPast } from "../task-tooltip";
 import { displayTaskName } from "../../domain/priority";
@@ -37,6 +38,8 @@ export interface WeekViewOptions {
   hideAllDay?: boolean;
   childDisclosure?(day: string, id: string): { collapsed: boolean; onChange(collapsed: boolean): void };
   gridInterval?: GridInterval;
+  blockSize?: BlockDuration;
+  blockShape?: TaskTimeData["blockShape"];
   priorityTags?: Record<TaskPriority, string>;
   onMenu?(point: TaskMenuPoint, day: string, task: Activity): void;
   onToAllDay?(from: string, id: string, to: string): Promise<boolean>;
@@ -134,7 +137,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
     return;
   }
   const fmt = o.clockFormat;
-  const gutterWidth = zoom >= 1.5 || (fmt === "12h" && (from % 60 || to % 60)) ? "60px" : "34px";
+  const gutterWidth = o.blockSize ? (fmt === "12h" ? "63px" : "42px") : zoom >= 1.5 || (fmt === "12h" && (from % 60 || to % 60)) ? "60px" : "34px";
   const wrap = root.createDiv({ cls: "tasktime-week" });
   root.classList.add("tasktime-has-week");
 
@@ -161,6 +164,8 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
   }
 
   const body = wrap.createDiv({ cls: "tasktime-week-body" });
+  body.setAttribute("data-period", o.showDayHeaders === false ? "day" : "week");
+  if (o.blockSize) return drawBlockGrid(body, o, o.blockSize, gutterWidth, weekendClass);
   hourPx = fittedVerticalScale(to - from, body.clientHeight, zoom, !!o.hours?.hideOutsideHours, WEEK_HOUR_PX / 60) * 60;
   body.setAttribute("data-hour-px", String(hourPx));
   const gutter = body.createDiv({ cls: "tasktime-week-hours" });

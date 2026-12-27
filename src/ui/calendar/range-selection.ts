@@ -2,8 +2,15 @@ import type { Activity } from "../../core/types";
 import { freeGapAt, selectedSpan, type Span } from "../../domain/plan";
 import { trackTaskDrag } from "./drag-lifecycle";
 
-const HOLD_MS = 350;
+export const HOLD_MS = 350;
 const touches = new WeakMap<Document, { id: number; ready(): boolean; cancel(): void }>();
+
+/** Share the hold threshold and swipe handoff across empty and occupied blocks. */
+export function registerTimeTouch(doc: Document, id: number, ready: () => boolean, cancel: () => void) {
+  const touch = { id, ready, cancel };
+  touches.set(doc, touch);
+  return () => { if (touches.get(doc) === touch) touches.delete(doc); };
+}
 
 /** The zoom listener runs first. A swipe before the hold threshold remains a pan. */
 export function selectingTime(doc: Document, event: PointerEvent) {
@@ -18,6 +25,7 @@ interface RangeOptions {
   plan: Activity[];
   host?: Element;
   ignore?: string;
+  resolve?: typeof selectedSpan;
   minuteAt(event: PointerEvent, previous?: number): number;
   preview(span?: Span): void;
   onBusy(busy: boolean): void;
@@ -35,6 +43,7 @@ export function bindRangeSelection(surface: HTMLElement | SVGPathElement, option
     const anchor = options.minuteAt(down);
     const gap = freeGapAt(options.plan, anchor);
     if (!gap) return;
+    const resolve = options.resolve ?? selectedSpan;
     const doc = host.ownerDocument;
     const touch = down.pointerType === "touch";
     const id = down.pointerId;
@@ -49,7 +58,7 @@ export function bindRangeSelection(surface: HTMLElement | SVGPathElement, option
       capture();
       held = true;
       options.onBusy(true);
-      options.preview(selectedSpan(gap, anchor, anchor));
+      options.preview(resolve(gap, anchor, anchor));
     }, HOLD_MS) : undefined;
 
     const move = (event: PointerEvent) => {
@@ -62,7 +71,7 @@ export function bindRangeSelection(surface: HTMLElement | SVGPathElement, option
         capture();
       }
       previous = options.minuteAt(event, previous);
-      const next = selectedSpan(gap, anchor, previous);
+      const next = resolve(gap, anchor, previous);
       if (span?.start === next.start && span.duration === next.duration) return;
       span = next;
       options.preview(span);
@@ -73,7 +82,7 @@ export function bindRangeSelection(surface: HTMLElement | SVGPathElement, option
       if (timer !== undefined) window.clearTimeout(timer);
       if (host.hasPointerCapture?.(id)) host.releasePointerCapture(id);
       untrack();
-      if (touch) touches.delete(doc);
+      releaseTouch?.();
       doc.removeEventListener("pointermove", move, true);
       doc.removeEventListener("pointerup", up, true);
       doc.removeEventListener("pointercancel", interrupted, true);
@@ -95,7 +104,7 @@ export function bindRangeSelection(surface: HTMLElement | SVGPathElement, option
     const interrupted = (event: PointerEvent) => { if (event.pointerId === id) cancel(); };
     const key = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); cancel(); } };
     const untrack = trackTaskDrag(host, cancel);
-    if (touch) touches.set(doc, { id, ready: () => held, cancel });
+    const releaseTouch = touch ? registerTimeTouch(doc, id, () => held, cancel) : undefined;
     doc.addEventListener("pointermove", move, { capture: true, passive: false });
     doc.addEventListener("pointerup", up, true);
     doc.addEventListener("pointercancel", interrupted, true);

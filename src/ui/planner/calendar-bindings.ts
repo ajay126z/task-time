@@ -23,7 +23,11 @@ export class PlannerCalendarBindings {
       gridInterval: this.context.plugin.data.gridInterval,
       zoom: this.context.zoom,
       selection: this.context.captureSpan ? { date: this.context.date, ...this.context.captureSpan } : undefined,
-      layout: singleDay || this.context.plugin.data.weekLayout === "list" || !this.context.plugin.data.enableWeekHorizontal ? "vertical" : this.context.plugin.data.weekLayout,
+      layout: !singleDay && this.context.plugin.data.enableWeekHorizontal && this.context.plugin.data.weekLayout === "horizontal" ? "horizontal" : "vertical",
+      blockShape: this.context.plugin.data.blockShape,
+      blockSize: singleDay
+        ? this.context.plugin.data.dayLayout === "blocks" ? this.context.plugin.data.blockDurations.day || 10 : undefined
+        : this.context.plugin.data.weekLayout === "blocks" ? this.context.plugin.data.blockDurations.week || 60 : undefined,
       onLink: (day, target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, day),
       days,
       plans,
@@ -59,7 +63,8 @@ export class PlannerCalendarBindings {
       const minutesFromStart = nowMin - visibleHours(activeDayHours(this.context.plugin.data)).from;
       if (this.context.focusNow) this.context.weekScroll = Math.max(0, (minutesFromStart / 60) * hourPx - (body.clientHeight || 176) / 2);
       this.context.focusNow = false;
-      body.scrollTop = this.context.weekScroll ?? Math.max(0, (minutesFromStart / 60) * hourPx - 2 * hourPx);
+      const lead = body.classList.contains("tasktime-block-grid") ? Math.min(2 * hourPx, body.clientHeight / 2) : 2 * hourPx;
+      body.scrollTop = this.context.weekScroll ?? Math.max(0, (minutesFromStart / 60) * hourPx - lead);
     }
   }
 

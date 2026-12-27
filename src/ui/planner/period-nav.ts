@@ -34,7 +34,7 @@ export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: s
   const label = isToday && mode === "day" ? "Return to the current time" : "Return to today";
   const center = nav.createEl("button", { cls: "tasktime-today", attr: { "aria-label": label } });
   center.onclick = () => {
-    if (mode === "day" && context.plugin.data.dayLayout === "vertical") {
+    if (mode === "day" && context.plugin.data.dayLayout !== "circle") {
       context.focusNow = true;
       context.weekScroll = null;
     }

@@ -53,6 +53,7 @@ export function configuration(raw: unknown): TaskTimeData {
     schemaVersion: DATA_VERSION,
     desktopViewOptions: d.desktopViewOptions === "buttons" || d.desktopViewOptions === "menu" ? d.desktopViewOptions : "auto",
     timeBlocksEnabled: d.timeBlocksEnabled === true,
+    blockShape: d.blockShape === "circle" || d.blockShape === "square" ? d.blockShape : "rectangle",
     hideTimeBlocks: {
       day: d.hideTimeBlocks?.day === true,
       week: d.hideTimeBlocks?.week === true,
@@ -102,8 +103,8 @@ export function configuration(raw: unknown): TaskTimeData {
     weekendDays: normalizeWeekendDays(d.weekendDays),
     shadeWeekends: d.shadeWeekends === true,
     weekStartsOn: Number.isInteger(d.weekStartsOn) && d.weekStartsOn! >= 0 && d.weekStartsOn! <= 6 ? d.weekStartsOn! : 1,
-    dayLayout: d.dayLayout === "vertical" ? d.dayLayout : "circle",
-    weekLayout: d.weekLayout === "list" ? "list" : d.weekLayout === "horizontal" && d.enableWeekHorizontal !== false ? "horizontal" : "vertical",
+    dayLayout: d.dayLayout === "blocks" || d.dayLayout === "vertical" ? d.dayLayout : "circle",
+    weekLayout: d.weekLayout === "blocks" || d.weekLayout === "list" ? d.weekLayout : d.weekLayout === "horizontal" && d.enableWeekHorizontal !== false ? "horizontal" : "vertical",
     prioritiesEnabled: d.prioritiesEnabled === true,
     priorityFormat: d.priorityFormat === "tags" || d.priorityFormat === "emoji" ? d.priorityFormat : "both",
     priorityTags: Object.fromEntries((["high", "medium", "low"] as const).map((key) => [key,

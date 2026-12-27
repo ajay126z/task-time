@@ -307,8 +307,15 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       });
     }
 
-    page(time, "Time blocks", () => enabled(d.timeBlocksEnabled), "Block duration, progress and day slices");
+    page(time, "Time blocks", () => enabled(d.timeBlocksEnabled), "Block shape, duration, progress and day slices");
     group("Time blocks");
+    row("Block shape", "Choose the shape of tiles in the Day and Week Blocks layouts.", setting => {
+      setting.addDropdown(dd => dd.addOption("rectangle", "Rectangle").addOption("square", "Square")
+        .addOption("circle", "Circle").setValue(d.blockShape).onChange(async value => {
+          d.blockShape = value === "circle" || value === "square" ? value : "rectangle";
+          await this.plugin.persist();
+        }));
+    });
     row("Enable time blocks", "Show progress and free blocks in Day, Week and Month.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.timeBlocksEnabled).onChange(async value => {
         d.timeBlocksEnabled = value;
@@ -319,8 +326,8 @@ export class TaskTimeSettingTab extends PluginSettingTab {
     if (d.timeBlocksEnabled) {
       group("Block duration and calculation range");
       for (const [mode, label, desc] of [
-        ["day", "Day", "Applies to the Clock, vertical timeline and day slices."],
-        ["week", "Week", "Applies to all Week layouts."],
+        ["day", "Day", "Sets the Day strip, day slices and Blocks layout. With Off, the layout uses 10 minutes."],
+        ["week", "Week", "Sets the Week strip and Blocks layout. With Off, the layout uses 60 minutes."],
         ["month", "Month", "Applies to the month summary and date tooltips."],
       ] as const) {
         row(`${label} blocks`, desc, setting => {
@@ -369,7 +376,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
           }));
       });
       if (d.blockDurations.day) group("Day slices");
-      if (d.blockDurations.day) row("Enable day slices", "Group blocks into named parts of the day in both Day layouts.", setting => {
+      if (d.blockDurations.day) row("Enable day slices", "Group blocks into named parts of the day in all Day layouts.", setting => {
         setting.addToggle(toggle => toggle.setValue(d.daySlicesEnabled).onChange(async value => {
           d.daySlicesEnabled = value;
           await this.plugin.persist();

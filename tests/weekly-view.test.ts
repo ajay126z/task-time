@@ -96,7 +96,7 @@ it("renders each calendar layout without legacy inbox controls", () => {
       : vi.mocked(drawWeek).mock.calls[0][1];
     expect(rendered.hours).toBeUndefined();
     if (layout === "vertical") expect(vi.mocked(drawWeek).mock.calls[0][1].days).toEqual(["2026-12-09"]);
-    expect(root.all().find(node => node.attrs["aria-label"] === "Schedule layout")!.children.map(node => node.value)).toEqual(["circle", "vertical"]);
+    expect(root.all().find(node => node.attrs["aria-label"] === "Schedule layout")!.children.map(node => node.value)).toEqual(["circle", "vertical", "blocks"]);
     expect(root.all().some((node) => /Save to inbox/.test(node.textContent + Object.values(node.attrs).join(" ")))).toBe(false);
   }
   Object.assign(view, { mode: "week" }); data.weekStartsOn = 3;
@@ -677,7 +677,7 @@ it("removes the Week note shortcut and disabled horizontal layout while keeping 
   const view = new TaskTimeView({} as never, plugin as never), root = new Node();
   Object.assign(view, { contentEl: root, date: "2026-12-09", mode: "week" }); view.refresh();
   expect(root.all().some(n => n.attrs["aria-label"] === "Open selected Daily Note")).toBe(false);
-  expect(root.all().filter(n => n.tag === "option").map(n => n.value)).toEqual(["vertical", "list"]);
+  expect(root.all().filter(n => n.tag === "option").map(n => n.value)).toEqual(["vertical", "blocks", "list"]);
   expect(vi.mocked(drawWeek).mock.calls.at(-1)![1].layout).toBe("vertical");
   expect(configuration(null).showDayTimeline).toBe(true);
   expect(configuration(null).enableWeekHorizontal).toBe(true);
@@ -721,6 +721,7 @@ it("palette view navigation preserves the selected date, reveals Timeline, and h
   const view = new TaskTimeView({} as never, plugin as never), root = new Node();
   Object.assign(view, { contentEl: root, date: "2026-12-09", showCircleTimeline: false });
   for (const [target, mode, layout] of [
+    ["day-blocks", "day", "blocks"], ["week-blocks", "week", "blocks"],
     ["day-vertical", "day", "vertical"], ["day-clock", "day", "circle"], ["day-timeline", "day", "circle"],
     ["week-vertical", "week", "vertical"], ["week-horizontal", "week", "horizontal"], ["week-list", "week", "list"], ["month", "month", null],
   ] as const) {

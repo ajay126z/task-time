@@ -222,3 +222,9 @@ Tests cover pure scheduling/Markdown logic, provider routing, guarded mutations,
 ## Extending the plugin
 
 Put time/date or validation rules in `domain/`, Markdown transformations in `notes/`, and host/provider operations in `integrations/` or the mutation coordinator. Keep renderer callbacks narrow and route every edit through existing guarded mutations. Add tests under `tests/`, update this module map if responsibilities change, and keep source paths in third-party notices accurate.
+
+## Blocks calendar
+
+Day and Week share the vertical calendar header, all-day band and scroll surface in `ui/calendar/week.ts`. For Blocks, `block-grid.ts` projects timed entries onto half-open intervals starting at the visible range boundary. It retains each intersecting entry and passes the original activity to the editor. A custom span resolver in `range-selection.ts` selects inclusive cells within one free gap. No cell or draft is persisted.
+
+`block-gestures.ts` maps tiles to dates and minute ranges within one grid. Each button captures its own activity ID, including continuations. The gesture checks actual destination intervals against the displayed plan and rechecks the pointer target on release. A valid change calls the existing `onMove` binding for note validation and persistence. The touch hold shares the scroll handoff in `range-selection.ts`, and `drag-lifecycle.ts` cancels active listeners when the view closes.

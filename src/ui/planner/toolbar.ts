@@ -8,6 +8,7 @@ import type { PlannerContext } from "./context";
 type ToolbarContext = Pick<PlannerContext, "displayedDays" | "mode" | "monthListJump" | "captureSpan" | "centerTimeline" | "syncVisible" | "render" | "hideAllDay" | "plugin" | "showTasks" | "date" | "weekScroll" | "focusNow" | "zoom" | "setZoom" | "selectDate">;
 
 const layouts = {
+  blocks: { name: "Blocks", icon: "layout-grid" },
   circle: { name: "Clock", icon: "clock" },
   vertical: { name: "Vertical", icon: "columns-3" },
   horizontal: { name: "Horizontal", icon: "rows-3" },
@@ -41,8 +42,8 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
     const symbol = picker.createSpan({ cls: "clickable-icon", attr: { "aria-hidden": "true" } });
     const layout = picker.createEl("select", { attr: { "aria-label": "Schedule layout" } });
     const data = context.plugin.data;
-    const options: (keyof typeof layouts)[] = context.mode === "day" ? ["circle", "vertical"]
-      : data.enableWeekHorizontal ? ["vertical", "horizontal", "list"] : ["vertical", "list"];
+    const options: (keyof typeof layouts)[] = context.mode === "day" ? ["circle", "vertical", "blocks"]
+      : data.enableWeekHorizontal ? ["vertical", "horizontal", "blocks", "list"] : ["vertical", "blocks", "list"];
     for (const value of options) layout.createEl("option", { value, text: layouts[value].name });
     const selected = context.mode === "day" ? data.dayLayout
       : data.weekLayout === "horizontal" && !data.enableWeekHorizontal ? "vertical" : data.weekLayout;
@@ -50,8 +51,8 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
     setIcon(symbol, layouts[selected].icon);
     setTooltip(picker, `Schedule layout · ${layouts[selected].name}`);
     layout.onchange = () => {
-      if (context.mode === "day") context.plugin.data.dayLayout = layout.value as "circle" | "vertical";
-      else context.plugin.data.weekLayout = layout.value as "horizontal" | "vertical" | "list";
+      if (context.mode === "day") context.plugin.data.dayLayout = layout.value as typeof data.dayLayout;
+      else context.plugin.data.weekLayout = layout.value as typeof data.weekLayout;
       context.weekScroll = null; context.centerTimeline = true;
       void context.plugin.persist();
     };

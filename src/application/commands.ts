@@ -33,6 +33,7 @@ export function registerPlannerCommands(plugin: TaskTimePlugin, openSidebar: () 
     },
   });
   const views: [PlannerTarget, string][] = [
+    ["day-blocks", "Open Day: Blocks"], ["week-blocks", "Open Week: Blocks"],
     ["day-clock", "Open Day: Clock"], ["day-timeline", "Open Day: Timeline"], ["day-vertical", "Open Day: Vertical"],
     ["week-vertical", "Open Week: Vertical"], ["week-horizontal", "Open Week: Horizontal"], ["week-list", "Open Week: Tasks list"],
     ["month", "Open Month"], ["today", "Go to today in current view"],

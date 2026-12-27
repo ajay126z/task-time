@@ -1,5 +1,5 @@
 import { cancelTaskDrags } from "../src/ui/calendar/drag-lifecycle";
-import { bindAllDayTarget } from "../src/ui/calendar/all-day-drag";
+import { bindAllDaySource, bindAllDayTarget } from "../src/ui/calendar/all-day-drag";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("obsidian", () => ({ Modal: class {}, setIcon: vi.fn(), moment: () => ({ format: () => "Dec" }) }));
 vi.mock("../src/ui/task-links", () => ({ renderTaskTitle: vi.fn() }));
@@ -497,4 +497,148 @@ it.each(["horizontal", "vertical"] as const)("enables drag and resize controls o
   expect(block.listeners.get("pointerdown")?.size).toBeGreaterThan(0);
   expect(block.querySelectorAll(".tasktime-bar-h")).toHaveLength(layout === "horizontal" ? 2 : 0);
   expect(block.querySelectorAll(".tasktime-block-grip")).toHaveLength(0);
+});
+
+describe("Blocks calendar", () => {
+  const day = "2026-12-05";
+  function grid(weekly: boolean, entries: Activity[] = []) {
+    const doc = new Doc(), root = new Node(doc), onNew = vi.fn(), onOpen = vi.fn();
+    const onAllDayDrop = vi.fn(async () => true), onMove = vi.fn(), onBusy = vi.fn();
+    drawWeek(root as unknown as HTMLElement, {
+      onAllDayDrop, showDayHeaders: weekly, days: weekly ? [day, "2026-12-06"] : [day], plans: { [day]: entries },
+      blockSize: weekly ? 60 : 15, zoom: 1, hours: { startHour: 8, startMinute: 35, endHour: 11, hideOutsideHours: true },
+      clockFormat: "24h", todayKey: day, nowMin: 525, onNew, onOpen, onMove, onOpenDay() {}, onBusy,
+    });
+    const col = root.querySelector(".tasktime-block-column")!;
+    const drag = (x: number, y: number, endX: number, endY: number) => {
+      const point = (clientX: number, clientY: number) => ({ clientX, clientY, pointerId: 1, button: 0, target: col, preventDefault() {} });
+      col.fire("pointerdown", point(x, y));
+      doc.fire("pointermove", point(endX, endY));
+      doc.fire("pointerup", point(endX, endY));
+    };
+    return { root, col, onNew, onOpen, drag, doc, onAllDayDrop, onBusy, onMove };
+  }
+  function occupied(weekly = false) {
+    const f = grid(weekly, [{ ...source, start: 530, duration: 30 }, { ...source, id: "other", start: 605, duration: 15 }]);
+    const { doc, root, col } = f;
+    let target: Node | null = null;
+    Object.assign(doc, { body: root, elementFromPoint: () => target });
+    const point = (x: number, y: number, pointerType = "mouse") => ({
+      clientX: x, clientY: y, pointerId: 1, button: 0, pointerType, timeStamp: 100, preventDefault() {}, stopPropagation() {},
+    });
+    const down = (index: number, offset: number, type = "mouse") => {
+      target = col.children[index];
+      const button = target.children[0];
+      button.rect.width = 40;
+      button.fire("pointerdown", point(weekly ? 20 : offset, weekly ? offset : 20, type));
+    };
+    const move = (index: number, column = col) => {
+      target = column.children[index] ?? null;
+      doc.fire("pointermove", point(90, 90));
+    };
+    const up = () => doc.fire("pointerup", point(90, 90));
+    return { ...f, down, move, up };
+  }
+  it("moves from a continuation and preserves the grabbed offset across an hour", () => {
+    const f = occupied();
+    f.down(2, 20); f.move(5);
+    expect(f.root.querySelectorAll(".is-block-preview")).toHaveLength(2);
+    f.up();
+    expect(f.onMove).toHaveBeenCalledWith(day, source.id, day, 575, 30);
+    expect(f.root.querySelectorAll(".is-block-preview")).toHaveLength(0);
+    expect(f.onOpen).not.toHaveBeenCalled();
+  });
+  it("changes just the leading or trailing boundary and locks resize to the original date", () => {
+    const f = occupied();
+    f.down(1, 1); f.move(0); f.up();
+    expect(f.onMove).toHaveBeenCalledWith(day, source.id, day, 515, 45);
+    f.down(2, 39); f.move(4); f.up();
+    expect(f.onMove).toHaveBeenLastCalledWith(day, source.id, day, 530, 60);
+    const w = occupied(true);
+    w.down(0, 43); w.move(1, w.root.querySelectorAll(".tasktime-block-column")[1]); w.up();
+    expect(w.onMove).not.toHaveBeenCalled();
+  });
+  it("rejects overlaps, outside drops, short end slots and cancellation after valid previews", () => {
+    const f = occupied();
+    for (const i of [5, 6, 9, -1]) {
+      f.down(1, 20); f.move(3); f.move(i);
+      if (i >= 0) expect(f.root.querySelector(".is-block-invalid")).toBeTruthy();
+      f.up();
+    }
+    f.down(2, 39); f.move(7); f.up();
+    f.down(1, 20); f.move(3); f.doc.fire("keydown", { key: "Escape", preventDefault() {} });
+    f.up();
+    expect(f.onMove).not.toHaveBeenCalled();
+    expect(f.onBusy).toHaveBeenLastCalledWith(false);
+    expect(f.root.querySelector(".is-block-preview")).toBeFalsy();
+  });
+  it("leaves quick swipes alone, cancels interrupted holds and moves after a touch hold", () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("window", globalThis);
+    try {
+      const f = occupied(true);
+      const next = f.root.querySelectorAll(".tasktime-block-column")[1];
+      f.down(0, 20, "touch"); f.move(1, next); f.up();
+      f.down(0, 20, "touch"); vi.advanceTimersByTime(400); f.move(1, next);
+      f.doc.fire("pointercancel", { pointerId: 1 }); f.up();
+      expect(f.onMove).not.toHaveBeenCalled();
+      f.down(0, 20, "touch"); vi.advanceTimersByTime(400); f.move(1, next); f.up();
+      expect(f.onMove).toHaveBeenCalledWith(day, source.id, "2026-12-06", 575, 30);
+      expect(f.onOpen).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
+  });
+  it("fills the current rectangle and labels a run once while keeping separate edit targets", () => {
+    const first = { ...source, start: 515, duration: 30 };
+    const next = { ...source, id: "second", start: 545, duration: 15 };
+    const { col, onOpen } = grid(false, [first, next, { ...next, id: "later", start: 575 }]);
+    const buttons = col.children.map(tile => tile.children[0]);
+    expect(buttons.slice(0, 5).map(b => b.textContent)).toEqual(["□ Work", "", "", "", "□ Work"]);
+    expect(parseFloat(col.children[0].style["--tt-progress"])).toBeCloseTo(100 * 10 / 15);
+    buttons[2].onclick!({});
+    expect(onOpen).toHaveBeenCalledWith(day, next);
+  });
+  it.each([false, true])("drops an all-day task on exactly one available tile (weekly %s)", async weekly => {
+    const { doc, root, col, onAllDayDrop } = grid(weekly, [source]);
+    const handle = new Node(doc);
+    const dest = weekly ? root.querySelectorAll(".tasktime-block-column")[1] : col;
+    let target = col.querySelector(".tasktime-block-task")!;
+    Object.assign(doc, { body: root, elementFromPoint: () => target });
+    bindAllDaySource(handle as unknown as HTMLElement, { date: day, id: "untimed", name: "Read" }, vi.fn());
+    const event = { button: 0, pointerId: 1, clientX: 50, clientY: 30, preventDefault() {}, stopPropagation() {} };
+    handle.fire("pointerdown", { ...event, clientX: 0 });
+    doc.fire("pointermove", event);
+    expect(target.parentElement!.classList.contains("tasktime-all-day-drop-target")).toBe(false);
+    target = dest.children[0].children[0];
+    doc.fire("pointermove", event);
+    expect(dest.children[0].classList.contains("tasktime-all-day-drop-target")).toBe(true);
+    doc.fire("pointerup", event);
+    await Promise.resolve();
+    expect(onAllDayDrop).toHaveBeenCalledWith(day, "untimed", weekly ? "2026-12-06" : day, { start: 515, duration: weekly ? 60 : 15 });
+    expect(dest.children[0].classList.contains("tasktime-all-day-drop-target")).toBe(false);
+    target = dest.children.at(-1)!.children[0];
+    handle.fire("pointerdown", { ...event, clientX: 0 });
+    doc.fire("pointermove", event);
+    doc.fire("pointerup", event);
+    await Promise.resolve();
+    expect(onAllDayDrop).toHaveBeenLastCalledWith(day, "untimed", weekly ? "2026-12-06" : day, { start: weekly ? 635 : 650, duration: weekly ? 25 : 10 });
+  });
+  it("wraps Day rows, selects backwards and includes the shortened last cell", () => {
+    const { col, onNew, drag } = grid(false);
+    expect(col.children).toHaveLength(10);
+    expect(col.children[0].classList.contains("is-current")).toBe(true);
+    drag(400, 140, 10, 10);
+    expect(onNew).toHaveBeenCalledWith(day, 515, 145);
+  });
+  it("keeps multiple entries accessible and stops at the first occupied cell", () => {
+    const event = { ...source, plainBullet: true, id: "e", start: 590, duration: 10 };
+    const { col, root, drag, onNew, onOpen } = grid(true, [{ ...source, start: 580, duration: 10 }, event]);
+    expect(root.querySelectorAll(".tasktime-block-column")).toHaveLength(2);
+    expect(col.querySelectorAll(".tasktime-block-task")).toHaveLength(1);
+    col.querySelector(".tasktime-block-event")!.onclick!({});
+    expect(onOpen).toHaveBeenCalledWith(day, event);
+    drag(50, 5, 50, 70);
+    expect(onNew).toHaveBeenCalledWith(day, 515, 60);
+    root.querySelectorAll(".tasktime-block-column")[1].children[2].children[0].onclick!({ detail: 1 });
+    expect(onNew).toHaveBeenLastCalledWith("2026-12-06", 635, 25);
+  });
 });

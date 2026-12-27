@@ -24,6 +24,7 @@ export interface TaskTimeData {
   desktopViewOptions: "auto" | "buttons" | "menu";
   gridInterval: GridInterval;
   timeBlocksEnabled: boolean;
+  blockShape: "rectangle" | "square" | "circle";
   hideTimeBlocks: Record<"day" | "week" | "month", boolean>;
   weekBlockScope: "displayed" | "full-week" | "workweek";
   excludeMonthBlockWeekends: boolean;
@@ -69,8 +70,8 @@ export interface TaskTimeData {
   startMinute: number;
   endHour: number;
   endMinute: number;
-  dayLayout: "circle" | "vertical";
-  weekLayout: "vertical" | "horizontal" | "list";
+  dayLayout: "blocks" | "circle" | "vertical";
+  weekLayout: "blocks" | "vertical" | "horizontal" | "list";
   prioritiesEnabled: boolean;
   priorityFormat: "both" | "tags" | "emoji";
   priorityTags: Record<TaskPriority, string>;

@@ -142,3 +142,9 @@ TaskTime calculates recurring dates from Markdown rules. The rules note keeps sc
 Obsidian 1.13.4 is the minimum supported version. The settings home groups ten native pages under Notes and tasks, Calendar views and Time. Each page shows its current state on the home screen and keeps related controls one level deep. Settings use named definitions so Obsidian can index their names and descriptions. Custom render callbacks retain conditional provider and priority rows and validate day hours before saving them together.
 
 Delete and nested-item removal use Obsidian confirmation dialogs; dismissal cancels the action. Closing a planner while dragging cancels the gesture rather than saving a partial move. Disabling or updating the plugin leaves pane restoration to Obsidian.
+
+## Blocks layout
+
+The [Blocos](https://blocos.co/) idea of selecting units of time translates to hourly rows for Day and aligned date columns for Week. Tiles follow calendar visibility so hidden summary counts never remove scheduled entries. Summary settings supply the preferred duration. The layout remains usable with summaries off. The shared Block shape preference defaults to rectangles. Squares and circles stay centered in the same time slots, with equal width and height even in wide panes. A partially occupied tile protects the whole interval during selection. The editor preserves minute precision.
+
+Block moves preserve duration and the distance from the first tile to the tile grabbed. Resizing follows reading order in Day and the vertical time axis in Week. Only the outer edges of each individual entry resize it. A repeated label can be hidden without joining the underlying entries. Touch uses a hold before dragging so immediate swipes scroll. A highlighted projection and floating time range show the proposed change, while invalid drops clear the preview without saving.

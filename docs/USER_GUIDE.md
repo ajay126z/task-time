@@ -206,11 +206,41 @@ Open **View options** with the eye icon. A checkmark shows what is active. Selec
 
 Use the layout selector beside the view buttons to switch Day or Week layouts. The timer shows or hides hours outside the configured range, the sun toggles all-day tasks and the checklist toggles the task pane. Week’s Tasks list layout keeps the all-day toggle and the optional Weekly Tasks toggle. The document icon immediately before **Add task** opens the selected Daily Note in Day and Month. In Week it opens the Weekly Note when Weekly Tasks is enabled. Hover over an icon for its label.
 
-- Day layouts: Clock with a collapsible horizontal timeline, Vertical. Click the **Timeline** header beneath the clock to collapse or expand it; both displays edit the same daily tasks.
-- Week layouts: Vertical, Horizontal, Tasks list.
+- Day layouts: Clock with a collapsible horizontal timeline, Vertical and Blocks. Click the **Timeline** header beneath the clock to collapse or expand it; both displays edit the same daily tasks.
+- Week layouts: Vertical, Horizontal, Blocks and Tasks list.
 - Add, edit, complete, or delete timed tasks, and show untimed Daily Note checkboxes as all-day tasks.
-- Drag blocks between days within the selected week; drag edges to resize.
+- On Week timelines, drag entries between days or drag their edges to resize.
 - Optionally enable priority tags and Tasks emojis. Priorities are off by default.
+
+### Blocks layout
+
+Choose **Blocks** in the Day or Week layout selector.
+
+In **Settings → TaskTime → Time blocks → Block shape**, choose **Rectangle** (default), **Square** or **Circle**. The choice applies to both Day and Week and remains available when progress summaries are off. Zoom in for more room to read short labels, or hover over a scheduled block to see the full entry.
+
+Day groups each hour into a row. At 10 minutes per block, a full day has 144 blocks. Week gives each displayed date a column. The outlined block fills from left to right as minutes pass. Earlier blocks are filled. Hover over an empty block to see its exact time.
+
+- Tap a free block for a draft covering that block. Drag across free blocks in either direction to include both ends. On touchscreens, hold until the first block highlights before dragging. For 09:00–11:00 in an hourly Week grid, select the 09:00 and 10:00 blocks.
+- Drag an all-day task by its handle onto a free block. The highlighted block sets the date, start and duration. A shorter final block uses only its visible minutes.
+- Consecutive blocks with the same title and type show the label once. Select any block to edit the entry at that time. Separate entries stay separate in your note.
+- A square marks a task, a check marks a completed task and a diamond marks an event. Select an entry to edit its exact time or date.
+- Even a short entry reserves its entire tile for selection. Shared tiles show separate buttons. To schedule a smaller gap, use the editor. A final block shorter than ten minutes cannot start a draft.
+
+Under **Settings → TaskTime → Time blocks**, enable the summary to adjust **Day blocks** and **Week blocks**. Hide the summary in View options to keep your preferred sizes. Choosing **Off** for a period uses the layout default of 10 minutes in Day or 60 minutes in Week. The grid follows visible calendar hours and dates even when the summary counts a different range.
+
+#### Move or resize a scheduled block
+
+| Gesture | Day | Week |
+| --- | --- | --- |
+| Move | Drag the center of any block in the entry, including an unlabeled continuation. | Drag the center up or down, or across to another displayed date. |
+| Change the start | Drag the left edge of the first block. | Drag the top edge of the first block. |
+| Change the end | Drag the right edge of the last block. | Drag the bottom edge of the last block. |
+
+On a touchscreen, touch and hold the center or edge until the preview appears, then drag. Swipe immediately to scroll. A tap opens the editor. The preview shows the proposed date and time. Drag near the top or bottom of the grid to scroll. Release to save.
+
+Moves snap to the block grid and preserve the original duration. A resize stays on the same date and changes only the dragged endpoint. For example, on a 10-minute grid, dragging the end of a 09:00–09:30 task onto the 09:40 block extends it through 09:50.
+
+A red outline and **Unavailable** mean the change would overlap another entry, exceed visible hours or violate the ten-minute minimum. Release there or outside the grid to cancel. Escape also cancels. Moving to a date with no Daily Note prompts you before creating it.
 
 ### Drag to select a duration
 
@@ -224,7 +254,7 @@ Use the layout selector beside the view buttons to switch Day or Week layouts. T
 | Day Vertical or Week Vertical | Drag up or down within the day’s column. |
 | Timeline beneath the Clock or Week Horizontal | Drag left or right along the time axis. In Week, start in the row for the date you want. |
 
-**Selection limits.** Both ends snap in ten-minute steps, independently of the grid interval and Time blocks settings. The selection stays on its starting date and stops at the next occupied time, a cropped boundary or midnight. For example, if a task starts at 10:30, dragging from 09:00 toward 11:00 gives you a 90-minute draft. A gap shorter than ten minutes cannot hold a new entry.
+**Selection limits on the Clock and timelines.** Both ends snap in ten-minute steps, independently of the grid interval and Time blocks settings. The selection stays on its starting date and stops at the next occupied time, a cropped boundary or midnight. For example, if a task starts at 10:30, dragging from 09:00 toward 11:00 gives you a 90-minute draft. A gap shorter than ten minutes cannot hold a new entry.
 
 **Cancel or change your mind.** Press Escape while dragging to cancel. On touchscreens, swipe immediately to scroll or use two fingers to zoom. A pinch cancels the selection. Once the editor opens, the highlight remains until you save or dismiss the draft. If saving fails, the editor stays open. Selecting time alone never creates a Daily Note.
 
@@ -269,7 +299,7 @@ With Sunday as the week start, a three-day phone page shows Sunday through Tuesd
 
 ### All-day tasks and week numbers
 
-Use **All-day tasks** in View options or the sun icon in Clock, Day Vertical and every Week layout. Day and Week remember their choices separately across restarts. Both panes share these preferences. Month always shows all-day tasks. Hiding the section removes its drop target. Show it again to drag timed tasks back to all-day. Horizontal Week also removes the all-day column and refits the time axis. Individual visible all-day headers can still fold their tasks.
+Use **All-day tasks** in View options or the sun icon in every Day and Week layout. Day and Week remember their choices separately across restarts. Both panes share these preferences. Month always shows all-day tasks. Hiding the section removes its drop target. Show it again to drag timed tasks back to all-day. Horizontal Week also removes the all-day column and refits the time axis. Individual visible all-day headers can still fold their tasks.
 
 Week numbers appear beside each month row; click one to open that week. Week view shows the same number in the navigation bar. Week 1 contains January 4, and boundaries follow your configured week start (ISO numbering when Monday is selected).
 
@@ -285,7 +315,7 @@ On touchscreens, these gestures work on the Clock and on vertical and horizontal
 
 Hover over a free arc to preview a new task’s start and end, then click to open the dialog. Dragging a block or its edges updates the center with the proposed times. Use Tab to focus an arc and Enter or Space to edit a task or add one at the start of a free interval.
 
-Both Day layouts show the date once, beside the abbreviated weekday. Click the time at the upper left of the clock to jump to now. On other dates this button reads **Now**. It returns to today, selects the current AM/PM half, and reveals the timeline. In Day Vertical, click the abbreviated weekday to return to today and center the current time. The clock always shows 10-minute ticks, with longer half-hour and hour marks. Use **Settings → TaskTime → Day view → Show horizontal timeline in Day** to hide the timeline, or **Settings → TaskTime → Week view → Enable horizontal Week view** to remove that layout. Both are enabled by default. Turning off Week Horizontal switches it to Vertical. Hover over or focus a Clock or horizontal task for a styled popup with its name, time, priority (when enabled), completion, subtasks, and bullets. Long lists show the first ten items with a remaining count; open the task for the full list.
+All Day layouts show the date once, beside the abbreviated weekday. Click the time at the upper left of the clock to jump to now. On other dates this button reads **Now**. It returns to today, selects the current AM/PM half, and reveals the timeline. In Day Vertical, click the abbreviated weekday to return to today and center the current time. The clock always shows 10-minute ticks, with longer half-hour and hour marks. Use **Settings → TaskTime → Day view → Show horizontal timeline in Day** to hide the timeline, or **Settings → TaskTime → Week view → Enable horizontal Week view** to remove that layout. Both are enabled by default. Turning off Week Horizontal switches it to Vertical. Hover over or focus a Clock or horizontal task for a styled popup with its name, time, priority (when enabled), completion, subtasks, and bullets. Long lists show the first ten items with a remaining count; open the task for the full list.
 
 Timed tasks whose end time has passed, including tasks on previous dates, appear faded in calendar blocks and task lists. Current and future tasks keep their normal emphasis. All-day tasks are not faded based on time. This is display-only; notes and completion status are unchanged.
 
@@ -374,7 +404,7 @@ Use the disclosure button on a checklist or bullet list to collapse its details.
 
 Turn on **Settings → TaskTime → Time blocks → Enable time blocks**. This feature starts off. You can choose three things independently.
 
-1. **Duration** sets the length of one block in each view. Choose 10, 15, 30 or 60 minutes, or **Off** to hide that view’s blocks.
+1. **Duration** sets the length of one block in each view. Choose 10, 15, 30 or 60 minutes, or **Off** to hide that view’s summary.
 2. **[Calculation range](#time-block-calculation-range)** sets which hours count each day. Choose a different range for Day, Week and Month.
 3. **Calculation scope** sets which dates count in [Week](#week-block-calculation-scope) and [Month](#month-block-calculation-scope). Day always uses the selected date.
 
@@ -646,6 +676,8 @@ Use these shortcuts to navigate the planner.
 - **Open Day: Clock**
 - **Open Day: Timeline** — opens Clock and expands/scrolls to its horizontal timeline.
 - **Open Day: Vertical**
+- **Open Day: Blocks**
+- **Open Week: Blocks**
 - **Open Week: Vertical**
 - **Open Week: Horizontal**
 - **Open Week: Tasks list**

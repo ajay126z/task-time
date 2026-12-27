@@ -87,7 +87,7 @@ module.exports = class DesktopQA extends Plugin {
       report("Checking calendar and note creation");
       await t.openInMainPane();
       const view = app.workspace.getLeavesOfType("tasktime-view")[0].view;
-      for (const mode of ["day-vertical", "week-vertical", "month"]) {
+      for (const mode of ["day-vertical", "day-blocks", "week-vertical", "week-blocks", "month"]) {
         view.showPlanner(mode);
         view.selectDate(day(1));
         await t.syncDays(dates);
@@ -96,18 +96,82 @@ module.exports = class DesktopQA extends Plugin {
       }
       assert.deepEqual(files(), ["Rules.md"]);
       pass("Day, Week and Month browsing creates no notes");
+      report("Testing block gestures");
+      const originalShape = t.data.blockShape;
+      const originalMove = t.moveActivityToDay;
+      const moves = [];
+      t.moveActivityToDay = async (...args) => { moves.push(args); return true; };
+      try {
+        for (const weekly of [false, true]) {
+          t.data.blockShape = weekly ? "circle" : "square";
+          view.showPlanner(weekly ? "week-blocks" : "day-blocks");
+          view.selectDate(day(1));
+          await t.syncDays(dates);
+          view.refresh();
+          const root = view.contentEl;
+          const source = root.querySelector(".tasktime-block-task");
+          const tile = source.closest(".tasktime-block-tile");
+          const bounds = tile.getBoundingClientRect();
+          assert.ok(bounds.width > 0 && Math.abs(bounds.width - bounds.height) < 1, t.data.blockShape);
+          assert.equal(getComputedStyle(tile).borderTopLeftRadius, weekly ? "50%" : "2px");
+          const column = source.closest(".tasktime-block-column");
+          const next = weekly ? column.nextElementSibling : column;
+          const body = root.querySelector(".tasktime-block-grid");
+          body.scrollTop = source.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - 55;
+          const pointer = (type, button, edge = false) => {
+            const rect = button.getBoundingClientRect();
+            const x = edge && !weekly ? rect.right - 2 : rect.left + rect.width / 2;
+            const y = edge && weekly ? rect.bottom - 2 : rect.top + rect.height / 2;
+            const event = new PointerEvent(type, { pointerId: 28, pointerType: weekly ? "touch" : "mouse",
+              isPrimary: true, clientX: x, clientY: y, bubbles: true, cancelable: true });
+            (type === "pointerdown" ? button : root.ownerDocument).dispatchEvent(event);
+          };
+          for (const resize of [false, true]) {
+            const button = resize && !weekly ? column.children[50].querySelector("button") : source;
+            const dest = (resize ? column : next).children[weekly ? 9 : 52].querySelector("button");
+            pointer("pointerdown", button, resize);
+            if (weekly) await wait(420);
+            pointer("pointermove", dest);
+            assert.ok(root.querySelector(".is-block-preview"), "Block preview");
+            pointer("pointerup", dest);
+            assert.ok(!root.querySelector(".is-block-preview"));
+            const result = moves.shift();
+            assert.ok(result, "Gesture reached the move service");
+            assert.deepEqual(result.slice(2), [weekly && !resize ? day(2) : day(1),
+              resize ? 480 : weekly ? 540 : 520, resize ? (weekly ? 120 : 50) : 30]);
+          }
+        }
+      } finally { t.moveActivityToDay = originalMove; t.data.blockShape = originalShape; }
+      pass("Block move and resize previews and service arguments with mouse and simulated touch");
       report("Selecting two hours in the calendar");
-      for (const mode of ["day-vertical", "day-timeline", "week-vertical", "week-horizontal", "day-clock"]) {
+      for (const mode of ["day-blocks", "week-blocks", "day-vertical", "day-timeline", "week-vertical", "week-horizontal", "day-clock"]) {
         view.showPlanner(mode);
         view.selectDate(day(1));
         const clock = mode === "day-clock";
         const vertical = mode.endsWith("vertical");
-        const selector = clock ? ".tasktime-seg.is-empty" : vertical ? ".tasktime-week-col" : ".tasktime-tl-track";
+        const blocks = mode.endsWith("blocks");
+        const selector = blocks ? ".tasktime-block-column" : clock ? ".tasktime-seg.is-empty" : vertical ? ".tasktime-week-col" : ".tasktime-tl-track";
         await until(() => view.contentEl.querySelector(selector)?.getBoundingClientRect().width);
         const surface = view.contentEl.querySelector(selector);
+        if (blocks) {
+          const icon = view.contentEl.querySelector(".tasktime-layout-picker svg");
+          assert.ok(icon?.getBoundingClientRect().width, mode + " layout icon");
+          assert.equal(surface.querySelector(".tasktime-block-free").textContent, "");
+        }
         const doc = surface.ownerDocument;
         const rect = (clock ? surface.ownerSVGElement : surface).getBoundingClientRect();
         const send = (type, hour) => {
+          if (blocks) {
+            const perHour = mode === "day-blocks" ? 6 : 1;
+            const target = surface.children[hour * perHour - (hour === 6 ? 1 : 0)].querySelector("button");
+            const tile = target.getBoundingClientRect();
+            assert.ok(tile.width > 0 && tile.height > 0);
+            (type === "pointerdown" ? target : doc).dispatchEvent(new PointerEvent(type, {
+              bubbles: true, cancelable: true, pointerId: 17, isPrimary: true, pointerType: "mouse",
+              clientX: tile.left + tile.width / 2, clientY: tile.top + tile.height / 2,
+            }));
+            return;
+          }
           const angle = hour * Math.PI / 6;
           const x = clock ? 0.5 + 0.41 * Math.sin(angle) : vertical ? 0.5 : hour / 24;
           const y = clock ? 0.5 - 0.41 * Math.cos(angle) : vertical ? hour / 24 : 0.5;
@@ -118,16 +182,16 @@ module.exports = class DesktopQA extends Plugin {
         };
         send("pointerdown", 4);
         send("pointermove", 6);
-        assert.ok(view.contentEl.querySelector(clock ? ".tasktime-selection-arc" : ".tasktime-selection"), mode);
+        assert.ok(view.contentEl.querySelector(blocks ? ".tasktime-block-tile.is-selected" : clock ? ".tasktime-selection-arc" : ".tasktime-selection"), mode);
         send("pointerup", 6);
         await until(() => modal?.contentEl.querySelector('input[type="time"]'));
         assert.equal(modal.contentEl.querySelector('input[type="time"]').value, "04:00", mode);
         assert.equal(modal.contentEl.querySelector('input[type="number"]').value, "120", mode);
         await click("Cancel");
-        await until(() => !view.contentEl.querySelector(".tasktime-selection, .tasktime-selection-arc"));
+        await until(() => !view.contentEl.querySelector(".tasktime-selection, .tasktime-selection-arc, .tasktime-block-tile.is-selected"));
       }
       assert.deepEqual(files(), ["Rules.md"]);
-      pass("All five calendar layouts preview two hours and prefill the task dialog without writing notes");
+      pass("All seven calendar layouts preview two hours and prefill the task dialog without writing notes");
       const move = () => t.saveActivityEdit(day(4), day(6), { ...plan(4)[0], name: "Moved", start: 660, done: true });
       let saving = move();
       await click("Cancel");
