@@ -1682,6 +1682,8 @@ module.exports = class DesktopQA extends Plugin {
       await until(() => settingRow("Enable day hours"));
       settingRow("Enable day hours").querySelector(".checkbox-container").click();
       await until(() => settingRow("Start time"));
+      preview("Day hours").scrollIntoView({ block: "center", behavior: "instant" });
+      await until(() => preview("Day hours").querySelector(".tasktime-hours-track")?.offsetWidth > 0);
       for (const [label, value] of [["Start time", "08:30"], ["End time", "17:07"]]) {
         const field = settingRow(label).querySelector('input[type="time"]');
         assert.equal(field.step, "300");
@@ -1690,6 +1692,12 @@ module.exports = class DesktopQA extends Plugin {
         assert.ok(field.validity.valid);
       }
       assert.ok(preview("Day hours").textContent.includes("8h 37m"));
+      const hoursTrack = preview("Day hours").querySelector(".tasktime-hours-track");
+      const trackWidth = hoursTrack.offsetWidth;
+      const fill = hoursTrack.firstElementChild;
+      assert.ok(trackWidth > 0);
+      assert.ok(Math.abs(parseFloat(getComputedStyle(fill).marginInlineStart) - trackWidth * 510 / 1440) < 1);
+      assert.ok(Math.abs(fill.offsetWidth - trackWidth * 517 / 1440) < 1);
       assert.notEqual(t.data.endMinute, 7);
       settingRow("Save day hours").querySelector("button").click();
       await until(async () => (await t.loadData()).endMinute === 7);

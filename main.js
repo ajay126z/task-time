@@ -7823,7 +7823,11 @@ var AppearancePreviews = class {
       return;
     }
     const track = host.createDiv({ cls: "tasktime-hours-track" });
-    track.createDiv().setCssProps({ "margin-inline-start": from / 1440 * 100 + "%", width: (to - from) / 1440 * 100 + "%" });
+    track.setCssProps({
+      "--tt-hours-offset": from / 1440 * 100 + "%",
+      "--tt-hours-length": (to - from) / 1440 * 100 + "%"
+    });
+    track.createDiv();
     host.createSpan({ text: start + " \u2013 " + toTime(to) + " \xB7 " + Math.floor((to - from) / 60) + "h " + (to - from) % 60 + "m" });
   }
   paint(key, draft) {
@@ -7872,7 +7876,7 @@ var AppearancePreviews = class {
         for (let m = 0; m < 180; m += d.gridInterval) {
           const cls = m % 60 === 0 ? " is-major" : m % 30 === 0 ? " is-half-hour" : "";
           const line = lines.createDiv({ cls: "tasktime-tl-grid-line" + cls });
-          line.setCssProps({ left: m / 180 * 100 + "%" });
+          line.setCssProps({ "--tt-grid-offset": m / 180 * 100 + "%" });
           if (m % 60 === 0) line.createSpan({ text: String(9 + m / 60).padStart(2, "0") });
         }
       }
