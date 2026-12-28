@@ -42,7 +42,7 @@ The first two tasks appear on the timeline. Groceries appears in **All-day** bec
 
 Under **Settings → TaskTime → Daily notes → Timed task format**, choose **Mixed** (default), **Checkbox**, or **Plain bullet**. Mixed lets you schedule tasks and events together. New entries default to **Task**. Choose **Event** for a plain bullet.
 
-For timed entries, pick a duration from **10m** to **2h** or enter custom minutes. The editor shows the end time and disables shortcuts that would run past midnight.
+For timed entries, pick a duration from **10m** to **2h** or enter custom minutes. The editor shows the end time and disables shortcuts that would run past midnight. Press **Enter** in the name field to save, or **Ctrl/Command+Enter** elsewhere. Expand **Subtasks and notes** for checklists and bullets.
 
 ```markdown
 - [ ] 09:00 - 10:00 Send the proposal

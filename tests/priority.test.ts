@@ -2,11 +2,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const ui = vi.hoisted(() => ({ names: [] as string[] }));
 vi.mock("obsidian", () => {
   class Element {
-    style = {}; addClass() {} toggle() {} empty() {} createEl() { return new Element(); } createDiv() { return new Element(); } addEventListener() {}
+    style = {}; setText() {} addClass() {} toggle() {} empty() {} createEl() { return new Element(); } createDiv() { return new Element(); } addEventListener() {}
   }
   class Control {
     inputEl = { focus() {} }; setPlaceholder() { return this; } setValue() { return this; }
     onChange() { return this; } addOption() { return this; } setButtonText() { return this; }
+    setDisabled() { return this; }
     setDestructive() { return this; } setCta() { return this; } onClick() { return this; }
   }
   return { Modal: class { contentEl = new Element(); close() {} }, Notice: vi.fn(), Setting: class {

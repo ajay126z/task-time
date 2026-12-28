@@ -1325,7 +1325,43 @@
   font-variant-numeric: tabular-nums; text-align: end;
 }
 .tasktime-editor-end[data-invalid="true"] { color: var(--text-error); }
-.tasktime-editor .tasktime-editor-subheading { margin: var(--tt-space-3) 0 var(--tt-space-2); font-size: var(--tt-body); }
+.tasktime-editor-section { border-top: 1px solid var(--tt-line); }
+.tasktime-editor-section > summary {
+  cursor: pointer; padding-block: 10px; font-size: var(--tt-body); font-weight: var(--tt-strong);
+  color: var(--text-muted); border-radius: var(--radius-s);
+}
+.tasktime-editor-section[open] > summary, .tasktime-editor-section > summary:hover { color: var(--text-normal); }
+.tasktime-editor-section > summary:focus-visible { outline: 2px solid var(--tt-focus); outline-offset: -2px; }
+.tasktime-editor-section[open] { padding-bottom: var(--tt-space-2); }
+.tasktime-editor-section > .setting-item { padding-block: var(--tt-space-2); }
+.tasktime-editor-details .setting-item-control { flex-wrap: nowrap; gap: 6px; }
+.tasktime-editor-details .setting-item-control select { flex: 1; }
+.tasktime-category-shortcuts { display: flex; gap: var(--tt-space-1); flex-wrap: wrap; max-width: 100%; }
+.tasktime-category-shortcuts button {
+  min-width: 0; max-width: 100%; height: auto; min-height: 30px; padding: 4px 8px; white-space: normal;
+  overflow-wrap: anywhere; border-radius: var(--tt-pill); font-size: var(--tt-caption);
+  background: var(--tt-surface); box-shadow: inset 0 0 0 1px var(--tt-line);
+}
+.tasktime-category-dot, .tasktime-category-shortcuts button::before {
+  content: ""; display: inline-block; flex: none; width: 9px; height: 9px; background: var(--tt-tint); border-radius: 50%;
+}
+.tasktime-category-shortcuts button::before { margin-inline-end: 5px; }
+.tasktime-category-shortcuts button:is(:hover, [aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--tt-tint) 14%, var(--background-primary));
+  box-shadow: inset 0 0 0 1px var(--tt-tint);
+}
+.tasktime-category-shortcuts button[aria-pressed="true"] { font-weight: var(--tt-strong); }
+.tasktime-sheet .tasktime-editor-details .setting-item-control { flex-wrap: nowrap; }
+.tasktime-sheet .tasktime-category-shortcuts button { min-height: 40px; }
+.tasktime-sheet .tasktime-editor-section > summary { min-height: 44px; }
+.tasktime-editor-error:empty { display: none; }
+.tasktime-editor-error {
+  flex-basis: 100%; margin-top: 6px; color: var(--text-error); font-size: var(--tt-caption);
+  overflow-wrap: anywhere; scroll-margin-bottom: 70px;
+}
+.tasktime-editor .is-invalid :is(input[type="text"], input[type="date"], input[type="time"], input[type="number"]) {
+  border-color: var(--text-error);
+}
 .tasktime-editor .tasktime-editor-actions {
   margin-top: var(--tt-space-3); padding-block: var(--tt-space-3) 0; position: sticky; bottom: 0;
   z-index: 2; background: var(--modal-background, var(--background-primary));

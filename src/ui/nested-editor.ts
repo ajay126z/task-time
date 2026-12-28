@@ -67,6 +67,7 @@ export class NestedEditor {
   constructor(private app: App, private host: HTMLElement, text: string, private changed: (text: string) => void) {
     this.model = new NestedDraft(text); this.render();
   }
+  get itemCount() { return this.model.rows.length; }
   private commit() { this.changed(this.model.text()); }
   private action(fn: () => void) { this.undo.push(this.model.text()); fn(); this.commit(); this.render(); }
   private render(focus = -1) {

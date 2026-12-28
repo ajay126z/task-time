@@ -203,6 +203,60 @@ module.exports = class DesktopQA extends Plugin {
         body.removeClass("is-mobile");
         await leaf.setViewState({ type: "empty", active: true });
       }
+      report("Checking editor disclosure, keyboard handling and save recovery");
+      const realAdd = t.addActivity, realPlan = t.getPlan;
+      try {
+        let attempts = 0;
+        t.addActivity = async () => {
+          attempts++;
+          await wait(50);
+          if (attempts === 1) throw Error("Test write failure");
+          return attempts > 2;
+        };
+        t.getPlan = () => [{ name: "Busy", start: 540, duration: 30, id: "busy" }];
+        t.openActivityModal(day(1), undefined, { start: 540, duration: 30 });
+        const form = modal.contentEl, field = ".tasktime-editor-title input";
+        const title = form.querySelector(field);
+        const key = (el, value, extra = {}) => el.dispatchEvent(new KeyboardEvent("keydown",
+          { key: value, bubbles: true, cancelable: true, ...extra }));
+        assert.equal(form.querySelector(".tasktime-editor-advanced").open, false);
+        const section = form.querySelector(".tasktime-editor-children");
+        assert.equal(section.open, false);
+        key(title, "Enter");
+        assert.match(form.querySelector(".tasktime-editor-title .tasktime-editor-error").textContent, /name/);
+        input(field, "[[Rules");
+        key(title, "Enter");
+        assert.equal(title.value, "[[Rules]]");
+        assert.ok(!form.querySelector(".is-invalid"));
+        key(title, "Enter");
+        assert.match(form.querySelector(".tasktime-editor-timing.is-invalid").textContent, /Busy/);
+        input('input[type="time"]', "10:00");
+        section.querySelector("summary").click();
+        await click("+ Subtask");
+        input(".tasktime-nested-text", "Review");
+        key(section.querySelector("input.tasktime-nested-text"), "Enter");
+        assert.match(section.querySelector("summary").textContent, /2/);
+        assert.equal(attempts, 0);
+        key(title, "Enter");
+        assert.ok(button("Saving…").disabled);
+        key(title, "Enter");
+        await until(() => form.textContent.includes("Test write failure"));
+        assert.equal(attempts, 1);
+        assert.equal(title.value, "[[Rules]]");
+        assert.equal(section.querySelector(".tasktime-nested-text").value, "Review");
+        key(title, "Enter");
+        await until(() => form.textContent.includes("Not saved"));
+        key(section.querySelector(".tasktime-nested-text"), "Enter", { ctrlKey: true });
+        await until(() => !form.isConnected);
+        assert.equal(attempts, 3);
+        t.openActivityModal(day(1), undefined, { start: 600, duration: 30, nested: "- [ ] Review" });
+        const second = modal.contentEl;
+        assert.equal(second.querySelector(".tasktime-editor-children").open, true);
+        key(second.querySelector(field), "Escape");
+        await until(() => !second.isConnected);
+        assert.equal(attempts, 3);
+        pass("Editor keyboard actions, conflict validation, failure, cancellation, retry and disclosure");
+      } finally { t.addActivity = realAdd; t.getPlan = realPlan; }
       report("Checking calendar and note creation");
       await t.openInMainPane();
       const view = app.workspace.getLeavesOfType("tasktime-view")[0].view;
@@ -741,6 +795,14 @@ module.exports = class DesktopQA extends Plugin {
       const category = [...modal.contentEl.querySelectorAll(".setting-item")].find(row =>
         row.querySelector(".setting-item-name")?.textContent === "Category").querySelector("select");
       assert.equal(category.value, "#task/personal");
+      const shortcuts = modal.contentEl.querySelectorAll(".tasktime-category-shortcuts button");
+      assert.equal(shortcuts.length, 3);
+      shortcuts[0].click();
+      assert.equal(category.value, shortcuts[0].title);
+      assert.equal(shortcuts[0].getAttribute("aria-pressed"), "true");
+      shortcuts[0].click();
+      assert.equal(category.value, "");
+      assert.ok(modal.contentEl.querySelector(".tasktime-category-dot"));
       category.value = "#task/work";
       category.dispatchEvent(new Event("change", { bubbles: true }));
       await click("Add task");
@@ -1030,6 +1092,7 @@ module.exports = class DesktopQA extends Plugin {
       t.openActivityModal(later, undefined, { start: 840, duration: 30, name: "Plan ⏫ #work" });
       const prioritySelect = modal.contentEl.querySelector('option[value="⏫"]').parentElement;
       assert.equal(prioritySelect.value, "⏫");
+      assert.equal(prioritySelect.closest("details").open, true);
       const typeSelect = modal.contentEl.querySelector('option[value="event"]').parentElement;
       const selectValue = (el, value) => {
         el.value = value;

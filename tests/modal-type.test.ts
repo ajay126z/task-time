@@ -1,6 +1,15 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { configuration } from "../src/core/config";
+import { categoryShortcuts } from "../src/ui/editor-categories";
 import { ActivityModal } from "../src/ui/modal";
+
+function editorNode() {
+  return {
+    addClass() {}, removeClass() {}, empty() {}, remove() {}, setAttribute() {}, setText() {}, toggle() {},
+    style: { setProperty() {} }, scrollIntoView() {}, querySelector() { return null; }, addEventListener() {},
+    createDiv: editorNode, createEl: editorNode, createSpan: editorNode,
+  };
+}
 
 const rows = vi.hoisted(() => new Map<string, {
   visible: boolean; desc: string; value: unknown; change(value: string): void;
@@ -14,6 +23,8 @@ vi.mock("obsidian", () => ({
     value: unknown;
     change = (_value: string) => {};
     inputEl = {};
+    controlEl = editorNode();
+    setDisabled() { return this; }
     settingEl = { style: {}, addClass() {}, toggle: (visible: boolean) => { this.visible = visible; } };
     setName(name: string) { rows.set(name, this); return this; }
     setDesc(desc: string) { this.desc = desc; return this; }
@@ -38,10 +49,10 @@ vi.mock("../src/ui/confirm-action", () => ({ confirmAction: vi.fn() }));
 afterEach(() => { rows.clear(); vi.unstubAllGlobals(); });
 function openEditor(plainBullet: boolean, timedTaskFormat = "mixed", allDay = false, repeatsEnabled = false, prioritiesEnabled = false, activityColorsEnabled = false) {
   vi.stubGlobal("window", { setTimeout: vi.fn() });
-  const plugin = { data: configuration({ timedTaskFormat, prioritiesEnabled, activityColorsEnabled, activityColors: ["work", "health", "personal"].map(name => ({ tag: "#" + name, color: "#123456" })), repeatsEnabled, repeatNotePath: "Rules.md" }), startSeries: vi.fn(async () => true), saveActivityEdit: vi.fn(async () => true), getPlan: () => [] };
+  const plugin = { data: configuration({ timedTaskFormat, prioritiesEnabled, activityColorsEnabled, activityColors: ["work", "health", "personal"].map(name => ({ tag: "#" + name, color: "#123456" })), repeatsEnabled, repeatNotePath: "Rules.md" }), startSeries: vi.fn(async () => true), saveActivityEdit: vi.fn(async () => true), getPlan: () => [], getWeeklyTasks: () => [], getAllDay: () => [] };
   const entry = { id: "1", name: "[[Plan]] #work", start: 540, duration: 30, allDay, plainBullet, done: !plainBullet };
   const dialog = new ActivityModal({} as never, plugin as never, "2026-12-09", entry);
-  Object.assign(dialog, { contentEl: { addClass() {}, empty() {}, createEl: () => ({}), createDiv: () => ({ toggle() {}, setText() {}, setAttribute() {}, empty() {}, createDiv() { return this; }, createEl() { return { setAttribute() {} }; } }), addEventListener() {} } });
+  Object.assign(dialog, { contentEl: editorNode() });
   dialog.onOpen();
   return { plugin, save: () => (dialog as unknown as { save(): Promise<void> }).save() };
 }
@@ -124,8 +135,7 @@ it("edits the template with the remaining count and never submits a single-entry
     reviseSeries: vi.fn(async () => true), saveActivityEdit: vi.fn() };
   const edit = { snapshot: { text, path: "Rules.md", rules }, rule: rules[0], date: "2026-12-04" };
   const dialog = new ActivityModal({} as never, plugin as never, edit.date, rules[0].template, undefined, undefined, undefined, false, edit);
-  const root = { addClass() {}, empty() {}, setAttribute() {}, createEl: () => ({ setAttribute() {} }), createDiv() { return this; }, addEventListener() {}, toggle() {}, setText() {} };
-  Object.assign(dialog, { contentEl: root });
+  Object.assign(dialog, { contentEl: editorNode() });
   dialog.onOpen();
   rows.get("Name")!.change("New name");
   await (dialog as unknown as { save(): Promise<void> }).save();
@@ -149,4 +159,16 @@ it("shows priority only for tasks during conversion and preserves markers on eve
   await save();
   expect(plugin.saveActivityEdit).toHaveBeenCalledWith("2026-12-09", "2026-12-09",
     expect.objectContaining({ plainBullet: true, name: "Plan #work 🔺" }));
+});
+
+it("ranks three category shortcuts from cached week entries, including aliases and stable ties", () => {
+  const rules = ["a", "b", "c", "d"].map(tag => ({ tag: "#" + tag, color: "#123456", aliases: ["#old-" + tag] }));
+  const plugin = {
+    data: { weekStartsOn: 1 },
+    getWeeklyTasks: () => [{ name: "Work #c" }],
+    getPlan: vi.fn((day: string) => day === "2026-12-07" ? [{ name: "Meeting #old-d" }] : []),
+    getAllDay: (day: string) => day === "2026-12-13" ? [{ name: "Trip #d" }] : [],
+  };
+  expect(categoryShortcuts(plugin as never, "2026-12-09", rules)).toEqual([rules[3], rules[2], rules[0]]);
+  expect(plugin.getPlan).toHaveBeenCalledTimes(7);
 });

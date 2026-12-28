@@ -11,7 +11,7 @@ The runner launches two temporary Obsidian profiles in sequence, one for Daily N
 
 Keep the desktop session available. If Obsidian presents a startup prompt, verify that it belongs to the generated TestVault before proceeding. If no plugin startup signal arrives within 25 seconds, the runner closes and reopens the same temporary profile once. It never retries after a test has started. The runner waits up to four minutes on the retry and reports the last stage it reached. It closes only the child process it launched. It removes successful profiles and prints the temporary directory for diagnosing failures.
 
-The editor checks cover duration presets, custom minutes, midnight, all-day switching, task defaults, explicit event selection and a saved 45-minute task.
+The editor checks cover disclosure, title and subtask keyboard handling, suggestion acceptance, category shortcuts, inline validation, duplicate submission, simulated write failure and retry, duration presets, custom minutes, midnight, all-day switching, task defaults, explicit event selection and a saved 45-minute task.
 
 The appearance checks exercise category chips, task checkboxes, event diamonds, checklist disclosure and progress, wiki link aliases, and tooltip dismissal and suppression while dragging.
 

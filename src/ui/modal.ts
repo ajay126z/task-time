@@ -8,7 +8,8 @@ import { renderDurationFields } from "./duration-fields";
 import { NestedEditor } from "./nested-editor";
 import { nestedDraft } from "../notes/children";
 import { NoteLinkSuggest } from "./note-link-suggest";
-import { activityColor, categoryLabel, withCategory } from "../domain/activity-colors";
+import { categoryShortcuts, renderCategories } from "./editor-categories";
+import { withCategory } from "../domain/activity-colors";
 import { enabledActivityColors } from "./activity-tint";
 import { priorityChoice, TASKS_EMOJIS, withPriority } from "../domain/priority";
 import { validActivityInput } from "../domain/activity-input";
@@ -20,6 +21,8 @@ import type { Activity } from "../core/types";
 import { findOverlap, toMinutes, toTime } from "../domain/plan";
 
 
+type ErrorField = "title" | "date" | "timing" | "advanced" | "save";
+
 export class ActivityModal extends Modal {
   private name: string;
   private start: string;
@@ -29,6 +32,9 @@ export class ActivityModal extends Modal {
   private event: boolean;
   private repeats?: RepeatEditor;
   private saving = false;
+  private setBusy?: (busy: boolean) => void;
+  private showError?: (field: ErrorField, message: string) => void;
+  private clearError?: () => void;
   private releaseSheet?: () => void;
   private noteSuggest?: NoteLinkSuggest;
   private nestedEditor?: NestedEditor;
@@ -67,6 +73,9 @@ export class ActivityModal extends Modal {
     let syncPriority: (() => void) | undefined;
     const updateType = () => {
       const event = this.event && !this.allDay;
+      const priority = !!prioritySetting && !event;
+      advanced.toggle(priority || repeatEnabled);
+      advancedTitle.setText(priority && repeatEnabled ? "Priority and repeat" : priority ? "Priority" : "Repeat");
       prioritySetting?.settingEl.toggle(!event);
       typeSetting?.settingEl.toggle(!this.allDay);
       typeSetting?.setDesc(event && this.existing?.done ? "Saving as an event removes the completed checkbox." : "");
@@ -82,9 +91,10 @@ export class ActivityModal extends Modal {
     };
 
     let nameInput: TextComponent | null = null;
-    let syncCategory: (() => void) | undefined;
-    const updateName = (value: string) => { this.name = value; syncPriority?.(); syncCategory?.(); };
-    new Setting(contentEl.createDiv({ cls: "tasktime-editor-title" })).setName("Name").addText((t) => {
+    let syncCategory: ((name: string) => void) | undefined;
+    const updateName = (value: string) => { this.clearError?.(); this.name = value; syncPriority?.(); syncCategory?.(value); };
+    const title = contentEl.createDiv({ cls: "tasktime-editor-title" });
+    new Setting(title).setName("Name").addText((t) => {
       nameInput = t;
       t.setPlaceholder("Deep work").setValue(this.name).onChange(updateName);
       this.noteSuggest = new NoteLinkSuggest(this.app, t.inputEl, updateName);
@@ -129,29 +139,30 @@ export class ActivityModal extends Modal {
       timing.toggle(!this.allDay);
       if (!this.existing || !this.allDay) {
         renderDurationFields(timing, this.plugin.data.clockFormat, this.start, this.duration, (start, duration) => {
+          this.clearError?.();
           this.start = start;
           this.duration = duration;
         });
       }
     }
 
-    const details = contentEl.createDiv({ cls: "tasktime-editor-details" });
     const rules = enabledActivityColors(this.plugin.data);
     if (rules?.length) {
-      new Setting(details).setName("Category").setDesc("Updates category tags in the name.").addDropdown(dd => {
-        dd.addOption("", "None");
-        for (const rule of rules) dd.addOption(rule.tag, categoryLabel(rule));
-        syncCategory = () => { dd.setValue(activityColor(this.name, rules)?.tag ?? ""); };
-        syncCategory();
-        dd.onChange(tag => {
-          updateName(withCategory(this.name, tag, rules));
-          nameInput?.setValue(this.name);
-        });
+      const details = contentEl.createDiv({ cls: "tasktime-editor-details" });
+      syncCategory = renderCategories(details, rules, categoryShortcuts(this.plugin, this.date, rules), tag => {
+        updateName(withCategory(this.name, tag, rules));
+        nameInput?.setValue(this.name);
       });
+      syncCategory(this.name);
     }
+    const repeatEnabled = !this.weekly && this.plugin.data.repeatsEnabled;
+    const advanced = contentEl.createEl("details", { cls: "tasktime-editor-section tasktime-editor-advanced" });
+    const advancedTitle = advanced.createEl("summary");
+    advanced.open = !!this.series || !!this.existing?.repeat ||
+      (this.plugin.data.prioritiesEnabled && !this.event && !!priorityChoice(this.name, this.plugin.data.priorityTags));
     if (this.plugin.data.prioritiesEnabled) {
       const { priorityTags: tags, priorityFormat } = this.plugin.data;
-      prioritySetting = new Setting(details).setName("Priority").addDropdown(dd => {
+      prioritySetting = new Setting(advanced).setName("Priority").addDropdown(dd => {
         dd.addOption("", "None");
         if (priorityFormat !== "emoji") for (const level of ["high", "medium", "low"] as const) {
           if (tags[level]) dd.addOption(level, level[0].toUpperCase() + level.slice(1) + " · " + tags[level]);
@@ -179,27 +190,62 @@ export class ActivityModal extends Modal {
         });
       });
     }
-    if (!this.weekly && this.plugin.data.repeatsEnabled) {
+    if (repeatEnabled) {
       if (this.series) {
         const { rule, snapshot, date } = this.series;
         const chain = history(snapshot.rules, rule);
         const saved = chain.flatMap(r => [...r.generated]).filter(d => d >= date).length;
         const skips = chain.flatMap(r => [...r.skipped]).filter(d => d >= date).length;
-        contentEl.createEl("p", { cls: "tasktime-hint", text: "Replace the schedule from " + date + " · " + saved + " saved and " + skips + " skipped dates will stay unchanged." });
-        this.repeats = new RepeatEditor(contentEl, () => this.selectedDate, dayCodes.indexOf(rule.weekStart), remainingPattern(rule, date));
+        advanced.createEl("p", { cls: "tasktime-hint", text: "Replace the schedule from " + date + " · " + saved + " saved and " + skips + " skipped dates will stay unchanged." });
+        this.repeats = new RepeatEditor(advanced, () => this.selectedDate, dayCodes.indexOf(rule.weekStart), remainingPattern(rule, date));
       } else if (this.existing?.repeat) {
         const occurrence = this.existing;
-        new Setting(contentEl).setName("This occurrence").setDesc(this.existing.repeat.description)
+        new Setting(advanced).setName("This occurrence").setDesc(this.existing.repeat.description)
           .addButton(b => b.setButtonText("Edit this and following…").onClick(() => {
             if (this.saving) return;
             void this.switchScope(occurrence);
           }));
       } else if (this.plugin.data.repeatNotePath) {
-        this.repeats = new RepeatEditor(contentEl, () => this.selectedDate, this.plugin.data.weekStartsOn, undefined, false, !!this.existing);
-      } else contentEl.createEl("p", { cls: "tasktime-hint", text: "To repeat, choose or create a rules note in TaskTime settings." });
+        this.repeats = new RepeatEditor(advanced, () => this.selectedDate, this.plugin.data.weekStartsOn, undefined, false, !!this.existing);
+      } else advanced.createEl("p", { cls: "tasktime-hint", text: "To repeat, choose or create a rules note in TaskTime settings." });
     }
-    contentEl.createEl("h4", { cls: "tasktime-editor-subheading", text: "Subtasks and bullet lists" });
-    this.nestedEditor = new NestedEditor(this.app, contentEl.createDiv({ cls: "tasktime-nested-editor" }), this.nested, value => { this.nested = value; });
+    const children = contentEl.createEl("details", { cls: "tasktime-editor-section tasktime-editor-children" });
+    children.open = !!this.nested.trim();
+    const summary = children.createEl("summary");
+    const countItems = () => {
+      const count = this.nestedEditor?.itemCount;
+      summary.setText("Subtasks and notes" + (count ? " · " + count : ""));
+    };
+    this.nestedEditor = new NestedEditor(this.app, children.createDiv({ cls: "tasktime-nested-editor" }), this.nested, value => {
+      this.nested = value;
+      countItems();
+    });
+    countItems();
+
+    const saveError = contentEl.createDiv({ cls: "tasktime-editor-error", attr: { role: "alert" } });
+    let alert = saveError;
+    let invalid: HTMLElement | undefined;
+    this.clearError = () => {
+      if (alert !== saveError) alert.remove();
+      saveError.empty();
+      alert = saveError;
+      invalid?.removeClass("is-invalid");
+      invalid = undefined;
+    };
+    this.showError = (field, message) => {
+      this.clearError?.();
+      if (field === "advanced") advanced.open = true;
+      const target = field === "save" ? contentEl : contentEl.querySelector<HTMLElement>(".tasktime-editor-" + field) ?? contentEl;
+      if (target !== contentEl) {
+        invalid = target;
+        target.addClass("is-invalid");
+        alert = target.createDiv({ cls: "tasktime-editor-error", attr: { role: "alert" } });
+      }
+      alert.setText(message);
+      alert.scrollIntoView({ block: "nearest" });
+    };
+    contentEl.addEventListener("input", () => this.clearError?.());
+    contentEl.addEventListener("change", () => this.clearError?.());
 
     const row = new Setting(contentEl);
     row.settingEl.addClass("tasktime-editor-actions");
@@ -207,12 +253,26 @@ export class ActivityModal extends Modal {
     row.addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()));
     row.addButton(b => { submit = b.setCta().onClick(() => void this.save()); });
     updateType();
+    this.setBusy = busy => {
+      submit.setDisabled(busy);
+      contentEl.inert = busy;
+      if (busy) submit.setButtonText("Saving…");
+      else updateType();
+    };
 
     if (mobile) this.releaseSheet = presentTaskSheet(this, row.settingEl);
     else row.setDesc("Ctrl / ⌘ + Enter to save");
 
     contentEl.addEventListener("keydown", (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+      if (event.defaultPrevented || event.isComposing || event.repeat || this.saving) return;
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        event.preventDefault();
+        this.close();
+        return;
+      }
+      const plain = !event.altKey && !event.shiftKey && event.target === nameInput?.inputEl;
+      if (event.key === "Enter" && (event.metaKey || event.ctrlKey || plain)) {
         event.preventDefault();
         void this.save();
       }
@@ -229,46 +289,66 @@ export class ActivityModal extends Modal {
     await this.plugin.editFollowing(item);
   }
 
+  private fail(field: ErrorField, message: string) {
+    if (this.showError) this.showError(field, message);
+    else new Notice(message);
+    return null;
+  }
+
   private build(copyDate: string): Omit<Activity, "id"> | null {
     if (!validActivityInput(this.selectedDate, 0, 10)) {
-      new Notice("Choose a valid date."); return null;
+      return this.fail("date", "Choose a valid date.");
     }
     const name = this.name.trim();
-    if (!name) { new Notice("Give the activity a name."); return null; }
+    if (!name) { return this.fail("title", "Give the activity a name."); }
     if (this.allDay) return { name, start: 0, duration: 0, allDay: true };
     const start = toMinutes(this.start);
     const duration = Number(this.duration);
     if (!validActivityInput(this.selectedDate, start, duration)) {
-      new Notice("Choose a valid date, start time and duration of at least 10 minutes, ending by midnight.");
-      return null;
+      return this.fail("timing", "Choose a start and at least 10 whole minutes, ending by midnight.");
     }
     const sameSlot = this.selectedDate === this.date && this.existing?.start === start && this.existing.duration === duration;
     if (!this.series && !this.weekly && !sameSlot) {
       const clash = findOverlap(this.plugin.getPlan(copyDate), start, duration, copyDate === this.date ? this.existing?.id : undefined);
-      if (clash) { new Notice(`Overlaps with “${clash.name}”. Choose another time.`); return null; }
+      if (clash) { return this.fail("timing", `Overlaps with “${clash.name}”. Choose another time.`); }
     }
     return { name, start, duration, allDay: false, ...(this.event || this.existing ? { plainBullet: this.event } : {}) };
   }
 
   private async save() {
     if (this.saving) return;
+    this.clearError?.();
+    let ok: boolean | undefined;
+    try {
+      ok = await this.writeDraft();
+    } catch (error) {
+      this.fail("save", "Could not save. " + (error instanceof Error ? error.message : String(error)));
+    } finally {
+      if (this.saving) this.setBusy?.(false);
+      this.saving = false;
+    }
+    if (ok === false) this.fail("save", "Not saved. Your changes are still here. Review them and try again.");
+    if (ok) { this.close(); this.onSaved?.(); }
+  }
+
+  private async writeDraft() {
     let pattern;
     try { pattern = this.repeats?.pattern(); }
-    catch (error) { new Notice(error instanceof Error ? error.message : String(error)); return; }
+    catch (error) { this.fail("advanced", error instanceof Error ? error.message : String(error)); return; }
     const built = this.build(pattern && !this.existing ? pattern.firstDate : this.selectedDate);
     if (!built) return;
     if (!this.series && pattern && this.existing && this.date !== this.selectedDate) {
-      new Notice("Move this entry to its new date before making it repeat."); return;
+      this.fail("advanced", "Move this entry to its new date before making it repeat."); return;
     }
-    this.saving = true;
     const nested = this.nested === this.originalNested ? [] : [this.nested] as [string];
     const edited = this.existing ? { ...this.existing, ...built, done: !built.plainBullet && this.done } : undefined;
     if (this.series && (!pattern || !edited)) {
-      this.saving = false;
-      new Notice("Repeat settings changed. Reopen Manage repeats.");
+      this.fail("advanced", "Repeat settings changed. Reopen Manage repeats.");
       return;
     }
-    const ok = this.series && pattern && edited
+    this.saving = true;
+    this.setBusy?.(true);
+    return this.series && pattern && edited
       ? await this.plugin.reviseSeries(this.series, this.selectedDate, pattern, edited, ...nested)
       : pattern
       ? await this.plugin.startSeries(this.selectedDate, edited ?? { ...built, id: "" }, pattern, ...nested)
@@ -277,8 +357,6 @@ export class ActivityModal extends Modal {
       : edited
       ? await this.plugin.saveActivityEdit(this.date, this.selectedDate, edited, ...nested)
       : await this.plugin.addActivity(this.selectedDate, built, ...nested);
-    this.saving = false;
-    if (ok) { this.close(); this.onSaved?.(); }
   }
 
   private async remove() {

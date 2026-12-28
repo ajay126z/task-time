@@ -77,6 +77,10 @@ The Focus dialog gives the current activity and remaining time visual priority. 
 
 The activity editor leads with the name and type, groups scheduling controls in one panel and keeps optional categories, priority, repeats and nested items below it. Mobile uses a separate action row above the keyboard. Weekly entries omit the schedule. All-day drafts hide the timing controls without clearing their values.
 
+Priority and repeat controls share a disclosure that follows the current entry type and enabled features. Existing settings and populated nested lists expand on open. Category shortcuts use counts from the cached week at dialog open. Their order stays stable during editing. No usage counters are saved.
+
+Title Enter submits after link suggestions have had the first chance to handle the key. Nested rows keep Enter for splitting. A pending write locks the draft and disables submission. Validation errors appear beside the relevant field. Failed and canceled writes restore the controls with the draft intact.
+
 The duration field and six preset buttons share one draft in minutes. Exact calendar selections survive opening the dialog. The live end time follows the clock format. Midnight is a valid end, and later presets are disabled. Saving still validates the schedule and checks for overlaps.
 
 Mixed mode starts new entries, category choices, Paint suggestions and repeat templates as tasks. Explicit event choices and reused activities retain their type.
