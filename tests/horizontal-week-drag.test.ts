@@ -613,6 +613,7 @@ describe("Blocks calendar", () => {
     const tile = f.col.children[0], button = tile.children[0];
     expect(tile.classList.contains("is-current")).toBe(true);
     expect(tile.style["--tt-progress"]).toBeUndefined();
+    expect(parseFloat(tile.style["--tt-now"])).toBeCloseTo(100 * 10 / (weekly ? 60 : 15));
     expect(tile.querySelector(".tasktime-block-label")).toBeNull();
     expect(button.attrs["aria-label"]).toContain(source.name);
     button.onclick!({ detail: 0 });
@@ -660,6 +661,33 @@ describe("Blocks calendar", () => {
       vi.unstubAllGlobals();
       vi.useRealTimers();
     }
+  });
+
+  it.each([false, true])("clips a connected label at both partial ends (week %s)", weekly => {
+    const size = weekly ? 60 : 15;
+    const { col } = grid(weekly, [{ ...source, start: 515 + size / 3, duration: size * 2 }]);
+    const content = col.querySelector(".tasktime-block-content")!;
+    expect(parseFloat(content.parentElement!.style["--tt-from"])).toBeCloseTo(100 / 3);
+    expect(content.style["--tt-run"]).toBe("3");
+    // The cropped Week column ends at 11:00, leaving a 25-minute final cell.
+    expect(parseFloat(content.style["--tt-run-end"])).toBeCloseTo(weekly ? 80 : 100 / 3);
+    expect(col.querySelectorAll(".tasktime-block-label")).toHaveLength(1);
+  });
+
+  it.each(["rectangle", "square", "circle"])("keeps icon and completion badge within the same partial %s fill", blockShape => {
+    const { col } = grid(true, [{ ...source, name: "Review #work", start: 530, duration: 30, done: true }],
+      { blockShape, blockLabelMode: "icon", activityColors: [{ tag: "#work", color: "#abcdef", icon: "star" }] });
+    const content = col.querySelector(".tasktime-block-content")!;
+    expect(content.parentElement!.style).toMatchObject({ "--tt-from": "25%", "--tt-to": "75%" });
+    expect(content.querySelector(".tasktime-block-badge")?.textContent).toBe("✓");
+    expect(content.querySelector(".tasktime-category-icon")).toBeTruthy();
+  });
+
+  it("scales elapsed shading to the occupied portion without changing the current minute", () => {
+    const { col } = grid(true, [{ ...source, start: 520, duration: 20 }]);
+    const tile = col.children[0];
+    expect(parseFloat(tile.style["--tt-now"])).toBeCloseTo(100 / 6);
+    expect(tile.querySelector(".tasktime-booking-fill")?.style["--tt-progress"]).toBe("25%");
   });
 
   it("shows exact partial fills and only offers free portions long enough for an entry", () => {
@@ -818,12 +846,50 @@ describe("Blocks calendar", () => {
       expect(f.onOpen).not.toHaveBeenCalled();
     } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
   });
+  it.each([false, true])("connects touching rectangles while retaining both edit targets (week %s)", weekly => {
+    const size = weekly ? 60 : 15;
+    const first = { ...source, start: 515, duration: size };
+    const second = { ...first, id: "next", start: 515 + size };
+    const { col, onOpen } = grid(weekly, [first, second]);
+    const left = col.children[0].children[0], right = col.children[1].children[0];
+    expect(left.classList.contains("joins-next")).toBe(true);
+    expect(right.classList.contains("joins-previous")).toBe(true);
+    expect(col.querySelectorAll(".tasktime-block-label")).toHaveLength(1);
+    left.onclick!({}); right.onclick!({});
+    expect(onOpen.mock.calls).toEqual([[day, first], [day, second]]);
+    const separate = grid(weekly, [first, second], { connectBlocks: false }).col;
+    expect(separate.querySelector(".joins-next")).toBeFalsy();
+    expect(separate.querySelectorAll(".tasktime-block-label")).toHaveLength(2);
+    for (const blockShape of ["circle", "square"]) {
+      expect(grid(weekly, [first, second], { blockShape }).col.querySelector(".joins-next")).toBeFalsy();
+    }
+    for (const change of [{ done: true }, { plainBullet: true }, { name: "Other" }, { start: second.start + 5, duration: size - 5 }]) {
+      expect(grid(weekly, [first, { ...second, ...change }]).col.querySelector(".joins-next")).toBeFalsy();
+    }
+  });
+  it("breaks connections at overlaps, category changes and Day row wraps", () => {
+    const first = { ...source, start: 515, duration: 15 };
+    const next = { ...first, id: "next", start: 530 };
+    const shared = grid(false, [first, next, { ...next, id: "extra" }]);
+    expect(shared.col.querySelector(".joins-next")).toBeFalsy();
+    const overlapping = grid(false, [{ ...first, duration: 60 }, { ...next, duration: 30 }]);
+    expect(overlapping.col.querySelectorAll(".tasktime-block-label")).toHaveLength(2);
+    expect(overlapping.col.querySelector(".joins-next")).toBeFalsy();
+    const activityColors = ["#a", "#b"].map(tag => ({ tag, name: "Client", color: "#abcdef" }));
+    const different = grid(false, [{ ...first, name: "Review #a" }, { ...next, name: "Review #b" }], { activityColors, showBlockTags: false });
+    expect(different.col.querySelector(".joins-next")).toBeFalsy();
+    const wrapped = grid(false, [{ ...first, duration: 90 }]).col;
+    expect(wrapped.children[3].children[0].classList.contains("joins-next")).toBe(false);
+    expect(wrapped.children[4].children[0].classList.contains("joins-previous")).toBe(false);
+    expect(wrapped.children[4].children[0].classList.contains("joins-next")).toBe(true);
+    expect(wrapped.querySelectorAll(".tasktime-block-label")).toHaveLength(1);
+  });
   it("fills the current rectangle and labels a run once while keeping separate edit targets", () => {
     const first = { ...source, start: 515, duration: 30 };
     const next = { ...source, id: "second", start: 545, duration: 15 };
     const { col, onOpen } = grid(false, [first, next, { ...next, id: "later", start: 575 }]);
     const buttons = col.children.map(tile => tile.children[0]);
-    expect(buttons.slice(0, 5).map(b => b.children[0]?.textContent ?? "")).toEqual(["Work", "", "", "", "Work"]);
+    expect(buttons.slice(0, 5).map(b => b.querySelector(".tasktime-block-label")?.textContent ?? "")).toEqual(["Work", "", "", "", "Work"]);
     expect(buttons[0].children[0].style["--tt-run"]).toBe("3");
     expect(parseFloat(col.children[0].style["--tt-progress"])).toBeCloseTo(100 * 10 / 15);
     buttons[2].onclick!({});

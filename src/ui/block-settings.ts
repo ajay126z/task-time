@@ -24,6 +24,13 @@ export function blockSettings(plugin: TaskTimePlugin, row: Row, preview: () => v
         await plugin.persist();
       }));
   });
+  row("Connect consecutive blocks", "Join matching rectangles across a Day row or down a Week column. Each entry stays editable separately.", setting => {
+    setting.addToggle(toggle => toggle.setValue(d.connectBlocks).onChange(async value => {
+      d.connectBlocks = value;
+      preview();
+      await plugin.persist();
+    }));
+  });
   row("Show tags in block titles", "Include tags and category names on Day and Week timelines and Blocks. Hiding them keeps colors, tooltips and Markdown unchanged.", setting => {
     setting.addToggle(toggle => toggle.setValue(d.showBlockTags).onChange(async value => {
       d.showBlockTags = value;

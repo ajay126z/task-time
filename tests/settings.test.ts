@@ -563,13 +563,16 @@ it("upgrades hidden block labels and saves all four display options", async () =
 
 it("saves task status, event diamonds and completed shading independently and resets Blocks", async () => {
   const f = fixture({ showBlockTags: true, blockLabelMode: "text", blockTaskStatus: "invalid" });
-  const defaults = { blockTaskStatus: "completed", showBlockEventDiamond: false, softenCompletedBlocks: true };
+  const defaults = { connectBlocks: true, blockSpacing: 2, blockTaskStatus: "completed", showBlockEventDiamond: false, softenCompletedBlocks: true };
   expect(f.plugin.data).toMatchObject({ ...defaults, showBlockTags: true, blockLabelMode: "text" });
   for (const mode of ["none", "checkbox", "dot"]) {
     await f.render("Task status indicator").change(mode);
     expect(configuration(f.plugin.data).blockTaskStatus).toBe(mode);
   }
   await f.render("Show event diamond").change(true);
+  await f.render("Connect consecutive blocks").change(false);
+  await f.render("Block spacing").change("4");
+  expect(configuration(f.plugin.data)).toMatchObject({ connectBlocks: false, blockSpacing: 4 });
   await f.render("Soften completed blocks").change(false);
   expect(configuration(f.plugin.data)).toMatchObject({ blockTaskStatus: "dot", showBlockEventDiamond: true, softenCompletedBlocks: false });
   vi.mocked(confirmAction).mockResolvedValueOnce(true);

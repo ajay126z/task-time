@@ -1,4 +1,4 @@
-import type { Activity } from "../../core/types";
+import type { Activity, ActivityColor } from "../../core/types";
 import { addCategoryIcon } from "../category-icon";
 import { activityLegend } from "./activity-legend";
 import type { WeekViewOptions } from "./week";
@@ -27,37 +27,49 @@ export function blockAppearance(wrap: HTMLElement, o: WeekViewOptions, from: num
   }
 
   // Span a label across adjacent single-entry rectangles, leaving each button independent.
-  function run(across: number, single: boolean) {
-    let label: HTMLElement | undefined, previous: HTMLElement | undefined;
-    let last = -2, key = "", length = 1;
-    return (button: HTMLElement, index: number, alone: boolean, continuation: boolean, identity: string, activity: Activity, text: string, icon?: string) => {
-      const rectangle = !o.blockShape || o.blockShape === "rectangle";
-      const adjacent = continuation && alone && last + 1 === index && identity === key && (!single || index % across !== 0);
-      if (adjacent && previous && rectangle) {
-        previous.classList.add("joins-next");
-        button.classList.add("joins-previous");
+  function run(across: number) {
+    const rectangle = !o.blockShape || o.blockShape === "rectangle";
+    const connect = rectangle && o.connectBlocks !== false;
+    let content: HTMLElement | undefined, length = 1;
+    let previous: { button: HTMLElement; index: number; activity: Activity; name: string; tag?: string } | undefined;
+    return (button: HTMLElement, index: number, cell: { start: number; entries: Activity[] }, until: string, activity: Activity, name: string, text: string, category?: ActivityColor) => {
+      const alone = cell.entries.length === 1;
+      const prior = previous?.activity;
+      // A shared tile breaks the run. Distinct entries must meet exactly at the tile edge.
+      const aligned = across === 1 || index % across !== 0;
+      const continuation = alone && previous && previous.index + 1 === index && prior &&
+        (prior === activity || (aligned && o.connectBlocks !== false && prior.start + prior.duration === activity.start &&
+          previous.name === name && previous.tag === category?.tag &&
+          !!prior.plainBullet === !!activity.plainBullet && !!prior.done === !!activity.done));
+      const adjacent = continuation && rectangle && aligned;
+      if (connect && adjacent && previous) {
+        previous.button.addClass("joins-next");
+        button.addClass("joins-previous");
       }
-      previous = alone && rectangle ? button : undefined;
+      previous = alone ? { button, index, activity, name, tag: category?.tag } : undefined;
       const mode = o.blockLabelMode ?? "both";
-      if (!continuation && mode !== "none") {
-        label = button.createSpan({ cls: "tasktime-block-label", text: mode === "icon" ? "" : text });
-        const hasIcon = mode !== "text" && addCategoryIcon(label, icon);
+      const firstVisible = index === 0 || activity.start >= cell.start;
+      if (firstVisible && !continuation && mode !== "none") {
+        content = button.createSpan({ cls: "tasktime-block-content" });
+        const label = content.createSpan({ cls: "tasktime-block-label", text: mode === "icon" ? "" : text });
+        const hasIcon = mode !== "text" && addCategoryIcon(label, category?.icon);
         if (mode === "icon") label.addClass("is-icon-only");
         const status = indicator(activity, o);
         if (status) {
           // Keep the badge in the first tile even when its title spans a whole run.
           if (mode === "icon" && hasIcon) {
             label.addClass("has-status-badge");
-            button.createSpan({ cls: "tasktime-block-badge", text: status, attr: { "aria-hidden": "true" } });
+            content.createSpan({ cls: "tasktime-block-badge", text: status, attr: { "aria-hidden": "true" } });
           } else label.setAttribute("data-status", status);
         }
         length = 1;
-      } else if (label && adjacent) {
-        label.style.setProperty("--tt-run", String(++length));
-      } else label = undefined;
-      if (!alone || !rectangle) label = undefined;
-      last = index;
-      key = identity;
+      } else if (content && adjacent) {
+        // Include the last tile only up to the booked minute. Day's hourly layout
+        // fills left-to-right within a single column, so its label stays in row one.
+        content.style.setProperty("--tt-run", String(++length));
+        content.style.setProperty("--tt-run-end", until);
+      } else content = undefined;
+      if (!alone || !rectangle || mode === "icon" || (across === 1 && o.showDayHeaders === false)) content = undefined;
     };
   }
   return { track, run };

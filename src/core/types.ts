@@ -34,6 +34,7 @@ export interface TaskTimeData {
   blockLabelMode: "icon" | "text" | "both" | "none";
   blockTaskStatus: "completed" | "checkbox" | "dot" | "none";
   showBlockEventDiamond: boolean;
+  connectBlocks: boolean;
   softenCompletedBlocks: boolean;
   showBlockProgress: boolean;
   activityColorsEnabled: boolean;

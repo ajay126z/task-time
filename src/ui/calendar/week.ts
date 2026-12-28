@@ -54,6 +54,7 @@ export interface WeekViewOptions {
   blockLabelMode?: TaskTimeData["blockLabelMode"];
   blockTaskStatus?: TaskTimeData["blockTaskStatus"];
   showBlockEventDiamond?: boolean;
+  connectBlocks?: boolean;
   softenCompletedBlocks?: boolean;
   showBlockProgress?: boolean;
   showBlockTags?: boolean;

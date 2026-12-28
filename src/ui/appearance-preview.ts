@@ -13,6 +13,7 @@ const readOnly = { onOpen: noop, onMove: noop, onNew: noop, onBusy: noop };
 
 /** Each settings page owns its examples. No vault reads, command handlers or planner state. */
 export class AppearancePreviews {
+  blockPeriod: "day" | "week" = "day";
   private hosts = new Map<Preview, HTMLElement>();
   constructor(private data: () => TaskTimeData) {}
 
@@ -109,15 +110,20 @@ export class AppearancePreviews {
     if (draft) rules.unshift(draft);
     const plan: Activity[] = ["Plan", "Call", "Walk"].map((name, i) => ({
       id: String(i), name: name + (rules[i] ? " " + rules[i].tag : i === 0 ? " #work" : ""),
-      start: [540, 580, 620][i], duration: 30, plainBullet: i === 1, done: i === 2,
+      start: [545, 580, 620][i], duration: i === 2 ? 15 : 30, plainBullet: i === 1, done: i === 2,
     }));
+    const week = key === "blocks" && this.blockPeriod === "week";
+    const days = week ? [sampleDay, "2026-01-06", "2026-01-07"] : [sampleDay];
+    const plans = week ? Object.fromEntries(days.map((day, i) =>
+      [day, [{ ...plan[i], start: [555, 585, 550][i], duration: [60, 75, 10][i] }]])) : { [sampleDay]: plan };
     drawWeek(host, {
-      ...readOnly, onOpenDay: noop, days: [sampleDay], plans: { [sampleDay]: plan }, todayKey: sampleDay,
-      showDayHeaders: false, clockFormat: d.clockFormat, nowMin: 585, blockSize: 10, zoom: 0.65,
+      ...readOnly, onOpenDay: noop, days, plans, todayKey: week ? days[1] : sampleDay,
+      showDayHeaders: week, clockFormat: d.clockFormat, nowMin: 585, blockSize: week ? 30 : 10, zoom: week ? 1 : 0.65,
       hours: { startHour: 9, endHour: 11, hideOutsideHours: true },
       blockShape: d.blockShape, blockSpacing: d.blockSpacing, blockDensity: d.blockDensity,
       showBlockTags: d.showBlockTags,
       blockTaskStatus: d.blockTaskStatus, showBlockEventDiamond: d.showBlockEventDiamond,
+      connectBlocks: d.connectBlocks,
       softenCompletedBlocks: d.softenCompletedBlocks,
       blockLabelMode: d.blockLabelMode, showBlockProgress: d.showBlockProgress,
       activityColors: rules, showActivityLegend: d.showActivityLegend,

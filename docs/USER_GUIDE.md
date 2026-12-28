@@ -247,7 +247,7 @@ Use the **Day**, **Week** and **Month** buttons to switch views. The arrows move
 - A red marker shows the current time on the clock and timelines. Vertical entries reveal more detail as you zoom in. Hover over a short entry to see its full details.
 - If a note already contains overlapping entries, vertical timelines show them side by side and horizontal timelines stack them. TaskTime still checks for conflicts when scheduling.
 - In Week, select a day header to open that date. Headers and the horizontal time ruler stay visible while you scroll. Long all-day lists scroll inside their rows.
-- In Blocks, consecutive rectangles for the same activity connect visually. Each block still opens its original note entry. Week progress fills from top to bottom, and Day progress fills from left to right.
+- In Blocks, consecutive rectangles for the same activity connect visually by default. Each block still opens its original note entry. Week progress fills from top to bottom, and Day progress fills from left to right.
 - Month previews show wiki link aliases. The highlighted agenda heading follows the selected date as you scroll a continuous agenda.
 
 ### Focus mode
@@ -299,11 +299,11 @@ Open **Settings → TaskTime** and choose a page below. The examples use sample 
 | **Calendar preferences** and **Week** | Check the week start and shading, then compare desktop and mobile day counts. |
 | **Day hours** | Check the selected range and its duration before saving. |
 | **Categories** | Preview a draft category color on the sample schedule before saving. |
-| **Blocks** | Preview two hours of sample 10-minute tiles. Try different shapes, densities and spacing. **Block labels** defaults to **Icon and text**. **Show block progress** starts on. |
+| **Blocks** | Switch the preview between Day (10-minute tiles) and Week (30-minute tiles). Try different shapes, densities and spacing. **Block labels** defaults to **Icon and text**. **Show block progress** starts on. |
 
 In **Settings → TaskTime → Blocks**, turn on **Show tags in block titles** to include tags and category names on Day and Week timeline bars and block tiles. Colors, tooltips and Markdown stay intact. With tags hidden, titles containing only tags show **Task** or **Event**. New installations hide tags by default. Existing preferences carry over.
 
-Choose **None** under **Block labels** to hide names and symbols. You can still focus or hover over tiles for details and select them to edit. Turn off **Show block progress** to remove elapsed fills while keeping the current tile outlined. These controls apply to Day and Week Blocks even if you hide the progress summary. They leave task durations, drag snapping, scheduling and the elapsed percentage in the time strip unchanged.
+Choose **None** under **Block labels** to hide names and symbols. You can still focus or hover over tiles for details and select them to edit. Turn off **Show block progress** to remove elapsed fills while keeping the current time visible. Rectangles use a small dot at the current minute. Circles and squares use an outline. These controls apply to Day and Week Blocks even if you hide the progress summary. They leave task durations, drag snapping, scheduling and the elapsed percentage in the time strip unchanged.
 
 ### Blocks layout
 
@@ -311,15 +311,16 @@ Choose **Blocks** in the Day or Week layout selector, or run **TaskTime: Open Da
 
 **Blocks** is a calendar layout for scheduling. **Time blocks** is the optional progress strip above the calendar. You can use either one on its own. To change tile duration, enable **Settings → TaskTime → Time blocks → Enable time blocks**, then choose **Day blocks** or **Week blocks**. Hide the strip through **View options** to keep your preferred tile size without showing the counts.
 
-In **Settings → TaskTime → Blocks → Block shape**, choose **Rectangle** (default), **Square** or **Circle**. The choice applies to both Day and Week and remains available when progress summaries are off. Use **Block density** to choose Compact, Standard or Roomy rows and **Block spacing** to change the gaps. Standard rows and Medium gaps are the defaults. Rows expand to fill the pane when there are only a few visible hours.
+In **Settings → TaskTime → Blocks → Block shape**, choose **Rectangle** (default), **Square** or **Circle**. The choice applies to both Day and Week and remains available when progress summaries are off. Use **Block density** to choose Compact, Standard or Roomy rows and **Block spacing** to change the gaps. New setups use Standard rows and Small gaps. Saved spacing is preserved. Rows expand to fill the pane when there are only a few visible hours.
 
-Rectangular blocks start the label in the first tile. Longer names extend across matching tiles in the same Day row or wrap down through matching tiles in the Week column. Small squares and circles show only the task, event or completion symbol. Hover or focus for details, or tap to open the entry. Completed tasks use a softer fill.
+Labels start inside the colored part of a block. For example, an 08:30 meeting in an hourly Week grid starts halfway down the 08:00 tile. Longer titles can extend through connected rectangles up to the end of the booking. Small fills show the category icon or status symbol when available. Hover or focus for details, or tap to open the entry. Completed tasks use a softer fill.
 
 Day groups each hour into a row. At 10 minutes per block, a full day has 144 blocks. Week gives each displayed date a column. The outlined block fills from left to right as minutes pass. Earlier blocks are filled. Hover over an empty block to see its exact time.
 
 - Tap a free block for a draft covering that block. Drag across free blocks in either direction to include both ends. On touchscreens, hold until the first block highlights before dragging. For 09:00–11:00 in an hourly Week grid, select the 09:00 and 10:00 blocks.
 - Drag an all-day task by its handle onto a free block. The highlighted block sets the date, start and duration. A shorter final block uses only its visible minutes.
-- Consecutive blocks with the same title and type show the label once. Select any block to edit the entry at that time. Separate entries stay separate in your note.
+- **Connect consecutive blocks** is on by default in **Settings → TaskTime → Blocks**. Touching rectangles with the same title, category, type and completion status share a tint and one label. Connections follow each Day row or Week column and stop at gaps and shared tiles. Hourly Day blocks connect vertically. Circles and squares stay separate.
+- Select any tile to edit its original entry. Turning connections off restores the gaps between rectangles and gives each separate entry its own label. Neither choice changes your notes.
 - A check marks a completed task by default. [Customize task status](#task-status-indicators) separately from category icons. Select an entry to edit its exact time or date.
 - In normal mode, a short entry reserves its whole tile for selection. Shared tiles show separate buttons. The colored portion shows the occupied time from left to right in Day and top to bottom in Week. Use **Paint** for a free gap inside a tile. A final block shorter than ten minutes cannot start a draft.
 
@@ -327,7 +328,7 @@ Choosing **Off** for a period uses the layout default of 10 minutes in Day or 60
 
 #### Task status indicators
 
-Open **Settings → TaskTime → Blocks**. The live preview shows an unfinished task, an event and a completed task. **Task status indicator** controls the first tile of each activity in Day and Week Blocks.
+Open **Settings → TaskTime → Blocks**. The live preview shows partial bookings for an unfinished task, an event and a completed task. Switch between Day and Week to check how the labels fit. **Task status indicator** controls the first tile of each activity in Day and Week Blocks.
 
 | Indicator | Unfinished | Completed |
 | --- | --- | --- |

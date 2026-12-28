@@ -585,7 +585,7 @@ module.exports = class DesktopQA extends Plugin {
         t.getPlan = date => date === day(1) ? [{ id: "day-label", name: "Plan", start: 480, duration: 20 }] : [];
         view.refresh();
         const dayLabel = root.querySelector(".tasktime-block-label");
-        assert.equal(dayLabel.style.getPropertyValue("--tt-run"), "2");
+        assert.equal(dayLabel.closest(".tasktime-block-content").style.getPropertyValue("--tt-run"), "2");
         assert.ok(Math.abs(firstText(dayLabel).left - dayLabel.closest("button").getBoundingClientRect().left) < 8);
         t.getPlan = date => date === day(1) ? [
           { id: "week-label", name: "Long scheduled activity ".repeat(20), start: 480, duration: 120 },
@@ -596,13 +596,31 @@ module.exports = class DesktopQA extends Plugin {
         view.refresh();
         const [weekLabel, neighbor] = root.querySelectorAll(".tasktime-block-label");
         const first = weekLabel.closest("button").getBoundingClientRect();
-        assert.equal(weekLabel.style.getPropertyValue("--tt-run"), "2");
+        assert.equal(weekLabel.closest(".tasktime-block-content").style.getPropertyValue("--tt-run"), "2");
         assert.ok(Math.abs(firstText(weekLabel).top - first.top) < 8);
         assert.ok(weekLabel.getBoundingClientRect().bottom > first.bottom);
         assert.ok(weekLabel.getBoundingClientRect().bottom <= neighbor.closest("button").getBoundingClientRect().top);
         assert.equal(getComputedStyle(weekLabel).pointerEvents, "none");
         assert.ok(weekLabel.closest("button").classList.contains("joins-next"));
         assert.equal(root.querySelectorAll(".joins-previous").length, 1);
+        const savedColors = t.data.activityColors;
+        try {
+          t.data.activityColors = [{ tag: "#work", color: "#4080c0", icon: "lucide-star" }];
+          t.getPlan = date => date === day(1) ? [
+            { id: "half", name: "Review #work", start: 510, duration: 60 },
+            { id: "short", name: "Standup #work", start: 620, duration: 10, plainBullet: true },
+          ] : [];
+          view.refresh();
+          const [half, short] = root.querySelectorAll(".tasktime-block-content");
+          for (const box of [half, short]) {
+            const icon = box.querySelector(".tasktime-category-icon").getBoundingClientRect();
+            const area = box.getBoundingClientRect();
+            assert.ok(icon.height > 0 && icon.top >= area.top - 1 && icon.bottom <= area.bottom + 1);
+          }
+          assert.equal(getComputedStyle(short.querySelector(".tasktime-block-label")).fontSize, "0px");
+          assert.ok(short.closest("button").getAttribute("aria-label").includes("Standup"));
+          pass("Partial Week fills contain their icons and compact labels retain accessible titles");
+        } finally { t.data.activityColors = savedColors; }
         report("Checking overlapping activity lanes and calendar headers");
         t.getPlan = date => date === day(1) ? [
           { id: "one", name: "One", start: 540, duration: 60 },
@@ -1360,7 +1378,45 @@ module.exports = class DesktopQA extends Plugin {
       await until(() => settingRow("Block density"));
       assert.ok(settingRow("Block density") && settingRow("Block spacing"));
       assert.ok(preview("Block").inert && preview("Block").offsetHeight > 0);
+      selectValue(settingRow("Block shape").querySelector("select"), "rectangle");
+      preview("Block").scrollIntoView({ block: "center", behavior: "instant" });
+      await until(() => preview("Block").querySelector(".tasktime-block-column").offsetWidth > 120);
+      const period = settingRow("Block preview").querySelector("select");
+      const joinToggle = settingRow("Connect consecutive blocks").querySelector(".checkbox-container");
+      for (const layout of ["week", "day"]) {
+        selectValue(period, layout);
+        const run = preview("Block").querySelector('[data-period="' + layout + '"] .joins-next');
+        assert.ok(run);
+        const content = run.querySelector(".tasktime-block-content");
+        const bounds = content.getBoundingClientRect();
+        const first = run.getBoundingClientRect();
+        const vertical = layout === "week";
+        const last = run.parentElement.parentElement.children[vertical ? 2 : 3].querySelector("button").getBoundingClientRect();
+        const middle = rect => vertical ? rect.top + rect.height / 2 : rect.left + rect.width / 2;
+        assert.ok(Math.abs((vertical ? bounds.top : bounds.left) - middle(first)) < 1, layout + " partial start");
+        assert.ok(Math.abs((vertical ? bounds.bottom : bounds.right) - middle(last)) < 1,
+          layout + " partial end " + JSON.stringify({ bounds, first, last, style: content.style.cssText }));
+        const current = preview("Block").querySelector(".tasktime-block-tile.is-current");
+        assert.equal(getComputedStyle(current).outlineStyle, "none");
+        assert.equal(getComputedStyle(current, "::before").pointerEvents, "none");
+        if (vertical) {
+          const fill = current.querySelector(".tasktime-booking-fill").getBoundingClientRect();
+          const title = current.querySelector(".tasktime-block-label").getBoundingClientRect();
+          const [start, end] = [...preview("Block").querySelectorAll(".tasktime-block-axis > div")].slice(1, 3)
+            .map(el => el.getBoundingClientRect().top + parseFloat(getComputedStyle(el).lineHeight) / 2);
+          assert.ok(Math.abs(fill.top - (start + end) / 2) < 1, "09:45 is between 09:30 and 10:00");
+          assert.ok(title.top > fill.top && title.bottom <= current.querySelector(".tasktime-block-content").getBoundingClientRect().bottom);
+        }
+        const bridge = getComputedStyle(run, "::before");
+        assert.equal(bridge.pointerEvents, "none");
+        assert.equal(bridge[layout === "week" ? "height" : "width"], getComputedStyle(run).getPropertyValue("--tt-gap").trim());
+        joinToggle.click();
+        assert.equal(preview("Block").querySelector(".joins-next"), null);
+        joinToggle.click();
+        assert.ok(preview("Block").querySelector(".joins-next"));
+      }
       selectValue(settingRow("Block shape").querySelector("select"), "circle");
+      assert.equal(preview("Block").querySelector(".joins-next"), null);
       selectValue(settingRow("Block spacing").querySelector("select"), "6");
       const sampleGrid = () => preview(settingRow("Category preview") ? "Category" : "Block").querySelector(".tasktime-shape-circle");
       assert.equal(sampleGrid().style.getPropertyValue("--tt-gap"), "6px");

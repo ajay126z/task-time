@@ -61,6 +61,7 @@ export class PlannerCalendarBindings {
       blockLabelMode: plugin.data.blockLabelMode,
       blockTaskStatus: plugin.data.blockTaskStatus,
       showBlockEventDiamond: plugin.data.showBlockEventDiamond,
+      connectBlocks: plugin.data.connectBlocks,
       softenCompletedBlocks: plugin.data.softenCompletedBlocks,
       showBlockProgress: this.context.plugin.data.showBlockProgress,
       showActivityLegend: this.context.plugin.data.showActivityLegend,

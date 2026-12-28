@@ -28,7 +28,7 @@ it("persists only valid tag and color pairs, preserving intentionally empty list
     { tag: "#bad", color: "url(x)" }, { tag: "", color: "#012345" }, { tag: "#two tags", color: "#abcdef" }])).toEqual([rules[0]]);
   expect(configuration({ activityColors: [] }).activityColors).toEqual([]);
   expect(configuration({ blockDensity: "huge", blockSpacing: -9 })).toMatchObject({
-    blockSpacing: 4, blockDensity: "standard", activityColorsEnabled: false,
+    blockSpacing: 2, blockDensity: "standard", activityColorsEnabled: false,
   });
 });
 it("counts actual visible minutes, merging overlaps by activity and date without mutating entries", () => {

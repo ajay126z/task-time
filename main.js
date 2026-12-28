@@ -3546,9 +3546,10 @@ function configuration(raw) {
     blockLabelMode: d.blockLabelMode === void 0 && d.showBlockLabels === false ? "none" : normalizeBlockLabelMode(d.blockLabelMode),
     blockTaskStatus: normalizeBlockTaskStatus(d.blockTaskStatus),
     showBlockEventDiamond: d.showBlockEventDiamond === true,
+    connectBlocks: d.connectBlocks !== false,
     softenCompletedBlocks: d.softenCompletedBlocks !== false,
     showBlockProgress: d.showBlockProgress !== false,
-    blockSpacing: d.blockSpacing === 2 || d.blockSpacing === 6 ? d.blockSpacing : 4,
+    blockSpacing: d.blockSpacing === 4 || d.blockSpacing === 6 ? d.blockSpacing : 2,
     activityColorsEnabled: d.activityColorsEnabled === true,
     updateCategoryNotes: d.updateCategoryNotes === true,
     activityColors: activityColors(d.activityColors),
@@ -5245,7 +5246,7 @@ var fields2 = {
   Day: ["showDayTimeline", "ringHours", "clockTickInterval", "clockLabelInterval"],
   Week: ["weekDaysShown", "mobileWeekDaysShown", "enableWeekHorizontal"],
   Month: ["continuousMonthAgenda", "showMonthWeeks"],
-  Blocks: ["blockDensity", "blockShape", "blockSpacing", "blockLabelMode", "blockTaskStatus", "showBlockEventDiamond", "softenCompletedBlocks", "showBlockTags", "showBlockProgress"],
+  Blocks: ["blockDensity", "blockShape", "blockSpacing", "connectBlocks", "blockLabelMode", "blockTaskStatus", "showBlockEventDiamond", "softenCompletedBlocks", "showBlockTags", "showBlockProgress"],
   "Day hours": ["dayHoursEnabled", "hideOutsideHours", "startHour", "startMinute", "endHour", "endMinute"],
   "Time blocks": [
     "timeBlocksEnabled",
@@ -6492,37 +6493,43 @@ function blockAppearance(wrap, o, from, to) {
     }
     return rule;
   }
-  function run(across, single) {
-    let label, previous;
-    let last = -2, key = "", length = 1;
-    return (button, index, alone, continuation, identity, activity, text, icon) => {
+  function run(across) {
+    const rectangle = !o.blockShape || o.blockShape === "rectangle";
+    const connect = rectangle && o.connectBlocks !== false;
+    let content, length = 1;
+    let previous;
+    return (button, index, cell, until, activity, name, text, category) => {
       var _a;
-      const rectangle = !o.blockShape || o.blockShape === "rectangle";
-      const adjacent = continuation && alone && last + 1 === index && identity === key && (!single || index % across !== 0);
-      if (adjacent && previous && rectangle) {
-        previous.classList.add("joins-next");
-        button.classList.add("joins-previous");
+      const alone = cell.entries.length === 1;
+      const prior = previous == null ? void 0 : previous.activity;
+      const aligned = across === 1 || index % across !== 0;
+      const continuation = alone && previous && previous.index + 1 === index && prior && (prior === activity || aligned && o.connectBlocks !== false && prior.start + prior.duration === activity.start && previous.name === name && previous.tag === (category == null ? void 0 : category.tag) && !!prior.plainBullet === !!activity.plainBullet && !!prior.done === !!activity.done);
+      const adjacent = continuation && rectangle && aligned;
+      if (connect && adjacent && previous) {
+        previous.button.addClass("joins-next");
+        button.addClass("joins-previous");
       }
-      previous = alone && rectangle ? button : void 0;
+      previous = alone ? { button, index, activity, name, tag: category == null ? void 0 : category.tag } : void 0;
       const mode = (_a = o.blockLabelMode) != null ? _a : "both";
-      if (!continuation && mode !== "none") {
-        label = button.createSpan({ cls: "tasktime-block-label", text: mode === "icon" ? "" : text });
-        const hasIcon = mode !== "text" && addCategoryIcon(label, icon);
+      const firstVisible = index === 0 || activity.start >= cell.start;
+      if (firstVisible && !continuation && mode !== "none") {
+        content = button.createSpan({ cls: "tasktime-block-content" });
+        const label = content.createSpan({ cls: "tasktime-block-label", text: mode === "icon" ? "" : text });
+        const hasIcon = mode !== "text" && addCategoryIcon(label, category == null ? void 0 : category.icon);
         if (mode === "icon") label.addClass("is-icon-only");
         const status = indicator(activity, o);
         if (status) {
           if (mode === "icon" && hasIcon) {
             label.addClass("has-status-badge");
-            button.createSpan({ cls: "tasktime-block-badge", text: status, attr: { "aria-hidden": "true" } });
+            content.createSpan({ cls: "tasktime-block-badge", text: status, attr: { "aria-hidden": "true" } });
           } else label.setAttribute("data-status", status);
         }
         length = 1;
-      } else if (label && adjacent) {
-        label.style.setProperty("--tt-run", String(++length));
-      } else label = void 0;
-      if (!alone || !rectangle) label = void 0;
-      last = index;
-      key = identity;
+      } else if (content && adjacent) {
+        content.style.setProperty("--tt-run", String(++length));
+        content.style.setProperty("--tt-run-end", until);
+      } else content = void 0;
+      if (!alone || !rectangle || mode === "icon" || across === 1 && o.showDayHeaders === false) content = void 0;
     };
   }
   return { track, run };
@@ -6728,13 +6735,15 @@ function blockCells(plan, from, to, size) {
 function positionInTile(element, cell, span) {
   const start = Math.max(0, span.start - cell.start);
   const end = Math.min(cell.duration, span.start + span.duration - cell.start);
-  if (!start && end === cell.duration) return;
+  if (!start && end === cell.duration) return "100%";
   element.addClass("is-partial");
   element.style.setProperty("--tt-from", 100 * start / cell.duration + "%");
-  element.style.setProperty("--tt-to", 100 * end / cell.duration + "%");
+  const until = 100 * end / cell.duration + "%";
+  element.style.setProperty("--tt-to", until);
+  return until;
 }
 function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
-  var _a, _b, _c, _d, _e, _f, _g, _h;
+  var _a, _b, _c, _d, _e, _f;
   const { from, to } = visibleHours(o.hours);
   const single = o.showDayHeaders === false;
   const across = single ? 60 / size : 1;
@@ -6750,8 +6759,9 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
   const range = (a) => clock(a.start) + "\u2013" + clock(a.start + a.duration);
   body.addClass("tasktime-block-grid");
   body.addClass("tasktime-shape-" + ((_b = o.blockShape) != null ? _b : "rectangle"));
+  body.setAttribute("data-run-axis", across === 1 ? "vertical" : "horizontal");
   body.setAttribute("data-hour-px", String(height * 60 / step));
-  body.style.setProperty("--tt-gap", ((_c = o.blockSpacing) != null ? _c : 4) + "px");
+  body.style.setProperty("--tt-gap", ((_c = o.blockSpacing) != null ? _c : 2) + "px");
   body.style.setProperty("--tt-cell-height", height + "px");
   body.style.setProperty("--tt-cell-count", String(across));
   body.addEventListener("keydown", (event) => {
@@ -6826,11 +6836,8 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
         if (!event.detail || !suppress()) paint == null ? void 0 : paint.save(day, span.start, span.duration);
       };
     };
-    let labels = /* @__PURE__ */ new Map();
-    const run = appearance.run(across, single);
+    const run = appearance.run(across);
     for (const [index, cell] of cells.entries()) {
-      const previous = labels;
-      labels = /* @__PURE__ */ new Map();
       const { start, duration, entries } = cell;
       const end = start + duration;
       const tile = col.createDiv({ cls: "tasktime-block-tile" });
@@ -6842,7 +6849,9 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
         if (o.showBlockProgress !== false) tile.addClass("is-elapsed");
       } else if (now !== null && now >= start) {
         tile.addClass("is-current");
-        if (o.showBlockProgress !== false) tile.style.setProperty("--tt-progress", 100 * (now - start) / duration + "%");
+        const position = 100 * (now - start) / duration + "%";
+        tile.style.setProperty("--tt-now", position);
+        if (o.showBlockProgress !== false) tile.style.setProperty("--tt-progress", position);
       }
       if (shaded.some((s) => start >= s.start && end <= s.start + s.duration)) tile.addClass("is-outside");
       if (!entries.length) {
@@ -6871,17 +6880,21 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
       if (entries.length > 1) tile.addClass("is-shared");
       for (const a of entries) {
         const name = displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors);
-        const key = (a.plainBullet ? "event:" : a.done ? "done:" : "task:") + name.trim();
-        const continuation = ((_f = previous.get(key)) != null ? _f : -1) >= a.start;
-        labels.set(key, Math.max((_g = labels.get(key)) != null ? _g : 0, a.start + a.duration));
         const button = tile.createEl("button", {
           cls: a.plainBullet ? "tasktime-block-event" : "tasktime-block-task",
           attr: { "aria-label": [day, range(a), a.plainBullet ? "Event" : a.done ? "Completed task" : "Task", name].join(" \xB7 ") }
         });
-        positionInTile(button, cell, a);
+        const until = positionInTile(button, cell, a);
         const category = appearance.track(button, a);
         const title = o.showBlockTags === false ? displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors, false) : name;
-        run(button, index, entries.length === 1, continuation, key, a, title, category == null ? void 0 : category.icon);
+        run(button, index, cell, until, a, name.trim(), title, category);
+        if ((!o.blockShape || o.blockShape === "rectangle") && (a.start > start || a.start + a.duration < end)) {
+          const surface = button.createSpan({ cls: "tasktime-booking-fill", attr: { "aria-hidden": "true" } });
+          if (now !== null && now >= start && now < end && o.showBlockProgress !== false) {
+            const from2 = Math.max(start, a.start), to2 = Math.min(end, a.start + a.duration);
+            surface.style.setProperty("--tt-progress", 100 * Math.min(1, Math.max(0, (now - from2) / (to2 - from2))) + "%");
+          }
+        }
         markRepeat(button, a);
         bindTaskTooltip(button, a, range(a) + " \xB7 " + formatDuration(a.duration), o.priorityTags, o.activityColors);
         if (paint) button.disabled = true;
@@ -6896,7 +6909,7 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
         }
       }
     }
-    if (((_h = o.selection) == null ? void 0 : _h.date) === day) preview(o.selection);
+    if (((_f = o.selection) == null ? void 0 : _f.date) === day) preview(o.selection);
   }
   if (mobileUI(body.ownerDocument)) {
     const column = body.querySelector(".tasktime-block-column");
@@ -7740,6 +7753,7 @@ var readOnly = { onOpen: noop, onMove: noop, onNew: noop, onBusy: noop };
 var AppearancePreviews = class {
   constructor(data) {
     this.data = data;
+    this.blockPeriod = "day";
     this.hosts = /* @__PURE__ */ new Map();
   }
   clear() {
@@ -7843,22 +7857,25 @@ var AppearancePreviews = class {
     const plan = ["Plan", "Call", "Walk"].map((name, i) => ({
       id: String(i),
       name: name + (rules[i] ? " " + rules[i].tag : i === 0 ? " #work" : ""),
-      start: [540, 580, 620][i],
-      duration: 30,
+      start: [545, 580, 620][i],
+      duration: i === 2 ? 15 : 30,
       plainBullet: i === 1,
       done: i === 2
     }));
+    const week = key === "blocks" && this.blockPeriod === "week";
+    const days = week ? [sampleDay, "2026-01-06", "2026-01-07"] : [sampleDay];
+    const plans = week ? Object.fromEntries(days.map((day, i) => [day, [{ ...plan[i], start: [555, 585, 550][i], duration: [60, 75, 10][i] }]])) : { [sampleDay]: plan };
     drawWeek(host, {
       ...readOnly,
       onOpenDay: noop,
-      days: [sampleDay],
-      plans: { [sampleDay]: plan },
-      todayKey: sampleDay,
-      showDayHeaders: false,
+      days,
+      plans,
+      todayKey: week ? days[1] : sampleDay,
+      showDayHeaders: week,
       clockFormat: d.clockFormat,
       nowMin: 585,
-      blockSize: 10,
-      zoom: 0.65,
+      blockSize: week ? 30 : 10,
+      zoom: week ? 1 : 0.65,
       hours: { startHour: 9, endHour: 11, hideOutsideHours: true },
       blockShape: d.blockShape,
       blockSpacing: d.blockSpacing,
@@ -7866,6 +7883,7 @@ var AppearancePreviews = class {
       showBlockTags: d.showBlockTags,
       blockTaskStatus: d.blockTaskStatus,
       showBlockEventDiamond: d.showBlockEventDiamond,
+      connectBlocks: d.connectBlocks,
       softenCompletedBlocks: d.softenCompletedBlocks,
       blockLabelMode: d.blockLabelMode,
       showBlockProgress: d.showBlockProgress,
@@ -8165,6 +8183,13 @@ function blockSettings(plugin, row, preview) {
   row("Block spacing", "Set the gap between tiles.", (setting) => {
     setting.addDropdown((dd) => dd.addOption("2", "Small").addOption("4", "Medium").addOption("6", "Large").setValue(String(d.blockSpacing)).onChange(async (value) => {
       d.blockSpacing = value === "2" ? 2 : value === "6" ? 6 : 4;
+      preview();
+      await plugin.persist();
+    }));
+  });
+  row("Connect consecutive blocks", "Join matching rectangles across a Day row or down a Week column. Each entry stays editable separately.", (setting) => {
+    setting.addToggle((toggle) => toggle.setValue(d.connectBlocks).onChange(async (value) => {
+      d.connectBlocks = value;
       preview();
       await plugin.persist();
     }));
@@ -8772,7 +8797,14 @@ var TaskTimeSettingTab = class extends import_obsidian21.PluginSettingTab {
     });
     page(views, "Blocks", () => d.blockShape, "Tile shape, spacing, density, labels and progress");
     group("Tile appearance");
-    row("Block preview", "From left to right, an unfinished task, an event and a completed task.", (setting) => previews.mount("blocks", setting));
+    row("Block preview", "Compare partial blocks and connected activities. Narrow fills show the category icon when space permits.", (setting) => {
+      setting.settingEl.addClass("tasktime-block-preview-row");
+      setting.addDropdown((dd) => dd.addOption("day", "Day").addOption("week", "Week").setValue(previews.blockPeriod).onChange((value) => {
+        previews.blockPeriod = value === "week" ? "week" : "day";
+        previews.paint("blocks");
+      }));
+      previews.mount("blocks", setting);
+    });
     row("Block shape", "Choose the shape of tiles in the Day and Week Blocks layouts.", (setting) => {
       setting.addDropdown((dd) => dd.addOption("rectangle", "Rectangle").addOption("square", "Square").addOption("circle", "Circle").setValue(d.blockShape).onChange(async (value) => {
         d.blockShape = value === "circle" || value === "square" ? value : "rectangle";
@@ -9619,6 +9651,7 @@ var PlannerCalendarBindings = class {
       blockLabelMode: plugin.data.blockLabelMode,
       blockTaskStatus: plugin.data.blockTaskStatus,
       showBlockEventDiamond: plugin.data.showBlockEventDiamond,
+      connectBlocks: plugin.data.connectBlocks,
       softenCompletedBlocks: plugin.data.softenCompletedBlocks,
       showBlockProgress: this.context.plugin.data.showBlockProgress,
       showActivityLegend: this.context.plugin.data.showActivityLegend,

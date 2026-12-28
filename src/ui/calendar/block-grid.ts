@@ -24,10 +24,12 @@ export function blockCells(plan: Activity[], from: number, to: number, size: Blo
 function positionInTile(element: HTMLElement, cell: Span, span: Span) {
   const start = Math.max(0, span.start - cell.start);
   const end = Math.min(cell.duration, span.start + span.duration - cell.start);
-  if (!start && end === cell.duration) return;
+  if (!start && end === cell.duration) return "100%";
   element.addClass("is-partial");
   element.style.setProperty("--tt-from", (100 * start / cell.duration) + "%");
-  element.style.setProperty("--tt-to", (100 * end / cell.duration) + "%");
+  const until = (100 * end / cell.duration) + "%";
+  element.style.setProperty("--tt-to", until);
+  return until;
 }
 
 /** Day wraps each hour into a row. Week stacks the same cells down each date. */
@@ -48,8 +50,9 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
   const range = (a: Span) => clock(a.start) + "–" + clock(a.start + a.duration);
   body.addClass("tasktime-block-grid");
   body.addClass("tasktime-shape-" + (o.blockShape ?? "rectangle"));
+  body.setAttribute("data-run-axis", across === 1 ? "vertical" : "horizontal");
   body.setAttribute("data-hour-px", String(height * 60 / step));
-  body.style.setProperty("--tt-gap", (o.blockSpacing ?? 4) + "px");
+  body.style.setProperty("--tt-gap", (o.blockSpacing ?? 2) + "px");
   body.style.setProperty("--tt-cell-height", height + "px");
   body.style.setProperty("--tt-cell-count", String(across));
   body.addEventListener("keydown", event => {
@@ -127,11 +130,8 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
         if (!event.detail || !suppress()) paint?.save(day, span.start, span.duration);
       };
     };
-    let labels = new Map<string, number>();
-    const run = appearance.run(across, single);
+    const run = appearance.run(across);
     for (const [index, cell] of cells.entries()) {
-      const previous = labels;
-      labels = new Map<string, number>();
       const { start, duration, entries } = cell;
       const end = start + duration;
       const tile = col.createDiv({ cls: "tasktime-block-tile" });
@@ -143,7 +143,9 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
         if (o.showBlockProgress !== false) tile.addClass("is-elapsed");
       } else if (now !== null && now >= start) {
         tile.addClass("is-current");
-        if (o.showBlockProgress !== false) tile.style.setProperty("--tt-progress", (100 * (now - start) / duration) + "%");
+        const position = (100 * (now - start) / duration) + "%";
+        tile.style.setProperty("--tt-now", position);
+        if (o.showBlockProgress !== false) tile.style.setProperty("--tt-progress", position);
       }
       if (shaded.some(s => start >= s.start && end <= s.start + s.duration)) tile.addClass("is-outside");
       if (!entries.length) {
@@ -165,16 +167,20 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
       if (entries.length > 1) tile.addClass("is-shared");
       for (const a of entries) {
         const name = displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors);
-        // Only the label is shared. Every tile still edits its original note entry.
-        const key = (a.plainBullet ? "event:" : a.done ? "done:" : "task:") + name.trim();
-        const continuation = (previous.get(key) ?? -1) >= a.start;
-        labels.set(key, Math.max(labels.get(key) ?? 0, a.start + a.duration));
         const button = tile.createEl("button", { cls: a.plainBullet ? "tasktime-block-event" : "tasktime-block-task",
           attr: { "aria-label": [day, range(a), a.plainBullet ? "Event" : a.done ? "Completed task" : "Task", name].join(" · ") } });
-        positionInTile(button, cell, a);
+        const until = positionInTile(button, cell, a);
         const category = appearance.track(button, a);
         const title = o.showBlockTags === false ? displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors, false) : name;
-        run(button, index, entries.length === 1, continuation, key, a, title, category?.icon);
+        run(button, index, cell, until, a, name.trim(), title, category);
+        // Round the occupied interval without shrinking the button or its drag target.
+        if ((!o.blockShape || o.blockShape === "rectangle") && (a.start > start || a.start + a.duration < end)) {
+          const surface = button.createSpan({ cls: "tasktime-booking-fill", attr: { "aria-hidden": "true" } });
+          if (now !== null && now >= start && now < end && o.showBlockProgress !== false) {
+            const from = Math.max(start, a.start), to = Math.min(end, a.start + a.duration);
+            surface.style.setProperty("--tt-progress", 100 * Math.min(1, Math.max(0, (now - from) / (to - from))) + "%");
+          }
+        }
         markRepeat(button, a);
         bindTaskTooltip(button, a, range(a) + " · " + formatDuration(a.duration), o.priorityTags, o.activityColors);
         if (paint) button.disabled = true;

@@ -283,7 +283,15 @@ export class TaskTimeSettingTab extends PluginSettingTab {
 
     page(views, "Blocks", () => d.blockShape, "Tile shape, spacing, density, labels and progress");
     group("Tile appearance");
-    row("Block preview", "From left to right, an unfinished task, an event and a completed task.", setting => previews.mount("blocks", setting));
+    row("Block preview", "Compare partial blocks and connected activities. Narrow fills show the category icon when space permits.", setting => {
+      setting.settingEl.addClass("tasktime-block-preview-row");
+      setting.addDropdown(dd => dd.addOption("day", "Day").addOption("week", "Week")
+        .setValue(previews.blockPeriod).onChange(value => {
+          previews.blockPeriod = value === "week" ? "week" : "day";
+          previews.paint("blocks");
+        }));
+      previews.mount("blocks", setting);
+    });
     row("Block shape", "Choose the shape of tiles in the Day and Week Blocks layouts.", setting => {
       setting.addDropdown(dd => dd.addOption("rectangle", "Rectangle").addOption("square", "Square")
         .addOption("circle", "Circle").setValue(d.blockShape).onChange(async value => {
