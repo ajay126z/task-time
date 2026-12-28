@@ -443,7 +443,8 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
 
         const onPointerMove = (ev: PointerEvent) => {
           if (ev.pointerId !== state.pointerId || drag !== state) return;
-          if (!state.moved && hold?.waiting(ev)) return;
+          const firstMove = !state.moved;
+          if (firstMove && hold?.waiting(ev)) return;
           if (!state.moved) {
             if (Math.abs(ev.clientX - downX) < DRAG_MIN && Math.abs(ev.clientY - downY) < DRAG_MIN) return;
             state.moved = true;
@@ -460,6 +461,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
           state.lastLocal = tracked.local;
           const d = state.abs - state.downAbs;
 
+          const previous = state.cur, wasValid = state.valid, oldHalf = half;
           if (state.copying) {
             const start = snap(state.orig.start + d);
             const r = el.getBoundingClientRect();
@@ -486,7 +488,9 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
             o.onHalf(half);
           }
 
-          paint();
+          // Keep pointer tracking continuous, but rebuild the SVG only for a new snapped preview.
+          if (firstMove || oldHalf !== half || wasValid !== state.valid || previous.start !== state.cur.start ||
+              previous.duration !== state.cur.duration) paint();
         };
 
         const finish = (commit: boolean, held = false) => {
@@ -572,7 +576,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
     for (let minute = 0; minute < cycle; minute += tickStep) {
       if (!visibleMark(minute)) continue;
       const hour = minute % 60 === 0, halfHour = minute % 30 === 0;
-      const length = hour ? 10 : halfHour ? 6 : 3;
+      const length = hour ? (minute % 180 === 0 ? 10 : 8) : halfHour ? 5 : 2.5;
       const [x1, y1] = pt(R_IN - 1, minute, cycle);
       const [x2, y2] = pt(R_IN - 1 - length, minute, cycle);
       svg(el, "line", { x1, y1, x2, y2, class: `tasktime-dial-minute ${hour ? "is-hour" : halfHour ? "is-half-hour" : "is-minor"}` });
@@ -590,6 +594,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
     if (o.nowMin !== null && o.nowMin >= from && o.nowMin < to && (fullDay || (o.nowMin >= HALF ? 1 : 0) === half)) {
       const [x1, y1] = pt(R_IN - 8, o.nowMin % cycle, cycle);
       const [x2, y2] = pt(R_OUT + 4, o.nowMin % cycle, cycle);
+      svg(el, "line", { x1, y1, x2, y2, class: "tasktime-hand-halo" });
       svg(el, "line", { x1, y1, x2, y2, class: "tasktime-hand" });
       svg(el, "circle", { cx: x2, cy: y2, r: 5, class: "tasktime-pin" });
     }

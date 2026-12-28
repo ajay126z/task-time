@@ -1,3 +1,4 @@
+import { applyLane, calendarLanes } from "./lanes";
 import type { Activity, ActivityColor, GridInterval, TaskPriority } from "../../core/types";
 import { applyActivityTint, tintActivity } from "../activity-tint";
 import { mobileUI } from "../mobile";
@@ -70,6 +71,17 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
   const { from, to } = visibleHours(o.hours);
   const interactionPlan = hourBoundedPlan(o.plan, o.hours);
   const scroll = parent.createDiv({ cls: "tasktime-tl-scroll" });
+  if (!o.hideTimeLabels) {
+    // Smooth discrete mouse-wheel steps only. Keep native trackpad deltas and modified zoom.
+    scroll.addEventListener("wheel", event => {
+      if (event.ctrlKey || event.metaKey || !event.shiftKey || event.deltaX || !event.deltaY ||
+          scroll.scrollWidth <= scroll.clientWidth || scroll.ownerDocument.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const step = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? scroll.clientWidth : 1;
+      if (event.deltaMode === 0 && Math.abs(event.deltaY) < 80) return;
+      event.preventDefault();
+      scroll.scrollBy({ left: event.deltaY * step, behavior: "smooth" });
+    }, { passive: false });
+  }
   const pxPerMin = o.pixelsPerMinute ?? fittedHorizontalScale(to - from, scroll.clientWidth || parent.clientWidth, o.zoom, PX_PER_MIN);
   const place = (el: HTMLElement, start: number, duration: number) => {
     el.style.left = `${(start - from) * pxPerMin}px`; el.style.width = `${duration * pxPerMin}px`;
@@ -133,11 +145,14 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
   }
 
   // ---- activity bars ----
+  const lanes = calendarLanes(o.plan, from, to);
   for (const a of o.plan) {
     if (a.start >= to || a.start + a.duration <= from) continue;
     const bar = track.createDiv({ cls: "tasktime-bar" });
     if (o.trackActivity) applyActivityTint(bar, o.trackActivity(bar, a));
     else tintActivity(bar, a.name, o.activityColors);
+    applyLane(bar, lanes.get(a));
+    if (a.duration * pxPerMin < 56) bar.classList.add("is-compact");
     bar.dataset.id = a.id;
     place(bar, a.start, a.duration);
     bar.classList.add("tasktime-task-background");

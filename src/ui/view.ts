@@ -275,6 +275,7 @@ export class TaskTimeView extends ItemView {
         : [this.date];
       for (const day of agendaDays) {
         const group = lower.createDiv({ cls: "tasktime-month-agenda-day" });
+        group.classList.toggle("is-agenda-focus", day === this.date);
         groups.set(day, group);
         this.bindDayListTarget(group, day);
         this.drawTaskListHeader(group, day, moment(parseKey(day)).format("ddd, D MMM"));
@@ -297,6 +298,8 @@ export class TaskTimeView extends ItemView {
         }
         if (lower.scrollTop > 0 && lower.scrollTop + lower.clientHeight >= lower.scrollHeight - 2) focused = agendaDays[agendaDays.length - 1];
         if (!focused || focused === this.date) return;
+        groups.get(this.date)?.classList.toggle("is-agenda-focus", false);
+        groups.get(focused)?.classList.toggle("is-agenda-focus", true);
         this.date = focused; this.renderedDate = focused;
         for (const [day, cell] of monthCells) {
           cell.classList.toggle("is-selected", day === focused);

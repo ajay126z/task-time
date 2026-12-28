@@ -1,4 +1,5 @@
 import type { Activity, ActivityColor, BlockDuration, TaskPriority } from "../../core/types";
+import { taskTitleParts } from "../task-links";
 import { activityColor } from "../../domain/activity-colors";
 import { tintActivity } from "../activity-tint";
 import { bindTaskTooltip, markRepeat } from "../task-tooltip";
@@ -118,7 +119,7 @@ export function drawMonth(root: HTMLElement, options: {
       tintActivity(preview, task.name, options.activityColors);
       if (task.plainBullet) preview.addClass("is-event");
       if (!task.allDay) preview.createSpan({ cls: "tasktime-month-start", text: time });
-      preview.createSpan({ cls: "tasktime-month-name", text: name });
+      preview.createSpan({ cls: "tasktime-month-name", text: taskTitleParts(name).map(part => part.text).join("") });
       preview.classList.toggle("is-past", taskIsPast(task, day < options.today, day === options.today ? nowMin : null));
       const range = task.allDay ? time : time + "–" + formatClock(task.start + task.duration, options.clockFormat)
         + " · " + formatDuration(task.duration);

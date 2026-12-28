@@ -689,7 +689,8 @@ var FocusModal = class extends import_obsidian.Modal {
     const upcoming = root.createDiv({ cls: "tasktime-focus-next" });
     if (next) {
       tintActivity(upcoming, next.name, enabledActivityColors(plugin.data));
-      upcoming.createSpan({ text: "Next \xB7 " + (state.tomorrow ? "Tomorrow " : "") + clock(next.start) });
+      upcoming.createSpan({ cls: "tasktime-focus-next-label", text: state.tomorrow ? "Next \xB7 Tomorrow" : "Next" });
+      upcoming.createSpan({ cls: "tasktime-focus-next-time", text: clock(next.start) });
       title(upcoming.createEl("strong"), next, state.tomorrow ? tomorrow : day);
     } else upcoming.setText("Nothing else scheduled through tomorrow");
     const actions = root.createDiv({ cls: "tasktime-focus-actions" });
@@ -5815,7 +5816,8 @@ function drawDial(parent, o) {
         }
         const onPointerMove = (ev) => {
           if (ev.pointerId !== state.pointerId || drag !== state) return;
-          if (!state.moved && (hold == null ? void 0 : hold.waiting(ev))) return;
+          const firstMove = !state.moved;
+          if (firstMove && (hold == null ? void 0 : hold.waiting(ev))) return;
           if (!state.moved) {
             if (Math.abs(ev.clientX - downX) < DRAG_MIN && Math.abs(ev.clientY - downY) < DRAG_MIN) return;
             state.moved = true;
@@ -5829,6 +5831,7 @@ function drawDial(parent, o) {
           state.abs = tracked.abs;
           state.lastLocal = tracked.local;
           const d = state.abs - state.downAbs;
+          const previous = state.cur, wasValid = state.valid, oldHalf = half;
           if (state.copying) {
             const start2 = snap(state.orig.start + d);
             const r = el.getBoundingClientRect();
@@ -5843,7 +5846,7 @@ function drawDial(parent, o) {
             half = next;
             o.onHalf(half);
           }
-          paint();
+          if (firstMove || oldHalf !== half || wasValid !== state.valid || previous.start !== state.cur.start || previous.duration !== state.cur.duration) paint();
         };
         const finish = (commit, held = false) => {
           var _a4, _b3;
@@ -5928,7 +5931,7 @@ function drawDial(parent, o) {
     for (let minute = 0; minute < cycle2; minute += tickStep) {
       if (!visibleMark(minute)) continue;
       const hour = minute % 60 === 0, halfHour = minute % 30 === 0;
-      const length = hour ? 10 : halfHour ? 6 : 3;
+      const length = hour ? minute % 180 === 0 ? 10 : 8 : halfHour ? 5 : 2.5;
       const [x1, y1] = pt(R_IN - 1, minute, cycle2);
       const [x2, y2] = pt(R_IN - 1 - length, minute, cycle2);
       svg(el, "line", { x1, y1, x2, y2, class: `tasktime-dial-minute ${hour ? "is-hour" : halfHour ? "is-half-hour" : "is-minor"}` });
@@ -5945,11 +5948,45 @@ function drawDial(parent, o) {
     if (o.nowMin !== null && o.nowMin >= from && o.nowMin < to && (fullDay || (o.nowMin >= HALF ? 1 : 0) === half)) {
       const [x1, y1] = pt(R_IN - 8, o.nowMin % cycle2, cycle2);
       const [x2, y2] = pt(R_OUT + 4, o.nowMin % cycle2, cycle2);
+      svg(el, "line", { x1, y1, x2, y2, class: "tasktime-hand-halo" });
       svg(el, "line", { x1, y1, x2, y2, class: "tasktime-hand" });
       svg(el, "circle", { cx: x2, cy: y2, r: 5, class: "tasktime-pin" });
     }
   };
   paint();
+}
+
+// src/ui/calendar/lanes.ts
+function calendarLanes(plan, from, to) {
+  const lanes = /* @__PURE__ */ new Map();
+  const ends = [];
+  const group = [];
+  const finish = () => {
+    if (ends.length > 1) for (const item of group) lanes.get(item).count = ends.length;
+    else if (group.length) lanes.delete(group[0]);
+    ends.length = 0;
+    group.length = 0;
+  };
+  let until = -Infinity;
+  const visible = plan.filter((item) => item.start < to && item.start + item.duration > from);
+  visible.sort((a, b) => a.start - b.start || b.duration - a.duration);
+  for (const item of visible) {
+    if (item.start >= until) finish();
+    const free = ends.findIndex((end) => end <= item.start);
+    const index = free < 0 ? ends.length : free;
+    ends[index] = item.start + item.duration;
+    until = Math.max(until, ends[index]);
+    lanes.set(item, { index, count: 1 });
+    group.push(item);
+  }
+  finish();
+  return lanes;
+}
+function applyLane(element, lane) {
+  if (!lane) return;
+  element.classList.add("has-lane");
+  element.style.setProperty("--tt-lane-start", 100 * lane.index / lane.count + "%");
+  element.style.setProperty("--tt-lane-end", 100 * (lane.count - lane.index - 1) / lane.count + "%");
 }
 
 // src/ui/calendar/activity-legend.ts
@@ -5970,7 +6007,8 @@ function activityLegend(root, days, plans, rules, from, to, selection = {}, show
       const { tag, color } = rule;
       const minutes = summary.totals.get(tag);
       if (!minutes) continue;
-      const chip = legend.createEl("button", { text: categoryLabel(rule) + " \xB7 " + formatDuration(minutes), attr: { title: tag } });
+      const chip = legend.createEl("button", { text: categoryLabel(rule), attr: { title: tag } });
+      chip.createSpan({ cls: "tasktime-legend-time", text: " \xB7 " + formatDuration(minutes) });
       chip.style.setProperty("--tt-tint", color);
       chip.setAttribute("aria-pressed", String(selection.tag === tag));
       chip.onclick = () => {
@@ -6067,16 +6105,23 @@ function blockAppearance(wrap, o, from, to) {
     if ((activity == null ? void 0 : activity.done) && !activity.plainBullet) button.addClass("is-block-done");
   }
   function run(across, single) {
-    let label;
+    let label, previous;
     let last = -2, key = "", length = 1;
     return (button, index, alone, continuation, identity, text) => {
-      if (!continuation) {
+      const rectangle = !o.blockShape || o.blockShape === "rectangle";
+      const adjacent = continuation && alone && last + 1 === index && identity === key && (!single || index % across !== 0);
+      if (adjacent && previous && rectangle) {
+        previous.classList.add("joins-next");
+        button.classList.add("joins-previous");
+      }
+      previous = alone && rectangle ? button : void 0;
+      if (!continuation && o.showBlockLabels !== false) {
         label = button.createSpan({ cls: "tasktime-block-label", text });
         length = 1;
-      } else if (label && alone && last + 1 === index && identity === key && (!single || index % across !== 0)) {
+      } else if (label && adjacent) {
         label.style.setProperty("--tt-run", String(++length));
       } else label = void 0;
-      if (!alone || o.blockShape && o.blockShape !== "rectangle") label = void 0;
+      if (!alone || !rectangle) label = void 0;
       last = index;
       key = identity;
     };
@@ -6420,7 +6465,7 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
         });
         positionInTile(button, cell, a);
         appearance.track(button, a);
-        if (o.showBlockLabels !== false) run(button, index, entries.length === 1, continuation, key, (a.plainBullet ? "\u25C6 " : a.done ? "\u2713 " : "\u25A1 ") + name);
+        run(button, index, entries.length === 1, continuation, key, (a.plainBullet ? "\u25C6 " : a.done ? "\u2713 " : "\u25A1 ") + name);
         markRepeat(button, a);
         bindTaskTooltip(button, a, range(a) + " \xB7 " + formatDuration(a.duration), o.priorityTags, o.activityColors);
         if (paint) button.disabled = true;
@@ -6456,6 +6501,16 @@ function drawTimeline(parent, o) {
   const { from, to } = visibleHours(o.hours);
   const interactionPlan = hourBoundedPlan(o.plan, o.hours);
   const scroll = parent.createDiv({ cls: "tasktime-tl-scroll" });
+  if (!o.hideTimeLabels) {
+    scroll.addEventListener("wheel", (event) => {
+      var _a2;
+      if (event.ctrlKey || event.metaKey || !event.shiftKey || event.deltaX || !event.deltaY || scroll.scrollWidth <= scroll.clientWidth || ((_a2 = scroll.ownerDocument.defaultView) == null ? void 0 : _a2.matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+      const step = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? scroll.clientWidth : 1;
+      if (event.deltaMode === 0 && Math.abs(event.deltaY) < 80) return;
+      event.preventDefault();
+      scroll.scrollBy({ left: event.deltaY * step, behavior: "smooth" });
+    }, { passive: false });
+  }
   const pxPerMin = (_a = o.pixelsPerMinute) != null ? _a : fittedHorizontalScale(to - from, scroll.clientWidth || parent.clientWidth, o.zoom, PX_PER_MIN);
   const place = (el, start, duration) => {
     el.style.left = `${(start - from) * pxPerMin}px`;
@@ -6514,11 +6569,14 @@ function drawTimeline(parent, o) {
     tl.classList.add("tasktime-axis-padding");
     tl.classList.add("tasktime-axis-offset");
   }
+  const lanes = calendarLanes(o.plan, from, to);
   for (const a of o.plan) {
     if (a.start >= to || a.start + a.duration <= from) continue;
     const bar = track.createDiv({ cls: "tasktime-bar" });
     if (o.trackActivity) applyActivityTint(bar, o.trackActivity(bar, a));
     else tintActivity(bar, a.name, o.activityColors);
+    applyLane(bar, lanes.get(a));
+    if (a.duration * pxPerMin < 56) bar.classList.add("is-compact");
     bar.dataset.id = a.id;
     place(bar, a.start, a.duration);
     bar.classList.add("tasktime-task-background");
@@ -6835,7 +6893,8 @@ function drawWeek(root, o) {
     return;
   }
   const fmt = o.clockFormat;
-  const gutterWidth = o.blockSize ? fmt === "12h" ? "63px" : "42px" : zoom >= 1.5 || fmt === "12h" && (from % 60 || to % 60) ? "60px" : "34px";
+  const precise = zoom >= 1.5 || from % 60 !== 0 || to % 60 !== 0;
+  const gutterWidth = o.blockSize || precise ? fmt === "12h" ? "63px" : "42px" : fmt === "12h" ? "44px" : "34px";
   const wrap = root.createDiv({ cls: "tasktime-week" });
   root.classList.add("tasktime-has-week");
   if ((_f = o.showDayHeaders) != null ? _f : o.days.length > 1) {
@@ -6843,9 +6902,10 @@ function drawWeek(root, o) {
     head.createDiv({ cls: "tasktime-week-gutter" }).style.flexBasis = gutterWidth;
     for (const day of o.days) {
       const isToday = day === o.todayKey;
-      const cell = head.createDiv({ cls: `tasktime-week-day${isToday ? " is-today" : ""}${weekendClass(day)}` });
-      cell.createDiv({ cls: "tasktime-week-dow", text: weekdayName(day) });
-      cell.createDiv({ cls: "tasktime-week-date", text: moment(parseKey(day)).format("D MMM") });
+      const cell = head.createEl("button", { attr: { type: "button", "aria-label": "Open " + day }, cls: `tasktime-week-day${isToday ? " is-today" : ""}${weekendClass(day)}` });
+      cell.createSpan({ cls: "tasktime-week-dow", text: weekdayName(day) });
+      const date = cell.createSpan({ cls: "tasktime-week-date", text: moment(parseKey(day)).format("D") });
+      date.createSpan({ cls: "tasktime-week-month", text: " " + moment(parseKey(day)).format("MMM") });
       cell.title = "Open this day";
       cell.onclick = () => o.onOpenDay(day);
     }
@@ -6873,6 +6933,7 @@ function drawWeek(root, o) {
     const top = (minute - from) / 60 * hourPx;
     if (((_h = o.hours) == null ? void 0 : _h.hideOutsideHours) && minute !== from && (height - top < 22 || top - previous < (previous === 0 ? 22 : 14))) continue;
     const label = gutter.createDiv({ cls: minute === from ? "tasktime-week-hour is-first" : "tasktime-week-hour", text: axisLabel(minute, fmt) });
+    if (minute % 60 && minute !== from) label.classList.add("is-subhour");
     label.style.top = `${top}px`;
     previous = top;
   }
@@ -6954,9 +7015,11 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
       selection.style.top = `${(o.selection.start - from) / 60 * hourPx}px`;
       selection.style.height = `${o.selection.duration / 60 * hourPx}px`;
     }
+    const lanes = calendarLanes(plan, from, to);
     for (const a of plan) {
       if (a.start >= to || a.start + a.duration <= from) continue;
       const block = col.createDiv({ cls: "tasktime-week-block" });
+      applyLane(block, lanes.get(a));
       applyActivityTint(block, trackActivity == null ? void 0 : trackActivity(block, a));
       block.style.top = `${(a.start - from) / 60 * hourPx}px`;
       block.style.height = `${Math.max(a.duration / 60 * hourPx, 12)}px`;
@@ -6968,12 +7031,15 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
       block.setAttribute("aria-label", titleFor(a, a.start, a.duration));
       bindTaskTooltip(block, a, formatClock(a.start, fmt) + "\u2013" + formatClock(a.start + a.duration, fmt) + " \xB7 " + formatDuration(a.duration), o.priorityTags, o.activityColors);
       if (a.plainBullet) block.classList.add("is-event");
-      if (a.duration >= 30) {
-        renderTaskTitle(block.createDiv({ cls: "tasktime-week-block-name" }), displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors), o.onLink ? (target, newLeaf) => o.onLink(day, target, newLeaf) : void 0);
-        if (a.duration >= 50) {
-          block.createDiv({ cls: "tasktime-week-block-time", text: `${formatClock(a.start, fmt)}\u2013${formatClock(a.start + a.duration, fmt)}` });
-        }
-      }
+      renderTaskTitle(
+        block.createDiv({ cls: "tasktime-week-block-name" }),
+        displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors),
+        o.onLink ? (target, newLeaf) => o.onLink(day, target, newLeaf) : void 0
+      );
+      block.createDiv({
+        cls: "tasktime-week-block-time",
+        text: formatClock(a.start, fmt) + "\u2013" + formatClock(a.start + a.duration, fmt)
+      });
       if ((_n = a.children) == null ? void 0 : _n.length) {
         block.classList.add("has-children");
         block.createEl("button", { cls: "tasktime-block-grip", text: "\u283F", attr: { "aria-label": `Drag ${a.name} to another day or time`, title: "Drag task (including checklist)" } });
@@ -7181,6 +7247,8 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
       if (slot) o.onNew(day, slot.start, slot.duration);
     };
   }
+  const scrollbar = body.offsetWidth - body.clientWidth;
+  if (scrollbar > 0) wrap.style.setProperty("--tt-scrollbar", scrollbar + "px");
 }
 
 // src/ui/appearance-preview.ts
@@ -8589,7 +8657,7 @@ function drawMonth(root, options) {
       tintActivity(preview, task.name, options.activityColors);
       if (task.plainBullet) preview.addClass("is-event");
       if (!task.allDay) preview.createSpan({ cls: "tasktime-month-start", text: time });
-      preview.createSpan({ cls: "tasktime-month-name", text: name });
+      preview.createSpan({ cls: "tasktime-month-name", text: taskTitleParts(name).map((part) => part.text).join("") });
       preview.classList.toggle("is-past", taskIsPast(task, day < options.today, day === options.today ? nowMin : null));
       const range = task.allDay ? time : time + "\u2013" + formatClock(task.start + task.duration, options.clockFormat) + " \xB7 " + formatDuration(task.duration);
       bindTaskTooltip(preview, task, range, options.priorityTags, options.activityColors);
@@ -9916,6 +9984,7 @@ var TaskTimeView = class extends import_obsidian27.ItemView {
       const agendaDays = continuous ? monthDays(this.date, this.plugin.data.weekStartsOn).filter((day) => day.slice(0, 7) === this.date.slice(0, 7)) : [this.date];
       for (const day of agendaDays) {
         const group = lower.createDiv({ cls: "tasktime-month-agenda-day" });
+        group.classList.toggle("is-agenda-focus", day === this.date);
         groups.set(day, group);
         this.bindDayListTarget(group, day);
         this.drawTaskListHeader(group, day, moment(parseKey(day)).format("ddd, D MMM"));
@@ -9930,6 +9999,7 @@ var TaskTimeView = class extends import_obsidian27.ItemView {
         this.monthListJump = false;
       } else lower.scrollTop = listScroll;
       if (continuous) lower.onscroll = () => {
+        var _a2, _b2;
         if (this.busy) return;
         const top = lower.getBoundingClientRect().top + 8;
         let focused = agendaDays[0];
@@ -9939,6 +10009,8 @@ var TaskTimeView = class extends import_obsidian27.ItemView {
         }
         if (lower.scrollTop > 0 && lower.scrollTop + lower.clientHeight >= lower.scrollHeight - 2) focused = agendaDays[agendaDays.length - 1];
         if (!focused || focused === this.date) return;
+        (_a2 = groups.get(this.date)) == null ? void 0 : _a2.classList.toggle("is-agenda-focus", false);
+        (_b2 = groups.get(focused)) == null ? void 0 : _b2.classList.toggle("is-agenda-focus", true);
         this.date = focused;
         this.renderedDate = focused;
         for (const [day, cell] of monthCells) {

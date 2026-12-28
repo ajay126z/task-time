@@ -102,7 +102,8 @@ export class FocusModal extends Modal {
     const upcoming = root.createDiv({ cls: "tasktime-focus-next" });
     if (next) {
       tintActivity(upcoming, next.name, enabledActivityColors(plugin.data));
-      upcoming.createSpan({ text: "Next · " + (state.tomorrow ? "Tomorrow " : "") + clock(next.start) });
+      upcoming.createSpan({ cls: "tasktime-focus-next-label", text: state.tomorrow ? "Next · Tomorrow" : "Next" });
+      upcoming.createSpan({ cls: "tasktime-focus-next-time", text: clock(next.start) });
       title(upcoming.createEl("strong"), next, state.tomorrow ? tomorrow : day);
     } else upcoming.setText("Nothing else scheduled through tomorrow");
     const actions = root.createDiv({ cls: "tasktime-focus-actions" });

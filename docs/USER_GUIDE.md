@@ -216,6 +216,14 @@ The segmented **Day**, **Week** and **Month** buttons stay on the left. The layo
 
 Use the **Day**, **Week** and **Month** buttons to switch views. The arrows move one day in Day and one month in Month. In Week they move by the number of days shown, except that Workweek moves by a full week. Click the center button (**Mon**, **W51** or **Dec**, for example) to return to today. The date picker beside the arrows shows `YYYY-MM-DD`. The default week begins on Monday. Change it under **Settings → TaskTime → Week view → Week starts on**. Click it to jump to a different date.
 
+### Reading the calendar
+
+- A red marker shows the current time on the clock and timelines. Vertical entries reveal more detail as you zoom in. Hover over a short entry to see its full details.
+- If a note already contains overlapping entries, vertical timelines show them side by side and horizontal timelines stack them. TaskTime still checks for conflicts when scheduling.
+- In Week, select a day header to open that date. Headers and the horizontal time ruler stay visible while you scroll. Long all-day lists scroll inside their rows.
+- In Blocks, consecutive rectangles for the same activity connect visually. Each block still opens its original note entry. Week progress fills from top to bottom, and Day progress fills from left to right.
+- Month previews show wiki link aliases. The highlighted agenda heading follows the selected date as you scroll a continuous agenda.
+
 ### Focus mode
 
 Run **TaskTime: Open focus mode** from the command palette, even when the planner is closed. You can also select **Open focus mode** from the eye menu or an active entry’s action menu, or tap the **Now** label below today’s Clock.

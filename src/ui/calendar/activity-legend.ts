@@ -23,7 +23,8 @@ export function activityLegend(root: HTMLElement, days: string[], plans: Record<
       const { tag, color } = rule;
       const minutes = summary.totals.get(tag);
       if (!minutes) continue;
-      const chip = legend.createEl("button", { text: categoryLabel(rule) + " · " + formatDuration(minutes), attr: { title: tag } });
+      const chip = legend.createEl("button", { text: categoryLabel(rule), attr: { title: tag } });
+      chip.createSpan({ cls: "tasktime-legend-time", text: " · " + formatDuration(minutes) });
       chip.style.setProperty("--tt-tint", color);
       chip.setAttribute("aria-pressed", String(selection.tag === tag));
       chip.onclick = () => {

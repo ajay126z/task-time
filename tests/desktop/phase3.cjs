@@ -483,6 +483,37 @@ module.exports = class DesktopQA extends Plugin {
         assert.ok(weekLabel.getBoundingClientRect().bottom > first.bottom);
         assert.ok(weekLabel.getBoundingClientRect().bottom <= neighbor.closest("button").getBoundingClientRect().top);
         assert.equal(getComputedStyle(weekLabel).pointerEvents, "none");
+        assert.ok(weekLabel.closest("button").classList.contains("joins-next"));
+        assert.equal(root.querySelectorAll(".joins-previous").length, 1);
+        report("Checking overlapping activity lanes and calendar headers");
+        t.getPlan = date => date === day(1) ? [
+          { id: "one", name: "One", start: 540, duration: 60 },
+          { id: "two", name: "Two", start: 550, duration: 30 },
+        ] : [];
+        for (const mode of ["day-vertical", "week-vertical", "day-timeline", "week-horizontal"]) {
+          view.showPlanner(mode);
+          view.selectDate(day(1));
+          view.refresh();
+          const vertical = mode.endsWith("vertical");
+          const lanes = root.querySelectorAll(vertical ? ".tasktime-week-block.has-lane" : ".tasktime-bar.has-lane");
+          assert.equal(lanes.length, 2, mode);
+          const [a, b] = [...lanes].map(node => node.getBoundingClientRect());
+          assert.ok(a.width && a.height && b.width && b.height, mode);
+          assert.ok(vertical ? a.right <= b.left : a.bottom <= b.top, mode);
+          if (mode === "week-vertical") {
+            const headers = root.querySelectorAll(".tasktime-week-head button");
+            const cols = root.querySelectorAll(".tasktime-week-col");
+            assert.equal(headers.length, cols.length);
+            headers.forEach((cell, i) => assert.ok(Math.abs(cell.getBoundingClientRect().left - cols[i].getBoundingClientRect().left) < 2));
+            assert.equal(getComputedStyle(root.querySelector(".tasktime-week-head")).position, "sticky");
+          }
+          if (mode === "week-horizontal") {
+            assert.equal(getComputedStyle(root.querySelector(".tasktime-week-horizontal-heading")).position, "sticky");
+            const rows = root.querySelectorAll(".tasktime-week-row");
+            assert.equal(new Set([...rows].map(row => row.offsetHeight)).size, 1);
+          }
+        }
+        pass("Calendar overlap lanes, aligned columns, sticky rulers and uniform rows");
       } finally { t.getPlan = originalPlan; Object.assign(t.data, savedAppearance); }
       pass("First-tile label placement, bounded expansion and activity legend across refresh");
       report("Testing block gestures");
@@ -498,6 +529,8 @@ module.exports = class DesktopQA extends Plugin {
           await t.syncDays(dates);
           view.refresh();
           const root = view.contentEl;
+          // Let pane layout and resize observers settle before caching drag targets.
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
           const source = root.querySelector(".tasktime-block-task");
           const tile = source.closest(".tasktime-block-tile");
           const bounds = tile.getBoundingClientRect();
@@ -521,7 +554,12 @@ module.exports = class DesktopQA extends Plugin {
             pointer("pointerdown", button, resize);
             if (weekly) await wait(420);
             pointer("pointermove", dest);
-            assert.ok(root.querySelector(".is-block-preview"), "Block preview");
+            const box = dest.getBoundingClientRect();
+            const hit = root.ownerDocument.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+            assert.ok(root.querySelector(".is-block-preview"), "Block preview " + JSON.stringify({
+              weekly, resize, connected: dest.isConnected, hit: hit?.className, box: box.toJSON(),
+              body: body.getBoundingClientRect().toJSON(), error: root.ownerDocument.querySelector(".is-invalid-preview")?.textContent
+            }));
             pointer("pointerup", dest);
             assert.ok(!root.querySelector(".is-block-preview"));
             const result = moves.shift();

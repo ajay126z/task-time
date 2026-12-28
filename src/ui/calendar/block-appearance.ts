@@ -13,16 +13,23 @@ export function blockAppearance(wrap: HTMLElement, o: WeekViewOptions, from: num
 
   // Span a label across adjacent single-entry rectangles, leaving each button independent.
   function run(across: number, single: boolean) {
-    let label: HTMLElement | undefined;
+    let label: HTMLElement | undefined, previous: HTMLElement | undefined;
     let last = -2, key = "", length = 1;
     return (button: HTMLElement, index: number, alone: boolean, continuation: boolean, identity: string, text: string) => {
-      if (!continuation) {
+      const rectangle = !o.blockShape || o.blockShape === "rectangle";
+      const adjacent = continuation && alone && last + 1 === index && identity === key && (!single || index % across !== 0);
+      if (adjacent && previous && rectangle) {
+        previous.classList.add("joins-next");
+        button.classList.add("joins-previous");
+      }
+      previous = alone && rectangle ? button : undefined;
+      if (!continuation && o.showBlockLabels !== false) {
         label = button.createSpan({ cls: "tasktime-block-label", text });
         length = 1;
-      } else if (label && alone && last + 1 === index && identity === key && (!single || index % across !== 0)) {
+      } else if (label && adjacent) {
         label.style.setProperty("--tt-run", String(++length));
       } else label = undefined;
-      if (!alone || (o.blockShape && o.blockShape !== "rectangle")) label = undefined;
+      if (!alone || !rectangle) label = undefined;
       last = index;
       key = identity;
     };

@@ -147,6 +147,16 @@ At 960 px and above, the toolbar places date navigation and zoom between the vie
 
 Named day slices are a separate opt-in within Time blocks. A collapsed disclosure highlights the active slice and its availability. Expanding it shows a height-limited list of time ranges, ordinal block numbers and counts. Future dates have no active slice. Both Day layouts show the part of each slice that overlaps the planning day. The saved schedule and grid interval are unchanged.
 
+## Calendar surfaces
+
+The clock updates the pointer position on every drag event. It redraws the SVG when the snapped interval, ring or copy validity changes. A contrasting outline keeps the time hand visible over colored activities.
+
+The vertical time gutter reserves space for the clock format and fractional boundaries. Entry labels respond to rendered dimensions so zoom and resizing can reveal more information. Week keeps its header above the scrolling grid. Horizontal Week uses equal-height rows and scrolls long all-day lists within each row.
+
+The lane calculation in `src/ui/calendar/lanes.ts` sorts a copy of visible entries and assigns each to the first free lane. Each connected group shares its peak lane count. Entries meeting at one endpoint can reuse a lane. Layout never changes note order, duration, overlap checks or the time axis.
+
+Rectangular Blocks connect adjacent tiles with a pointer-transparent fill. The join stops at a row wrap, gap, shared cell or change of activity. Labels and hit targets remain independent. Month uses visible wiki link text and tracks the focused agenda group. Focus places the next start time beside the next activity heading.
+
 ## Fitting, zoom and grid hierarchy
 
 Day hours are opt-in. While disabled, the timer is hidden and the calendar shows the full day without shading. Enabling day hours restores the saved range and visibility preference. Native time inputs use five-minute steps and accept exact minute values. An end time of midnight means the end of the same day. Cropped calendars label both boundaries and keep grid lines aligned with clock time. The strip numbers the final short slot as one position, counts its proportional capacity in free and remaining totals and exposes total capacity in the tooltip and accessible label. The final label faces inward so it remains visible without extending the scheduling range.

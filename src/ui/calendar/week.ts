@@ -1,3 +1,4 @@
+import { applyLane, calendarLanes } from "./lanes";
 import { activityLegend } from "./activity-legend";
 import { applyActivityTint } from "../activity-tint";
 import { mobileUI } from "../mobile";
@@ -159,7 +160,8 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
     return;
   }
   const fmt = o.clockFormat;
-  const gutterWidth = o.blockSize ? (fmt === "12h" ? "63px" : "42px") : zoom >= 1.5 || (fmt === "12h" && (from % 60 || to % 60)) ? "60px" : "34px";
+  const precise = zoom >= 1.5 || from % 60 !== 0 || to % 60 !== 0;
+  const gutterWidth = o.blockSize || precise ? (fmt === "12h" ? "63px" : "42px") : fmt === "12h" ? "44px" : "34px";
   const wrap = root.createDiv({ cls: "tasktime-week" });
   root.classList.add("tasktime-has-week");
 
@@ -168,9 +170,10 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
     head.createDiv({ cls: "tasktime-week-gutter" }).style.flexBasis = gutterWidth;
     for (const day of o.days) {
       const isToday = day === o.todayKey;
-      const cell = head.createDiv({ cls: `tasktime-week-day${isToday ? " is-today" : ""}${weekendClass(day)}` });
-      cell.createDiv({ cls: "tasktime-week-dow", text: weekdayName(day) });
-      cell.createDiv({ cls: "tasktime-week-date", text: moment(parseKey(day)).format("D MMM") });
+      const cell = head.createEl("button", { attr: { type: "button", "aria-label": "Open " + day }, cls: `tasktime-week-day${isToday ? " is-today" : ""}${weekendClass(day)}` });
+      cell.createSpan({ cls: "tasktime-week-dow", text: weekdayName(day) });
+      const date = cell.createSpan({ cls: "tasktime-week-date", text: moment(parseKey(day)).format("D") });
+      date.createSpan({ cls: "tasktime-week-month", text: " " + moment(parseKey(day)).format("MMM") });
       cell.title = "Open this day";
       cell.onclick = () => o.onOpenDay(day);
     }
@@ -200,6 +203,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
     const top = (minute - from) / 60 * hourPx;
     if (o.hours?.hideOutsideHours && minute !== from && (height - top < 22 || top - previous < (previous === 0 ? 22 : 14))) continue;
     const label = gutter.createDiv({ cls: minute === from ? "tasktime-week-hour is-first" : "tasktime-week-hour", text: axisLabel(minute, fmt) });
+    if (minute % 60 && minute !== from) label.classList.add("is-subhour");
     label.style.top = `${top}px`;
     previous = top;
   }
@@ -281,9 +285,11 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
       selection.style.top = `${(o.selection.start - from) / 60 * hourPx}px`;
       selection.style.height = `${o.selection.duration / 60 * hourPx}px`;
     }
+    const lanes = calendarLanes(plan, from, to);
     for (const a of plan) {
       if (a.start >= to || a.start + a.duration <= from) continue;
       const block = col.createDiv({ cls: "tasktime-week-block" });
+      applyLane(block, lanes.get(a));
       applyActivityTint(block, trackActivity?.(block, a));
       block.style.top = `${((a.start - from) / 60) * hourPx}px`;
       block.style.height = `${Math.max((a.duration / 60) * hourPx, 12)}px`;
@@ -296,13 +302,12 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
       bindTaskTooltip(block, a, formatClock(a.start, fmt) + "–" + formatClock(a.start + a.duration, fmt)
         + " · " + formatDuration(a.duration), o.priorityTags, o.activityColors);
       if (a.plainBullet) block.classList.add("is-event");
-      if (a.duration >= 30) {
-        renderTaskTitle(block.createDiv({ cls: "tasktime-week-block-name" }), displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors), o.onLink ? (target, newLeaf) => o.onLink!(day, target, newLeaf) : undefined);
-        if (a.duration >= 50) {
-          block.createDiv({ cls: "tasktime-week-block-time", text: `${formatClock(a.start, fmt)}–${formatClock(a.start + a.duration, fmt)}` });
-        }
-      }
-
+      // CSS uses the actual rendered size, including changes during zoom and resize.
+      renderTaskTitle(block.createDiv({ cls: "tasktime-week-block-name" }),
+        displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors),
+        o.onLink ? (target, newLeaf) => o.onLink!(day, target, newLeaf) : undefined);
+      block.createDiv({ cls: "tasktime-week-block-time",
+        text: formatClock(a.start, fmt) + "–" + formatClock(a.start + a.duration, fmt) });
 
       if (a.children?.length) {
         block.classList.add("has-children");
@@ -494,4 +499,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
       if (slot) o.onNew(day, slot.start, slot.duration);
     };
   }
+  // Non-overlay scrollbars consume space inside the time body only.
+  const scrollbar = body.offsetWidth - body.clientWidth;
+  if (scrollbar > 0) wrap.style.setProperty("--tt-scrollbar", scrollbar + "px");
 }
