@@ -174,7 +174,7 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
         positionInTile(button, cell, a);
         const category = appearance.track(button, a);
         const title = o.showBlockTags === false ? displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors, false) : name;
-        run(button, index, entries.length === 1, continuation, key, (a.plainBullet ? "◆ " : a.done ? "✓ " : "□ ") + title, category?.icon);
+        run(button, index, entries.length === 1, continuation, key, a, title, category?.icon);
         markRepeat(button, a);
         bindTaskTooltip(button, a, range(a) + " · " + formatDuration(a.duration), o.priorityTags, o.activityColors);
         if (paint) button.disabled = true;

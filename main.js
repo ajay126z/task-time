@@ -3486,7 +3486,10 @@ var DATA_VERSION = 9;
 var DEFAULT_GRID_INTERVAL = 30;
 var BLOCK_DURATIONS = [10, 15, 30, 60];
 function normalizeBlockLabelMode(value) {
-  return value === "icon" || value === "both" || value === "none" ? value : "text";
+  return value === "icon" || value === "text" || value === "none" ? value : "both";
+}
+function normalizeBlockTaskStatus(value) {
+  return value === "checkbox" || value === "dot" || value === "none" ? value : "completed";
 }
 function normalizeBlockRange(value) {
   return value === "day-hours" || value === "full-day" ? value : "calendar";
@@ -3539,8 +3542,11 @@ function configuration(raw) {
     timeBlocksEnabled: d.timeBlocksEnabled === true,
     blockDensity: d.blockDensity === "compact" || d.blockDensity === "roomy" ? d.blockDensity : "standard",
     showPaintButton: d.showPaintButton !== false,
-    showBlockTags: d.showBlockTags !== false,
+    showBlockTags: d.showBlockTags === true,
     blockLabelMode: d.blockLabelMode === void 0 && d.showBlockLabels === false ? "none" : normalizeBlockLabelMode(d.blockLabelMode),
+    blockTaskStatus: normalizeBlockTaskStatus(d.blockTaskStatus),
+    showBlockEventDiamond: d.showBlockEventDiamond === true,
+    softenCompletedBlocks: d.softenCompletedBlocks !== false,
     showBlockProgress: d.showBlockProgress !== false,
     blockSpacing: d.blockSpacing === 2 || d.blockSpacing === 6 ? d.blockSpacing : 4,
     activityColorsEnabled: d.activityColorsEnabled === true,
@@ -5239,7 +5245,7 @@ var fields2 = {
   Day: ["showDayTimeline", "ringHours", "clockTickInterval", "clockLabelInterval"],
   Week: ["weekDaysShown", "mobileWeekDaysShown", "enableWeekHorizontal"],
   Month: ["continuousMonthAgenda", "showMonthWeeks"],
-  Blocks: ["blockDensity", "blockShape", "blockSpacing", "blockLabelMode", "showBlockTags", "showBlockProgress"],
+  Blocks: ["blockDensity", "blockShape", "blockSpacing", "blockLabelMode", "blockTaskStatus", "showBlockEventDiamond", "softenCompletedBlocks", "showBlockTags", "showBlockProgress"],
   "Day hours": ["dayHoursEnabled", "hideOutsideHours", "startHour", "startMinute", "endHour", "endMinute"],
   "Time blocks": [
     "timeBlocksEnabled",
@@ -6462,18 +6468,34 @@ function paintChoices(data, entries) {
 }
 
 // src/ui/calendar/block-appearance.ts
+function indicator(activity, options) {
+  if (activity.plainBullet) return options.showBlockEventDiamond ? "\u25C6" : "";
+  switch (options.blockTaskStatus) {
+    case "checkbox":
+      return activity.done ? "\u2611" : "\u2610";
+    case "dot":
+      return activity.done ? "\u25CF" : "\u25CB";
+    case "none":
+      return "";
+    default:
+      return activity.done ? "\u2713" : "";
+  }
+}
 function blockAppearance(wrap, o, from, to) {
   const trackActivity = activityLegend(wrap, o.days, o.plans, o.activityColors, from, to, o.blockHighlight, o.showActivityLegend);
   function track(button, activity) {
     const rule = trackActivity(button, activity);
     if (rule) button.style.setProperty("--tt-tint", rule.color);
-    if ((activity == null ? void 0 : activity.done) && !activity.plainBullet) button.addClass("is-block-done");
+    if ((activity == null ? void 0 : activity.done) && !activity.plainBullet) {
+      button.addClass("is-block-done");
+      if (o.softenCompletedBlocks !== false) button.addClass("is-block-softened");
+    }
     return rule;
   }
   function run(across, single) {
     let label, previous;
     let last = -2, key = "", length = 1;
-    return (button, index, alone, continuation, identity, text, icon) => {
+    return (button, index, alone, continuation, identity, activity, text, icon) => {
       var _a;
       const rectangle = !o.blockShape || o.blockShape === "rectangle";
       const adjacent = continuation && alone && last + 1 === index && identity === key && (!single || index % across !== 0);
@@ -6482,13 +6504,17 @@ function blockAppearance(wrap, o, from, to) {
         button.classList.add("joins-previous");
       }
       previous = alone && rectangle ? button : void 0;
-      const mode = (_a = o.blockLabelMode) != null ? _a : "text";
+      const mode = (_a = o.blockLabelMode) != null ? _a : "both";
       if (!continuation && mode !== "none") {
         label = button.createSpan({ cls: "tasktime-block-label", text: mode === "icon" ? "" : text });
         const hasIcon = mode !== "text" && addCategoryIcon(label, icon);
-        if (mode === "icon") {
-          label.addClass("is-icon-only");
-          if (!hasIcon) label.setText(text.charAt(0));
+        if (mode === "icon") label.addClass("is-icon-only");
+        const status = indicator(activity, o);
+        if (status) {
+          if (mode === "icon" && hasIcon) {
+            label.addClass("has-status-badge");
+            button.createSpan({ cls: "tasktime-block-badge", text: status, attr: { "aria-hidden": "true" } });
+          } else label.setAttribute("data-status", status);
         }
         length = 1;
       } else if (label && adjacent) {
@@ -6855,7 +6881,7 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
         positionInTile(button, cell, a);
         const category = appearance.track(button, a);
         const title = o.showBlockTags === false ? displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors, false) : name;
-        run(button, index, entries.length === 1, continuation, key, (a.plainBullet ? "\u25C6 " : a.done ? "\u2713 " : "\u25A1 ") + title, category == null ? void 0 : category.icon);
+        run(button, index, entries.length === 1, continuation, key, a, title, category == null ? void 0 : category.icon);
         markRepeat(button, a);
         bindTaskTooltip(button, a, range(a) + " \xB7 " + formatDuration(a.duration), o.priorityTags, o.activityColors);
         if (paint) button.disabled = true;
@@ -7819,7 +7845,8 @@ var AppearancePreviews = class {
       name: name + (rules[i] ? " " + rules[i].tag : i === 0 ? " #work" : ""),
       start: [540, 580, 620][i],
       duration: 30,
-      plainBullet: i === 1
+      plainBullet: i === 1,
+      done: i === 2
     }));
     drawWeek(host, {
       ...readOnly,
@@ -7837,6 +7864,9 @@ var AppearancePreviews = class {
       blockSpacing: d.blockSpacing,
       blockDensity: d.blockDensity,
       showBlockTags: d.showBlockTags,
+      blockTaskStatus: d.blockTaskStatus,
+      showBlockEventDiamond: d.showBlockEventDiamond,
+      softenCompletedBlocks: d.softenCompletedBlocks,
       blockLabelMode: d.blockLabelMode,
       showBlockProgress: d.showBlockProgress,
       activityColors: rules,
@@ -8146,9 +8176,30 @@ function blockSettings(plugin, row, preview) {
       await plugin.persist();
     }));
   });
-  row("Block labels", "Choose what appears on Day and Week tiles. Pick icons in Categories. Icon only uses task and event symbols when no icon is set.", (setting) => {
+  row("Block labels", "Choose titles and category icons for Day and Week tiles. None hides all labels and indicators.", (setting) => {
     setting.addDropdown((dd) => dd.addOption("icon", "Icon only").addOption("text", "Text only").addOption("both", "Icon and text").addOption("none", "None").setValue(d.blockLabelMode).onChange(async (value) => {
       d.blockLabelMode = normalizeBlockLabelMode(value);
+      preview();
+      await plugin.persist();
+    }));
+  });
+  row("Task status indicator", "Mark completed tasks only, show both states, or hide task symbols. A filled dot means complete.", (setting) => {
+    setting.addDropdown((dd) => dd.addOption("completed", "Completed only").addOption("checkbox", "Checkbox").addOption("dot", "Status dot").addOption("none", "None").setValue(d.blockTaskStatus).onChange(async (value) => {
+      d.blockTaskStatus = normalizeBlockTaskStatus(value);
+      preview();
+      await plugin.persist();
+    }));
+  });
+  row("Show event diamond", "Mark events with a diamond, independently of task status.", (setting) => {
+    setting.addToggle((toggle) => toggle.setValue(d.showBlockEventDiamond).onChange(async (value) => {
+      d.showBlockEventDiamond = value;
+      preview();
+      await plugin.persist();
+    }));
+  });
+  row("Soften completed blocks", "Lighten the fill of completed tasks. Unfinished tasks keep their color even after their time has passed.", (setting) => {
+    setting.addToggle((toggle) => toggle.setValue(d.softenCompletedBlocks).onChange(async (value) => {
+      d.softenCompletedBlocks = value;
       preview();
       await plugin.persist();
     }));
@@ -8721,7 +8772,7 @@ var TaskTimeSettingTab = class extends import_obsidian21.PluginSettingTab {
     });
     page(views, "Blocks", () => d.blockShape, "Tile shape, spacing, density, labels and progress");
     group("Tile appearance");
-    row("Block preview", "Two sample hours with 10-minute tiles.", (setting) => previews.mount("blocks", setting));
+    row("Block preview", "From left to right, an unfinished task, an event and a completed task.", (setting) => previews.mount("blocks", setting));
     row("Block shape", "Choose the shape of tiles in the Day and Week Blocks layouts.", (setting) => {
       setting.addDropdown((dd) => dd.addOption("rectangle", "Rectangle").addOption("square", "Square").addOption("circle", "Circle").setValue(d.blockShape).onChange(async (value) => {
         d.blockShape = value === "circle" || value === "square" ? value : "rectangle";
@@ -9565,7 +9616,10 @@ var PlannerCalendarBindings = class {
       blockDensity: this.context.plugin.data.blockDensity,
       blockSpacing: this.context.plugin.data.blockSpacing,
       showBlockTags: plugin.data.showBlockTags,
-      blockLabelMode: this.context.plugin.data.blockLabelMode,
+      blockLabelMode: plugin.data.blockLabelMode,
+      blockTaskStatus: plugin.data.blockTaskStatus,
+      showBlockEventDiamond: plugin.data.showBlockEventDiamond,
+      softenCompletedBlocks: plugin.data.softenCompletedBlocks,
       showBlockProgress: this.context.plugin.data.showBlockProgress,
       showActivityLegend: this.context.plugin.data.showActivityLegend,
       blockHighlight: this.context.blockHighlight,

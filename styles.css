@@ -1123,10 +1123,9 @@
   background-color: color-mix(in srgb, var(--tt-tint) 18%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tt-tint) 45%, transparent);
 }
-.tasktime-block-tile.is-occupied button.is-block-done {
+.tasktime-block-tile.is-occupied button.is-block-softened {
   --tt-fill: color-mix(in srgb, var(--tt-tint) 10%, transparent);
   background-color: color-mix(in srgb, var(--tt-tint) 12%, transparent);
-  color: var(--text-muted);
 }
 .tasktime-block-grid .tasktime-block-tile button:hover, .tasktime-block-grid .tasktime-block-tile button:focus-visible { box-shadow: inset 0 0 0 2px var(--interactive-accent); }
 .tasktime-block-tile.is-selected button,
@@ -1163,11 +1162,34 @@
 }
 .tasktime-shape-circle .tasktime-block-tile button,
 .tasktime-shape-square .tasktime-block-tile button { container: tt-tile / inline-size; padding: 0; }
+/* Status is decorative. Every tile retains its full accessible task or event name. */
+.tasktime-block-label[data-status]::before {
+  content: attr(data-status); font-size: var(--font-ui-smaller); margin-inline-end: 4px;
+  font-weight: var(--tt-strong); vertical-align: middle;
+}
+.tasktime-block-label.is-icon-only::before { margin: 0; }
+.tasktime-block-badge {
+  position: absolute; z-index: 2; top: 1px; inset-inline-end: 1px;
+  display: grid; place-items: center; pointer-events: none;
+  width: 14px; height: 14px; border-radius: 50%;
+  background: var(--background-primary); color: var(--text-normal);
+  font-size: 12px; font-weight: var(--tt-strong); line-height: 1;
+}
+.tasktime-shape-circle .tasktime-block-badge { top: 11%; inset-inline-end: 11%; }
+@container tt-tile (width < 84px) {
+  .tasktime-block-label.has-category-icon { font-size: 0; }
+  .tasktime-block-label.has-category-icon .tasktime-category-icon { margin: 0; }
+}
 @container tt-tile (width < 44px) {
-  .tasktime-block-label { font-size: 0; }
-  .tasktime-block-label:not(.has-category-icon)::before { content: "□"; font-size: var(--font-ui-smaller); }
-  .tasktime-block-event .tasktime-block-label:not(.has-category-icon)::before { content: "◆"; }
-  .is-block-done .tasktime-block-label:not(.has-category-icon)::before { content: "✓"; }
+  .tasktime-block-label[data-status] { font-size: 0; }
+  .tasktime-block-label:not(.has-category-icon, [data-status]) { text-overflow: clip; }
+  .tasktime-block-label.has-status-badge .tasktime-category-icon { transform: translate(-2px, 2px); }
+  .tasktime-block-badge { width: 12px; height: 12px; font-size: 10px; }
+  .tasktime-block-label[data-status]::before { margin: 0; }
+}
+@container tt-tile (width < 32px) {
+  .tasktime-block-label:is([data-status], .has-status-badge) .tasktime-category-icon { display: none; }
+  .tasktime-block-tile .tasktime-block-badge { top: 0; inset-inline-end: 0; width: 100%; height: 100%; background: transparent; }
 }
 .tasktime-activity-legend {
   display: flex; gap: 5px; padding: 5px 6px; overflow-x: auto; flex: none;
@@ -1197,9 +1219,6 @@
 .tasktime-block-label.is-icon-only { text-align: center; }
 .tasktime-block-label.is-icon-only .tasktime-category-icon { margin: 0; }
 .tasktime-shape-rectangle .tasktime-block-label.is-icon-only { width: 100%; text-align: center; }
-@container tt-tile (width < 44px) {
-  .tasktime-block-label.has-category-icon .tasktime-category-icon { margin: 0; }
-}
 .tasktime-activity-legend button.has-category-icon::before,
 .tasktime-category-shortcuts button.has-category-icon::before { display: none; }
 .tasktime-activity-legend .tasktime-category-icon { margin: 0; color: var(--tt-tint); }
@@ -1654,7 +1673,7 @@
     linear-gradient(var(--tt-axis, to right), transparent var(--tt-from), var(--tt-booked) var(--tt-from) var(--tt-to), transparent var(--tt-to));
   box-shadow: inset 0 0 0 1px var(--background-modifier-border);
 }
-.tasktime-block-grid .tasktime-block-tile.is-occupied button.is-partial.is-block-done { --tt-booked: color-mix(in srgb, var(--tt-tint) 16%, transparent); }
+.tasktime-block-grid .tasktime-block-tile.is-occupied button.is-partial.is-block-softened { --tt-booked: color-mix(in srgb, var(--tt-tint) 16%, transparent); }
 .tasktime-block-grid.is-painting .tasktime-block-tile { position: relative; }
 .tasktime-block-grid.is-painting .tasktime-block-tile.is-occupied button:disabled { pointer-events: none; }
 .tasktime-block-grid.is-painting .tasktime-block-tile.is-occupied button::after { display: none; }

@@ -472,9 +472,9 @@ it("keeps appearance independent of progress and retains colors when disabled", 
   expect(f.plugin.data.showPaintButton).toBe(true);
   await f.render("Show Paint and Quick add").change(false);
   expect(configuration(f.plugin.data).showPaintButton).toBe(false);
-  expect(f.plugin.data.showBlockTags).toBe(true);
-  await f.render("Show tags in block titles").change(false);
-  expect(configuration(f.plugin.data).showBlockTags).toBe(false);
+  expect(f.plugin.data.showBlockTags).toBe(false);
+  await f.render("Show tags in block titles").change(true);
+  expect(configuration(f.plugin.data).showBlockTags).toBe(true);
   await f.render("Block density").change("roomy");
   await f.render("Block spacing").change("2");
   await f.render("Enable activity colors").change(true);
@@ -490,7 +490,7 @@ it("keeps appearance independent of progress and retains colors when disabled", 
 
 it("keeps appearance defaults and saves independent clock and block preferences", async () => {
   const f = fixture({ clockTickInterval: 0, clockLabelInterval: 8, showBlockLabels: "no", showBlockProgress: null });
-  expect(f.plugin.data).toMatchObject({ clockTickInterval: 10, clockLabelInterval: 1, blockLabelMode: "text", showBlockProgress: true });
+  expect(f.plugin.data).toMatchObject({ clockTickInterval: 10, clockLabelInterval: 1, blockLabelMode: "both", showBlockProgress: true });
   expect(f.definitions().map(item => item.name)).toEqual(expect.arrayContaining(["Clock preview", "Grid preview", "Block preview"]));
   await f.render("Clock ticks").change("15");
   await f.render("Clock numbers").change("0");
@@ -558,5 +558,21 @@ it("upgrades hidden block labels and saves all four display options", async () =
     await f.render("Block labels").change(mode);
     expect(configuration(f.plugin.data).blockLabelMode).toBe(mode);
   }
-  expect(configuration({ blockLabelMode: "unknown" }).blockLabelMode).toBe("text");
+  expect(configuration({ blockLabelMode: "unknown" }).blockLabelMode).toBe("both");
+});
+
+it("saves task status, event diamonds and completed shading independently and resets Blocks", async () => {
+  const f = fixture({ showBlockTags: true, blockLabelMode: "text", blockTaskStatus: "invalid" });
+  const defaults = { blockTaskStatus: "completed", showBlockEventDiamond: false, softenCompletedBlocks: true };
+  expect(f.plugin.data).toMatchObject({ ...defaults, showBlockTags: true, blockLabelMode: "text" });
+  for (const mode of ["none", "checkbox", "dot"]) {
+    await f.render("Task status indicator").change(mode);
+    expect(configuration(f.plugin.data).blockTaskStatus).toBe(mode);
+  }
+  await f.render("Show event diamond").change(true);
+  await f.render("Soften completed blocks").change(false);
+  expect(configuration(f.plugin.data)).toMatchObject({ blockTaskStatus: "dot", showBlockEventDiamond: true, softenCompletedBlocks: false });
+  vi.mocked(confirmAction).mockResolvedValueOnce(true);
+  await f.render("Reset Blocks").click();
+  expect(f.plugin.data).toMatchObject({ ...defaults, showBlockTags: false, blockLabelMode: "both" });
 });

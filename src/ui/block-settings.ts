@@ -1,5 +1,5 @@
 import type { Setting } from "obsidian";
-import { normalizeBlockLabelMode } from "../core/config";
+import { normalizeBlockLabelMode, normalizeBlockTaskStatus } from "../core/config";
 import { categorySettings } from "./category-settings";
 import type { ActivityColor } from "../core/types";
 import type TaskTimePlugin from "../main";
@@ -31,7 +31,7 @@ export function blockSettings(plugin: TaskTimePlugin, row: Row, preview: () => v
       await plugin.persist();
     }));
   });
-  row("Block labels", "Choose what appears on Day and Week tiles. Pick icons in Categories. Icon only uses task and event symbols when no icon is set.", setting => {
+  row("Block labels", "Choose titles and category icons for Day and Week tiles. None hides all labels and indicators.", setting => {
     setting.addDropdown(dd => dd.addOption("icon", "Icon only").addOption("text", "Text only")
       .addOption("both", "Icon and text").addOption("none", "None")
       .setValue(d.blockLabelMode).onChange(async value => {
@@ -39,6 +39,29 @@ export function blockSettings(plugin: TaskTimePlugin, row: Row, preview: () => v
         preview();
         await plugin.persist();
       }));
+  });
+  row("Task status indicator", "Mark completed tasks only, show both states, or hide task symbols. A filled dot means complete.", setting => {
+    setting.addDropdown(dd => dd.addOption("completed", "Completed only").addOption("checkbox", "Checkbox")
+      .addOption("dot", "Status dot").addOption("none", "None")
+      .setValue(d.blockTaskStatus).onChange(async value => {
+        d.blockTaskStatus = normalizeBlockTaskStatus(value);
+        preview();
+        await plugin.persist();
+      }));
+  });
+  row("Show event diamond", "Mark events with a diamond, independently of task status.", setting => {
+    setting.addToggle(toggle => toggle.setValue(d.showBlockEventDiamond).onChange(async value => {
+      d.showBlockEventDiamond = value;
+      preview();
+      await plugin.persist();
+    }));
+  });
+  row("Soften completed blocks", "Lighten the fill of completed tasks. Unfinished tasks keep their color even after their time has passed.", setting => {
+    setting.addToggle(toggle => toggle.setValue(d.softenCompletedBlocks).onChange(async value => {
+      d.softenCompletedBlocks = value;
+      preview();
+      await plugin.persist();
+    }));
   });
   row("Show block progress", "Fill tiles as time passes. The current tile keeps its outline either way.", setting => {
     setting.addToggle(toggle => toggle.setValue(d.showBlockProgress).onChange(async value => {

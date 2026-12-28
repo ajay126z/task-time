@@ -109,7 +109,7 @@ export class AppearancePreviews {
     if (draft) rules.unshift(draft);
     const plan: Activity[] = ["Plan", "Call", "Walk"].map((name, i) => ({
       id: String(i), name: name + (rules[i] ? " " + rules[i].tag : i === 0 ? " #work" : ""),
-      start: [540, 580, 620][i], duration: 30, plainBullet: i === 1,
+      start: [540, 580, 620][i], duration: 30, plainBullet: i === 1, done: i === 2,
     }));
     drawWeek(host, {
       ...readOnly, onOpenDay: noop, days: [sampleDay], plans: { [sampleDay]: plan }, todayKey: sampleDay,
@@ -117,6 +117,8 @@ export class AppearancePreviews {
       hours: { startHour: 9, endHour: 11, hideOutsideHours: true },
       blockShape: d.blockShape, blockSpacing: d.blockSpacing, blockDensity: d.blockDensity,
       showBlockTags: d.showBlockTags,
+      blockTaskStatus: d.blockTaskStatus, showBlockEventDiamond: d.showBlockEventDiamond,
+      softenCompletedBlocks: d.softenCompletedBlocks,
       blockLabelMode: d.blockLabelMode, showBlockProgress: d.showBlockProgress,
       activityColors: rules, showActivityLegend: d.showActivityLegend,
     });

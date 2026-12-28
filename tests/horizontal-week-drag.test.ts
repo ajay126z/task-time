@@ -573,15 +573,39 @@ describe("Blocks calendar", () => {
       const labels = col.querySelectorAll(".tasktime-block-label");
       expect(labels).toHaveLength(blockLabelMode === "none" ? 0 : 1);
       expect(col.querySelectorAll(".tasktime-category-icon")).toHaveLength(["icon", "both"].includes(blockLabelMode) ? 1 : 0);
-      expect(labels[0]?.textContent ?? "").toBe(["text", "both"].includes(blockLabelMode) ? "□ Review" : "");
+      expect(labels[0]?.textContent ?? "").toBe(["text", "both"].includes(blockLabelMode) ? "Review" : "");
       expect(col.children[0].children[0].attrs["aria-label"]).toContain("Review");
     }
   });
 
   it.each([false, true])("uses a status symbol for an unavailable icon (event %s)", plainBullet => {
     const { col } = grid(false, [{ ...source, name: "Review #work", plainBullet }],
-      { activityColors: [{ tag: "#work", color: "#abcdef", icon: "missing" }], blockLabelMode: "icon" });
-    expect(col.querySelector(".tasktime-block-label")?.textContent).toBe(plainBullet ? "◆" : "□");
+      { activityColors: [{ tag: "#work", color: "#abcdef", icon: "missing" }], blockLabelMode: "icon", blockTaskStatus: "checkbox", showBlockEventDiamond: true });
+    expect(col.querySelector(".tasktime-block-label")?.attrs["data-status"]).toBe(plainBullet ? "◆" : "☐");
+  });
+
+  it.each([false, true])("distinguishes completion and events independently of elapsed time (week %s)", weekly => {
+    const tasks = [0, 1, 2].map(i => ({ ...source, id: String(i), start: 515 + i * 60,
+      duration: 60, done: i === 1, plainBullet: i === 2 }));
+    for (const [blockTaskStatus, open, done] of [
+      ["completed", undefined, "✓"], ["checkbox", "☐", "☑"], ["dot", "○", "●"], ["none", undefined, undefined],
+    ] as const) {
+      const { col } = grid(weekly, tasks, { blockTaskStatus, showBlockEventDiamond: true, softenCompletedBlocks: false });
+      expect(col.querySelectorAll(".tasktime-block-label").map(el => el.attrs["data-status"])).toEqual([open, done, "◆"]);
+      expect(col.querySelector(".is-block-softened")).toBeNull();
+      expect(col.querySelector(".is-block-done")?.attrs["aria-label"]).toContain("Completed task");
+    }
+    const { col } = grid(weekly, tasks);
+    expect(col.querySelectorAll(".tasktime-block-label").map(el => el.attrs["data-status"])).toEqual([undefined, "✓", undefined]);
+    expect(col.querySelectorAll(".is-block-softened")).toEqual(col.querySelectorAll(".is-block-done"));
+  });
+
+  it.each(["rectangle", "square", "circle"])("badges a completed icon only once on %s tiles", blockShape => {
+    const { col } = grid(false, [{ ...source, name: "Review #work", start: 515, done: true }],
+      { blockShape, blockLabelMode: "icon", activityColors: [{ tag: "#work", color: "#abcdef", icon: "star" }] });
+    expect(col.querySelectorAll(".tasktime-block-badge").map(el => el.textContent)).toEqual(["✓"]);
+    expect(col.querySelectorAll(".is-block-softened")).toHaveLength(4);
+    expect(col.children[0].querySelector(".tasktime-category-icon")).toBeTruthy();
   });
 
   it.each([false, true])("keeps current time, accessible names and editing with hidden labels and fills (week %s)", weekly => {
@@ -799,7 +823,7 @@ describe("Blocks calendar", () => {
     const next = { ...source, id: "second", start: 545, duration: 15 };
     const { col, onOpen } = grid(false, [first, next, { ...next, id: "later", start: 575 }]);
     const buttons = col.children.map(tile => tile.children[0]);
-    expect(buttons.slice(0, 5).map(b => b.children[0]?.textContent ?? "")).toEqual(["□ Work", "", "", "", "□ Work"]);
+    expect(buttons.slice(0, 5).map(b => b.children[0]?.textContent ?? "")).toEqual(["Work", "", "", "", "Work"]);
     expect(buttons[0].children[0].style["--tt-run"]).toBe("3");
     expect(parseFloat(col.children[0].style["--tt-progress"])).toBeCloseTo(100 * 10 / 15);
     buttons[2].onclick!({});

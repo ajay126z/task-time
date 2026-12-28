@@ -32,6 +32,9 @@ export interface TaskTimeData {
   showPaintButton: boolean;
   showBlockTags: boolean;
   blockLabelMode: "icon" | "text" | "both" | "none";
+  blockTaskStatus: "completed" | "checkbox" | "dot" | "none";
+  showBlockEventDiamond: boolean;
+  softenCompletedBlocks: boolean;
   showBlockProgress: boolean;
   activityColorsEnabled: boolean;
   updateCategoryNotes: boolean;

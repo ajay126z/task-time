@@ -51,7 +51,8 @@ module.exports = class DesktopQA extends Plugin {
       pass("Disabled activity colors retain saved rules after restart");
       assert.deepEqual([t.data.clockTickInterval, t.data.clockLabelInterval, t.data.blockLabelMode, t.data.showBlockProgress],
         [15, 3, "both", false]);
-      pass("Appearance preferences survive restart");
+      assert.deepEqual([t.data.blockTaskStatus, t.data.showBlockEventDiamond, t.data.softenCompletedBlocks], ["dot", true, false]);
+      pass("Appearance and status preferences survive restart");
       assert.equal(t.data.generateFutureRepeats, true);
       assert.equal((await read(folder + "/2037-02-03.md")).match(/Future event/g).length, 1);
       const before = files();
@@ -1364,6 +1365,21 @@ module.exports = class DesktopQA extends Plugin {
       const sampleGrid = () => preview(settingRow("Category preview") ? "Category" : "Block").querySelector(".tasktime-shape-circle");
       assert.equal(sampleGrid().style.getPropertyValue("--tt-gap"), "6px");
       assert.ok(sampleGrid().querySelector(".tasktime-block-label"));
+      const symbols = () => [...sampleGrid().querySelectorAll(".tasktime-block-label")].map(el => el.getAttribute("data-status"));
+      assert.deepEqual(symbols(), [null, null, "✓"]);
+      assert.ok(sampleGrid().querySelector(".is-block-softened"));
+      const marker = settingRow("Task status indicator").querySelector("select");
+      selectValue(marker, "checkbox");
+      assert.deepEqual(symbols(), ["☐", null, "☑"]);
+      selectValue(marker, "none");
+      assert.deepEqual(symbols(), [null, null, null]);
+      settingRow("Show event diamond").querySelector(".checkbox-container").click();
+      settingRow("Soften completed blocks").querySelector(".checkbox-container").click();
+      selectValue(marker, "dot");
+      assert.deepEqual(symbols(), ["○", "◆", "●"]);
+      assert.ok(!sampleGrid().querySelector(".is-block-softened"));
+      assert.ok(sampleGrid().querySelector(".is-block-done"));
+      pass("Live task status, event diamond and completed fill previews");
       selectValue(settingRow("Block labels").querySelector("select"), "none");
       settingRow("Show block progress").querySelector(".checkbox-container").click();
       assert.ok(!sampleGrid().querySelector(".tasktime-block-label"));

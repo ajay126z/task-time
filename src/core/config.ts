@@ -9,7 +9,10 @@ export const DATA_VERSION = 9;
 export const DEFAULT_GRID_INTERVAL = 30;
 export const BLOCK_DURATIONS = [10, 15, 30, 60] as const;
 export function normalizeBlockLabelMode(value: unknown): TaskTimeData["blockLabelMode"] {
-  return value === "icon" || value === "both" || value === "none" ? value : "text";
+  return value === "icon" || value === "text" || value === "none" ? value : "both";
+}
+export function normalizeBlockTaskStatus(value: unknown): TaskTimeData["blockTaskStatus"] {
+  return value === "checkbox" || value === "dot" || value === "none" ? value : "completed";
 }
 export function normalizeBlockRange(value: unknown): BlockRange {
   return value === "day-hours" || value === "full-day" ? value : "calendar";
@@ -61,9 +64,12 @@ export function configuration(raw: unknown): TaskTimeData {
     timeBlocksEnabled: d.timeBlocksEnabled === true,
     blockDensity: d.blockDensity === "compact" || d.blockDensity === "roomy" ? d.blockDensity : "standard",
     showPaintButton: d.showPaintButton !== false,
-    showBlockTags: d.showBlockTags !== false,
+    showBlockTags: d.showBlockTags === true,
     blockLabelMode: d.blockLabelMode === undefined && d.showBlockLabels === false
       ? "none" : normalizeBlockLabelMode(d.blockLabelMode),
+    blockTaskStatus: normalizeBlockTaskStatus(d.blockTaskStatus),
+    showBlockEventDiamond: d.showBlockEventDiamond === true,
+    softenCompletedBlocks: d.softenCompletedBlocks !== false,
     showBlockProgress: d.showBlockProgress !== false,
     blockSpacing: d.blockSpacing === 2 || d.blockSpacing === 6 ? d.blockSpacing : 4,
     activityColorsEnabled: d.activityColorsEnabled === true,
