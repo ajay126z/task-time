@@ -190,8 +190,9 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
 
   if (o.renderAllDay) {
     const band = wrap.createDiv({ cls: "tasktime-week-all-day-band" });
-    const compact = o.days.length > 1 && wrap.clientWidth > 0 &&
-      (wrap.clientWidth - parseFloat(gutterWidth) - 16) / o.days.length < 180;
+    const shaped = o.blockSize && (o.blockShape === "circle" || o.blockShape === "square");
+    const compact = o.days.length > 1 && (shaped || (wrap.clientWidth > 0 &&
+      (wrap.clientWidth - parseFloat(gutterWidth) - 16) / o.days.length < 180));
     if (compact) band.addClass("is-compact-all-day");
     const gutter = band.createDiv({ cls: "tasktime-week-gutter", text: compact ? "All-day" : "" });
     gutter.style.flexBasis = gutterWidth;

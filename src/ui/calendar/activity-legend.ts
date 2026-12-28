@@ -24,9 +24,12 @@ export function activityLegend(root: HTMLElement, days: string[], plans: Record<
       const { tag, color } = rule;
       const minutes = summary.totals.get(tag);
       if (!minutes) continue;
-      const chip = legend.createEl("button", { text: categoryLabel(rule), attr: { title: tag } });
+      const name = categoryLabel(rule);
+      const duration = formatDuration(minutes);
+      const chip = legend.createEl("button", { attr: { title: tag + " · " + duration, "aria-label": name + " · " + duration } });
       addCategoryIcon(chip, rule.icon);
-      chip.createSpan({ cls: "tasktime-legend-time", text: " · " + formatDuration(minutes) });
+      chip.createSpan({ cls: "tasktime-legend-name", text: name });
+      chip.createSpan({ cls: "tasktime-legend-time", text: " · " + duration });
       chip.style.setProperty("--tt-tint", color);
       chip.setAttribute("aria-pressed", String(selection.tag === tag));
       chip.onclick = () => {

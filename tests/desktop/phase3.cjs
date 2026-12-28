@@ -146,10 +146,14 @@ module.exports = class DesktopQA extends Plugin {
           const chart = panel().querySelector(".tasktime-map-track");
           assert.ok(chart.getBoundingClientRect().width > 60, layout + " visible map");
           assert.ok(panel().querySelector(".tasktime-block-totals").offsetHeight > 0);
+          assert.equal(panel().querySelectorAll(".tasktime-metric-short").length, 5);
           assert.ok(panel().querySelector(".tasktime-map-run"), layout + " booked slots");
           for (const width of [320, 390, 700]) {
             root.style.maxWidth = width + "px";
             assert.ok(panel().scrollWidth <= panel().clientWidth + 1, layout + " strip at " + width);
+            const stats = panel().querySelector(".tasktime-block-stats");
+            assert.ok(stats.scrollWidth <= stats.clientWidth + 1, layout + " statistics at " + width);
+            if (width === 320) assert.ok(stats.querySelector(".tasktime-metric-short").offsetHeight > 0);
           }
           panel().querySelector("summary").click();
           await wait(80);
@@ -491,9 +495,15 @@ module.exports = class DesktopQA extends Plugin {
         assert.equal(getComputedStyle(label).pointerEvents, "none");
         const chip = root.querySelector(".tasktime-activity-legend button");
         assert.equal(chip.textContent, "Work · 30m");
+        assert.equal(chip.getAttribute("aria-label"), "Work · 30m");
+        const legend = chip.parentElement;
+        legend.style.maxWidth = "280px";
+        assert.equal(getComputedStyle(chip.querySelector(".tasktime-legend-time")).display, "none");
+        assert.ok(legend.scrollWidth <= legend.clientWidth + 1);
         chip.click();
         assert.ok(root.querySelector(".tasktime-block-event.is-muted-activity"));
         assert.equal(chip.getAttribute("aria-pressed"), "true");
+        assert.ok(chip.querySelector(".tasktime-legend-time").offsetWidth > 0);
         view.refresh();
         assert.ok(root.querySelector(".tasktime-block-event.is-muted-activity"));
         root.querySelector(".tasktime-activity-legend button").click();
@@ -673,7 +683,13 @@ module.exports = class DesktopQA extends Plugin {
           const tile = source.closest(".tasktime-block-tile");
           const bounds = tile.getBoundingClientRect();
           assert.ok(bounds.width > 0 && Math.abs(bounds.width - bounds.height) < 1, t.data.blockShape);
-          assert.equal(getComputedStyle(tile).borderTopLeftRadius, weekly ? "50%" : "2px");
+          assert.equal(getComputedStyle(tile).borderTopLeftRadius, weekly ? "50%" : "16%");
+          assert.equal(getComputedStyle(source).borderTopLeftRadius, getComputedStyle(tile).borderTopLeftRadius);
+          const shaped = root.querySelector(".has-shaped-blocks");
+          const blockGrid = shaped.querySelector(".tasktime-block-grid");
+          const middleX = el => el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2;
+          assert.ok(Math.abs(middleX(shaped) - middleX(blockGrid)) < 1);
+          assert.ok(blockGrid.offsetWidth <= parseFloat(shaped.style.getPropertyValue("--tt-shaped-width")) + 1);
           const column = source.closest(".tasktime-block-column");
           const next = weekly ? column.nextElementSibling : column;
           const body = root.querySelector(".tasktime-block-grid");

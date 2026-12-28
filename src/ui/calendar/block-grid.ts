@@ -52,6 +52,14 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
   body.addClass("tasktime-shape-" + (o.blockShape ?? "rectangle"));
   body.setAttribute("data-run-axis", across === 1 ? "vertical" : "horizontal");
   body.setAttribute("data-hour-px", String(height * 60 / step));
+  // Limit the distance between shaped tiles, keeping the time axis, date
+  // headers and drop targets on the same centered grid at every zoom.
+  if (o.blockShape === "circle" || o.blockShape === "square") {
+    const pitch = Math.max(64, height * 1.45);
+    const width = Math.max(240, parseFloat(gutter) + pitch * across * o.days.length);
+    wrap.addClass("has-shaped-blocks");
+    wrap.style.setProperty("--tt-shaped-width", width + "px");
+  }
   // Preserve the chosen gap unless it crowds out the label in a narrow pane.
   const cellWidth = (body.clientWidth - parseFloat(gutter)) / (o.days.length * across);
   const gap = o.blockSpacing ?? 2;
@@ -146,8 +154,13 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
         if (o.showBlockProgress !== false) tile.addClass("is-elapsed");
       } else if (now !== null && now >= start) {
         tile.addClass("is-current");
-        const position = (100 * (now - start) / duration) + "%";
+        const fraction = (now - start) / duration;
+        const position = (100 * fraction) + "%";
         tile.style.setProperty("--tt-now", position);
+        if (o.blockShape === "circle") {
+          // The position on the time axis is fixed. Follow the near semicircle.
+          tile.style.setProperty("--tt-rim", 100 * (0.5 - Math.sqrt(fraction * (1 - fraction))) + "%");
+        }
         if (o.showBlockProgress !== false) tile.style.setProperty("--tt-progress", position);
       }
       if (shaded.some(s => start >= s.start && end <= s.start + s.duration)) tile.addClass("is-outside");

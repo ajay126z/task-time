@@ -626,6 +626,31 @@ describe("Blocks calendar", () => {
     expect(col.children[0].querySelector(".tasktime-category-icon")).toBeTruthy();
   });
 
+  it.each([false, true])("balances shaped grids and places the minute marker on the circle rim (week %s)", weekly => {
+    const { root, col } = grid(weekly, [], { blockShape: "circle", showBlockProgress: false });
+    const tile = col.children[0];
+    const x = parseFloat(tile.style["--tt-now"]) / 100;
+    const y = parseFloat(tile.style["--tt-rim"]) / 100;
+    expect(x).toBeCloseTo(10 / (weekly ? 60 : 15));
+    expect(Math.hypot(x - 0.5, y - 0.5)).toBeCloseTo(0.5);
+    const width = root.querySelector(".has-shaped-blocks")!.style["--tt-shaped-width"];
+    expect(parseFloat(width)).toBeGreaterThan(0);
+    expect(grid(weekly, [], { blockShape: "square" }).root.querySelector(".has-shaped-blocks")!.style["--tt-shaped-width"]).toBe(width);
+    expect(grid(weekly).root.querySelector(".has-shaped-blocks")).toBeNull();
+  });
+  it("keeps category and duration accessible while toggling the compact legend", () => {
+    const { root, col } = grid(false, [{ ...source, name: "Write #work", start: 515, duration: 30 }],
+      { activityColors: [{ name: "Work", tag: "#work", color: "#123456" }] });
+    const chip = root.querySelector(".tasktime-activity-legend")!.children[0];
+    expect(chip.attrs["aria-label"]).toBe("Work · 30m");
+    expect(chip.querySelector(".tasktime-legend-name")?.textContent).toBe("Work");
+    chip.onclick!({});
+    expect(chip.attrs["aria-pressed"]).toBe("true");
+    expect(col.querySelector(".tasktime-block-free")!.classList.contains("is-muted-activity")).toBe(true);
+    chip.onclick!({});
+    expect(chip.attrs["aria-pressed"]).toBe("false");
+    expect(col.querySelector(".is-muted-activity")).toBeNull();
+  });
   it.each([false, true])("keeps current time, accessible names and editing with hidden labels and fills (week %s)", weekly => {
     const f = grid(weekly, [{ ...source, start: 515, duration: 30 }], { blockLabelMode: "none", showBlockProgress: false });
     const tile = f.col.children[0], button = tile.children[0];

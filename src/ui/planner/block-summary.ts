@@ -62,16 +62,17 @@ export function drawBlockSummary(root: HTMLElement, mode: "day" | "week" | "mont
   const map = panel.createDiv({ cls: "tasktime-block-map" });
   if (expanded) drawBlockMap(map, plans, rows, today, nowMin, duration, from, to, data.clockFormat);
   const stats = panel.createDiv({ cls: "tasktime-block-stats" });
-  const metric = (key: string, title: string, value: string) => {
+  const metric = (key: string, title: string, value: string, short: string) => {
     const item = stats.createDiv();
-    item.createSpan({ text: title });
+    item.createSpan({ cls: "tasktime-metric-name", text: title });
+    item.createSpan({ cls: "tasktime-metric-short", text: short, attr: { "aria-hidden": "true" } });
     item.createEl("strong", { cls: "tasktime-stat-" + key, text: value });
   };
-  metric("elapsed", "Elapsed", formatBlocks(elapsed / duration));
-  metric("remaining", "Remaining", formatBlocks(remaining));
-  metric("scheduled", "Scheduled", formatBlocks(schedule.scheduledBlocks));
-  metric("available", "Available", formatBlocks(available));
-  metric("completed", "Tasks done", schedule.completed + "/" + schedule.tasks);
+  metric("elapsed", "Elapsed", formatBlocks(elapsed / duration), "Past");
+  metric("remaining", "Remaining", formatBlocks(remaining), "Left");
+  metric("scheduled", "Scheduled", formatBlocks(schedule.scheduledBlocks), "Booked");
+  metric("available", "Available", formatBlocks(available), "Free");
+  metric("completed", "Tasks done", schedule.completed + "/" + schedule.tasks, "Done");
   if (current !== null) {
     const start = from + Math.floor((nowMin - from) / duration) * duration;
     const end = Math.min(to, start + duration);

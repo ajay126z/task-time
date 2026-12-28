@@ -171,7 +171,7 @@ The grid interval is configurable to 10, 15, 30 or 60 minutes. Hour lines are st
 
 Day, Appearance, Blocks and Categories show local samples beside their controls. A fixed sample schedule makes comparisons repeatable. The grid shows light and dark examples together. The clock and tile examples use the calendar renderers with editing and keyboard focus disabled. A local color swatch keeps the pending color visible when the grid scrolls out of view.
 
-Clock labels and ticks are independent of grid lines, block duration and drag snapping. Hiding block labels keeps each tile’s accessible name and tooltip. Removing progress fills keeps the current outline and activity tint. All appearance defaults preserve the existing planner.
+Clock labels and ticks are independent of grid lines, block duration and drag snapping. Hiding block labels keeps each tile’s accessible name and tooltip. Removing progress fills keeps the current time dot and activity tint. All appearance defaults preserve the existing planner.
 
 ## Compactness and accessibility
 
@@ -202,6 +202,8 @@ The editor is reachable from timeline entries and task rows with Enter or Space.
 Successful schedule writes offer one short-lived Undo action. The action checks the current transaction before restoring Markdown. A later edit invalidates the previous action. Successful completion changes receive a shorter status message.
 
 ## Blocks layout
+
+Circle and square grids center the axis, date headings, counts and tiles together. Their maximum width follows the row height and number of columns. The current minute stays on the time axis and follows the near edge of the circle. Hover uses a fine border, keyboard focus and valid drop targets have a solid outline, and invalid drops have a dashed error outline. Narrow legends reserve duration text for the selected category. The full category and duration remain in the accessible name.
 
 Rectangular Blocks use soft category fills and a faint internal division between connected tiles. Free tiles show a plus on pointer hover. Week time labels align with row boundaries. Rectangular fills have rounded edges at the booked start and end. A small dot marks the current minute on the edge of the grid cell so it stays clear of connected titles. Labels, icons and status badges start at the booked edge of the first tile. The final booked minute limits the label area. In narrow fills the category icon takes precedence. Without an icon, the first two title words supply initials. Hover or focus reveals the full title. Narrow Week columns share one expandable all-day list, with a count and drop target beneath each date. Connections stop at shared cells, gaps and row wraps. A one-column Day connects vertically like Week. Each tile retains keyboard focus and its original edit target.
 

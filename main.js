@@ -6378,9 +6378,12 @@ function activityLegend(root, days, plans, rules, from, to, selection = {}, show
       const { tag, color } = rule;
       const minutes = summary.totals.get(tag);
       if (!minutes) continue;
-      const chip = legend.createEl("button", { text: categoryLabel(rule), attr: { title: tag } });
+      const name = categoryLabel(rule);
+      const duration = formatDuration(minutes);
+      const chip = legend.createEl("button", { attr: { title: tag + " \xB7 " + duration, "aria-label": name + " \xB7 " + duration } });
       addCategoryIcon(chip, rule.icon);
-      chip.createSpan({ cls: "tasktime-legend-time", text: " \xB7 " + formatDuration(minutes) });
+      chip.createSpan({ cls: "tasktime-legend-name", text: name });
+      chip.createSpan({ cls: "tasktime-legend-time", text: " \xB7 " + duration });
       chip.style.setProperty("--tt-tint", color);
       chip.setAttribute("aria-pressed", String(selection.tag === tag));
       chip.onclick = () => {
@@ -6775,6 +6778,12 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
   body.addClass("tasktime-shape-" + ((_b = o.blockShape) != null ? _b : "rectangle"));
   body.setAttribute("data-run-axis", across === 1 ? "vertical" : "horizontal");
   body.setAttribute("data-hour-px", String(height * 60 / step));
+  if (o.blockShape === "circle" || o.blockShape === "square") {
+    const pitch = Math.max(64, height * 1.45);
+    const width = Math.max(240, parseFloat(gutter) + pitch * across * o.days.length);
+    wrap.addClass("has-shaped-blocks");
+    wrap.style.setProperty("--tt-shaped-width", width + "px");
+  }
   const cellWidth = (body.clientWidth - parseFloat(gutter)) / (o.days.length * across);
   const gap = (_c = o.blockSpacing) != null ? _c : 2;
   body.style.setProperty("--tt-gap", (cellWidth > 0 && cellWidth < 44 ? Math.min(gap, 2) : gap) + "px");
@@ -6865,8 +6874,12 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
         if (o.showBlockProgress !== false) tile.addClass("is-elapsed");
       } else if (now !== null && now >= start) {
         tile.addClass("is-current");
-        const position = 100 * (now - start) / duration + "%";
+        const fraction = (now - start) / duration;
+        const position = 100 * fraction + "%";
         tile.style.setProperty("--tt-now", position);
+        if (o.blockShape === "circle") {
+          tile.style.setProperty("--tt-rim", 100 * (0.5 - Math.sqrt(fraction * (1 - fraction))) + "%");
+        }
         if (o.showBlockProgress !== false) tile.style.setProperty("--tt-progress", position);
       }
       if (shaded.some((s) => start >= s.start && end <= s.start + s.duration)) tile.addClass("is-outside");
@@ -7391,7 +7404,8 @@ function drawWeek(root, o) {
   }
   if (o.renderAllDay) {
     const band2 = wrap.createDiv({ cls: "tasktime-week-all-day-band" });
-    const compact = o.days.length > 1 && wrap.clientWidth > 0 && (wrap.clientWidth - parseFloat(gutterWidth) - 16) / o.days.length < 180;
+    const shaped = o.blockSize && (o.blockShape === "circle" || o.blockShape === "square");
+    const compact = o.days.length > 1 && (shaped || wrap.clientWidth > 0 && (wrap.clientWidth - parseFloat(gutterWidth) - 16) / o.days.length < 180);
     if (compact) band2.addClass("is-compact-all-day");
     const gutter2 = band2.createDiv({ cls: "tasktime-week-gutter", text: compact ? "All-day" : "" });
     gutter2.style.flexBasis = gutterWidth;
@@ -9552,16 +9566,17 @@ function drawBlockSummary(root, mode, date, today, nowMin, data, getPlan, displa
   const map = panel.createDiv({ cls: "tasktime-block-map" });
   if (expanded) drawBlockMap(map, plans, rows2, today, nowMin, duration, from, to, data.clockFormat);
   const stats = panel.createDiv({ cls: "tasktime-block-stats" });
-  const metric = (key, title, value) => {
+  const metric = (key, title, value, short) => {
     const item = stats.createDiv();
-    item.createSpan({ text: title });
+    item.createSpan({ cls: "tasktime-metric-name", text: title });
+    item.createSpan({ cls: "tasktime-metric-short", text: short, attr: { "aria-hidden": "true" } });
     item.createEl("strong", { cls: "tasktime-stat-" + key, text: value });
   };
-  metric("elapsed", "Elapsed", formatBlocks(elapsed / duration));
-  metric("remaining", "Remaining", formatBlocks(remaining));
-  metric("scheduled", "Scheduled", formatBlocks(schedule.scheduledBlocks));
-  metric("available", "Available", formatBlocks(available));
-  metric("completed", "Tasks done", schedule.completed + "/" + schedule.tasks);
+  metric("elapsed", "Elapsed", formatBlocks(elapsed / duration), "Past");
+  metric("remaining", "Remaining", formatBlocks(remaining), "Left");
+  metric("scheduled", "Scheduled", formatBlocks(schedule.scheduledBlocks), "Booked");
+  metric("available", "Available", formatBlocks(available), "Free");
+  metric("completed", "Tasks done", schedule.completed + "/" + schedule.tasks, "Done");
   if (current !== null) {
     const start = from + Math.floor((nowMin - from) / duration) * duration;
     const end = Math.min(to, start + duration);
