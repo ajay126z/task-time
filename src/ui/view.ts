@@ -31,7 +31,7 @@ import { WEEK_HOUR_PX } from "./calendar/week";
 import type { ZoomPoint } from "./calendar/zoom";
 import { bindPlannerZoom, clampZoom, loadZoom, saveZoom, zoomScroll } from "./calendar/zoom";
 
-import { weekDays } from "../domain/weekly";
+import { weekDays, weeklyKey, weekStart } from "../domain/weekly";
 
 export const VIEW_TYPE = "tasktime-view";
 export type PlannerTarget = "day-blocks" | "week-blocks" | "day-clock" | "day-timeline" | "day-vertical" | "week-vertical" | "week-horizontal" | "week-list" | "month" | "today" | "previous" | "next";
@@ -84,6 +84,7 @@ export class TaskTimeView extends ItemView {
   private mode: "day" | "week" | "month" = "day";
   private half: 0 | 1 | null = null; // null = follow the current time (today) or AM (other days)
   private lastMinute = -1;
+  private renderedToday = "";
   private renderedDate = "";
   private renderedLayout = "";
   private clockRatio = 60;
@@ -198,11 +199,31 @@ export class TaskTimeView extends ItemView {
     this.register(() => observer.disconnect());
     this.registerInterval(window.setInterval(() => {
       const n = new Date();
-      if (n.getHours() * 60 + n.getMinutes() !== this.lastMinute) this.render();
+      const minute = n.getHours() * 60 + n.getMinutes();
+      const today = dateKey(n);
+      if (today !== this.renderedToday) this.render();
+      else if (minute !== this.lastMinute) {
+        this.lastMinute = minute;
+        if (this.visibleDates().includes(today)) this.render();
+      }
     }, 5000));
   }
 
-  refresh() { this.render(); }
+  refresh(changed?: ReadonlySet<string>) {
+    if (this.disposed) return;
+    if (changed) {
+      const visible = this.visibleDates();
+      if (this.mode === "week") visible.push(weeklyKey(weekStart(this.displayedDays[0], this.plugin.data.weekStartsOn)));
+      if (!visible.some(day => changed.has(day))) return;
+      if (!this.busy && this.updateMonth && !viewBlockDuration(this.plugin.data, "month")) {
+        this.updateMonth(changed);
+        return;
+      }
+    }
+    this.render();
+  }
+
+  private updateMonth?: (changed: ReadonlySet<string>) => void;
 
   private render() {
     if (this.disposed) return;
@@ -210,20 +231,32 @@ export class TaskTimeView extends ItemView {
     this.dirty = false;
     const quiet = this.plugin.data.showPlannerTooltips === false;
     this.contentEl.classList.toggle("tasktime-no-tooltips", quiet);
+    // Nested shelves have independent scrolling even when the calendar itself is stationary.
+    const shelves = ".tasktime-weekly-note-body, .tasktime-week-all-day, .tasktime-week-all-day-cell";
+    const samePeriod = this.renderedDate === this.date;
+    const offsets = samePeriod ? Array.from(this.contentEl.querySelectorAll(shelves), el => el.scrollTop) : [];
+    const top = this.contentEl.scrollTop;
     this.renderPlanner();
-    if (quiet) {
-      // Keep descriptive text accessible without triggering browser hover popups.
-      for (const el of Array.from(this.contentEl.querySelectorAll("[title]"))) {
-        const hint = el.getAttribute("title");
-        if (hint && !el.hasAttribute("aria-description") && hint !== el.getAttribute("aria-label")) {
-          el.setAttribute("aria-description", hint);
-        }
-        el.removeAttribute("title");
+    if (samePeriod) {
+      this.contentEl.scrollTop = top;
+      if (offsets.some(Boolean)) this.contentEl.querySelectorAll(shelves).forEach((el, i) => { el.scrollTop = offsets[i] ?? 0; });
+    }
+    if (quiet) this.suppressHints();
+  }
+
+  private suppressHints() {
+    // Keep descriptive text accessible without triggering browser hover popups.
+    for (const el of Array.from(this.contentEl.querySelectorAll("[title]"))) {
+      const hint = el.getAttribute("title");
+      if (hint && !el.hasAttribute("aria-description") && hint !== el.getAttribute("aria-label")) {
+        el.setAttribute("aria-description", hint);
       }
+      el.removeAttribute("title");
     }
   }
 
   private renderPlanner() {
+    this.updateMonth = undefined;
     this.dayTimelineObserver?.disconnect();
     this.dayTimelineObserver = undefined;
     const root = this.contentEl;
@@ -258,6 +291,7 @@ export class TaskTimeView extends ItemView {
     const nowMin = now.getHours() * 60 + now.getMinutes();
     this.lastMinute = nowMin;
     const today = dateKey(now);
+    this.renderedToday = today;
     if (this.mode !== "week" || weekStep(this.plugin.data) === 7) this.weekPageStart = undefined;
     this.drawNav(root, this.date === today);
     const mode = this.mode;
@@ -271,7 +305,9 @@ export class TaskTimeView extends ItemView {
       this.renderedMonthContinuous = continuous;
       const split = root.createDiv({ cls: "tasktime-split tasktime-month-split" });
       const upper = split.createDiv({ cls: "tasktime-clock-pane" });
+      let repaint: (day: string, selected: string) => void;
       const monthCells = drawMonth(upper, {
+        registerUpdate: update => { repaint = update; },
         activityColors: enabledActivityColors(this.plugin.data),
         hours: timeBlockHours(this.plugin.data, "month"),
         blockDuration: viewBlockDuration(this.plugin.data, "month"),
@@ -291,7 +327,7 @@ export class TaskTimeView extends ItemView {
       const agendaDays = continuous
         ? monthDays(this.date, this.plugin.data.weekStartsOn).filter(day => day.slice(0, 7) === this.date.slice(0, 7))
         : [this.date];
-      for (const day of agendaDays) {
+      const drawGroup = (day: string) => {
         const group = lower.createDiv({ cls: "tasktime-month-agenda-day" });
         group.classList.toggle("is-agenda-focus", day === this.date);
         groups.set(day, group);
@@ -299,7 +335,21 @@ export class TaskTimeView extends ItemView {
         this.drawTaskListHeader(group, day, moment(parseKey(day)).format("ddd, D MMM"));
         this.drawAllDay(group, day);
         this.drawList(group, this.plugin.getPlan(day), day === today ? nowMin : null, day);
-      }
+        return group;
+      };
+      for (const day of agendaDays) drawGroup(day);
+      this.updateMonth = changed => {
+        const scroll = lower.scrollTop, calendarScroll = upper.scrollTop;
+        for (const day of changed) {
+          if (!monthCells.has(day)) continue;
+          repaint(day, this.date);
+          const old = groups.get(day);
+          if (old) old.replaceWith(drawGroup(day));
+        }
+        lower.scrollTop = scroll;
+        upper.scrollTop = calendarScroll;
+        if (!this.plugin.data.showPlannerTooltips) this.suppressHints();
+      };
       this.resizePanes(split, upper, divider, lower, false);
       upper.scrollTop = upperScroll;
       if (this.monthListJump) {
@@ -308,7 +358,8 @@ export class TaskTimeView extends ItemView {
         this.monthListJump = false;
       } else lower.scrollTop = listScroll;
       if (continuous) lower.onscroll = () => {
-        if (this.busy) return;
+        // A queued scroll from a retired agenda must never navigate a replacement pane.
+        if (this.busy || !root.contains(lower)) return;
         const top = lower.getBoundingClientRect().top + 8;
         let focused: string | undefined = agendaDays[0];
         for (const [day, group] of groups) {
@@ -420,16 +471,20 @@ export class TaskTimeView extends ItemView {
   }
 
   /** Sync the days currently on screen, if daily-note sync is enabled. */
-  private syncVisible() {
-    if (this.mode === "month") { void this.plugin.syncDays(monthDays(this.date, this.plugin.data.weekStartsOn)); return; }
+  private visibleDates() {
+    if (this.mode === "month") return monthDays(this.date, this.plugin.data.weekStartsOn);
     if (this.mode === "week") {
       // Keep hidden days ready if the user expands the week without navigating.
       const visible = this.displayedDays;
       const week = weekDays(visible[0], this.plugin.data.weekStartsOn);
-      void this.plugin.syncDays([...new Set([...week, ...visible])]);
-      return;
+      return [...new Set([...week, ...visible])];
     }
-    void this.plugin.syncDay(this.date);
+    return [this.date];
+  }
+
+  private syncVisible() {
+    if (this.mode === "day") void this.plugin.syncDay(this.date);
+    else void this.plugin.syncDays(this.visibleDates());
   }
 
   private drawNav(root: HTMLElement, isToday: boolean) { renderPlannerToolbar(this.renderContext, root, isToday); }

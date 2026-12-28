@@ -1,4 +1,5 @@
 // macOS integration test. Only the temporary vault receives test notes and plugin settings.
+import { Script } from "node:vm";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -7,6 +8,8 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as wait } from "node:timers/promises";
 
 const repo = fileURLToPath(new URL("../../", import.meta.url));
+const code = readFileSync(new URL("phase3.cjs", import.meta.url), "utf8");
+new Script(code, { filename: "phase3.cjs" });
 const app = "/Applications/Obsidian.app/Contents/MacOS/Obsidian";
 const journals = process.argv[2];
 if (!journals || JSON.parse(readFileSync(join(journals, "manifest.json"))).id !== "journals") {
@@ -40,8 +43,13 @@ async function run(provider) {
   json(join(plugins, "tasktime/data.json"), { repeatsEnabled: true, repeatNotePath: "Rules.md", noteSource: provider, journalName: "QA" });
   json(join(qa, "manifest.json"), { id: "qa", name: "TaskTime QA", version: "1.0.0", minAppVersion: "1.13.4",
     description: "Isolated desktop test", author: "Local", isDesktopOnly: true });
-  const code = readFileSync(new URL("phase3.cjs", import.meta.url), "utf8");
-  writeFileSync(join(qa, "main.js"), "const fixture = " + JSON.stringify({ vault, provider, report }) + ";\n" + code);
+  // Optional local themes are loaded only inside the disposable test vault.
+  const themes = process.argv.slice(3).map((source, i) => {
+    const path = join(dir, "theme-" + i + ".css");
+    copyFileSync(join(source, "theme.css"), path);
+    return { path, name: JSON.parse(readFileSync(join(source, "manifest.json"), "utf8")).name };
+  });
+  writeFileSync(join(qa, "main.js"), "const fixture = " + JSON.stringify({ vault, provider, report, themes }) + ";\n" + code);
   writeFileSync(join(vault, "Rules.md"), [
     "```tasktime-repeat", "id: meet", "start: 2035-01-01", "frequency: daily", "count: 10",
     "skipped: 2035-01-03", "", "- [ ] 08:00 - 08:30 Review", "  - [ ] Read", "```"

@@ -26,6 +26,7 @@ export function shiftMonth(date: string, offset: number): string {
   return dateKey(value);
 }
 export function drawMonth(root: HTMLElement, options: {
+  registerUpdate?(update: (day: string, selected: string) => void): void;
   activityColors?: ActivityColor[];
   blockDuration?: BlockDuration;
   weekendDays?: readonly number[];
@@ -58,6 +59,19 @@ export function drawMonth(root: HTMLElement, options: {
         attr: { "aria-label": `Open week ${week}, ${year}`, title: `Week ${week}, ${year}` } });
       button.onclick = () => options.openWeek(day);
     }
+    drawCell(day, options.date);
+  }
+  options.registerUpdate?.((day, selected) => {
+    const previous = cells.get(day);
+    if (!previous) return;
+    const focused = previous === root.ownerDocument.activeElement;
+    const cell = drawCell(day, selected);
+    previous.replaceWith(cell);
+    if (focused) cell.focus({ preventScroll: true });
+  });
+  return cells;
+
+  function drawCell(day: string, selected: string) {
     const tasks = [...options.tasks(day)].sort((a, b) =>
       Number(!!a.done) - Number(!!b.done) || Number(!!b.allDay) - Number(!!a.allDay) || a.start - b.start);
     const { done, total } = completionCounts(tasks);
@@ -65,8 +79,8 @@ export function drawMonth(root: HTMLElement, options: {
     const eventCount = `${events} ${events === 1 ? "event" : "events"}`;
     const summary = `${day}: ${total} ${total === 1 ? "task" : "tasks"}${total ? `, ${done} complete` : ""}${events ? `, ${eventCount}` : ""}`;
     const cell = grid.createEl("button", { cls: "tasktime-month-day", attr: {
-      tabindex: day === options.date ? "0" : "-1",
-      "aria-label": summary, "aria-pressed": String(day === options.date),
+      tabindex: day === selected ? "0" : "-1",
+      "aria-label": summary, "aria-pressed": String(day === selected),
     } });
     const weekend = isWeekend(day, options.weekendDays);
     if (options.shadeWeekends && weekend) cell.addClass("tasktime-weekend");
@@ -79,7 +93,7 @@ export function drawMonth(root: HTMLElement, options: {
     cells.set(day, cell);
     if (day.slice(0, 7) !== options.date.slice(0, 7)) cell.addClass("is-other-month");
     if (day === options.today) { cell.addClass("is-today"); cell.setAttribute("aria-current", "date"); }
-    if (day === options.date) cell.addClass("is-selected");
+    if (day === selected) cell.addClass("is-selected");
     const top = cell.createSpan({ cls: "tasktime-month-day-top" });
     top.createSpan({ cls: "tasktime-month-number", text: String(parseKey(day).getDate()) });
     if (events) {
@@ -141,6 +155,6 @@ export function drawMonth(root: HTMLElement, options: {
       options.select(addDays(day, step));
       planner?.querySelector<HTMLButtonElement>('.tasktime-month-day[aria-pressed="true"]')?.focus();
     };
+    return cell;
   }
-  return cells;
 }

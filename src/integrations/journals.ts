@@ -62,6 +62,12 @@ export async function journalFile(app: App, journal: string, date: string, creat
     throw error;
   }
 }
+/** A changed frontmatter date can move an existing file into a different cached period.
+ * This is a routing hint only. Normal provider lookup still verifies the canonical file. */
+export async function journalPeriod(app: App, file: TFile) {
+  return apiFor(app).journalOf(file);
+}
+
 export async function journalDate(app: App, journal: string, file: TFile): Promise<string | null> {
   const { api } = await selected(app, journal);
   const note = await api.journalOf(file);

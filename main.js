@@ -1648,17 +1648,22 @@ function mergeDay(date, entries, rules, path = "") {
       children: children == null ? void 0 : children.map((item) => item.checked === void 0 ? { ...item } : { ...item, checked: false })
     });
   }
+  items.sort((a, b) => a.start - b.start);
   const timed = items.filter((item) => !item.allDay);
-  for (const item of timed) {
-    if (item.repeat && findOverlap(timed, item.start, item.duration, item.id)) {
+  let end = 0;
+  for (const [index, item] of timed.entries()) {
+    const next = timed[index + 1];
+    if (item.repeat && (item.start < end || next && next.start < item.start + item.duration)) {
       item.repeat.conflict = true;
       item.repeat.description += " \xB7 Time conflict";
     }
+    end = Math.max(end, item.start + item.duration);
   }
-  return items.sort((a, b) => a.start - b.start);
+  return items;
 }
 var RepeatPreview = class {
   constructor() {
+    this.source = "";
     this.rules = [];
     this.path = "";
     this.error = "";
@@ -1668,15 +1673,21 @@ var RepeatPreview = class {
     const path = data.repeatsEnabled ? data.repeatNotePath : "";
     let rules = [];
     let message = "";
+    let source = "";
     try {
-      if (path) rules = parseRepeatRules(await vault.read(ruleFile(vault, data)));
+      if (path) source = await vault.read(ruleFile(vault, data));
+      if (!this.error && path === this.path && source === this.source) return false;
+      if (path) rules = parseRepeatRules(source);
     } catch (error) {
       message = "Repeat preview unavailable. " + (error instanceof Error ? error.message : String(error));
     }
     if (message && message !== this.error) report(message);
     this.replace(path, rules, message);
+    this.source = source;
+    return true;
   }
   replace(path, rules, message = "") {
+    this.source = void 0;
     this.error = message;
     this.path = path;
     this.rules = rules;
@@ -1856,6 +1867,9 @@ async function journalFile(app, journal, date, create = false, interactive = fal
     }
     throw error;
   }
+}
+async function journalPeriod(app, file) {
+  return apiFor(app).journalOf(file);
 }
 async function journalDate(app, journal, file) {
   var _a;
@@ -2515,9 +2529,13 @@ function confirmDailyNoteCreation(app, date, journal, kind = "daily") {
 }
 
 // src/application/task-service.ts
+function sameEntries(a, b) {
+  return a === b || !!a && !!b && a.length === b.length && a.every((item, i) => item.id === b[i].id);
+}
 var TaskService = class {
   constructor(host) {
     this.host = host;
+    this.sources = /* @__PURE__ */ new Map();
     this.weeklyPlans = /* @__PURE__ */ new Map();
     this.weeklyErrors = /* @__PURE__ */ new Map();
     this.preview = new RepeatPreview();
@@ -2591,6 +2609,7 @@ var TaskService = class {
     return this.weeklyErrors.get(start);
   }
   resetNoteCache() {
+    this.sources.clear();
     this.lastSchedule = void 0;
     this.preview = new RepeatPreview();
     this.weeklyPlans.clear();
@@ -2601,6 +2620,9 @@ var TaskService = class {
   }
   acceptsEntry(entry) {
     return entry.allDay || this.data.timedTaskFormat === "mixed" || !!entry.plainBullet === (this.data.timedTaskFormat === "bullet");
+  }
+  get sourceSignature() {
+    return this.signature();
   }
   signature() {
     return `${this.revision}
@@ -2633,6 +2655,7 @@ ${this.data.weekStartsOn}`;
     });
   }
   async readDay(date) {
+    var _a, _b;
     if (isWeeklyKey(date)) {
       const start = endpointDate(date);
       if (!this.data.weeklyTasksEnabled) {
@@ -2642,9 +2665,10 @@ ${this.data.weekStartsOn}`;
       const signature2 = this.signature();
       try {
         const file2 = await weeklyNote(start, { app: this.app, ...this.data });
-        const entries = file2 ? readWeeklyEntries(await this.app.vault.read(file2), this.data.weeklyTaskHeading) : [];
+        const entries2 = file2 ? readWeeklyEntries(await this.app.vault.read(file2), this.data.weeklyTaskHeading) : [];
         if (signature2 !== this.signature()) return;
-        this.weeklyPlans.set(start, entries.filter((entry) => this.acceptsEntry(entry)));
+        this.sources.set(date, (_a = file2 == null ? void 0 : file2.path) != null ? _a : "");
+        this.weeklyPlans.set(start, entries2.filter((entry) => this.acceptsEntry(entry)));
         this.weeklyErrors.delete(start);
       } catch (error) {
         this.weeklyPlans.set(start, []);
@@ -2656,33 +2680,66 @@ ${this.data.weekStartsOn}`;
     const file = await findDailyNote(date, this.context());
     const text = file ? await this.app.vault.read(file) : "";
     if (signature !== this.signature()) return;
+    this.sources.set(date, (_b = file == null ? void 0 : file.path) != null ? _b : "");
+    const entries = readAllEntries(text, this.data.noteHeading).sort((a, b) => a.start - b.start);
+    if (sameEntries(this.plans.get(date), entries)) return;
     this.preview.invalidate(date);
-    this.plans.set(date, readAllEntries(text, this.data.noteHeading).sort((a, b) => a.start - b.start));
+    this.plans.set(date, entries);
   }
-  async syncDay(date) {
-    return this.enqueue(async () => {
-      await this.refreshPreview();
-      try {
-        await this.readDay(date);
-        this.host.onChange();
-      } catch (error) {
-        this.report(error);
-      }
-    });
+  syncDay(date) {
+    return this.syncBatch([date]);
+  }
+  // Resolve paths inside the queue so edits during a first read cannot be missed.
+  syncModified(paths) {
+    return this.syncBatch([], paths);
   }
   syncDays(dates) {
     const days = [...new Set(dates)];
     if (this.data.weeklyTasksEnabled) for (const start of new Set(days.filter((day) => !isWeeklyKey(day)).map((day) => weekStart(day, this.data.weekStartsOn)))) days.push(weeklyKey(start));
+    return this.syncBatch([...new Set(days)]);
+  }
+  syncBatch(days, paths) {
     return this.enqueue(async () => {
-      await this.refreshPreview();
-      for (const day of new Set(days)) {
+      if (paths) {
+        const affected = /* @__PURE__ */ new Set();
+        for (const [day, path] of this.sources) if (paths.has(path)) affected.add(day);
+        const daily = this.data.noteSource === "journals";
+        const weekly = this.data.weeklyTasksEnabled && this.data.weeklyNoteSource === "journals";
+        if (this.sources.size && (daily || weekly)) {
+          for (const path of paths) {
+            const file = this.app.vault.getFileByPath(path);
+            if (!file) continue;
+            try {
+              const period = await journalPeriod(this.app, file);
+              if (!period) continue;
+              if (daily && period.journal === this.data.journalName && this.plans.has(period.date)) affected.add(period.date);
+              if (weekly && period.journal === this.data.weeklyJournalName && this.weeklyPlans.has(period.date)) affected.add(weeklyKey(period.date));
+            } catch (e) {
+              for (const day of this.sources.keys()) affected.add(day);
+              break;
+            }
+          }
+        }
+        days.push(...affected);
+        if (!days.length && !paths.has(this.data.repeatNotePath)) return;
+      }
+      const rulesChanged = await this.refreshPreview();
+      const changed = /* @__PURE__ */ new Set();
+      for (const day of days) {
+        const weekly = isWeeklyKey(day), key = endpointDate(day);
+        const plans = weekly ? this.weeklyPlans : this.plans;
+        const before = plans.get(key), errorBefore = this.weeklyErrors.get(key);
         try {
           await this.readDay(day);
+          const after = plans.get(key);
+          const emptyFirstRead = !before && !(after == null ? void 0 : after.length) && (weekly || !this.data.repeatsEnabled);
+          if (!emptyFirstRead && !sameEntries(before, after) || weekly && errorBefore !== this.weeklyErrors.get(key)) changed.add(day);
         } catch (error) {
           this.report(error);
         }
       }
-      this.host.onChange();
+      if (rulesChanged) this.host.onChange();
+      else if (changed.size) this.host.onChange(changed);
     });
   }
   async syncAll() {
@@ -9053,7 +9110,7 @@ function shiftMonth(date, offset) {
   return dateKey(value);
 }
 function drawMonth(root, options) {
-  var _a, _b;
+  var _a;
   const days = monthDays(options.date, options.weekStartsOn);
   const cells = /* @__PURE__ */ new Map();
   const grid = root.createDiv({ cls: "tasktime-month-grid", attr: { "aria-label": "Month calendar" } });
@@ -9076,15 +9133,28 @@ function drawMonth(root, options) {
       });
       button.onclick = () => options.openWeek(day);
     }
+    drawCell(day, options.date);
+  }
+  (_a = options.registerUpdate) == null ? void 0 : _a.call(options, (day, selected2) => {
+    const previous = cells.get(day);
+    if (!previous) return;
+    const focused = previous === root.ownerDocument.activeElement;
+    const cell = drawCell(day, selected2);
+    previous.replaceWith(cell);
+    if (focused) cell.focus({ preventScroll: true });
+  });
+  return cells;
+  function drawCell(day, selected2) {
+    var _a2, _b;
     const tasks = [...options.tasks(day)].sort((a, b) => Number(!!a.done) - Number(!!b.done) || Number(!!b.allDay) - Number(!!a.allDay) || a.start - b.start);
     const { done, total } = completionCounts(tasks);
     const events = tasks.length - total;
     const eventCount = `${events} ${events === 1 ? "event" : "events"}`;
     const summary = `${day}: ${total} ${total === 1 ? "task" : "tasks"}${total ? `, ${done} complete` : ""}${events ? `, ${eventCount}` : ""}`;
     const cell = grid.createEl("button", { cls: "tasktime-month-day", attr: {
-      tabindex: day === options.date ? "0" : "-1",
+      tabindex: day === selected2 ? "0" : "-1",
       "aria-label": summary,
-      "aria-pressed": String(day === options.date)
+      "aria-pressed": String(day === selected2)
     } });
     const weekend = isWeekend(day, options.weekendDays);
     if (options.shadeWeekends && weekend) cell.addClass("tasktime-weekend");
@@ -9100,7 +9170,7 @@ function drawMonth(root, options) {
       cell.addClass("is-today");
       cell.setAttribute("aria-current", "date");
     }
-    if (day === options.date) cell.addClass("is-selected");
+    if (day === selected2) cell.addClass("is-selected");
     const top = cell.createSpan({ cls: "tasktime-month-day-top" });
     top.createSpan({ cls: "tasktime-month-number", text: String(parseKey(day).getDate()) });
     if (events) {
@@ -9121,7 +9191,7 @@ function drawMonth(root, options) {
       top.createSpan({ cls: "tasktime-month-count", text: String(tasks.length) });
     }
     bindAllDayTarget(cell, () => ({ date: day, preserveTime: true }), (task, target) => options.move(task.date, task.id, target.date));
-    if ((_a = options.activityColors) == null ? void 0 : _a.length) {
+    if ((_a2 = options.activityColors) == null ? void 0 : _a2.length) {
       const colors = /* @__PURE__ */ new Set();
       for (const task of tasks) {
         const color = (_b = activityColor(task.name, options.activityColors)) == null ? void 0 : _b.color;
@@ -9159,17 +9229,17 @@ function drawMonth(root, options) {
     if (tasks.length > 2) cell.createSpan({ cls: "tasktime-month-more", text: `+${tasks.length - 2} more` });
     cell.onclick = () => options.select(day);
     cell.onkeydown = (event) => {
-      var _a2;
+      var _a3;
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const step = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : event.key === "ArrowUp" ? -7 : event.key === "ArrowDown" ? 7 : 0;
       if (!step) return;
       event.preventDefault();
       const planner = root.closest(".tasktime-view");
       options.select(addDays(day, step));
-      (_a2 = planner == null ? void 0 : planner.querySelector('.tasktime-month-day[aria-pressed="true"]')) == null ? void 0 : _a2.focus();
+      (_a3 = planner == null ? void 0 : planner.querySelector('.tasktime-month-day[aria-pressed="true"]')) == null ? void 0 : _a3.focus();
     };
+    return cell;
   }
-  return cells;
 }
 
 // src/ui/planner/block-summary.ts
@@ -10108,6 +10178,7 @@ var TaskTimeView = class extends import_obsidian27.ItemView {
     this.half = null;
     // null = follow the current time (today) or AM (other days)
     this.lastMinute = -1;
+    this.renderedToday = "";
     this.renderedDate = "";
     this.renderedLayout = "";
     this.clockRatio = 60;
@@ -10387,10 +10458,26 @@ var TaskTimeView = class extends import_obsidian27.ItemView {
     this.register(() => observer.disconnect());
     this.registerInterval(window.setInterval(() => {
       const n = /* @__PURE__ */ new Date();
-      if (n.getHours() * 60 + n.getMinutes() !== this.lastMinute) this.render();
+      const minute = n.getHours() * 60 + n.getMinutes();
+      const today = dateKey(n);
+      if (today !== this.renderedToday) this.render();
+      else if (minute !== this.lastMinute) {
+        this.lastMinute = minute;
+        if (this.visibleDates().includes(today)) this.render();
+      }
     }, 5e3));
   }
-  refresh() {
+  refresh(changed) {
+    if (this.disposed) return;
+    if (changed) {
+      const visible = this.visibleDates();
+      if (this.mode === "week") visible.push(weeklyKey(weekStart(this.displayedDays[0], this.plugin.data.weekStartsOn)));
+      if (!visible.some((day) => changed.has(day))) return;
+      if (!this.busy && this.updateMonth && !viewBlockDuration(this.plugin.data, "month")) {
+        this.updateMonth(changed);
+        return;
+      }
+    }
     this.render();
   }
   render() {
@@ -10402,19 +10489,32 @@ var TaskTimeView = class extends import_obsidian27.ItemView {
     this.dirty = false;
     const quiet = this.plugin.data.showPlannerTooltips === false;
     this.contentEl.classList.toggle("tasktime-no-tooltips", quiet);
+    const shelves = ".tasktime-weekly-note-body, .tasktime-week-all-day, .tasktime-week-all-day-cell";
+    const samePeriod = this.renderedDate === this.date;
+    const offsets = samePeriod ? Array.from(this.contentEl.querySelectorAll(shelves), (el) => el.scrollTop) : [];
+    const top = this.contentEl.scrollTop;
     this.renderPlanner();
-    if (quiet) {
-      for (const el of Array.from(this.contentEl.querySelectorAll("[title]"))) {
-        const hint = el.getAttribute("title");
-        if (hint && !el.hasAttribute("aria-description") && hint !== el.getAttribute("aria-label")) {
-          el.setAttribute("aria-description", hint);
-        }
-        el.removeAttribute("title");
+    if (samePeriod) {
+      this.contentEl.scrollTop = top;
+      if (offsets.some(Boolean)) this.contentEl.querySelectorAll(shelves).forEach((el, i) => {
+        var _a;
+        el.scrollTop = (_a = offsets[i]) != null ? _a : 0;
+      });
+    }
+    if (quiet) this.suppressHints();
+  }
+  suppressHints() {
+    for (const el of Array.from(this.contentEl.querySelectorAll("[title]"))) {
+      const hint = el.getAttribute("title");
+      if (hint && !el.hasAttribute("aria-description") && hint !== el.getAttribute("aria-label")) {
+        el.setAttribute("aria-description", hint);
       }
+      el.removeAttribute("title");
     }
   }
   renderPlanner() {
     var _a, _b, _c, _d, _e, _f, _g, _h;
+    this.updateMonth = void 0;
     (_a = this.dayTimelineObserver) == null ? void 0 : _a.disconnect();
     this.dayTimelineObserver = void 0;
     const root = this.contentEl;
@@ -10449,6 +10549,7 @@ var TaskTimeView = class extends import_obsidian27.ItemView {
     const nowMin = now.getHours() * 60 + now.getMinutes();
     this.lastMinute = nowMin;
     const today = dateKey(now);
+    this.renderedToday = today;
     if (this.mode !== "week" || weekStep(this.plugin.data) === 7) this.weekPageStart = void 0;
     this.drawNav(root, this.date === today);
     const mode = this.mode;
@@ -10474,7 +10575,11 @@ var TaskTimeView = class extends import_obsidian27.ItemView {
       this.renderedMonthContinuous = continuous;
       const split2 = root.createDiv({ cls: "tasktime-split tasktime-month-split" });
       const upper2 = split2.createDiv({ cls: "tasktime-clock-pane" });
+      let repaint;
       const monthCells = drawMonth(upper2, {
+        registerUpdate: (update) => {
+          repaint = update;
+        },
         activityColors: enabledActivityColors(this.plugin.data),
         hours: timeBlockHours(this.plugin.data, "month"),
         blockDuration: viewBlockDuration(this.plugin.data, "month"),
@@ -10504,7 +10609,7 @@ var TaskTimeView = class extends import_obsidian27.ItemView {
       const lower = split2.createDiv({ cls: "tasktime-task-pane" });
       const groups = /* @__PURE__ */ new Map();
       const agendaDays = continuous ? monthDays(this.date, this.plugin.data.weekStartsOn).filter((day) => day.slice(0, 7) === this.date.slice(0, 7)) : [this.date];
-      for (const day of agendaDays) {
+      const drawGroup = (day) => {
         const group = lower.createDiv({ cls: "tasktime-month-agenda-day" });
         group.classList.toggle("is-agenda-focus", day === this.date);
         groups.set(day, group);
@@ -10512,7 +10617,21 @@ var TaskTimeView = class extends import_obsidian27.ItemView {
         this.drawTaskListHeader(group, day, moment(parseKey(day)).format("ddd, D MMM"));
         this.drawAllDay(group, day);
         this.drawList(group, this.plugin.getPlan(day), day === today ? nowMin : null, day);
-      }
+        return group;
+      };
+      for (const day of agendaDays) drawGroup(day);
+      this.updateMonth = (changed) => {
+        const scroll = lower.scrollTop, calendarScroll = upper2.scrollTop;
+        for (const day of changed) {
+          if (!monthCells.has(day)) continue;
+          repaint(day, this.date);
+          const old = groups.get(day);
+          if (old) old.replaceWith(drawGroup(day));
+        }
+        lower.scrollTop = scroll;
+        upper2.scrollTop = calendarScroll;
+        if (!this.plugin.data.showPlannerTooltips) this.suppressHints();
+      };
       this.resizePanes(split2, upper2, divider, lower, false);
       upper2.scrollTop = upperScroll;
       if (this.monthListJump) {
@@ -10522,7 +10641,7 @@ var TaskTimeView = class extends import_obsidian27.ItemView {
       } else lower.scrollTop = listScroll;
       if (continuous) lower.onscroll = () => {
         var _a2, _b2;
-        if (this.busy) return;
+        if (this.busy || !root.contains(lower)) return;
         const top = lower.getBoundingClientRect().top + 8;
         let focused = agendaDays[0];
         for (const [day, group] of groups) {
@@ -10643,18 +10762,18 @@ var TaskTimeView = class extends import_obsidian27.ItemView {
     this.render();
   }
   /** Sync the days currently on screen, if daily-note sync is enabled. */
-  syncVisible() {
-    if (this.mode === "month") {
-      void this.plugin.syncDays(monthDays(this.date, this.plugin.data.weekStartsOn));
-      return;
-    }
+  visibleDates() {
+    if (this.mode === "month") return monthDays(this.date, this.plugin.data.weekStartsOn);
     if (this.mode === "week") {
       const visible = this.displayedDays;
       const week = weekDays(visible[0], this.plugin.data.weekStartsOn);
-      void this.plugin.syncDays([.../* @__PURE__ */ new Set([...week, ...visible])]);
-      return;
+      return [.../* @__PURE__ */ new Set([...week, ...visible])];
     }
-    void this.plugin.syncDay(this.date);
+    return [this.date];
+  }
+  syncVisible() {
+    if (this.mode === "day") void this.plugin.syncDay(this.date);
+    else void this.plugin.syncDays(this.visibleDates());
   }
   drawNav(root, isToday) {
     renderPlannerToolbar(this.renderContext, root, isToday);
@@ -10874,7 +10993,7 @@ var TaskTimePlugin = class extends import_obsidian28.Plugin {
     this.tasks = new TaskService({
       getApp: () => this.app,
       getData: () => this.data,
-      onChange: () => this.refreshViews(),
+      onChange: (changed) => this.refreshViews(changed),
       onCommit: (message, current) => this.scheduleFeedback(message, current)
     });
     this.stopped = false;
@@ -10904,6 +11023,7 @@ var TaskTimePlugin = class extends import_obsidian28.Plugin {
   async onload() {
     const saved = await this.loadData();
     this.data = configuration(saved);
+    this.savedSources = this.tasks.sourceSignature;
     const archive = legacyArchive(saved);
     if (archive) {
       let path = "TaskTime legacy recovery.md";
@@ -10915,7 +11035,7 @@ var TaskTimePlugin = class extends import_obsidian28.Plugin {
       if (!await this.app.vault.adapter.exists(path)) await this.app.vault.create(path, archive);
       new import_obsidian28.Notice(`TaskTime: previous task data was preserved in ${path}. The planner now reads Daily Notes only.`, 12e3);
     }
-    await this.saveData(configuration(this.data));
+    if (JSON.stringify(saved) !== JSON.stringify(this.data)) await this.saveData(configuration(this.data));
     this.app.workspace.onLayoutReady(() => {
       const tick = () => {
         const today = dateKey(/* @__PURE__ */ new Date());
@@ -10950,12 +11070,24 @@ var TaskTimePlugin = class extends import_obsidian28.Plugin {
     registerPlannerCommands(this, () => this.activateView());
     const settings = new TaskTimeSettingTab(this.app, this);
     this.addSettingTab(settings);
-    const refresh = () => {
-      invalidateDailyNotes();
+    const modified = /* @__PURE__ */ new Set();
+    let rediscover = false;
+    const refresh = (file) => {
+      if (file) {
+        if (!file.path.endsWith(".md")) return;
+        modified.add(file.path);
+      } else {
+        invalidateDailyNotes();
+        rediscover = true;
+      }
       if (this.refreshTimer !== void 0) window.clearTimeout(this.refreshTimer);
       this.refreshTimer = window.setTimeout(() => {
         this.refreshTimer = void 0;
-        void this.syncAll();
+        const paths = new Set(modified);
+        modified.clear();
+        const full = rediscover;
+        rediscover = false;
+        void (full ? this.syncAll() : this.tasks.syncModified(paths)).catch((error) => this.report(error));
       }, 300);
     };
     this.registerEvent(this.app.vault.on("modify", refresh));
@@ -11020,10 +11152,11 @@ var TaskTimePlugin = class extends import_obsidian28.Plugin {
     }, preferred);
     this.focusModal.open();
   }
-  refreshViews() {
+  refreshViews(changed) {
     var _a;
-    (_a = this.focusModal) == null ? void 0 : _a.refresh();
-    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) if (leaf.view instanceof TaskTimeView) leaf.view.refresh();
+    const today = dateKey(/* @__PURE__ */ new Date());
+    if (!changed || changed.has(today) || changed.has(addDays(today, 1))) (_a = this.focusModal) == null ? void 0 : _a.refresh();
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) if (leaf.view instanceof TaskTimeView) leaf.view.refresh(changed);
   }
   async persist() {
     var _a;
@@ -11031,8 +11164,12 @@ var TaskTimePlugin = class extends import_obsidian28.Plugin {
       (_a = this.feedback) == null ? void 0 : _a.hide();
       this.feedback = void 0;
     }
+    const sources = this.tasks.sourceSignature;
     await this.saveData(configuration(this.data));
-    await this.syncAll();
+    if (sources !== this.savedSources) {
+      await this.syncAll();
+      this.savedSources = sources;
+    }
     this.refreshViews();
   }
   async checkPendingRepeats() {

@@ -22,7 +22,7 @@ Weekly schedules use the week containing the start date as the first active week
 
 `domain/recurrence.ts` checks each requested local calendar date against the same cadence used for occurrence validation. It counts calendar days across daylight-saving changes and skips nonexistent monthly dates. The rule controls the week boundary independently of the visible Week page.
 
-`application/recurrence-service.ts` reads one rules snapshot per sync batch and merges each requested day on demand. The original series ID and date suppress generated, skipped and pending occurrences. The display cache is invalidated on note reads and rule refreshes. Only real note entries enter the writable cache. The service checks occupied times against fresh rules before offering to create a missing note and again against the destination text before saving.
+`application/recurrence-service.ts` reads one rules snapshot per sync batch and merges each requested day on demand. The original series ID and date suppress generated, skipped and pending occurrences. The service compares the full rules text and path with the previous successful read. It reuses unchanged projections and invalidates a date when its source entries change. A changed rules snapshot clears all projections. Sorted intervals detect conflicts using the maximum previous end time and the next start time. Only real note entries enter the writable cache. The service checks occupied times against fresh rules before offering to create a missing note and again against the destination text before saving.
 
 ```mermaid
 flowchart LR
@@ -254,3 +254,13 @@ The **Show Paint and Quick add** setting reuses the `showPaintButton` configurat
 `domain/duplicate.ts` prepares an independent draft for the dialog and for direct calendar copies. The projection keeps Markdown content, removes trailing block references, resets child checkboxes outside fences and omits occurrence metadata. Direct copies use the same validated addition path as the editor. Gesture handlers capture the modifier at pointer down and check conflicts with the original still present.
 
 `application/schedule-undo.ts` retains the previous scheduling transaction in memory. The task service serializes undo through its existing queue. It checks file identity, configuration and the final text of each file, then reverses writes through guarded vault operations. A cross-note move restores its source first. Undoing a projected move revisits the pending rules state before restoring the original ledger. A failed reversal rolls back applied steps only when exact checks still permit that. Notes created by a provider remain in place.
+
+## Synchronization and rendering
+
+Ordinary Markdown edits share a 300 ms debounce. The service resolves changed paths against its in-memory table of daily and weekly sources inside the serialized queue. For Journals, the current period also provides a routing hint when frontmatter moves a file to another date. The selected provider still resolves each actual read. Renames, creations and deletions invalidate discovery and recheck cached periods. A provider classification failure falls back to rechecking known sources.
+
+An entry's transient ID includes its line and full nested Markdown. The service compares ordered IDs and weekly errors, then sends one set of changed dates per read batch. Matching projections keep their previous objects. Changes to the repeat rules refresh all panes. Guarded writes still read fresh Markdown. Appearance changes skip note reads when the provider, parsing settings and cache revision are unchanged.
+
+Views ignore changes outside their period. Month can replace individual day cells and agenda groups when the aggregate time strip is hidden. It retains adjacent elements, selected date, calendar focus and scroll offsets. Shared summaries, layout changes and direct task mutations can still trigger full renders. During a gesture, a pending refresh waits until the gesture ends. Minute ticks skip periods away from today and local midnight refreshes all open calendars.
+
+See [performance checks](PERFORMANCE.md) for the benchmark fixtures and desktop checks.

@@ -2,7 +2,6 @@ import type { Vault } from "obsidian";
 import type { Activity, TaskTimeData } from "../core/types";
 import { nestedDraft } from "../notes/children";
 import { validOccurrence } from "../domain/recurrence";
-import { findOverlap } from "../domain/plan";
 import type { NoteEntry } from "../notes/note-store";
 import { occurrenceKey } from "../notes/occurrence";
 import { parseRepeatRules, type RepeatRule } from "../notes/repeat-rules";
@@ -38,18 +37,24 @@ export function mergeDay(date: string, entries: NoteEntry[], rules: RepeatRule[]
       children: children?.map(item => item.checked === undefined ? { ...item } : { ...item, checked: false })
     });
   }
+  // Sorted intervals overlap a previous end or the next start. Touching edges are free.
+  items.sort((a, b) => a.start - b.start);
   const timed = items.filter(item => !item.allDay);
-  for (const item of timed) {
-    if (item.repeat && findOverlap(timed, item.start, item.duration, item.id)) {
+  let end = 0;
+  for (const [index, item] of timed.entries()) {
+    const next = timed[index + 1];
+    if (item.repeat && (item.start < end || (next && next.start < item.start + item.duration))) {
       item.repeat.conflict = true;
       item.repeat.description += " · Time conflict";
     }
+    end = Math.max(end, item.start + item.duration);
   }
-  return items.sort((a, b) => a.start - b.start);
+  return items;
 }
 
 /** One rule snapshot per read batch, with a lazy display cache separate from writable entries. */
 export class RepeatPreview {
+  private source: string | undefined = "";
   private rules: RepeatRule[] = [];
   private path = "";
   private error = "";
@@ -59,16 +64,22 @@ export class RepeatPreview {
     const path = data.repeatsEnabled ? data.repeatNotePath : "";
     let rules: RepeatRule[] = [];
     let message = "";
+    let source = "";
     try {
-      if (path) rules = parseRepeatRules(await vault.read(ruleFile(vault, data)));
+      if (path) source = await vault.read(ruleFile(vault, data));
+      if (!this.error && path === this.path && source === this.source) return false;
+      if (path) rules = parseRepeatRules(source);
     } catch (error) {
       message = "Repeat preview unavailable. " + (error instanceof Error ? error.message : String(error));
     }
     if (message && message !== this.error) report(message);
     this.replace(path, rules, message);
+    this.source = source;
+    return true;
   }
 
   replace(path: string, rules: RepeatRule[], message = "") {
+    this.source = undefined;
     this.error = message;
     this.path = path;
     this.rules = rules;

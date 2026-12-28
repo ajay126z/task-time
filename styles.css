@@ -730,12 +730,13 @@
 .tasktime-tooltip-time { font-variant-numeric: tabular-nums; }
 .tasktime-tooltip-meta { color: var(--text-muted); margin: 4px 0 8px; font-size: var(--font-ui-smaller); }
 .tasktime-tooltip-child { padding-block: 2px; }
-.tasktime-bar.is-past, .tasktime-week-block.is-past, .tasktime-seg.is-past, .tasktime-month-preview.is-past { opacity: .5; }
+.tasktime-seg.is-past { opacity: .5; }
+.tasktime-month-preview.is-past { font-style: italic; }
 /* Activity cards keep action and checkbox contrast even after their end time. */
 .tasktime-item-label > .tasktime-item-name { flex: 1 1 6em; }
 .tasktime-view .tasktime-item-time { padding-inline-start: 22px; }
 .tasktime-view .tasktime-item.is-active .tasktime-item-time { color: var(--text-normal); font-weight: var(--tt-strong); }
-.tasktime-item.is-past:not(:hover, :focus-within) .tasktime-item-label { opacity: .8; }
+.tasktime-item.is-past:not(:hover, :focus-within) .tasktime-item-label { font-weight: normal; }
 .tasktime-view .tasktime-item.is-past:is(:hover, :focus-within) .tasktime-item-name { color: var(--text-normal); }
 .tasktime-view :is(.tasktime-item, .tasktime-weekly-note-task).is-event:not(.tasktime-tinted, .is-active) {
   background-color: color-mix(in srgb, var(--tasktime-event) 6%, var(--background-primary));
@@ -816,7 +817,7 @@
 .tasktime-week-block.is-past .tasktime-week-block-name,
 .tasktime-week-block.is-past .tasktime-week-block-time,
 .tasktime-week-block.is-past .tasktime-children,
-.tasktime-bar.is-past .tasktime-bar-name { opacity: .55; }
+.tasktime-bar.is-past .tasktime-bar-name { color: var(--text-normal); font-weight: normal; }
 .tasktime-week-block.is-past:hover, .tasktime-bar.is-past:hover { opacity: 1; }
 
 /* Let the vertical calendar own the remaining pane when the task list is hidden. */
@@ -891,6 +892,7 @@
 }
 .tasktime-view .tasktime-mode-switch button[aria-pressed="true"] {
   background: var(--background-primary);
+  color: var(--text-normal);
   font-weight: var(--font-semibold, 600);
   box-shadow: var(--shadow-xs);
 }

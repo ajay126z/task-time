@@ -305,32 +305,99 @@ module.exports = class DesktopQA extends Plugin {
       report("Checking shared presentation in light and dark themes");
       const originalTheme = body.classList.contains("theme-dark") ? "theme-dark" : "theme-light";
       const themeNames = ["theme-light", "theme-dark"];
-      const surfaces = new Set();
+      const testStyle = body.ownerDocument.createElement("style");
+      body.ownerDocument.head.append(testStyle);
+      const pixel = body.ownerDocument.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      const luminance = color => {
+        pixel.fillStyle = color;
+        pixel.fillRect(0, 0, 1, 1);
+        const [r, g, b] = Array.from(pixel.getImageData(0, 0, 1, 1).data, v => {
+          const c = v / 255;
+          return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+        });
+        return .2126 * r + .7152 * g + .0722 * b;
+      };
       try {
-        for (const theme of themeNames) {
-          body.classList.remove(...themeNames);
-          body.classList.add(theme);
-          const editor = view.contentEl;
-          const active = editor.querySelector('.tasktime-mode-switch [aria-pressed="true"]');
-          const inactive = editor.querySelector('.tasktime-mode-switch [aria-pressed="false"]');
-          await wait(200);
-          assert.equal(getComputedStyle(body).getPropertyValue("--tt-feedback"), "");
-          assert.ok(getComputedStyle(editor).getPropertyValue("--tt-feedback"));
-          assert.notEqual(getComputedStyle(active).backgroundColor, getComputedStyle(inactive).backgroundColor);
-          surfaces.add(getComputedStyle(active).backgroundColor);
-          for (const bar of editor.querySelectorAll(".tasktime-actions, .tasktime-tools-row")) {
-            assert.ok(bar.clientWidth > 0 && bar.scrollWidth <= bar.clientWidth + 1, theme);
+        for (const skin of [{name: "Default"}, ...fixture.themes]) {
+          testStyle.textContent = skin.path ? fs.readFileSync(skin.path, "utf8") : "";
+          const surfaces = new Set();
+          for (const theme of themeNames) {
+            body.classList.remove(...themeNames);
+            body.classList.add(theme);
+            await wait(350);
+            assert.ok(body.classList.contains(theme), skin.name + theme);
+            const editor = view.contentEl;
+            const active = editor.querySelector('.tasktime-mode-switch [aria-pressed="true"]');
+            const inactive = editor.querySelector('.tasktime-mode-switch [aria-pressed="false"]');
+            assert.equal(getComputedStyle(body).getPropertyValue("--tt-feedback"), "");
+            assert.ok(getComputedStyle(editor).getPropertyValue("--tt-feedback"));
+            assert.notEqual(getComputedStyle(active).backgroundColor, getComputedStyle(inactive).backgroundColor);
+            surfaces.add(getComputedStyle(active).backgroundColor);
+            const bg = luminance(getComputedStyle(active).backgroundColor);
+            const fg = luminance(getComputedStyle(active).color);
+            const ratio = (Math.max(bg, fg) + .05) / (Math.min(bg, fg) + .05);
+            assert.ok(ratio >= 4.5, skin.name + " " + theme + " contrast " + ratio);
+            assert.ok(active.textContent.trim() || active.getAttribute("aria-label"));
+            pass(skin.name + " " + theme + " selected view contrast " + ratio.toFixed(2));
+            for (const bar of editor.querySelectorAll(".tasktime-actions, .tasktime-tools-row")) {
+              assert.ok(bar.clientWidth > 0 && bar.scrollWidth <= bar.clientWidth + 1, theme);
+            }
+            if (matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+              assert.ok(!/all|width|height|transform/.test(getComputedStyle(active).transitionProperty));
+            }
           }
-          if (matchMedia("(prefers-reduced-motion: no-preference)").matches) {
-            assert.ok(!/all|width|height|transform/.test(getComputedStyle(active).transitionProperty));
-          }
+          assert.equal(surfaces.size, 2);
         }
-        assert.equal(surfaces.size, 2);
       } finally {
+        testStyle.remove();
         body.classList.remove(...themeNames);
         body.classList.add(originalTheme);
       }
       pass("Theme-responsive controls, isolated styles and stable toolbar geometry");
+      view.refresh();
+      const monthRoot = view.contentEl;
+      const cells = () => monthRoot.querySelectorAll(".tasktime-month-day");
+      const selectedCell = monthRoot.querySelector(".tasktime-month-day.is-selected");
+      const firstCell = cells()[10];
+      selectedCell.focus();
+      view.refresh(new Set([day(1)]));
+      assert.ok(!selectedCell.isConnected);
+      assert.equal(firstCell, cells()[10]);
+      assert.equal(body.ownerDocument.activeElement, monthRoot.querySelector(".tasktime-month-day.is-selected"));
+      const stable = cells()[10];
+      await t.syncDays(dates);
+      assert.equal(stable, cells()[10]);
+      pass("Month keeps adjacent days and keyboard focus during targeted updates");
+      const previousAgenda = t.data.continuousMonthAgenda;
+      const agendaPlan = t.getPlan;
+      let retiredAgenda;
+      try {
+        t.data.continuousMonthAgenda = true;
+        t.getPlan = date => Array.from({length: 24}, (_, i) => ({
+          id: date + "-" + i, name: "Benchmark " + i, start: i * 60, duration: 30, done: false
+        }));
+        const begin = performance.now();
+        view.refresh();
+        const list = monthRoot.querySelector(".tasktime-task-pane");
+        retiredAgenda = list;
+        list.scrollTop = 500;
+        assert.equal(list.scrollTop, 500);
+        const full = performance.now() - begin;
+        const adjacent = cells()[10];
+        const update = performance.now();
+        view.refresh(new Set([day(1)]));
+        assert.equal(list.scrollTop, 500);
+        assert.equal(adjacent, cells()[10]);
+        pass("744 agenda tasks, scroll retained. Full " + full.toFixed(1) + " ms, single day " +
+          (performance.now() - update).toFixed(1) + " ms");
+      } finally {
+        t.getPlan = agendaPlan;
+        t.data.continuousMonthAgenda = previousAgenda;
+        view.refresh();
+      }
+      const beforeScroll = view.date;
+      retiredAgenda.dispatchEvent(new Event("scroll"));
+      assert.equal(view.date, beforeScroll);
       report("Checking toolbar layout and keyboard navigation");
       const navRoot = view.contentEl;
       const navKey = (el, key) => {
@@ -574,6 +641,7 @@ module.exports = class DesktopQA extends Plugin {
           // A fully occluded macOS test window may suspend animation frames indefinitely.
           await Promise.race([new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))), wait(250)]);
           const source = root.querySelector(".tasktime-block-task");
+          assert.ok(source, JSON.stringify({ date: view.date, mode: view.mode, layout: t.data.dayLayout, count: plan(1).length, visible: view.contentEl.textContent.slice(0, 150) }));
           const tile = source.closest(".tasktime-block-tile");
           const bounds = tile.getBoundingClientRect();
           assert.ok(bounds.width > 0 && Math.abs(bounds.width - bounds.height) < 1, t.data.blockShape);
@@ -602,7 +670,7 @@ module.exports = class DesktopQA extends Plugin {
             if (weekly) {
               if (resize) view.refresh();
               assert.ok(button.isConnected, "The pending touch survives planner refresh");
-              await wait(420);
+              await until(() => body.classList.contains("is-block-dragging"));
             }
             pointer("pointermove", dest);
             const box = dest.getBoundingClientRect();

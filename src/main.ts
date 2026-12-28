@@ -29,13 +29,14 @@ import { TaskTimeView, VIEW_TYPE } from "./ui/view";
 export default class TaskTimePlugin extends Plugin {
   data!: TaskTimeData;
   private tasks = new TaskService({
-    getApp: () => this.app, getData: () => this.data, onChange: () => this.refreshViews(),
+    getApp: () => this.app, getData: () => this.data, onChange: changed => this.refreshViews(changed),
     onCommit: (message, current) => this.scheduleFeedback(message, current),
   });
 
   private feedback?: Notice;
   private focusModal?: FocusModal;
   private refreshTimer?: number;
+  private savedSources?: string;
   private generationTimer?: number;
   private futureRepeats?: FutureRepeats;
   private stopped = false;
@@ -65,6 +66,7 @@ export default class TaskTimePlugin extends Plugin {
   async onload() {
     const saved: unknown = await this.loadData();
     this.data = configuration(saved);
+    this.savedSources = this.tasks.sourceSignature;
     const archive = legacyArchive(saved);
     if (archive) {
       // Failure stops migration before data.json can be overwritten. Never replace an existing archive.
@@ -77,7 +79,7 @@ export default class TaskTimePlugin extends Plugin {
       if (!(await this.app.vault.adapter.exists(path))) await this.app.vault.create(path, archive);
       new Notice(`TaskTime: previous task data was preserved in ${path}. The planner now reads Daily Notes only.`, 12000);
     }
-    await this.saveData(configuration(this.data));
+    if (JSON.stringify(saved) !== JSON.stringify(this.data)) await this.saveData(configuration(this.data));
     this.app.workspace.onLayoutReady(() => {
       const tick = () => {
         const today = dateKey(new Date());
@@ -112,10 +114,25 @@ export default class TaskTimePlugin extends Plugin {
     registerPlannerCommands(this, () => this.activateView());
     const settings = new TaskTimeSettingTab(this.app, this);
     this.addSettingTab(settings);
-    const refresh = () => {
-      invalidateDailyNotes();
+    const modified = new Set<string>();
+    let rediscover = false;
+    const refresh = (file?: TAbstractFile) => {
+      if (file) {
+        if (!file.path.endsWith(".md")) return;
+        modified.add(file.path);
+      } else {
+        invalidateDailyNotes();
+        rediscover = true;
+      }
       if (this.refreshTimer !== undefined) window.clearTimeout(this.refreshTimer);
-      this.refreshTimer = window.setTimeout(() => { this.refreshTimer = undefined; void this.syncAll(); }, 300);
+      this.refreshTimer = window.setTimeout(() => {
+        this.refreshTimer = undefined;
+        const paths = new Set(modified);
+        modified.clear();
+        const full = rediscover;
+        rediscover = false;
+        void (full ? this.syncAll() : this.tasks.syncModified(paths)).catch(error => this.report(error));
+      }, 300);
     };
     this.registerEvent(this.app.vault.on("modify", refresh));
     const refreshPath = (file: TAbstractFile) => {
@@ -160,17 +177,22 @@ export default class TaskTimePlugin extends Plugin {
     this.focusModal.open();
   }
 
-  private refreshViews() {
-    this.focusModal?.refresh();
-    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) if (leaf.view instanceof TaskTimeView) leaf.view.refresh();
+  private refreshViews(changed?: ReadonlySet<string>) {
+    const today = dateKey(new Date());
+    if (!changed || changed.has(today) || changed.has(addDays(today, 1))) this.focusModal?.refresh();
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) if (leaf.view instanceof TaskTimeView) leaf.view.refresh(changed);
   }
   async persist() {
     if (!this.data.showNotifications) {
       this.feedback?.hide();
       this.feedback = undefined;
     }
+    const sources = this.tasks.sourceSignature;
     await this.saveData(configuration(this.data));
-    await this.syncAll();
+    if (sources !== this.savedSources) {
+      await this.syncAll();
+      this.savedSources = sources;
+    }
     this.refreshViews();
   }
 

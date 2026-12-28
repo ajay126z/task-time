@@ -9,6 +9,7 @@ import { validActivityInput } from "../domain/activity-input";
 import { dateKey, findOverlap } from "../domain/plan";
 import { endpointDate, isWeeklyKey, weekDays, weeklyKey, weekStart } from "../domain/weekly";
 import { createNoteFor, findDailyNote } from "../integrations/daily";
+import { journalPeriod } from "../integrations/journals";
 import { weeklyNote } from "../integrations/weekly-notes";
 import { nestedDraft, nestedLines, toggleChild } from "../notes/children";
 import { sectionLines, serializeNoteBlock, splitEol } from "../notes/note";
@@ -25,6 +26,11 @@ import { occurrenceKey, type OccurrenceRef } from "../notes/occurrence";
 import { planRecovery, prepareCopy, ruleFile } from "./repeat-transaction";
 import { confirmDailyNoteCreation } from "../ui/confirm-note";
 
+// Entry IDs include the source line and complete nested Markdown.
+function sameEntries(a?: NoteEntry[], b?: NoteEntry[]) {
+  return a === b || (!!a && !!b && a.length === b.length && a.every((item, i) => item.id === b[i].id));
+}
+
 interface CopyGuard {
   existingOnly: boolean;
   current: () => boolean;
@@ -34,12 +40,13 @@ interface CopyGuard {
 export interface TaskServiceHost {
   getApp(): App;
   getData(): TaskTimeData;
-  onChange(): void;
+  onChange(changed?: ReadonlySet<string>): void;
   onCommit?(message: string, current?: () => boolean): void;
 }
 
 /** Owns the in-memory projections and the single serialized read/write queue. */
 export class TaskService {
+  private sources = new Map<string, string>();
   private weeklyPlans = new Map<string, NoteEntry[]>();
   private weeklyErrors = new Map<string, string>();
   private preview = new RepeatPreview();
@@ -91,10 +98,11 @@ export class TaskService {
   getAllDay(date: string): Activity[] { return this.displayDay(date).filter(entry => entry.allDay); }
   getWeeklyTasks(start: string): Activity[] { return this.data.weeklyTasksEnabled ? this.weeklyPlans.get(start) ?? [] : []; }
   getWeeklyError(start: string) { return this.weeklyErrors.get(start); }
-  resetNoteCache() { this.lastSchedule = undefined; this.preview = new RepeatPreview(); this.weeklyPlans.clear(); this.weeklyErrors.clear(); this.revision++; for (const day of this.plans.keys()) this.plans.set(day, []); this.host.onChange(); }
+  resetNoteCache() { this.sources.clear(); this.lastSchedule = undefined; this.preview = new RepeatPreview(); this.weeklyPlans.clear(); this.weeklyErrors.clear(); this.revision++; for (const day of this.plans.keys()) this.plans.set(day, []); this.host.onChange(); }
   private acceptsEntry(entry: Activity) {
     return entry.allDay || this.data.timedTaskFormat === "mixed" || !!entry.plainBullet === (this.data.timedTaskFormat === "bullet");
   }
+  get sourceSignature() { return this.signature(); }
   private signature() { return `${this.revision}\n${this.data.repeatsEnabled}\n${this.data.repeatNotePath}\n${this.data.timedTaskFormat}\n${this.data.noteSource}\n${this.data.journalName}\n${this.data.noteHeading}\n${this.data.weeklyTasksEnabled}\n${this.data.weeklyNoteSource}\n${this.data.weeklyJournalName}\n${this.data.weeklyTaskHeading}\n${this.data.weekStartsOn}`; }
   private enqueue<T>(work: () => Promise<T>): Promise<T> {
     const next = this.queue.then(work);
@@ -121,6 +129,7 @@ export class TaskService {
         const file = await weeklyNote(start, { app: this.app, ...this.data });
         const entries = file ? readWeeklyEntries(await this.app.vault.read(file), this.data.weeklyTaskHeading) : [];
         if (signature !== this.signature()) return;
+        this.sources.set(date, file?.path ?? "");
         this.weeklyPlans.set(start, entries.filter(entry => this.acceptsEntry(entry))); this.weeklyErrors.delete(start);
       } catch (error) {
         this.weeklyPlans.set(start, []); this.weeklyErrors.set(start, error instanceof Error ? error.message : String(error));
@@ -131,25 +140,65 @@ export class TaskService {
     const file = await findDailyNote(date, this.context());
     const text = file ? await this.app.vault.read(file) : "";
     if (signature !== this.signature()) return;
+    this.sources.set(date, file?.path ?? "");
+    const entries = readAllEntries(text, this.data.noteHeading).sort((a, b) => a.start - b.start);
+    if (sameEntries(this.plans.get(date), entries)) return;
     this.preview.invalidate(date);
-    this.plans.set(date, readAllEntries(text, this.data.noteHeading).sort((a, b) => a.start - b.start));
+    this.plans.set(date, entries);
   }
-  async syncDay(date: string) {
-    return this.enqueue(async () => {
-      await this.refreshPreview();
-      try { await this.readDay(date); this.host.onChange(); }
-      catch (error) { this.report(error); }
-    });
+  syncDay(date: string) { return this.syncBatch([date]); }
+
+  // Resolve paths inside the queue so edits during a first read cannot be missed.
+  syncModified(paths: ReadonlySet<string>) {
+    return this.syncBatch([], paths);
   }
   syncDays(dates: Iterable<string>) {
     const days = [...new Set(dates)];
     if (this.data.weeklyTasksEnabled) for (const start of new Set(days.filter(day => !isWeeklyKey(day)).map(day => weekStart(day, this.data.weekStartsOn)))) days.push(weeklyKey(start));
+    return this.syncBatch([...new Set(days)]);
+  }
+
+  private syncBatch(days: string[], paths?: ReadonlySet<string>) {
     return this.enqueue(async () => {
-      await this.refreshPreview();
-      for (const day of new Set(days)) {
-        try { await this.readDay(day); } catch (error) { this.report(error); }
+      if (paths) {
+        const affected = new Set<string>();
+        for (const [day, path] of this.sources) if (paths.has(path)) affected.add(day);
+        const daily = this.data.noteSource === "journals";
+        const weekly = this.data.weeklyTasksEnabled && this.data.weeklyNoteSource === "journals";
+        if (this.sources.size && (daily || weekly)) {
+          for (const path of paths) {
+            const file = this.app.vault.getFileByPath(path);
+            if (!file) continue;
+            try {
+              const period = await journalPeriod(this.app, file);
+              if (!period) continue;
+              if (daily && period.journal === this.data.journalName && this.plans.has(period.date)) affected.add(period.date);
+              if (weekly && period.journal === this.data.weeklyJournalName && this.weeklyPlans.has(period.date)) affected.add(weeklyKey(period.date));
+            } catch {
+              // If the provider cannot classify the edit, recheck cached periods via normal guarded reads.
+              for (const day of this.sources.keys()) affected.add(day);
+              break;
+            }
+          }
+        }
+        days.push(...affected);
+        if (!days.length && !paths.has(this.data.repeatNotePath)) return;
       }
-      this.host.onChange();
+      const rulesChanged = await this.refreshPreview();
+      const changed = new Set<string>();
+      for (const day of days) {
+        const weekly = isWeeklyKey(day), key = endpointDate(day);
+        const plans = weekly ? this.weeklyPlans : this.plans;
+        const before = plans.get(key), errorBefore = this.weeklyErrors.get(key);
+        try {
+          await this.readDay(day);
+          const after = plans.get(key);
+          const emptyFirstRead = !before && !after?.length && (weekly || !this.data.repeatsEnabled);
+          if ((!emptyFirstRead && !sameEntries(before, after)) || (weekly && errorBefore !== this.weeklyErrors.get(key))) changed.add(day);
+        } catch (error) { this.report(error); }
+      }
+      if (rulesChanged) this.host.onChange();
+      else if (changed.size) this.host.onChange(changed);
     });
   }
   async syncAll() { await this.syncDays([...this.plans.keys(), ...[...this.weeklyPlans.keys()].map(weeklyKey)]); }

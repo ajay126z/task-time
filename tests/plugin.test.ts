@@ -1059,3 +1059,19 @@ it("expires old Undo notifications and reports only committed task completion", 
   await plugin.markBlockDone(sunday, "missing", false);
   expect(feedback).toHaveBeenCalledTimes(3);
 });
+
+it("skips startup configuration rewrites and avoids note reads for presentation changes", async () => {
+  const { plugin } = upgradeFixture();
+  Object.assign(plugin, { loadData: async () => configuration(null) });
+  await plugin.onload();
+  expect(plugin.saveData).not.toHaveBeenCalled();
+  await plugin.syncDay(sunday);
+  vi.mocked(findDailyNote).mockClear();
+  plugin.data.showPlannerTooltips = false;
+  await plugin.persist();
+  expect(findDailyNote).not.toHaveBeenCalled();
+  plugin.data.noteHeading = "Plan";
+  await plugin.persist();
+  expect(findDailyNote).toHaveBeenCalledOnce();
+  expect(plugin.getPlan(sunday)).toHaveLength(0);
+});
