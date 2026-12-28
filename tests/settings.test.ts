@@ -475,10 +475,10 @@ it("keeps appearance independent of progress and retains colors when disabled", 
   await f.render("Block density").change("roomy");
   await f.render("Block spacing").change("2");
   await f.render("Enable activity colors").change(true);
-  expect(names()).toContain("Add activity color");
+  expect(names()).toContain("Categories");
   await f.render("Show activity legend").change(false);
   await f.render("Enable activity colors").change(false);
-  expect(names()).not.toContain("Add activity color");
+  expect(names()).not.toContain("Categories");
   expect(configuration(f.plugin.data)).toMatchObject({
     blockSpacing: 2, blockDensity: "roomy", activityColorsEnabled: false,
     showActivityLegend: false, timeBlocksEnabled: false, activityColors: configuration(null).activityColors,

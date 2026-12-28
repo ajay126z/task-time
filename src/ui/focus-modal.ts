@@ -72,7 +72,7 @@ export class FocusModal extends Modal {
       next && !state.tomorrow ? next.start : 1440);
     const clock = (m: number) => formatClock(m, plugin.data.clockFormat);
     const title = (el: HTMLElement, task: Activity, date: string) => {
-      const name = displayTaskName(task.name, effectivePriorityTags(plugin.data), task.plainBullet);
+      const name = displayTaskName(task.name, effectivePriorityTags(plugin.data), task.plainBullet, enabledActivityColors(plugin.data));
       renderTaskTitle(el, name, (target, newLeaf) => {
         this.close();
         void plugin.openTaskLink(target, newLeaf, date);

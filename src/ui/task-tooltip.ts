@@ -1,4 +1,4 @@
-import type { Activity, TaskPriority } from "../core/types";
+import type { Activity, ActivityColor, TaskPriority } from "../core/types";
 import { DEFAULT_PRIORITY_TAGS, displayTaskName, priorityFromTitle } from "../domain/priority";
 import { completionLabel } from "../domain/task-details";
 export function markRepeat(host: Element, task: Activity) {
@@ -13,7 +13,7 @@ export function markRepeat(host: Element, task: Activity) {
 let activeClose: (() => void) | undefined;
 let nextId = 0;
 /** A read-only popup that never intercepts task dragging or note links. */
-export function bindTaskTooltip(host: Element, task: Activity, time: string, tags = DEFAULT_PRIORITY_TAGS as Record<TaskPriority, string>) {
+export function bindTaskTooltip(host: Element, task: Activity, time: string, tags = DEFAULT_PRIORITY_TAGS as Record<TaskPriority, string>, colors?: ActivityColor[]) {
   let close: (() => void) | undefined;
   const hide = () => close?.();
   const show = () => {
@@ -23,7 +23,7 @@ export function bindTaskTooltip(host: Element, task: Activity, time: string, tag
     const popup = doc.body.createDiv({ cls: "tasktime-task-tooltip" });
     popup.id = `tasktime-task-tooltip-${++nextId}`; popup.setAttribute("role", "tooltip");
     const add = (cls: string, text: string) => { return popup.createDiv({ cls, text }); };
-    add("tasktime-tooltip-name", displayTaskName(task.name, tags, task.plainBullet));
+    add("tasktime-tooltip-name", displayTaskName(task.name, tags, task.plainBullet, colors));
     add("tasktime-tooltip-time", task.plainBullet ? `Event · ${time}` : time);
     if (task.repeat) add("tasktime-tooltip-meta", "↻ " + task.repeat.description);
     const priority = !task.plainBullet && priorityFromTitle(task.name, tags);

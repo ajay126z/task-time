@@ -60,6 +60,7 @@ export function configuration(raw: unknown): TaskTimeData {
     showBlockProgress: d.showBlockProgress !== false,
     blockSpacing: d.blockSpacing === 2 || d.blockSpacing === 6 ? d.blockSpacing : 4,
     activityColorsEnabled: d.activityColorsEnabled === true,
+    updateCategoryNotes: d.updateCategoryNotes === true,
     activityColors: activityColors(d.activityColors),
     showActivityLegend: d.showActivityLegend !== false,
     blockShape: d.blockShape === "circle" || d.blockShape === "square" ? d.blockShape : "rectangle",

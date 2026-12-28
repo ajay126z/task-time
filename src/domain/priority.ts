@@ -1,4 +1,5 @@
-import type { TaskPriority, TaskTimeData } from "../core/types";
+import { categoryDisplay } from "./activity-colors";
+import type { ActivityColor, TaskPriority, TaskTimeData } from "../core/types";
 export const DEFAULT_PRIORITY_TAGS = { high: "#priority/high", medium: "#priority/medium", low: "#priority/low" };
 
 type Tags = Record<TaskPriority, string>;
@@ -55,9 +56,9 @@ export function withPriority(title: string, choice: string, tags: Tags): string 
     : [clean, value].filter(Boolean).join(" ");
 }
 
-export function displayTaskName(title: string, tags?: Tags, event = false): string {
-  if (event || !tags || tags === NO_PRIORITY_TAGS) return title;
-  return withoutPriority(title, tags) || title;
+export function displayTaskName(title: string, tags?: Tags, event = false, colors?: ActivityColor[]): string {
+  const name = event || !tags || tags === NO_PRIORITY_TAGS ? title : withoutPriority(title, tags) || title;
+  return categoryDisplay(name, colors);
 }
 
 const NO_PRIORITY_TAGS: Record<TaskPriority, string> = { high: "", medium: "", low: "" };

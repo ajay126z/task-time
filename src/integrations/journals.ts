@@ -89,3 +89,18 @@ export async function weeklyJournalFile(app: App, journal: string, start: string
   if (!create) return null;
   return validate((await api.ensureNote(selector, start, { confirm: false, prompt: true })).note);
 }
+
+/** Resolve each file once and accept only the selected journal's canonical period. */
+export async function journalFiles(app: App, day?: string, week?: string) {
+  const api = apiFor(app);
+  if (day !== undefined) await selected(app, day);
+  if (week !== undefined) await selected(app, week, "week");
+  const daily: TFile[] = [], weekly: TFile[] = [];
+  for (const file of app.vault.getMarkdownFiles()) {
+    const note = await api.journalOf(file);
+    if (!note || note.file?.path !== file.path) continue;
+    if (note.journal === day && (await journalFile(app, day, note.date))?.path === file.path) daily.push(file);
+    if (note.journal === week && (await weeklyJournalFile(app, week, note.date))?.path === file.path) weekly.push(file);
+  }
+  return { daily, weekly };
+}

@@ -376,7 +376,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
           class: "tasktime-dial-event", "aria-hidden": "true",
         });
       }
-      bindTaskTooltip(path, original, label, o.priorityTags);
+      bindTaskTooltip(path, original, label, o.priorityTags, o.activityColors);
       path.classList.toggle("is-past", taskIsPast(original, !!o.pastDay, o.nowMin));
       if (original.done) path.classList.add("is-done");
       else if (o.nowMin !== null && o.nowMin >= original.start && o.nowMin < original.start + original.duration) path.classList.add("is-current");

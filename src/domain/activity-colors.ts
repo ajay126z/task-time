@@ -1,9 +1,9 @@
 import type { Activity, ActivityColor } from "../core/types";
 
 const examples = [
-  { tag: "#work", color: "#4789e6" }, { tag: "#meeting", color: "#9968da" },
-  { tag: "#health", color: "#26976c" }, { tag: "#personal", color: "#d2a426" },
-  { tag: "#break", color: "#e7833c" },
+  { tag: "#task/work", color: "#4789e6" }, { tag: "#task/meeting", color: "#9968da" },
+  { tag: "#task/health", color: "#26976c" }, { tag: "#task/personal", color: "#d2a426" },
+  { tag: "#task/break", color: "#e7833c" },
 ];
 
 export function validActivityTag(value: string) {
@@ -20,9 +20,57 @@ export function activityColors(raw: unknown): ActivityColor[] {
     if (typeof tag !== "string" || !validActivityTag(tag) || seen.has(tag.toLowerCase())) continue;
     if (typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color)) continue;
     seen.add(tag.toLowerCase());
-    result.push({ tag, color });
+    const aliases: unknown[] = "aliases" in item && Array.isArray(item.aliases) ? item.aliases : [];
+    const name = "name" in item && typeof item.name === "string" ? item.name.trim() : "";
+    result.push({ tag, color, ...(name && !/[\r\n]/.test(name) ? { name } : {}), aliases: aliases.filter((a): a is string => typeof a === "string" && validActivityTag(a)) });
+  }
+  // Explicit tags take precedence when an old name is reused by another category.
+  for (const rule of result) {
+    rule.aliases = rule.aliases?.filter(tag => {
+      if (seen.has(tag.toLowerCase())) return false;
+      seen.add(tag.toLowerCase());
+      return true;
+    });
+    if (!rule.aliases?.length) delete rule.aliases;
   }
   return result;
+}
+
+export function categoryLabel({ name, tag }: Pick<ActivityColor, "name" | "tag">) {
+  if (name?.trim()) return name.trim();
+  const words = tag.slice(1).split("/").pop()!.replace(/[-_]+/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** Suggest a nested tag only until the user takes ownership of the tag field. */
+export function suggestActivityTag(name: string) {
+  const slug = name.trim().toLowerCase().replace(/[^\p{L}\p{N}_]+/gu, "-").replace(/^-|-$/g, "");
+  return slug ? "#task/" + slug : "";
+}
+
+export function normalizeActivityTag(input: string) {
+  const tag = input.trim();
+  return tag && !tag.startsWith("#") ? "#" + tag : tag;
+}
+
+/** Build the whole batch before changing any saved rules. */
+export function categoryBatch(rows: (ActivityColor & { original?: ActivityColor })[]) {
+  const seen = new Set<string>();
+  const rules: ActivityColor[] = [];
+  for (const { original, name, tag: input, color } of rows) {
+    const tag = normalizeActivityTag(input);
+    if (!tag && !original && !name?.trim()) continue;
+    if (name && /[\r\n]/.test(name)) return { error: "Enter a single line for the category name." };
+    if (!validActivityTag(tag)) return { error: "Enter a single tag such as #task/work in each category." };
+    if (seen.has(tag.toLowerCase())) return { error: "Duplicate category tag " + tag };
+    seen.add(tag.toLowerCase());
+    rules.push({ tag, name, color, aliases: original ? [original.tag, ...original.aliases ?? []] : [] });
+  }
+  return { rules: activityColors(rules) };
+}
+
+function ruleTags(rule: ActivityColor) {
+  return [rule.tag, ...rule.aliases ?? []].map(tag => tag.toLowerCase());
 }
 
 /** Mask links, comments and inline code without moving token offsets. */
@@ -32,16 +80,25 @@ function tagTokens(title: string) {
     (!index || /\s/.test(title[index - 1])) && (index + word.length === title.length || /\s/.test(title[index + word.length])));
 }
 
+/** Replace only complete, unmasked tokens. Never re-scan a replacement. */
+export function replaceCategoryTags(line: string, replacements: ReadonlyMap<string, string>) {
+  for (const match of tagTokens(line).reverse()) {
+    const tag = replacements.get(match[0].toLowerCase());
+    if (tag) line = line.slice(0, match.index) + tag + line.slice(match.index + match[0].length);
+  }
+  return line;
+}
+
 /** Match whole tags in the title only. Settings order determines precedence. */
 export function activityColor(title: string, rules: ActivityColor[]) {
   const words = new Set(tagTokens(title).map(match => match[0].toLowerCase()));
-  return rules.find(rule => words.has(rule.tag.toLowerCase()));
+  return rules.find(rule => ruleTags(rule).some(tag => words.has(tag)));
 }
 
 /** Explicit dropdown changes replace configured categories only. */
 export function withCategory(title: string, tag: string, rules: ActivityColor[]) {
   if (tag && !rules.some(rule => rule.tag === tag)) return title;
-  const categories = new Set(rules.map(rule => rule.tag.toLowerCase()));
+  const categories = new Set(rules.flatMap(ruleTags));
   for (const match of tagTokens(title).reverse()) {
     if (!categories.has(match[0].toLowerCase())) continue;
     title = title.slice(0, match.index) + title.slice(match.index + match[0].length).trimStart();
@@ -49,6 +106,23 @@ export function withCategory(title: string, tag: string, rules: ActivityColor[])
   const clean = title.trim();
   const id = clean.match(/(?:^|\s)(\^[\w-]+)$/u)?.[1];
   return [id ? clean.slice(0, -id.length).trimEnd() : clean, tag, id].filter(Boolean).join(" ");
+}
+
+/** Render category names once. Keep the Markdown title intact for editing. */
+export function categoryDisplay(title: string, rules?: ActivityColor[]) {
+  if (!rules?.length) return title;
+  const tokens = tagTokens(title);
+  const labels = new Set<string>();
+  for (const match of tokens.reverse()) {
+    const rule = rules.find(r => ruleTags(r).includes(match[0].toLowerCase()));
+    if (!rule) continue;
+    labels.add(categoryLabel(rule));
+    title = title.slice(0, match.index) + title.slice(match.index + match[0].length).trimStart();
+  }
+  if (!labels.size) return title;
+  const name = title.trim();
+  return [name, ...Array.from(labels).reverse().filter(label => label.toLowerCase() !== name.toLowerCase())]
+    .filter(Boolean).join(" · ");
 }
 
 /** Count the union of scheduled minutes per tag per visible date, independent of tile size. */

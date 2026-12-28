@@ -38,7 +38,7 @@ vi.mock("../src/ui/confirm-action", () => ({ confirmAction: vi.fn() }));
 afterEach(() => { rows.clear(); vi.unstubAllGlobals(); });
 function openEditor(plainBullet: boolean, timedTaskFormat = "mixed", allDay = false, repeatsEnabled = false, prioritiesEnabled = false, activityColorsEnabled = false) {
   vi.stubGlobal("window", { setTimeout: vi.fn() });
-  const plugin = { data: configuration({ timedTaskFormat, prioritiesEnabled, activityColorsEnabled, repeatsEnabled, repeatNotePath: "Rules.md" }), startSeries: vi.fn(async () => true), saveActivityEdit: vi.fn(async () => true), getPlan: () => [] };
+  const plugin = { data: configuration({ timedTaskFormat, prioritiesEnabled, activityColorsEnabled, activityColors: ["work", "health", "personal"].map(name => ({ tag: "#" + name, color: "#123456" })), repeatsEnabled, repeatNotePath: "Rules.md" }), startSeries: vi.fn(async () => true), saveActivityEdit: vi.fn(async () => true), getPlan: () => [] };
   const entry = { id: "1", name: "[[Plan]] #work", start: 540, duration: 30, allDay, plainBullet, done: !plainBullet };
   const dialog = new ActivityModal({} as never, plugin as never, "2026-12-09", entry);
   Object.assign(dialog, { contentEl: { empty() {}, createEl: () => ({}), createDiv: () => ({ toggle() {}, setText() {}, empty() {}, createDiv() { return this; }, createEl() { return {}; } }), addEventListener() {} } });

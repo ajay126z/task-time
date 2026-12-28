@@ -7,7 +7,7 @@ import { mobileUI, presentTaskSheet } from "./mobile";
 import { NestedEditor } from "./nested-editor";
 import { nestedDraft } from "../notes/children";
 import { NoteLinkSuggest } from "./note-link-suggest";
-import { activityColor, withCategory } from "../domain/activity-colors";
+import { activityColor, categoryLabel, withCategory } from "../domain/activity-colors";
 import { enabledActivityColors } from "./activity-tint";
 import { priorityChoice, TASKS_EMOJIS, withPriority } from "../domain/priority";
 import { validActivityInput } from "../domain/activity-input";
@@ -95,7 +95,7 @@ export class ActivityModal extends Modal {
     if (rules?.length) {
       new Setting(contentEl).setName("Category").setDesc("Changing this replaces the configured category tags in the name.").addDropdown(dd => {
         dd.addOption("", "None");
-        for (const { tag } of rules) dd.addOption(tag, tag);
+        for (const rule of rules) dd.addOption(rule.tag, categoryLabel(rule));
         syncCategory = () => { dd.setValue(activityColor(this.name, rules)?.tag ?? ""); };
         syncCategory();
         dd.onChange(tag => {

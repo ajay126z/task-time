@@ -15,3 +15,8 @@ export async function weeklyNote(start: string, context: WeeklyContext, create =
   catch (error) { if (!(error instanceof WeeklyNotesFolderMissingError)) throw error; }
   return existing ?? (create ? await createWeeklyNote(date) ?? null : null);
 }
+
+export function weeklyFiles() {
+  if (!appHasWeeklyNotesPluginLoaded()) throw new Error("Enable Periodic Notes to update weekly tasks.");
+  return Object.values(getAllWeeklyNotes());
+}

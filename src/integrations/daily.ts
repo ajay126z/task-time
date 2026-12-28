@@ -3,7 +3,7 @@ import { journalDate, journalFile } from "./journals";
 import type { App } from "obsidian";
 import { TFile } from "obsidian";
 import {
-  createDailyNote, getAllDailyNotes, getDailyNote, getDateFromFile,
+  appHasDailyNotesPluginLoaded, createDailyNote, getAllDailyNotes, getDailyNote, getDateFromFile,
 } from "obsidian-daily-notes-interface";
 import { parseKey } from "../domain/plan";
 
@@ -19,6 +19,11 @@ function allNotes(): Record<string, TFile> {
   if (cache && Date.now() - cache.at < 3000) return cache.notes;
   cache = { at: Date.now(), notes: getAllDailyNotes() };
   return cache.notes;
+}
+
+export function dailyFiles() {
+  if (!appHasDailyNotesPluginLoaded()) throw new Error("Enable Daily Notes or Periodic Notes to update daily tasks.");
+  return Object.values(getAllDailyNotes());
 }
 
 export function invalidateDailyNotes(): void {

@@ -42,7 +42,7 @@ export class PlannerTaskLists {
       } else card.createSpan({ cls: "tasktime-card-label", text: label });
       const title = card.createSpan({ cls: "tasktime-pill-name" });
       if (entry.plainBullet) card.addClass("is-event");
-      renderTaskTitle(title, displayTaskName(entry.name, this.context.priorityTags, entry.plainBullet),
+      renderTaskTitle(title, displayTaskName(entry.name, this.context.priorityTags, entry.plainBullet, this.colors),
         (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, this.context.date));
       card.createSpan({ cls: "tasktime-left", text: time });
     };
@@ -91,7 +91,7 @@ export class PlannerTaskLists {
         check.disabled = false;
       };
       const title = row.createSpan({ cls: task.done ? "tasktime-all-day-title is-done" : "tasktime-all-day-title" });
-      renderTaskTitle(title, displayTaskName(task.name, this.context.priorityTags, task.plainBullet), (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, day));
+      renderTaskTitle(title, displayTaskName(task.name, this.context.priorityTags, task.plainBullet, this.colors), (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, day));
       const priority = !task.plainBullet && priorityFromTitle(task.name, this.context.priorityTags);
       if (priority) title.createSpan({ cls: "tasktime-priority", text: priority });
       if (task.repeat) title.title = task.repeat.description;
@@ -149,7 +149,7 @@ export class PlannerTaskLists {
       }
       const title = row.createSpan({ cls: task.done ? "tasktime-weekly-title is-done" : "tasktime-weekly-title" });
       const tags = this.context.priorityTags;
-      renderTaskTitle(title, displayTaskName(task.name, tags, task.plainBullet), (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, weeklyKey(start)));
+      renderTaskTitle(title, displayTaskName(task.name, tags, task.plainBullet, this.colors), (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, weeklyKey(start)));
       const priority = !task.plainBullet && tags && priorityFromTitle(task.name, tags);
       if (priority) title.createSpan({ cls: "tasktime-priority", text: priority });
       const plan = row.createEl("button", { text: "Plan…", attr: { "aria-label": `Choose a day for ${task.name}` } });
@@ -245,7 +245,7 @@ export class PlannerTaskLists {
           this.context.busy = busy; if (!busy && this.context.dirty) this.context.render();
         });
       }
-      renderTaskTitle(label.createSpan({ cls: "tasktime-item-name" }), displayTaskName(a.name, this.context.priorityTags, a.plainBullet), (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, date));
+      renderTaskTitle(label.createSpan({ cls: "tasktime-item-name" }), displayTaskName(a.name, this.context.priorityTags, a.plainBullet, this.colors), (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, date));
       const priority = !a.plainBullet && priorityFromTitle(a.name, this.context.priorityTags);
       if (priority) label.createSpan({ cls: "tasktime-priority", text: priority, attr: { "aria-label": `${priority} priority` } });
       li.createSpan({

@@ -1,6 +1,6 @@
 import { Modal, Setting } from "obsidian";
 import type { ActivityColor } from "../../core/types";
-import { withCategory } from "../../domain/activity-colors";
+import { categoryLabel, withCategory } from "../../domain/activity-colors";
 import { categoryTitle } from "../../domain/block-paint";
 import { formatClock, formatDuration } from "../../domain/plan";
 import type TaskTimePlugin from "../../main";
@@ -25,9 +25,10 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
   });
   root.createEl("p", { cls: "tasktime-hint", text: "Choose a category to save immediately. Leave the title blank to use the category name." });
   const list = root.createDiv({ cls: "tasktime-category-picker" });
-  for (const { tag, color } of rules) {
-    const defaultName = categoryTitle(tag);
-    const button = list.createEl("button", { text: defaultName });
+  for (const rule of rules) {
+    const { tag, color } = rule;
+    const defaultName = categoryTitle(rule);
+    const button = list.createEl("button", { text: categoryLabel(rule), attr: { title: tag } });
     button.style.setProperty("--tt-tint", color);
     button.onclick = () => {
       picker.close();

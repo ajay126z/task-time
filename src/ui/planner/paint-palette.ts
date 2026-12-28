@@ -1,5 +1,5 @@
 import type { Activity } from "../../core/types";
-import { activityColor } from "../../domain/activity-colors";
+import { activityColor, categoryDisplay } from "../../domain/activity-colors";
 import { paintChoices, type Brush } from "../../domain/block-paint";
 import type { PlannerContext } from "./context";
 import { iconButton } from "./icon-button";
@@ -18,8 +18,9 @@ export function paintPalette(root: HTMLElement, context: Pick<PlannerContext, "b
   const choices = paintChoices(data, entries);
   const rules = data.activityColorsEnabled ? data.activityColors : [];
   function choiceButton(list: HTMLElement, choice: typeof choices[number]) {
-    const button = list.createEl("button", { text: (choice.event ? "◆ " : "□ ") + choice.name,
-      attr: { title: choice.name, "aria-label": (choice.event ? "Event · " : "Task · ") + choice.name } });
+    const label = categoryDisplay(choice.name, rules);
+    const button = list.createEl("button", { text: (choice.event ? "◆ " : "□ ") + label,
+      attr: { title: choice.name, "aria-label": (choice.event ? "Event · " : "Task · ") + label } });
     const color = activityColor(choice.name, rules)?.color;
     if (color) button.style.setProperty("--tt-tint", color);
     return button;

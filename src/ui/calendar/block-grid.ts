@@ -145,7 +145,7 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
       tile.addClass("is-occupied");
       if (entries.length > 1) tile.addClass("is-shared");
       for (const a of entries) {
-        const name = displayTaskName(a.name, o.priorityTags, a.plainBullet);
+        const name = displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors);
         // Only the label is shared. Every tile still edits its original note entry.
         const key = (a.plainBullet ? "event:" : a.done ? "done:" : "task:") + name.trim();
         const continuation = (previous.get(key) ?? -1) >= a.start;
@@ -156,7 +156,7 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
         appearance.track(button, a);
         if (o.showBlockLabels !== false) run(button, index, entries.length === 1, continuation, key, (a.plainBullet ? "◆ " : a.done ? "✓ " : "□ ") + name);
         markRepeat(button, a);
-        bindTaskTooltip(button, a, range(a), o.priorityTags);
+        bindTaskTooltip(button, a, range(a), o.priorityTags, o.activityColors);
         if (paint) button.disabled = true;
         else gestures.bind(button, day, cell, a);
       }

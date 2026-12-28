@@ -46,7 +46,8 @@ module.exports = class DesktopQA extends Plugin {
       assert.deepEqual([t.data.startHour, t.data.startMinute, t.data.endHour, t.data.endMinute], [8, 30, 17, 7]);
       pass("Minute-level day hours survive restart");
       assert.equal(t.data.activityColorsEnabled, false);
-      assert.ok(t.data.activityColors.some(r => r.tag === "#design" && r.color === "#ab1234"));
+      assert.ok(t.data.activityColors.some(r => r.tag === "#task/office" && r.aliases.includes("#task/work")));
+      assert.ok(t.data.activityColors.some(r => r.tag === "#design" && r.color === "#ab1234" && r.name === "Visual design"));
       pass("Disabled activity colors retain saved rules after restart");
       assert.deepEqual([t.data.clockTickInterval, t.data.clockLabelInterval, t.data.showBlockLabels, t.data.showBlockProgress],
         [15, 3, false, false]);
@@ -194,8 +195,8 @@ module.exports = class DesktopQA extends Plugin {
         blockDensity: t.data.blockDensity, blockShape: t.data.blockShape };
       try {
         t.getPlan = date => date === day(1) ? [
-          { id: "focus", name: "Focus #work", start: 480, duration: 30 },
-          { id: "walk", name: "Walk #health", start: 520, duration: 10, plainBullet: true },
+          { id: "focus", name: "Focus #task/work", start: 480, duration: 30 },
+          { id: "walk", name: "Walk #task/health", start: 520, duration: 10, plainBullet: true },
         ] : [];
         Object.assign(t.data, { blockSpacing: 6, blockDensity: "roomy", blockShape: "rectangle" });
         view.showPlanner("day-blocks");
@@ -209,7 +210,7 @@ module.exports = class DesktopQA extends Plugin {
         assert.ok(label.getBoundingClientRect().width > tile.getBoundingClientRect().width * 2.8);
         assert.equal(getComputedStyle(label).pointerEvents, "none");
         const chip = root.querySelector(".tasktime-activity-legend button");
-        assert.equal(chip.textContent, "#work · 30m");
+        assert.equal(chip.textContent, "Work · 30m");
         chip.click();
         assert.ok(root.querySelector(".tasktime-block-event.is-muted-activity"));
         assert.equal(chip.getAttribute("aria-pressed"), "true");
@@ -232,7 +233,7 @@ module.exports = class DesktopQA extends Plugin {
             const legends = root.querySelectorAll(".tasktime-activity-legend");
             assert.equal(legends.length, 1, mode);
             const work = legends[0].querySelector("button");
-            assert.equal(work.textContent, "#work · 30m");
+            assert.equal(work.textContent, "Work · 30m");
             work.click();
             for (const selector of selectors) {
               assert.ok(root.querySelector(selector + ".is-event.is-muted-activity"), mode + selector);
@@ -524,13 +525,13 @@ module.exports = class DesktopQA extends Plugin {
               clientY: rect.top + rect.height * (vertical ? 4 / 24 : 0.5) }));
           }
           if (onDemand) {
-            await until(() => button("Work #work"));
+            await until(() => button("Work"));
             assert.equal(await read(target), saved);
             input('input[aria-label="Activity title"]', "Write [[Draft]]");
             input("select", "task");
-            await click("Work #work");
+            await click("Work");
           }
-          const name = onDemand ? "Write [[Draft]] #work" : "Work";
+          const name = onDemand ? "Write [[Draft]] #task/work" : "Work";
           await until(() => plan(6).some(a => a.name === name && !!a.plainBullet !== onDemand));
           const time = clock ? "04:00 - 06:00 " : "04:00 - 04:30 ";
           assert.ok((await read(target)).includes((onDemand ? "- [ ] " : "- ") + time + name), mode);
@@ -562,15 +563,15 @@ module.exports = class DesktopQA extends Plugin {
       const quickTitle = 'input[aria-label="Activity title"]';
       selectBlock();
       input(quickTitle, "  Draft [[Project]] #other  ");
-      await click("Work #work");
-      await until(() => plan(6).some(a => a.name === "Draft [[Project]] #other #work" && a.duration === 10 && a.plainBullet));
+      await click("Work");
+      await until(() => plan(6).some(a => a.name === "Draft [[Project]] #other #task/work" && a.duration === 10 && a.plainBullet));
       assert.ok(await t.undoSchedule());
       assert.equal(await read(target), saved);
       selectBlock();
       assert.equal(modal.contentEl.querySelector(quickTitle).value, "");
       input(quickTitle, "   ");
-      await click("Work #work");
-      await until(() => plan(6).some(a => a.name === "Work #work" && a.duration === 10 && a.plainBullet));
+      await click("Work");
+      await until(() => plan(6).some(a => a.name === "Work #task/work" && a.duration === 10 && a.plainBullet));
       assert.ok(await t.undoSchedule());
       assert.equal(await read(target), saved);
       view.showPlanner("week-blocks");
@@ -579,9 +580,9 @@ module.exports = class DesktopQA extends Plugin {
       view.refresh();
       view.contentEl.querySelectorAll(".tasktime-block-column")[view.displayedDays.indexOf(day(6))].querySelector(".tasktime-block-free").click();
       input("select", "task");
-      input(quickTitle, "Review #work");
-      await click("Work #work");
-      await until(() => plan(6).some(a => a.name === "Review #work" && a.duration === 60 && !a.plainBullet));
+      input(quickTitle, "Review #task/work");
+      await click("Work");
+      await until(() => plan(6).some(a => a.name === "Review #task/work" && a.duration === 60 && !a.plainBullet));
       assert.ok(await t.undoSchedule());
       assert.equal(await read(target), saved);
       view.contentEl.querySelectorAll(".tasktime-block-column")[view.displayedDays.indexOf(day(6))].querySelector(".tasktime-block-free").click();
@@ -591,14 +592,14 @@ module.exports = class DesktopQA extends Plugin {
       await until(() => button("Add task"));
       assert.equal(modal.contentEl.querySelector('input[type="number"]').value, "60");
       assert.equal(modal.contentEl.querySelector('input[placeholder="Deep work"]').value, "Review [[Plan]]");
-      input('input[placeholder="Deep work"]', "Report [[Plan]] #personal #other");
+      input('input[placeholder="Deep work"]', "Report [[Plan]] #task/personal #other");
       const category = [...modal.contentEl.querySelectorAll(".setting-item")].find(row =>
         row.querySelector(".setting-item-name")?.textContent === "Category").querySelector("select");
-      assert.equal(category.value, "#personal");
-      category.value = "#work";
+      assert.equal(category.value, "#task/personal");
+      category.value = "#task/work";
       category.dispatchEvent(new Event("change", { bubbles: true }));
       await click("Add task");
-      await until(() => plan(6).some(a => a.name === "Report [[Plan]] #other #work" && a.duration === 60));
+      await until(() => plan(6).some(a => a.name === "Report [[Plan]] #other #task/work" && a.duration === 60));
       assert.ok(await t.undoSchedule());
       assert.equal(await read(target), saved);
       t.data.showPaintButton = true;
@@ -959,28 +960,125 @@ module.exports = class DesktopQA extends Plugin {
       assert.ok(!sampleGrid().querySelector(".is-elapsed"));
       assert.ok(sampleGrid().querySelector(".is-current"));
       assert.ok(sampleGrid().querySelector(".tasktime-block-task").getAttribute("aria-label").includes("Plan"));
-      assert.ok(!settingRow("Add activity color"));
+      assert.ok(!settingRow("Categories"));
       settingRow("Enable activity colors").querySelector(".checkbox-container").click();
-      await until(() => settingRow("Add activity color"));
-      const newColor = settingRow("Add activity color");
-      const tag = newColor.querySelector('input[type="text"]');
+      await until(() => settingRow("Categories"));
+      await until(() => !settingRow("Categories")?.closest(".is-sliding") && settingRow("Categories")?.clientWidth > 440);
+      const categoryDayBefore = await read(target);
+      const taggedDay = categoryDayBefore + "\n- [ ] Office #task/work\n  - [ ] Keep #task/work\n";
+      await vault.process(vault.getFileByPath(target), () => taggedDay);
+      const categoryButton = text => [...settingRow("Categories").querySelectorAll("button")].find(b => b.textContent === text);
+      const categoryRows = () => [...settingRow("Categories").querySelectorAll(".tasktime-color-rule")];
+      const categoryTag = row => row.querySelector('[aria-label="Category tag"]');
+      const categoryByTag = value => categoryRows().find(row => categoryTag(row).value === value);
+      const categoryName = row => row.querySelector('[aria-label="Category name"]');
+      const typeName = (row, value) => {
+        const field = categoryName(row);
+        field.value = value;
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      categoryButton("Add category").click();
+      const newColor = categoryRows().at(-1);
+      typeName(newColor, "Design work");
+      const tag = categoryTag(newColor);
+      assert.equal(tag.value, "#task/design-work");
       tag.value = "#design";
       tag.dispatchEvent(new Event("input", { bubbles: true }));
+      typeName(newColor, "Creative work");
+      assert.equal(tag.value, "#design");
       const picker = newColor.querySelector('input[type="color"]');
+      const toggle = newColor.querySelector(".tasktime-color-toggle");
+      const palette = newColor.querySelector(".tasktime-color-panel");
+      assert.ok(palette.hidden);
+      toggle.click();
+      assert.ok(palette.isShown());
+      const list = newColor.closest(".tasktime-category-rows");
+      const size = el => el.getBoundingClientRect();
+      const savedTag = tag.value;
+      tag.value = "#task/team/planning/very-long-category-tag-for-small-screens";
+      for (const width of [440, 280]) {
+        list.style.maxWidth = width + "px";
+        assert.equal(list.clientWidth, width);
+        assert.ok(list.scrollWidth <= list.clientWidth + 1, "Category overflow at " + width);
+        const stacked = list.clientWidth <= 375;
+        assert.equal(size(tag).top >= size(categoryName(newColor)).bottom, stacked);
+        assert.ok(size(toggle).right <= size(categoryName(newColor)).left);
+        assert.ok(size(newColor.querySelector(".tasktime-remove-category")).left >= size(tag).right);
+        assert.ok(size(palette.querySelector("button")).width >= 30);
+      }
+      list.style.removeProperty("max-width");
+      tag.value = savedTag;
+      assert.ok(settingRow("Categories").querySelector(".tasktime-category-status").textContent.includes("1 unsaved"));
+      const otherToggle = categoryRows()[0].querySelector(".tasktime-color-toggle");
+      otherToggle.click();
+      assert.ok(palette.hidden);
+      toggle.click();
+      assert.equal(otherToggle.getAttribute("aria-expanded"), "false");
+      assert.equal(palette.querySelectorAll("button").length, 12);
+      assert.equal(palette.querySelector('[aria-pressed="true"]').title, "Blue");
+      palette.querySelector('[aria-label="Purple"]').click();
+      assert.ok(palette.hidden);
+      assert.equal(picker.value, "#9968da");
+      assert.equal(sampleGrid().querySelector(".tasktime-block-task").style.getPropertyValue("--tt-tint"), "#9968da");
+      toggle.click();
+      assert.equal(palette.querySelector('[aria-pressed="true"]').title, "Purple");
       picker.value = "#ab1234";
       for (const kind of ["input", "change"]) picker.dispatchEvent(new Event(kind, { bubbles: true }));
       await wait(200);
+      assert.ok(!palette.querySelector('[aria-pressed="true"]'));
+      assert.equal(toggle.style.getPropertyValue("--tt-tint"), "#ab1234");
+      toggle.click();
       const badge = newColor.querySelector(".tasktime-color-sample");
       assert.equal(badge?.style.getPropertyValue("--tt-tint"), "#ab1234", "Inline draft tint");
       assert.equal(settingRow("Block preview").querySelectorAll(".tasktime-example").length, 1);
       assert.equal(sampleGrid().querySelector(".tasktime-block-task").style.getPropertyValue("--tt-tint"), "#ab1234");
       assert.ok(!t.data.activityColors.some(r => r.tag === "#design"));
       pass("Live clock, grid and tile previews, accessible hidden labels and unsaved color draft");
-      newColor.querySelector("button").click();
-      await until(() => settingRow("#design"));
+      for (const [old, next] of [["#task/work", "task/office"], ["#task/health", "#task/exercise"]]) {
+        const field = categoryTag(categoryByTag(old));
+        field.value = next;
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      categoryButton("Add category").click();
+      const second = categoryRows().at(-1);
+      typeName(second, "Side projects");
+      second.querySelector(".tasktime-color-toggle").click();
+      second.querySelector('[aria-label="Teal"]').click();
+      second.querySelector(".clickable-icon").click();
+      assert.ok(second.classList.contains("is-pending-removal"));
+      second.querySelector(".clickable-icon").click();
+      assert.equal(categoryTag(second).value, "#task/side-projects");
+      categoryByTag("#task/break").querySelector(".clickable-icon").click();
+      categoryButton("Save all").click();
+      await until(() => !newColor.isConnected && categoryByTag("#design"));
+      assert.equal(categoryName(categoryByTag("#task/office")).value, "Work");
+      assert.ok(categoryByTag("#task/exercise"));
+      assert.equal(categoryByTag("#task/side-projects").querySelector('input[type="color"]').value, "#13999b");
+      assert.ok(!categoryByTag("#task/break"));
+      assert.equal(await read(target), taggedDay);
+      report("Checking category preview, cancellation and confirmed updates");
+      selectValue(settingRow("When changing category tags").querySelector("select"), "update");
+      await until(async () => (await t.loadData()).updateCategoryNotes);
+      const renamed = categoryByTag("#design");
+      typeName(renamed, "Visual design");
+      categoryButton("Save all").click();
+      await until(() => !renamed.isConnected && categoryByTag("#design"));
+      assert.equal(await read(target), taggedDay);
+      for (const action of ["Cancel", "Update notes"]) {
+        categoryButton("Save all").click();
+        await until(() => modal?.contentEl.querySelector(".tasktime-update-files"));
+        assert.ok(modal.contentEl.textContent.includes(target));
+        assert.equal(await read(target), taggedDay);
+        await click(action);
+        await until(() => !categoryButton("Save all").disabled);
+      }
+      await until(async () => (await read(target)).includes("Office #task/office"));
+      assert.ok((await read(target)).includes("Keep #task/work"));
+      await vault.process(vault.getFileByPath(target), () => categoryDayBefore);
+      pass("Batch category edits, aliases, confirmation and scoped updates");
       assert.equal(t.data.activityColors.find(r => r.tag === "#design").color, "#ab1234");
       settingRow("Enable activity colors").querySelector(".checkbox-container").click();
-      await until(() => !settingRow("Add activity color"));
+      await until(() => !settingRow("Categories"));
       app.setting.close();
       pass("Optional tag and native color picker");
       report("Checking minute-level day hours");
@@ -1018,7 +1116,7 @@ module.exports = class DesktopQA extends Plugin {
         await vault.process(todayFile, () => sample);
         assert.ok(app.commands.executeCommandById("tasktime:open-focus"));
         await until(() => modal?.contentEl.querySelector(".tasktime-focus-time"));
-        assert.equal(modal.contentEl.querySelector("h2").textContent, "Focus work #design");
+        assert.equal(modal.contentEl.querySelector("h2").textContent, "Focus work · Visual design");
         assert.equal(modal.contentEl.querySelector(".tasktime-focus-stage").style.getPropertyValue("--tt-tint"), "#ab1234");
         const clock = () => modal.contentEl.querySelector(".tasktime-focus-time").textContent;
         const initial = clock();

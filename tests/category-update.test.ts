@@ -1,0 +1,80 @@
+import { expect, it, vi } from "vitest";
+import type { TFile, Vault } from "obsidian";
+import { configuration } from "../src/core/config";
+import { categoryTitle } from "../src/domain/block-paint";
+import { activityColor, categoryBatch, categoryDisplay, suggestActivityTag, withCategory } from "../src/domain/activity-colors";
+import { updateCategoryText } from "../src/notes/category-update";
+import { applyCategoryUpdates } from "../src/application/category-update";
+
+vi.mock("../src/integrations/daily", () => ({}));
+vi.mock("../src/integrations/weekly-notes", () => ({}));
+
+const data = configuration({ noteHeading: "Tasks", weeklyTaskHeading: "Week" });
+const replacements = new Map([["#work", "#task/office"]]);
+const color = "#123456";
+
+it("saves all tags together and preserves previous colors through repeated renames and reload", () => {
+  expect(data.updateCategoryNotes).toBe(false);
+  const original = { tag: "#work", color, aliases: ["#job"] };
+  const { rules } = categoryBatch([{ original, tag: "task/office", color }, { tag: "#task/meeting", color }, { tag: "", color }]);
+  const saved = configuration({ activityColors: rules, updateCategoryNotes: true });
+  expect(saved.updateCategoryNotes).toBe(true);
+  expect(saved.activityColors).toHaveLength(2);
+  for (const tag of ["#WORK", "#job", "#task/office"]) {
+    expect(activityColor(tag, saved.activityColors)).toBe(saved.activityColors[0]);
+    expect(categoryDisplay("Plan " + tag, saved.activityColors)).toBe("Plan · Office");
+    expect(withCategory("Plan " + tag, "#task/meeting", saved.activityColors)).toBe("Plan #task/meeting");
+  }
+  expect(categoryDisplay("Meeting #task/meeting", rules)).toBe("Meeting");
+  expect(categoryDisplay("Read #other [[A #work B]] #task/meeting", rules)).toBe("Read #other [[A #work B]] · Meeting");
+  expect(original.tag).toBe("#work");
+});
+
+it("rejects the whole draft on invalid or duplicate tags and gives reused names precedence", () => {
+  for (const tag of ["#WORK", "bad tag", "#task//x"]) {
+    expect(categoryBatch([{ tag: "work", color }, { tag, color }]).rules).toBeUndefined();
+  }
+  const { rules } = categoryBatch([{ original: { tag: "#work", color }, tag: "office", color }, { tag: "work", color }]);
+  expect(rules?.[0].aliases).toBeUndefined();
+});
+
+it("rewrites only planner titles, preserving exact Markdown, metadata, children and line endings", () => {
+  const before = "---\ntags: #work\n---\n## Tasks\r\n* [X] #WORK 9:00 – 10:00 [[Docs #work link]] #work/a ^id\r\n" +
+    "  - [ ] Child #work\n- 11:00 - 11:30 Test #work <!-- #work -->\n- [ ] Later #work\n" +
+    "~~~\n- [ ] Example #work\n~~~\n## Other\n- 10:00 - 11:00 Outside #work\n";
+  const expected = before.replace("#WORK", "#task/office").replace("Test #work", "Test #task/office").replace("Later #work", "Later #task/office");
+  expect(updateCategoryText(before, "daily", data, replacements)).toBe(expected);
+  expect(updateCategoryText(expected, "daily", data, replacements)).toBe(expected);
+  const weekly = "## Week\n- [ ] Read #work\n## Other\n- [ ] Stay #work";
+  expect(updateCategoryText(weekly, "weekly", data, replacements)).toBe(weekly.replace("Read #work", "Read #task/office"));
+});
+
+it("changes only the repeat template title", () => {
+  const fence = "~~~tasktime-repeat\nid: call\nstart: 2026-12-04\nfrequency: daily\n\n- 10:00 - 11:00 Call #work\n  - Notes #work\n~~~";
+  const before = "#work\n" + fence;
+  expect(updateCategoryText(before, "rules", data, replacements)).toBe(before.replace("Call #work", "Call #task/office"));
+});
+
+it("preflights the whole batch and rejects changes between the preview and the write", async () => {
+  const writes = ["one", "two"].map(path => ({ path, file: { path } as TFile, before: "old", after: "new" }));
+  const process = vi.fn((_file: TFile, replace: (value: string) => string) => replace("concurrent edit"));
+  const vault = { getFileByPath: (path: string) => writes.find(w => w.path === path)?.file,
+    read: vi.fn().mockResolvedValue("old").mockResolvedValueOnce("old").mockResolvedValueOnce("edited"), process };
+  const apply = () => applyCategoryUpdates(vault as unknown as Vault, writes, () => true);
+  await expect(apply()).rejects.toThrow("two");
+  expect(process).not.toHaveBeenCalled();
+  await expect(apply()).rejects.toThrow("one");
+});
+
+it("keeps names separate from tag identities through save, reload and quick add", () => {
+  expect(suggestActivityTag("  Deep   Work! ")).toBe("#task/deep-work");
+  expect(suggestActivityTag("運動")).toBe("#task/運動");
+  const original = { tag: "#task/dev", color };
+  const result = categoryBatch([{ ...original, original, name: "  Product engineering  " }]);
+  const rules = configuration({ activityColors: result.rules }).activityColors;
+  expect(rules).toEqual([{ ...original, name: "Product engineering" }]);
+  expect(categoryTitle(rules[0])).toBe("Product engineering #task/dev");
+  expect(categoryDisplay("Review #task/dev", rules)).toBe("Review · Product engineering");
+  expect(categoryDisplay(categoryTitle(rules[0]), rules)).toBe("Product engineering");
+  expect(categoryDisplay("Review #task/dev", [{ ...original, name: "" }])).toBe("Review · Dev");
+});

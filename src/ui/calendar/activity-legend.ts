@@ -1,5 +1,5 @@
 import type { Activity, ActivityColor } from "../../core/types";
-import { activitySummary } from "../../domain/activity-colors";
+import { activitySummary, categoryLabel } from "../../domain/activity-colors";
 import { formatDuration } from "../../domain/plan";
 
 export interface ActivityHighlight { tag?: string }
@@ -19,10 +19,11 @@ export function activityLegend(root: HTMLElement, days: string[], plans: Record<
   }
   if (show && summary.totals.size) {
     const legend = root.createDiv({ cls: "tasktime-activity-legend", attr: { role: "group", "aria-label": "Highlight an activity" } });
-    for (const { tag, color } of rules) {
+    for (const rule of rules) {
+      const { tag, color } = rule;
       const minutes = summary.totals.get(tag);
       if (!minutes) continue;
-      const chip = legend.createEl("button", { text: tag + " · " + formatDuration(minutes) });
+      const chip = legend.createEl("button", { text: categoryLabel(rule) + " · " + formatDuration(minutes), attr: { title: tag } });
       chip.style.setProperty("--tt-tint", color);
       chip.setAttribute("aria-pressed", String(selection.tag === tag));
       chip.onclick = () => {

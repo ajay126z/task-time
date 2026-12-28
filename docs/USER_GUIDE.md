@@ -273,11 +273,17 @@ In **Settings → TaskTime → Time blocks**, turn on **Enable activity colors**
 
 Month uses colored edges on calendar previews and agenda entries. When the pane is too narrow for titles, each date shows up to three distinct color dots. Select the date to see all entries. Event diamonds, checkboxes and repeat indicators still show what each entry represents.
 
-The example grid and a swatch beside the rule preview your edits. The first sample task shows the color being edited. The live planner keeps the saved color until you choose **Add** or **Save**.
+1. Edit any number of category rows. New configurations start with `#task/work`, `#task/meeting`, `#task/health`, `#task/personal` and `#task/break`. Existing settings stay unchanged.
+2. Choose **Add category**. Enter a **Category name** such as **Deep work**. TaskTime suggests `#task/deep-work` in **Category tag**. Edit the tag to use your own, with or without the leading `#`. Once you edit it, changing the name leaves your tag alone. Select the color dot at the start of a row. Pick one of 12 common colors in a single tap or use **Custom color** for the full color picker. A check mark identifies the selected preset. The panel shows the current color code and a preview of the category name. Press Escape to close it. The preview updates immediately and **Save all** applies your choices.
+3. Add more rows or use the trash icon to mark a category for removal. Use the undo icon to restore it before saving. An accent line marks edited rows. Check the unsaved change count and choose **Save all** once. Invalid or duplicate tags leave the entire batch available to correct. Removing a category keeps its tags in Markdown.
+4. Use a standalone tag in a title. For example, `- [ ] 09:00 - 09:30 Review proposal #task/meeting` appears as **Review proposal · Meeting**. `Meeting #task/meeting` appears as **Meeting**. TaskTime keeps the full tag in Markdown and the editable name. Matching ignores case and requires a whole tag. The first matching rule determines the color.
 
-1. Start with `#work`, `#meeting`, `#health`, `#personal` or `#break`. Change a tag or pick a color and press **Save**. Use the trash icon to remove a rule.
-2. To add a rule, enter a tag such as `#work/focus` in **Add activity color**, pick a color and press **Add**.
-3. Include the tag as a separate word in the title, for example `- [ ] 09:00 - 09:30 Draft proposal #work/focus`. Matching ignores case. A rule for `#work` only matches that whole tag. The first matching rule in Settings wins. Unmatched entries keep the usual task or event color.
+TaskTime uses the category name in the planner, legend, task dialog and quick picker. Leaving it blank uses the last part of the tag. Changing only the display name never edits existing notes.
+
+**When changing category tags** offers two choices.
+
+- **Keep previous tags as aliases** is the default. Renaming `#work` to `#task/office` keeps both tags linked to the same category and color. Existing Markdown stays unchanged. A tag explicitly assigned to another category takes precedence over an alias.
+- **Update tags in notes** checks all previous aliases when you save a changed tag. To review earlier renames, choose **Save all** with no pending changes. Review the tag replacements and affected files, then choose **Update notes** or **Cancel**. This covers top-level task and event titles in the selected Daily Notes, enabled Weekly Notes and enabled repeat templates. Child items and unrelated prose stay unchanged. TaskTime creates no notes. Aliases remain available if a note was offline or the update stopped. If a note changes during the update, earlier files may already be updated. Review the changed note and choose **Save all** again to finish.
 
 With activity colors enabled and at least one rule configured, the task dialog includes **Category** for tasks, events, all-day entries and Weekly Tasks. Typing a matching tag in **Name** updates the dropdown. Choosing a category replaces all configured category tags in the title with one tag. Choose **None** to clear them. Other tags, links and trailing block IDs stay in place. Saving without changing the category preserves titles with multiple tags.
 
@@ -306,7 +312,7 @@ To select time first and then enter a title, use the [quick category picker](#qu
 
 Use **Quick add** on the Clock, its horizontal timeline, Day Vertical, Week Vertical or Week Horizontal. The Clock and its timeline share a single selection.
 
-1. Tap an activity in the scrollable row or choose **Quick add** and enter a title such as `Write [[Proposal]] #work`. Suggestions come from activity color tags and timed entries on the displayed dates. Without configured colors, the first choices are **Work**, **Meeting** and **Break**.
+1. Tap an activity in the scrollable row or choose **Quick add** and enter a title such as `Write [[Proposal]] #task/work`. Suggestions come from activity color tags and timed entries on the displayed dates. Without configured colors, the first choices are **Work**, **Meeting** and **Break**.
 2. In Mixed mode, choose **Task** or **Event**. Reusing an activity takes its title and type only. TaskTime leaves completion, subtasks and repeat rules with the original.
 3. Tap free time to schedule up to 30 minutes or drag to select a duration. On touchscreens, hold before dragging. In Week, stay in the same date column or row. Release outside the starting surface or press Escape during a drag to cancel.
 4. **Each tap or completed drag saves immediately.** TaskTime asks before creating a missing Daily Note. Use **Undo last schedule change** to reverse the last addition.
@@ -319,7 +325,7 @@ In **Settings → TaskTime → Time blocks**, enable **Activity colors**, config
 
 Tap free time on the Clock or a timeline for up to 30 minutes, or drag to select a range. In Blocks, select one or more free tiles. In Week, start on the date you want. The picker shows the date, time and duration before anything is saved. In Mixed mode choose **Event** (default) or **Task**.
 
-- Enter a **Title (optional)** and choose a category to save immediately. For example, enter `Review proposal` and choose **Work** to save `Review proposal #work`. Leave the title blank to save `Work #work`. The category you choose replaces configured category tags in the title and keeps unrelated tags and note links.
+- Enter a **Title (optional)** and choose a category to save immediately. For example, enter `Review proposal` and choose **Work** to save `Review proposal #task/work`. Leave the title blank to save `Work #task/work`. The category you choose replaces configured category tags in the title and keeps unrelated tags and note links.
 - Choose **Open full dialog** to keep the title, selected date, time, duration and type while adding details or subtasks.
 - Choose **Cancel** to leave the note unchanged. With activity colors off or no configured tags, selection opens the full dialog directly.
 
@@ -327,7 +333,7 @@ Tap free time on the Clock or a timeline for up to 30 minutes, or drag to select
 
 With **Show Paint and Quick add** on, use the following steps.
 
-1. Choose **Paint** above the Day or Week Blocks grid. Pick **Work**, **Meeting** or **Break**, reuse a timed entry from the displayed dates, or type a title such as `Write [[Proposal]] #work`. If activity colors are enabled and configured, your tags supply the suggested activities in place of the three defaults.
+1. Choose **Paint** above the Day or Week Blocks grid. Pick **Work**, **Meeting** or **Break**, reuse a timed entry from the displayed dates, or type a title such as `Write [[Proposal]] #task/work`. If activity colors are enabled and configured, your tags supply the suggested activities in place of the three defaults.
 2. In Mixed mode choose **Task** or **Event**. A quick choice reuses the title and type only. Completion, nested items and repeat rules stay with the original entry. Single-format modes use the configured type.
 3. Tap a free tile or a dashed gap of at least 10 minutes. Drag in either direction within one day to cover several tiles. On a touchscreen, hold before dragging. The preview stops at the next occupied minute. Release outside the date column or press Escape during a drag to cancel.
 4. Each stroke saves one timed Markdown entry immediately. TaskTime asks before creating a missing Daily Note. **Undo last schedule change** reverses the latest stroke. Choose **×** to stop painting and resume normal editing.

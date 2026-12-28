@@ -143,6 +143,11 @@ export default class TaskTimePlugin extends Plugin {
   getAllDay(date: string): Activity[] { return this.tasks.getAllDay(date); }
   getWeeklyTasks(start: string): Activity[] { return this.tasks.getWeeklyTasks(start); }
   getWeeklyError(start: string) { return this.tasks.getWeeklyError(start); }
+  planCategoryUpdates(rules: TaskTimeData["activityColors"]) { return this.tasks.planCategoryUpdates(rules); }
+  async applyCategoryUpdates(plan: Awaited<ReturnType<TaskService["planCategoryUpdates"]>>, rules: TaskTimeData["activityColors"]) {
+    try { await this.tasks.applyCategoryUpdates(plan, rules); }
+    finally { await this.syncAll(); this.refreshViews(); }
+  }
   resetNoteCache() { return this.tasks.resetNoteCache(); }
   private context() { return { app: this.app, noteSource: this.data.noteSource, journalName: this.data.journalName }; }
 

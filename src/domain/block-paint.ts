@@ -1,4 +1,5 @@
-import type { Activity, TaskTimeData } from "../core/types";
+import { categoryLabel } from "./activity-colors";
+import type { Activity, ActivityColor, TaskTimeData } from "../core/types";
 import type { Span } from "./plan";
 
 export interface Brush {
@@ -32,9 +33,8 @@ export function paintRange(gap: { freeStart: number; freeEnd: number }, anchor: 
   return { start, duration: end - start };
 }
 
-export function categoryTitle(tag: string) {
-  const words = tag.slice(1).split("/").pop()!.replace(/[-_]+/g, " ");
-  return words.charAt(0).toUpperCase() + words.slice(1) + " " + tag;
+export function categoryTitle(rule: ActivityColor) {
+  return categoryLabel(rule) + " " + rule.tag;
 }
 
 export type PaintChoice = Pick<Brush, "name" | "event">;
@@ -46,7 +46,7 @@ export function paintChoices(data: Pick<TaskTimeData, "timedTaskFormat" | "activ
     if (name && !choices.some(c => c.name === name && c.event === event)) choices.push({ name, event });
   }
   if (data.activityColorsEnabled && data.activityColors.length) {
-    for (const { tag } of data.activityColors) add(categoryTitle(tag), true);
+    for (const rule of data.activityColors) add(categoryTitle(rule), true);
   } else {
     for (const name of ["Work", "Meeting", "Break"]) add(name, true);
   }
