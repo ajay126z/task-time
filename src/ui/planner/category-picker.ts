@@ -7,8 +7,10 @@ import type TaskTimePlugin from "../../main";
 
 /** A single selection, independent of the pane's persistent Paint gesture. */
 export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day: string,
-  start: number, duration: number, openEditor: (event: boolean, title: string) => void) {
+  start: number, duration: number, openEditor: (event: boolean, title: string) => void, clearPreview: () => void) {
   const picker = new Modal(plugin.app);
+  // Let a synchronous handoff to the full editor claim the selection first.
+  picker.onClose = () => queueMicrotask(clearPreview);
   const root = picker.contentEl;
   root.addClass("tasktime-dialog");
   picker.setTitle("Choose a category");

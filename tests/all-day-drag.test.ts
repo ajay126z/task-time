@@ -137,3 +137,26 @@ it("updates targets during stationary edge scrolling and stops animation on canc
   cancelAllDayDrag(f.handle as unknown as HTMLElement);
   expect(cancel).toHaveBeenCalledWith(1); expect(drop).not.toHaveBeenCalled();
 });
+
+it("scrolls horizontally and vertically together without escaping the calendar", () => {
+  const pane = { scrollWidth: 800, clientWidth: 200, scrollLeft: 100,
+    scrollHeight: 600, clientHeight: 200, scrollTop: 100, parentElement: null,
+    getBoundingClientRect: () => ({ left: 10, right: 210, width: 200, top: 10, bottom: 210 }) };
+  const node = pane as unknown as Element;
+  expect(scrollDragPane(node, 200, 200)).toBe(true);
+  expect([pane.scrollTop, pane.scrollLeft]).toEqual([110, 110]);
+  expect(scrollDragPane(node, 15, 15)).toBe(true);
+  expect([pane.scrollTop, pane.scrollLeft]).toEqual([100, 100]);
+  expect(scrollDragPane(node, 15, 220)).toBe(false);
+  expect(scrollDragPane(node, 110, 110)).toBe(false);
+});
+
+it("cancels list drags on a second finger without writing", () => {
+  const f = fixture(), drop = vi.fn(async () => true);
+  bindAllDayTarget(f.target as unknown as Element, () => ({ date: "2026-12-06" }), drop);
+  f.down(); f.move();
+  f.doc.fire("pointerdown", { pointerType: "touch", pointerId: 2 });
+  f.up();
+  expect(drop).not.toHaveBeenCalled();
+  expect(f.busy.mock.calls).toEqual([[true], [false]]);
+});

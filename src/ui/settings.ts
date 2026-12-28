@@ -178,7 +178,20 @@ export class TaskTimeSettingTab extends PluginSettingTab {
         .onChange(async value => { d.clockFormat = value === "12h" ? "12h" : "24h"; previews.paint("calendar"); await this.plugin.persist(); }));
     });
 
-    page(general, "Appearance", () => d.gridInterval + " min", "View controls, grid spacing and contrast");
+    page(general, "Appearance", () => d.gridInterval + " min", "Tooltips, notifications, view controls and grid");
+    group("Feedback");
+    row("Show planner tooltips", "Show task and event details on hover or keyboard focus, plus hints on planner controls. Drag previews stay visible.", setting => {
+      setting.addToggle(toggle => toggle.setValue(d.showPlannerTooltips).onChange(async value => {
+        d.showPlannerTooltips = value;
+        await this.plugin.persist();
+      }));
+    });
+    row("Show notifications", "Show confirmations for schedule changes, completion and settings saves. Turning this off also hides Undo popups. Toolbar Undo, errors and confirmation dialogs remain available.", setting => {
+      setting.addToggle(toggle => toggle.setValue(d.showNotifications).onChange(async value => {
+        d.showNotifications = value;
+        await this.plugin.persist();
+      }));
+    });
     group("Toolbar");
     row("Desktop view options", "Automatic uses the dropdown in panes up to 480 px wide and individual buttons in wider panes. Mobile always uses the dropdown.", setting => {
       setting.addDropdown(dd => dd.addOption("auto", "Automatic").addOption("buttons", "Individual buttons")
@@ -318,7 +331,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
           if (!validHours(times)) { new Notice("End time must be later than start time."); return; }
           Object.assign(d, times);
           await this.plugin.persist();
-          new Notice("Day hours saved.");
+          if (d.showNotifications) new Notice("Day hours saved.");
         }));
       });
     }
@@ -407,7 +420,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
             }
             d.daySliceSchedule = draft.trim();
             await this.plugin.persist();
-            new Notice("Day slices saved.");
+            if (d.showNotifications) new Notice("Day slices saved.");
           }));
         });
       }

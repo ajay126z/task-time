@@ -12,7 +12,7 @@ import { isWeekend, weekNumber, weekStart, weeklyKey } from "../../domain/weekly
 import type TaskTimePlugin from "../../main";
 import { bindAllDaySource, bindAllDayTarget } from "../calendar/all-day-drag";
 import { drawChildItems } from "../children-view";
-import { bindTaskContext } from "../task-actions";
+import { bindEntryKeys, bindTaskContext } from "../task-actions";
 import { renderTaskTitle } from "../task-links";
 import type { PlannerContext } from "./context";
 type TaskListContext = Pick<PlannerContext, "displayedDays" | "plugin" | "date" | "mode" | "selectDate" | "hideAllDay" | "collapsedAllDay" | "render" | "busy" | "dirty" | "priorityTags" | "childDisclosure" | "weeklyTasksCollapsed">;
@@ -72,7 +72,7 @@ export class PlannerTaskLists {
       return task.preserveTime ? this.context.plugin.moveTimedToAllDay(task.date, task.id, target.date) : this.context.plugin.moveAllDay(task.date, task.id, target.date);
     });
     if (collapsed) return; // Keep the header registered as a drop target while folded.
-    if (!items.length && this.context.mode !== "month") host.createDiv({ cls: "tasktime-all-day-empty", text: "Drop untimed tasks here" });
+    if (!items.length && this.context.mode !== "month") host.createDiv({ cls: "tasktime-all-day-empty", text: "Drop here to make all-day" });
     for (const task of items) {
       const row = host.createDiv({ cls: "tasktime-all-day-task" });
       tintActivity(row, task.name, this.colors);
@@ -171,7 +171,7 @@ export class PlannerTaskLists {
       this.drawAllDay(group, day);
       const plan = this.context.plugin.getPlan(day);
       if (plan.length) this.drawList(group, plan, day === today ? nowMin : null, day);
-      else group.createDiv({ cls: "tasktime-hint", text: "No timed tasks" });
+      else group.createDiv({ cls: "tasktime-hint", text: "No schedule · Use + or drop a task here" });
     }
   }
 
@@ -181,6 +181,7 @@ export class PlannerTaskLists {
   }
 
   taskActions(row: HTMLElement, controls: HTMLElement, date: string, task: Activity) {
+    bindEntryKeys(row, () => this.context.plugin.openActivityModal(date, task));
     bindTaskContext(row, (point) => this.context.plugin.showTaskMenu(point, date, task));
     const more = controls.createEl("button", { cls: "clickable-icon tasktime-task-more", attr: { "aria-label": `Actions for ${task.name}`, title: "Task actions" } });
     setIcon(more, "ellipsis");
@@ -207,7 +208,7 @@ export class PlannerTaskLists {
     if (this.context.mode === "day") this.drawTaskListHeader(root, date, "Tasks");
     if (!plan.length) {
       if (this.context.mode !== "month" || !this.context.plugin.getAllDay(date).length) {
-        root.createEl("p", { cls: "tasktime-hint", text: this.context.mode === "month" ? "No tasks planned" : "No timed tasks. Use Add task or choose a time in the calendar." });
+        root.createEl("p", { cls: "tasktime-hint", text: this.context.mode === "month" ? "Nothing planned. Use + to add a task for this date." : "No timed tasks. Use Add task or choose a time in the calendar." });
       }
       return;
     }

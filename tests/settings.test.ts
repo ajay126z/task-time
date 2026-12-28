@@ -538,3 +538,15 @@ it("shows only applicable provider and range options and refreshes without savin
   expect(names()).toContain("Weekly note source");
   expect(names()).toContain("Day block calculation range");
 });
+
+it("persists planner tooltips and notifications independently and resets them with Appearance", async () => {
+  const f = fixture();
+  expect(f.plugin.data).toMatchObject({ showPlannerTooltips: true, showNotifications: true });
+  await f.render("Show planner tooltips").change(false);
+  expect(configuration(f.plugin.data)).toMatchObject({ showPlannerTooltips: false, showNotifications: true });
+  await f.render("Show notifications").change(false);
+  expect(configuration(f.plugin.data)).toMatchObject({ showPlannerTooltips: false, showNotifications: false });
+  vi.mocked(confirmAction).mockResolvedValueOnce(true);
+  await f.render("Reset Appearance").click();
+  expect(f.plugin.data).toMatchObject({ showPlannerTooltips: true, showNotifications: true });
+});

@@ -4,7 +4,7 @@ import { configuredHours, timeBlockHours, visibleHours } from "../../domain/hour
 import { monthDays } from "../calendar/month";
 import { formatClock, formatDuration } from "../../domain/plan";
 import { daySlices } from "../../domain/day-slices";
-import { setTooltip } from "obsidian";
+import { plannerTooltip } from "./icon-button";
 import type { Activity, TaskTimeData } from "../../core/types";
 import { formatBlocks, periodBlocks, periodSchedule } from "../../domain/time-blocks";
 import { isWeekend, weekDays } from "../../domain/weekly";
@@ -85,7 +85,7 @@ export function drawBlockSummary(root: HTMLElement, mode: "day" | "week" | "mont
   panel.createEl("small", { cls: "tasktime-block-scope", text: [scope, range, duration + "m blocks", formatBlocks(total) + " total"].join(" · ") });
   const details = mode === "month" ? [excludeWeekends ? "Hover over a working day for availability." : "Hover over a date for daily availability."] : rows.map(row => `${row.day} · ${formatBlocks(row.available)} free of ${formatBlocks(row.remaining)} left`);
   if (hours?.hideOutsideHours) details.unshift(`Day hours · ${formatClock(configuredHours(hours).from, data.clockFormat)}–${formatClock(configuredHours(hours).to, data.clockFormat)}`);
-  setTooltip(group, [`${scope} · ${ordinal}${capacity} · ${percent}% elapsed · ${duration}-minute blocks`, ...details].join("\n"));
+  plannerTooltip(group, [`${scope} · ${ordinal}${capacity} · ${percent}% elapsed · ${duration}-minute blocks`, ...details].join("\n"));
 }
 
 export function drawDaySlices(root: HTMLElement, data: TaskTimeData, plan: Activity[], minute: number | null,

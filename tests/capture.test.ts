@@ -13,3 +13,18 @@ it("opens the selected time in a dialog and clears the preview on close", () => 
   expect(view.captureSpan).toBeUndefined();
   expect(render).toHaveBeenCalledTimes(2);
 });
+
+it("keeps the 10:00–10:30 preview when the category picker hands off to the editor", () => {
+  const openActivityModal = vi.fn();
+  const view = Object.assign(Object.create(TaskTimeView.prototype), {
+    date: "2026-12-09", plugin: { openActivityModal }, render: vi.fn(), syncVisible: vi.fn(),
+  });
+  const closePicker = view.previewCapture("2026-12-10", 600, 30);
+  expect(view.date).toBe("2026-12-10");
+  expect(view.captureSpan).toEqual({ start: 600, duration: 30 });
+  view.focusCapture("2026-12-10", 600, 30);
+  closePicker();
+  expect(view.captureSpan).toEqual({ start: 600, duration: 30 });
+  openActivityModal.mock.calls[0][4]();
+  expect(view.captureSpan).toBeUndefined();
+});

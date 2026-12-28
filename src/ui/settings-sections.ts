@@ -9,7 +9,7 @@ const fields = {
   "Notes and storage": ["noteHeading", "dailyHeadingLevel", "dailyHeadingSeparator", "timedTaskFormat",
     "weeklyTasksEnabled", "weeklyTaskHeading", "weeklyHeadingLevel", "weeklyHeadingSeparator"],
   "Calendar preferences": ["weekStartsOn", "weekendDays", "shadeWeekends", "clockFormat"],
-  Appearance: ["desktopViewOptions", "gridInterval", "gridLightVisibility", "gridDarkVisibility"],
+  Appearance: ["showPlannerTooltips", "showNotifications", "desktopViewOptions", "gridInterval", "gridLightVisibility", "gridDarkVisibility"],
   Day: ["showDayTimeline", "ringHours", "clockTickInterval", "clockLabelInterval"],
   Week: ["weekDaysShown", "mobileWeekDaysShown", "enableWeekHorizontal"],
   Month: ["continuousMonthAgenda", "showMonthWeeks"],
@@ -46,7 +46,7 @@ export function resetGroup(plugin: TaskTimePlugin, section: Section, update: () 
         try {
           if (["Notes and storage", "Integrations", "Repeating activities"].includes(section)) plugin.resetNoteCache();
           await plugin.persist();
-          new Notice(section + " reset to defaults.");
+          if (plugin.data.showNotifications) new Notice(section + " reset to defaults.");
         } catch (error) {
           Object.assign(plugin.data, before);
           new Notice("Could not reset " + section + ". " + String(error));

@@ -1,3 +1,4 @@
+import { plannerTooltip } from "./planner/icon-button";
 import { activityLegend, type TrackActivity } from "./calendar/activity-legend";
 import { paintPalette } from "./planner/paint-palette";
 import { enabledActivityColors } from "./activity-tint";
@@ -19,7 +20,7 @@ import { updatePeriodNav } from "./planner/period-nav";
 import { movePeriod } from "./planner/period-nav";
 import { renderPlannerToolbar } from "./planner/toolbar";
 
-import { ItemView, setTooltip, WorkspaceLeaf } from "obsidian";
+import { ItemView, WorkspaceLeaf } from "obsidian";
 import type { Activity } from "../core/types";
 import { dateKey, formatClock, parseKey } from "../domain/plan";
 import type TaskTimePlugin from "../main";
@@ -148,6 +149,7 @@ export class TaskTimeView extends ItemView {
       selectDate: (...args) => view.selectDate(...args),
       setZoom: (...args) => view.setZoom(...args),
       positionTimeline: (...args) => view.positionTimeline(...args),
+      previewCapture: (...args) => view.previewCapture(...args),
       focusCapture: (...args) => view.focusCapture(...args),
       drawAllDay: (...args) => view.drawAllDay(...args),
       childDisclosure: (...args) => view.childDisclosure(...args),
@@ -206,6 +208,22 @@ export class TaskTimeView extends ItemView {
     if (this.disposed) return;
     if (this.busy) { this.dirty = true; return; }
     this.dirty = false;
+    const quiet = this.plugin.data.showPlannerTooltips === false;
+    this.contentEl.classList.toggle("tasktime-no-tooltips", quiet);
+    this.renderPlanner();
+    if (quiet) {
+      // Keep descriptive text accessible without triggering browser hover popups.
+      for (const el of Array.from(this.contentEl.querySelectorAll("[title]"))) {
+        const hint = el.getAttribute("title");
+        if (hint && !el.hasAttribute("aria-description") && hint !== el.getAttribute("aria-label")) {
+          el.setAttribute("aria-description", hint);
+        }
+        el.removeAttribute("title");
+      }
+    }
+  }
+
+  private renderPlanner() {
     this.dayTimelineObserver?.disconnect();
     this.dayTimelineObserver = undefined;
     const root = this.contentEl;
@@ -502,16 +520,25 @@ export class TaskTimeView extends ItemView {
   }
 
   /** Keep a slot preview only while its task dialog is open. */
-  focusCapture(date = this.date, start?: number, duration = 30, plainBullet?: boolean, name?: string) {
+  private previewCapture(date: string, start?: number, duration = 30) {
     const changed = this.date !== date;
     this.date = date;
     this.captureSpan = start === undefined ? undefined : { start, duration };
     if (changed) { this.half = null; this.centerTimeline = true; this.syncVisible(); }
     if (start !== undefined) this.half = start >= 720 ? 1 : 0;
     this.render();
-    if (start !== undefined) this.plugin.openActivityModal(date, undefined, { start, duration, plainBullet, name, fromSelection: true }, undefined, () => {
-      this.captureSpan = undefined; this.render();
-    });
+    const selection = this.captureSpan;
+    return () => {
+      // A picker can close after its replacement editor has opened.
+      if (!selection || this.captureSpan !== selection) return;
+      this.captureSpan = undefined;
+      this.render();
+    };
+  }
+
+  focusCapture(date = this.date, start?: number, duration = 30, plainBullet?: boolean, name?: string) {
+    const clear = this.previewCapture(date, start, duration);
+    if (start !== undefined) this.plugin.openActivityModal(date, undefined, { start, duration, plainBullet, name, fromSelection: true }, undefined, clear);
   }
 
   private renderWeek(root: HTMLElement, nowMin: number, today: string, singleDay = false) { return new PlannerCalendarBindings(this.renderContext).renderWeek(root, nowMin, today, singleDay); }
@@ -529,7 +556,7 @@ export class TaskTimeView extends ItemView {
       text: time ?? "Now",
       attr: { "aria-label": time ? `${time} · Jump to now` : "Jump to now" },
     });
-    setTooltip(now, "Jump to now");
+    plannerTooltip(now, "Jump to now");
     now.onclick = () => { this.showCircleTimeline = true; this.selectDate(dateKey(new Date())); };
 
     const data = this.plugin.data;

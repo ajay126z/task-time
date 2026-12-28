@@ -52,6 +52,8 @@ export function configuration(raw: unknown): TaskTimeData {
   };
   return {
     schemaVersion: DATA_VERSION,
+    showPlannerTooltips: d.showPlannerTooltips !== false,
+    showNotifications: d.showNotifications !== false,
     desktopViewOptions: d.desktopViewOptions === "buttons" || d.desktopViewOptions === "menu" ? d.desktopViewOptions : "auto",
     timeBlocksEnabled: d.timeBlocksEnabled === true,
     blockDensity: d.blockDensity === "compact" || d.blockDensity === "roomy" ? d.blockDensity : "standard",

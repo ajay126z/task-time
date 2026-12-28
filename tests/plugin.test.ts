@@ -1041,3 +1041,21 @@ it("refuses undo when note settings change and keeps a failed copy from modifyin
   expect(await plugin.undoSchedule()).toBe(false);
   expect(notes.get(sunday)).toBe(edited);
 });
+
+it("expires old Undo notifications and reports only committed task completion", async () => {
+  const { plugin } = fixture();
+  const feedback = vi.spyOn(plugin as unknown as { scheduleFeedback(message: string, current?: () => boolean): void }, "scheduleFeedback");
+  await plugin.syncDay(sunday);
+  await plugin.moveActivity(sunday, plugin.getPlan(sunday)[0].id, 540, 90);
+  const first = feedback.mock.lastCall![1]!;
+  expect(first()).toBe(true);
+  await plugin.moveActivity(sunday, plugin.getPlan(sunday)[0].id, 540, 30);
+  expect(first()).toBe(false);
+  const second = feedback.mock.lastCall![1]!;
+  expect(second()).toBe(true);
+  await plugin.markBlockDone(sunday, plugin.getPlan(sunday)[0].id, true);
+  expect(second()).toBe(false);
+  expect(feedback).toHaveBeenLastCalledWith("Task completed", undefined);
+  await plugin.markBlockDone(sunday, "missing", false);
+  expect(feedback).toHaveBeenCalledTimes(3);
+});

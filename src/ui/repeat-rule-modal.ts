@@ -15,7 +15,7 @@ export class RepeatRuleModal extends Modal {
   private suggest?: NoteLinkSuggest;
   private children?: NestedEditor;
 
-  constructor(app: App, private first: number, private path: string, private saveRule: SaveRule, private defaultType: "task" | "event") {
+  constructor(app: App, private first: number, private path: string, private saveRule: SaveRule, private defaultType: "task" | "event", private showNotifications = true) {
     super(app);
   }
 
@@ -76,7 +76,7 @@ export class RepeatRuleModal extends Modal {
         if (!pattern) throw new Error("Choose a repeat schedule.");
         if (await this.saveRule({ id: key, date }, pattern, { name, start: minutes, duration, allDay, plainBullet: kind === "event" }, nested)) {
           this.close();
-          new Notice("Added " + key + " to " + this.path);
+          if (this.showNotifications) new Notice("Added " + key + " to " + this.path);
         }
       } catch (error) { new Notice(error instanceof Error ? error.message : String(error)); }
       finally { saving = false; }

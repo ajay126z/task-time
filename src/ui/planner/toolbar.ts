@@ -1,7 +1,7 @@
 import { renderVisibilityControls } from "./visibility";
-import { iconButton } from "./icon-button";
+import { iconButton, plannerTooltip } from "./icon-button";
 import { DAY_DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM } from "../calendar/zoom";
-import { setIcon, setTooltip } from "obsidian";
+import { setIcon } from "obsidian";
 import { weekStart } from "../../domain/weekly";
 import { renderPeriodNav } from "./period-nav";
 import type { PlannerContext } from "./context";
@@ -104,7 +104,7 @@ function renderLayout(context: ToolbarContext, views: HTMLElement) {
   const display = (key: keyof typeof layouts) => {
     setIcon(symbol, layouts[key].icon);
     label.textContent = layouts[key].name;
-    setTooltip(picker, "Schedule layout · " + layouts[key].name);
+    plannerTooltip(picker, "Schedule layout · " + layouts[key].name);
   };
   display(selected);
   layout.onchange = () => {

@@ -1,8 +1,10 @@
+import { bindEntryKeys } from "../task-actions";
 import { applyLane, calendarLanes } from "./lanes";
 import type { Activity, ActivityColor, GridInterval, TaskPriority } from "../../core/types";
 import { applyActivityTint, tintActivity } from "../activity-tint";
 import { mobileUI } from "../mobile";
-import { armTimedTouch } from "./touch-hold";
+import { edgeScroll } from "./edge-scroll";
+import { armTimedTouch, positionTouchPreview } from "./touch-hold";
 import { bindRangeSelection } from "./range-selection";
 import { axisLabel, horizontalTicks } from "./axis";
 import { DEFAULT_GRID_INTERVAL } from "../../core/config";
@@ -159,11 +161,12 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
     bar.classList.add("tasktime-task-background");
     bar.classList.add("tasktime-task-foreground");
     bar.classList.toggle("is-done", !!a.done);
+    if (!a.plainBullet) bar.setAttribute("aria-label", (a.done ? "Completed task" : "Task") + " · " + a.name + " · " + range(a.start, a.duration));
     if (a.plainBullet) {
       bar.classList.add("is-event");
       bar.setAttribute("aria-label", `Event · ${a.name} · ${range(a.start, a.duration)}`);
     }
-    bar.setAttribute("tabindex", "0");
+    bindEntryKeys(bar, () => o.onOpen(a));
     renderTaskTitle(bar.createSpan({ cls: "tasktime-bar-name" }), displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors, o.showBlockTags), o.onLink);
     bindTaskTooltip(bar, a, range(a.start, a.duration), o.priorityTags, o.activityColors);
     bar.classList.toggle("is-past", taskIsPast(a, !!o.pastDay, o.nowMin));
@@ -188,6 +191,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
       const mode: DragMode = copying ? "move" : target.classList.contains("l") ? "left" : target.classList.contains("r") ? "right" : "move";
       const orig = { start: a.start, duration: a.duration };
       const bounds = neighbours(interactionPlan, a.id);
+      const initialMinute = minuteAt(e);
       const startX = e.clientX;
       const startY = e.clientY;
       const grab = minuteAt(e) - orig.start;
@@ -216,8 +220,21 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
         if (!moved && Math.abs(ev.clientX - startX) < 3
           && ((!o.dayDrag && !o.onToAllDay) || mode !== "move" || Math.abs(ev.clientY - startY) < 3)) return;
         if (!moved) { moved = true; if (!touch) o.onBusy(true); bar.addClass("is-dragging"); }
-        if (allDay.update(ev)) { hold?.hide(); tip.classList.toggle("tasktime-display-none", true); return; }
-        const dMin = (ev.clientX - startX) / pxPerMin;
+        pan.update(ev);
+        if (allDay.update(ev)) {
+          invalidTip?.remove(); invalidTip = undefined;
+          bar.classList.remove("is-invalid-drop");
+          hold?.hide();
+          tip.classList.toggle("tasktime-display-none", true);
+          return;
+        }
+        const dMin = minuteAt(ev) - initialMinute;
+        const viewport = scroll.getBoundingClientRect();
+        if (!o.dayDrag && scroll.clientHeight && (ev.clientX < viewport.left || ev.clientX > viewport.right ||
+          ev.clientY < viewport.top || ev.clientY > viewport.bottom)) {
+          unavailable(ev); return;
+        }
+        valid = true;
         if (copying) {
           const destination = o.dayDrag?.targetAt(ev.clientX, ev.clientY, a, grab, true);
           const start = destination?.start ?? snap(minuteAt(ev) - grab);
@@ -237,7 +254,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
           const destination = o.dayDrag.targetAt(ev.clientX, ev.clientY, a, grab);
           valid = destination !== null;
           bar.classList.toggle("is-invalid-drop", !valid);
-          if (!destination) { hold?.hide(); highlight(null); tip.classList.toggle("tasktime-display-none", true); return; }
+          if (!destination) { unavailable(ev); return; }
           targetDay = destination.date;
           cur = { start: destination.start, duration: orig.duration };
           if (bar.parentElement !== destination.track) destination.track.appendChild(bar);
@@ -248,14 +265,33 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
             ? { start: moveTarget(interactionPlan, a.id, orig, dMin), duration: orig.duration }
             : applyDrag(mode, orig, dMin, bounds);
         }
+        if (!valid) { unavailable(ev); return; }
+        invalidTip?.remove(); invalidTip = undefined;
+        bar.classList.remove("is-invalid-drop");
         if (!copying) place(bar, cur.start, cur.duration);
-        tip.setText(!valid ? "Copy · Unavailable" : `${copying ? "Copy" : mode === "move" ? "Move" : "Resize"} · ${targetDay && mode === "move" ? targetDay + " · " : ""}${range(cur.start, cur.duration)}`);
+        tip.setText(`${copying ? "Copy" : mode === "move" ? "Move" : "Resize"} · ${targetDay && mode === "move" ? targetDay + " · " : ""}${range(cur.start, cur.duration)}`);
         if (hold) hold.show(ev, cur, targetDay);
         else { tip.classList.toggle("tasktime-display-none", false); tip.classList.add("tasktime-display-block"); }
         tip.style.left = `${(cur.start - from) * pxPerMin}px`;
       };
 
+      const pan = edgeScroll(scroll, onMove);
+      let invalidTip: HTMLElement | undefined;
+      const unavailable = (event: PointerEvent) => {
+        valid = false;
+        hold?.hide();
+        highlight(null);
+        bar.classList.add("is-invalid-drop");
+        tip.classList.toggle("tasktime-display-none", true);
+        copyPreview?.classList.add("tasktime-display-none");
+        if (!doc.body) return;
+        invalidTip ??= doc.body.createDiv({ cls: "tasktime-all-day-drag-preview is-invalid-preview" });
+        invalidTip.textContent = copying ? "Copy unavailable · Choose free time" : "Unavailable · Choose a day with free time";
+        positionTouchPreview(invalidTip, event);
+      };
       const finish = (commit: boolean, held = false) => {
+        pan.stop();
+        invalidTip?.remove();
         if (finished) return;
         finished = true;
         if (hold?.finish()) held = true;

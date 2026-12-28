@@ -17,6 +17,7 @@ let activeClose: (() => void) | undefined;
 let nextId = 0;
 /** A read-only popup that never intercepts task dragging or note links. */
 export function bindTaskTooltip(host: Element, task: Activity, time: string, tags = DEFAULT_PRIORITY_TAGS as Record<TaskPriority, string>, colors?: ActivityColor[]) {
+  if (host.closest?.(".tasktime-no-tooltips")) return;
   let close: (() => void) | undefined;
   const hide = () => close?.();
   const show = (event: Event) => {

@@ -2,7 +2,8 @@ import type { Activity } from "../../core/types";
 import { visibleHours } from "../../domain/hours";
 import { endpointDate } from "../../domain/weekly";
 import { addDays, findOverlap, formatDuration, MIN_ACTIVITY, type Span } from "../../domain/plan";
-import { scrollDragPane, timedAllDayHover } from "./all-day-drag";
+import { edgeScroll } from "./edge-scroll";
+import { timedAllDayHover } from "./all-day-drag";
 import { trackTaskDrag } from "./drag-lifecycle";
 import { HOLD_MS, positionTouchPreview, registerTimeTouch } from "./touch-hold";
 import { bindTimelineTask } from "./timed-touch";
@@ -69,33 +70,36 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
       const win = doc.defaultView;
       const id = down.pointerId;
       const first = columns.get(day)!.find(t => t.start + t.duration > task.start)!.start;
+      // A sync or minute tick during the hold must not detach the pending touch target.
+      if (touch) o.onBusy(true);
       let active = false, moved = false, finished = false;
-      let popup: HTMLElement | undefined, frame: number | undefined;
-      let last = down;
+      let popup: HTMLElement | undefined;
       let painted: HTMLElement[] = [];
+      let lastTile: Tile | undefined;
       const clear = () => {
         for (const el of painted) el.classList.remove("is-block-preview", "is-block-invalid");
         painted = [];
+        lastTile = undefined;
       };
       const showPreview = (event: PointerEvent, text: string, invalid = false) => {
         popup ??= doc.body.createDiv({ cls: "tasktime-all-day-drag-preview" });
         popup.classList.toggle("is-invalid-preview", invalid);
-        popup.textContent = text;
+        if (popup.textContent !== text) popup.textContent = text;
         if (touch) return positionTouchPreview(popup, event);
         popup.style.left = Math.max(4, Math.min(event.clientX + 12, (win?.innerWidth ?? 0) - popup.offsetWidth - 6)) + "px";
         popup.style.top = Math.max(4, event.clientY - 16 - popup.offsetHeight) + "px";
       };
       const paint = (event: PointerEvent): Target | undefined => {
-        clear();
         const element = doc.elementFromPoint(event.clientX, event.clientY);
         if (allDay.update(event, element)) {
+          clear();
           if (allDay.destination === o.weeklyTarget) showPreview(event, "Move to Weekly Tasks");
           else showPreview(event, (task.plainBullet ? "Convert to all-day task" : "Move to all-day") + " · " + allDay.destination);
           return;
         }
         const hit = element?.closest(".tasktime-block-tile");
         const tile = hit && tiles.get(hit);
-        if (!tile) { popup?.remove(); popup = undefined; return; }
+        if (!tile) { clear(); showPreview(event, action + " · Outside the grid", true); return; }
         const result = blockDestination(mode, task, source, tile, first);
         const error = !result ? "Resize on the original day"
           : result.duration < MIN_ACTIVITY ? "Minimum duration is 10 minutes"
@@ -103,29 +107,25 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
           : findOverlap(o.plans[result.day] ?? [], result.start, result.duration, !copying && day === result.day ? task.id : undefined)
             ? "Time occupied" : undefined;
         const valid = result && !error;
-        painted = valid ? columns.get(result.day)!.filter(t => t.start < result.start + result.duration &&
-          t.start + t.duration > result.start).map(t => t.element) : [tile.element];
-        for (const el of painted) el.addClass(valid ? "is-block-preview" : "is-block-invalid");
+        if (lastTile !== tile) {
+          clear();
+          lastTile = tile;
+          painted = valid ? columns.get(result.day)!.filter(t => t.start < result.start + result.duration &&
+            t.start + t.duration > result.start).map(t => t.element) : [tile.element];
+          for (const el of painted) el.addClass(valid ? "is-block-preview" : "is-block-invalid");
+        }
         showPreview(event, [action, error, result?.day, result && result.duration > 0 ? range(result) : "",
           result && result.duration > 0 ? formatDuration(result.duration) : ""].filter(Boolean).join(" · "), !valid);
         return valid ? result : undefined;
       };
       const begin = () => {
         active = true;
-        o.onBusy(true);
+        if (!touch) o.onBusy(true);
         try { button.setPointerCapture(id); } catch { /* Document listeners also track uncaptured pointers. */ }
         body.addClass("is-block-dragging");
         paint(down);
       };
       const timer = touch ? window.setTimeout(begin, HOLD_MS) : undefined;
-      const scroll = () => {
-        frame = undefined;
-        if (finished || !body.isConnected) return;
-        const rect = body.getBoundingClientRect();
-        if (last.clientX < rect.left || last.clientX > rect.right || !scrollDragPane(body, last.clientY)) return;
-        paint(last);
-        frame = win?.requestAnimationFrame(scroll);
-      };
       const move = (event: PointerEvent) => {
         if (event.pointerId !== id) return;
         if (!moved && Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) < 6) return;
@@ -133,16 +133,16 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
         event.preventDefault();
         if (!active) begin();
         moved = true;
-        last = event;
         paint(event);
-        if (frame === undefined) frame = win?.requestAnimationFrame?.(scroll);
+        pan.update(event);
       };
+      const pan = edgeScroll(body, move);
       const finish = (up?: PointerEvent) => {
         if (finished) return;
         finished = true;
         const result = up && moved ? paint(up) : undefined;
         if (timer !== undefined) window.clearTimeout(timer);
-        if (frame !== undefined) win?.cancelAnimationFrame(frame);
+        pan.stop();
         releaseTouch?.();
         untrack();
         doc.removeEventListener("pointermove", move, true);
@@ -155,7 +155,7 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
         popup?.remove();
         body.classList.remove("is-block-dragging");
         const converted = allDay.finish(!!up && moved);
-        if (active) o.onBusy(false);
+        if (active || touch) o.onBusy(false);
         if (converted) return;
         if (up && !active && !gesture.held(down, up)) o.onOpen(day, task);
         if (result && (result.day !== day || result.start !== task.start || result.duration !== task.duration)) {

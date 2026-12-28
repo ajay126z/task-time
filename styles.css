@@ -1730,6 +1730,42 @@
   }
 }
 
+/* Interaction feedback and touch targets */
+.tasktime-feedback { display: inline-flex; align-items: center; gap: 12px; font-size: var(--font-ui-small); }
+.tasktime-feedback button { min-height: 32px; padding-inline: 12px; font-weight: var(--font-semibold); }
+.tasktime-view :is(.tasktime-week-block, .tasktime-bar, .tasktime-block-tile button, .tasktime-item,
+  .tasktime-all-day-task, .tasktime-weekly-note-task, .tasktime-month-day):focus-visible {
+  outline: 2px solid var(--interactive-accent); outline-offset: -2px; z-index: 4;
+}
+.tasktime-view :is(.tasktime-week-block, .tasktime-bar).is-invalid-drop {
+  outline: 2px dashed var(--text-error); outline-offset: -2px; cursor: not-allowed; opacity: .65;
+}
+.tasktime-all-day-drag-preview.is-invalid-preview::before { content: "× "; font-weight: var(--font-bold); }
+.tasktime-view .tasktime-block-tile.is-block-invalid { outline: 2px dashed var(--text-error); outline-offset: -2px; }
+.is-mobile .tasktime-view :is(.tasktime-all-day-grip, .tasktime-month-task-grip, .tasktime-block-grip, .tasktime-month-preview) {
+  -webkit-touch-callout: none; user-select: none;
+}
+.is-mobile .tasktime-view .tasktime-week-block.has-children { padding-inline-start: min(28px, 32%); }
+.is-mobile .tasktime-view .tasktime-block-grip { width: min(26px, 30%); }
+.is-mobile .tasktime-view .tasktime-weekly-note-task { grid-template-columns: 32px 22px minmax(0, 1fr) auto; }
+.is-mobile .tasktime-view .tasktime-weekly-note-task .tasktime-all-day-grip { min-height: 40px; }
+.is-mobile .tasktime-view .tasktime-month-agenda-day .tasktime-month-task-grip { flex-basis: 36px; }
+.is-mobile .tasktime-feedback button, .is-mobile .tasktime-dialog .tasktime-category-shortcuts button { min-height: 42px; }
+.is-mobile .tasktime-editor-section > summary { min-height: 44px; }
+@container (max-width: 360px) {
+  .tasktime-view .tasktime-item-time { white-space: normal; overflow-wrap: anywhere; }
+  .tasktime-view .tasktime-activity-legend { max-width: 100%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tasktime-feedback { animation: tasktime-feedback-in 140ms ease-out; }
+}
+@keyframes tasktime-feedback-in { from { opacity: .5; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .tasktime-view, .tasktime-view *, .tasktime-editor *, .tasktime-feedback {
+    scroll-behavior: auto; transition-duration: 0s; animation-duration: 0s;
+  }
+}
+
 /* Calendar surfaces. Keep the time scale and the pointer targets independent of decoration. */
 .tasktime-view .tasktime-dial-minute { stroke-linecap: round; }
 .tasktime-view .tasktime-dial-minute.is-hour { stroke-width: 1.6; }

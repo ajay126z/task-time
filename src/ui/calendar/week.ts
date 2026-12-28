@@ -1,8 +1,9 @@
+import { bindEntryKeys } from "../task-actions";
 import { applyLane, calendarLanes } from "./lanes";
 import { activityLegend } from "./activity-legend";
 import { applyActivityTint } from "../activity-tint";
 import { mobileUI } from "../mobile";
-import { armTimedTouch } from "./touch-hold";
+import { armTimedTouch, positionTouchPreview } from "./touch-hold";
 import { bindRangeSelection } from "./range-selection";
 import { axisLabel, clockTicks, horizontalTicks } from "./axis";
 import { DEFAULT_GRID_INTERVAL } from "../../core/config";
@@ -12,6 +13,7 @@ import { drawBlockGrid } from "./block-grid";
 import type { BlockDuration, GridInterval, TaskTimeData } from "../../core/types";
 import { fittedHorizontalScale, fittedVerticalScale } from "./fit";
 import { bindTaskTooltip, markRepeat, taskIsPast } from "../task-tooltip";
+import { edgeScroll } from "./edge-scroll";
 import { displayTaskName } from "../../domain/priority";
 import type { TaskPriority } from "../../core/types";
 import { bindTimelineTask } from "./timed-touch";
@@ -299,7 +301,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
       block.classList.add("tasktime-task-foreground");
       block.classList.toggle("is-done", !!a.done);
       block.classList.toggle("is-past", taskIsPast(a, day < o.todayKey, day === o.todayKey ? o.nowMin : null));
-      block.setAttribute("tabindex", "0");
+      bindEntryKeys(block, () => o.onOpen(day, a));
       block.setAttribute("aria-label", titleFor(a, a.start, a.duration));
       bindTaskTooltip(block, a, formatClock(a.start, fmt) + "–" + formatClock(a.start + a.duration, fmt)
         + " · " + formatDuration(a.duration), o.priorityTags, o.activityColors);
@@ -354,6 +356,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
         let target = day;
         let ghost: HTMLElement | undefined;
         let copyStart: number | undefined;
+        let valid = true;
         let tip: HTMLElement | undefined;
         let moved = false;
 
@@ -375,7 +378,17 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
             block.classList.add("is-dragging");
           }
 
-          if (allDay.update(ev)) { hold?.hide(); tip?.remove(); tip = undefined; return; }
+          pan.update(ev);
+          if (allDay.update(ev)) {
+            block.classList.remove("is-invalid-drop");
+            hold?.hide(); tip?.remove(); tip = undefined; return;
+          }
+          const viewport = body.getBoundingClientRect();
+          const area = cols.getBoundingClientRect();
+          valid = !body.clientHeight || (ev.clientY >= viewport.top && ev.clientY <= viewport.bottom &&
+            ev.clientX >= area.left && ev.clientX <= area.right);
+          if (!valid) { unavailable(ev, "Outside the calendar"); return; }
+          block.classList.remove("is-invalid-drop");
           const minute = minuteAt(ev.clientY);
           if (copying) {
             target = dayAt(ev.clientX);
@@ -396,7 +409,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
               orig.duration,
               next === day ? a.id : undefined,
             );
-            if (start === null) return;
+            if (start === null) { unavailable(ev, "No free time on " + next); return; }
             target = next;
             cur = { start, duration: orig.duration };
           } else {
@@ -405,7 +418,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
             cur = applyDrag(mode === "top" ? "left" : "right", orig, snap(minute) - anchor, bounds);
           }
 
-          if (hold) hold.show(ev, cur, target);
+          if (hold) { tip?.remove(); tip = undefined; hold.show(ev, cur, target); }
           else if (doc.body) {
             tip ??= doc.body.createDiv({ cls: "tasktime-all-day-drag-preview" });
             tip.classList.toggle("is-invalid-preview", copying && copyStart === undefined);
@@ -422,7 +435,22 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
           if (time) time.textContent = `${formatClock(cur.start, fmt)}–${formatClock(cur.start + cur.duration, fmt)}`;
         };
 
+        const pan = edgeScroll(body, onPointerMove);
+        const unavailable = (ev: PointerEvent, reason: string) => {
+          valid = false;
+          copyStart = undefined;
+          ghost?.classList.add("tasktime-display-none");
+          block.classList.add("is-invalid-drop");
+          hold?.hide();
+          if (!doc.body) return;
+          tip ??= doc.body.createDiv({ cls: "tasktime-all-day-drag-preview" });
+          tip.classList.add("is-invalid-preview");
+          tip.textContent = reason;
+          positionTouchPreview(tip, ev);
+        };
         const finish = (commit: boolean, held = false) => {
+          pan.stop();
+          block.classList.remove("is-invalid-drop");
           if (hold?.finish()) held = true;
           untrack();
           ghost?.remove();
@@ -449,7 +477,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
             return;
           }
           const unchanged = target === day && cur.start === orig.start && cur.duration === orig.duration;
-          if (!commit || unchanged) {
+          if (!commit || !valid || unchanged) {
             placeBlock(block, day, orig.start, orig.duration);
             block.setAttribute("aria-label", titleFor(a, orig.start, orig.duration));
             const time = block.querySelector<HTMLElement>(".tasktime-week-block-time");

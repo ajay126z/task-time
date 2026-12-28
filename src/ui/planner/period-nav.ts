@@ -1,12 +1,12 @@
 import { bindDateSwipe } from "./mobile-navigation";
 import { mobileUI } from "../mobile";
 import { weekStep } from "./week-display";
-import { setIcon, setTooltip } from "obsidian";
+import { setIcon } from "obsidian";
 import { addDays, dateKey, parseKey } from "../../domain/plan";
 import { weekNumber } from "../../domain/weekly";
 import { shiftMonth } from "../calendar/month";
 import type { PlannerContext } from "./context";
-import { iconButton } from "./icon-button";
+import { iconButton, plannerTooltip } from "./icon-button";
 
 type NavContext = Pick<PlannerContext, "displayedDays" | "date" | "mode" | "plugin" | "selectDate" | "focusNow" | "weekScroll">;
 const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: "short" });
@@ -57,7 +57,7 @@ export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: s
     }
     context.selectDate(dateKey(new Date()));
   };
-  setTooltip(center, label);
+  plannerTooltip(center, label);
   const next = iconButton(nav, "chevron-right", `Next ${period}`, () => move(1));
   next.addClass("tasktime-next-period");
   next.setAttribute("data-tt-nav", "next");
@@ -73,7 +73,7 @@ export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: s
   const jump = nav.createDiv({ cls: "tasktime-jump" });
   setIcon(jump.createSpan({ cls: "tasktime-date-symbol", attr: { "aria-hidden": "true" } }), "calendar-days");
   jump.createSpan({ cls: "tasktime-date-label", attr: { "aria-hidden": "true" } });
-  setTooltip(jump, "Jump to date");
+  plannerTooltip(jump, "Jump to date");
   const picker = jump.createEl("input", { cls: "tasktime-date-picker", attr: { type: "date", "aria-label": "Jump to date" } });
   picker.onchange = () => {
     if (/^\d{4}-\d{2}-\d{2}$/.test(picker.value) && dateKey(parseKey(picker.value)) === picker.value) context.selectDate(picker.value);

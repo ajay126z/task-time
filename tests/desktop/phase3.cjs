@@ -484,6 +484,14 @@ module.exports = class DesktopQA extends Plugin {
           }
         }
         assert.equal(root.querySelectorAll(".tasktime-month-colors span").length, 2);
+        t.data.showPlannerTooltips = false;
+        view.refresh();
+        const quietEntry = root.querySelector(".tasktime-month-preview");
+        quietEntry.dispatchEvent(new MouseEvent("mouseenter"));
+        assert.ok(!root.ownerDocument.querySelector(".tasktime-task-tooltip"));
+        assert.ok(quietEntry.getAttribute("aria-label"));
+        assert.ok(!root.querySelector("[title]"));
+        t.data.showPlannerTooltips = true;
         t.data.activityColorsEnabled = false;
         view.refresh();
         assert.ok(!root.querySelector(".tasktime-tinted, .tasktime-month-colors"));
@@ -563,7 +571,8 @@ module.exports = class DesktopQA extends Plugin {
           view.refresh();
           const root = view.contentEl;
           // Let pane layout and resize observers settle before caching drag targets.
-          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          // A fully occluded macOS test window may suspend animation frames indefinitely.
+          await Promise.race([new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))), wait(250)]);
           const source = root.querySelector(".tasktime-block-task");
           const tile = source.closest(".tasktime-block-tile");
           const bounds = tile.getBoundingClientRect();
@@ -572,6 +581,11 @@ module.exports = class DesktopQA extends Plugin {
           const column = source.closest(".tasktime-block-column");
           const next = weekly ? column.nextElementSibling : column;
           const body = root.querySelector(".tasktime-block-grid");
+          report("Checking " + (weekly ? "Week" : "Day") + " Blocks keyboard and gestures");
+          source.focus({ preventScroll: true });
+          source.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: weekly ? "ArrowDown" : "ArrowRight" }));
+          assert.ok(body.ownerDocument.activeElement.closest(".tasktime-block-tile") === tile.nextElementSibling, "Focus moves to the next block");
+          body.ownerDocument.activeElement.blur();
           body.scrollTop = source.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - 55;
           const pointer = (type, button, edge = false) => {
             const rect = button.getBoundingClientRect();
@@ -585,7 +599,11 @@ module.exports = class DesktopQA extends Plugin {
             const button = resize && !weekly ? column.children[50].querySelector("button") : source;
             const dest = (resize ? column : next).children[weekly ? 9 : 52].querySelector("button");
             pointer("pointerdown", button, resize);
-            if (weekly) await wait(420);
+            if (weekly) {
+              if (resize) view.refresh();
+              assert.ok(button.isConnected, "The pending touch survives planner refresh");
+              await wait(420);
+            }
             pointer("pointermove", dest);
             const box = dest.getBoundingClientRect();
             const hit = root.ownerDocument.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
@@ -645,6 +663,8 @@ module.exports = class DesktopQA extends Plugin {
         assert.ok(view.contentEl.querySelector(blocks ? ".tasktime-block-tile.is-selected" : clock ? ".tasktime-selection-arc" : ".tasktime-selection"), mode);
         send("pointerup", 6);
         await until(() => modal?.contentEl.querySelector('input[type="time"]'));
+        view.refresh();
+        assert.ok(view.contentEl.querySelector(blocks ? ".tasktime-block-tile.is-selected" : clock ? ".tasktime-selection-arc" : ".tasktime-selection"), mode + " preview behind editor");
         assert.equal(modal.contentEl.querySelector('input[type="time"]').value, "04:00", mode);
         assert.equal(modal.contentEl.querySelector('input[type="number"]').value, "120", mode);
         const when = modal.contentEl.querySelector(".tasktime-editor-when");
@@ -703,6 +723,22 @@ module.exports = class DesktopQA extends Plugin {
       view.contentEl.querySelector('[aria-label="Undo last schedule change"]').click();
       await until(async () => (await read(target)) === saved && !t.canUndoSchedule);
       pass("Option-drag copy, nested Markdown, command and toolbar undo");
+      await t.syncDay(day(6));
+      const forNotice = plan(6).find(a => a.start === 660);
+      assert.ok(await t.moveActivity(day(6), forNotice.id, 660, 50));
+      const noticeUndo = [...view.contentEl.ownerDocument.querySelectorAll(".tasktime-feedback button")].at(-1);
+      assert.equal(noticeUndo?.textContent, "Undo");
+      noticeUndo.click();
+      await until(async () => (await read(target)) === saved && !t.canUndoSchedule);
+      pass("Schedule feedback undoes the exact change");
+      t.data.showNotifications = false;
+      assert.ok(await t.moveActivity(day(6), plan(6).find(a => a.start === 660).id, 660, 50));
+      assert.ok(!t.feedback && t.canUndoSchedule);
+      assert.ok(await t.undoSchedule());
+      assert.equal(await read(target), saved);
+      assert.ok(!t.feedback);
+      t.data.showNotifications = true;
+      pass("Quiet mode keeps accessible labels and schedule undo");
       await t.syncDay(day(6));
       t.duplicateActivity(day(6), plan(6).find(a => a.start === 660));
       await until(() => button("Add task"));
@@ -800,6 +836,7 @@ module.exports = class DesktopQA extends Plugin {
           }
           if (onDemand) {
             await until(() => button("Work"));
+            assert.ok(root.querySelector(clock ? ".tasktime-selection-arc" : ".tasktime-selection"), mode + " preview behind picker");
             assert.equal(await read(target), saved);
             input('input[aria-label="Activity title"]', "Write [[Draft]]");
             input("select", "task");
@@ -830,10 +867,14 @@ module.exports = class DesktopQA extends Plugin {
       selectBlock();
       await click("Cancel");
       assert.equal(await read(target), saved);
+      assert.ok(!view.contentEl.querySelector(".tasktime-block-tile.is-selected"));
       selectBlock();
+      assert.ok(view.contentEl.querySelector(".tasktime-block-tile.is-selected"));
       await click("Open full dialog");
       await until(() => button("Add task"));
+      assert.ok(view.contentEl.querySelector(".tasktime-block-tile.is-selected"));
       await click("Cancel");
+      assert.ok(!view.contentEl.querySelector(".tasktime-block-tile.is-selected"));
       const quickTitle = 'input[aria-label="Activity title"]';
       selectBlock();
       input(quickTitle, "  Draft [[Project]] #other  ");

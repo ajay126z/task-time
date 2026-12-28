@@ -406,7 +406,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
         if (event.cancelable) event.preventDefault();
       }, { passive: false });
       path.addEventListener("pointerdown", (e: PointerEvent) => {
-        if (drag) return;
+        if (drag || e.isPrimary === false) return;
         if (e.pointerType === "mouse" && (e.button !== 0 || e.ctrlKey)) return;
         e.preventDefault();
         e.stopPropagation();

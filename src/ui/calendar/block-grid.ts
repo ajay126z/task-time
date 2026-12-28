@@ -52,6 +52,25 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
   body.style.setProperty("--tt-gap", (o.blockSpacing ?? 4) + "px");
   body.style.setProperty("--tt-cell-height", height + "px");
   body.style.setProperty("--tt-cell-count", String(across));
+  body.addEventListener("keydown", event => {
+    if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.defaultPrevented) return;
+    const steps: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -across, ArrowDown: across };
+    if (!Object.prototype.hasOwnProperty.call(steps, event.key) && event.key !== "Home" && event.key !== "End") return;
+    const tile = (event.target as Element).closest(".tasktime-block-tile");
+    const column = tile?.parentElement;
+    if (!column || !tile) return;
+    const index = Array.from(column.children).indexOf(tile);
+    const sideways = !single && (event.key === "ArrowLeft" || event.key === "ArrowRight");
+    const target = sideways ? event.key === "ArrowLeft" ? column.previousElementSibling : column.nextElementSibling : column;
+    if (!target?.classList.contains("tasktime-block-column")) return;
+    const next = event.key === "Home" ? 0 : event.key === "End" ? target.children.length - 1
+      : sideways ? index : index + steps[event.key];
+    const button = target.children[next]?.querySelector<HTMLButtonElement>("button:enabled");
+    if (!button) return;
+    event.preventDefault();
+    event.stopPropagation();
+    button.focus();
+  });
   const axis = body.createDiv({ cls: "tasktime-block-axis" });
   axis.style.flexBasis = gutter;
   for (let m = from; m < to; m += step) axis.createDiv({ text: clock(m) });

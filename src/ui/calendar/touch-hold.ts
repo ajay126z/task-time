@@ -35,8 +35,9 @@ export function touchPreview(doc: Document, action: string, fmt: "12h" | "24h") 
   return {
     show(event: PointerEvent, span: Span, date?: string) {
       tip ??= doc.body.createDiv({ cls: "tasktime-all-day-drag-preview tasktime-touch-preview" });
-      tip.textContent = [action, date, formatClock(span.start, fmt) + "–" + formatClock(span.start + span.duration, fmt),
+      const label = [action, date, formatClock(span.start, fmt) + "–" + formatClock(span.start + span.duration, fmt),
         formatDuration(span.duration)].filter(Boolean).join(" · ");
+      if (tip.textContent !== label) tip.textContent = label;
       positionTouchPreview(tip, event);
     },
     hide() { tip?.remove(); tip = undefined; },

@@ -830,3 +830,31 @@ describe("Blocks calendar", () => {
     expect(onNew).toHaveBeenLastCalledWith("2026-12-06", 635, 25);
   });
 });
+
+it("opens the focused activity with Enter or Space without handling nested controls", () => {
+  const f = fixture();
+  const press = (key: string, target = f.bar) => f.bar.fire("keydown", { key, target, preventDefault() {}, stopPropagation() {} });
+  press("Enter");
+  press(" ");
+  press("Enter", f.bar.children[0]);
+  expect(f.onOpen).toHaveBeenCalledTimes(2);
+});
+
+it("rejects a fully booked vertical day after a valid preview", () => {
+  const doc = new Doc(), root = new Node(doc), onMove = vi.fn();
+  drawWeek(root as unknown as HTMLElement, {
+    layout: "vertical", days: ["2026-12-05", "2026-12-06"],
+    plans: { "2026-12-05": [source], "2026-12-06": [{ ...source, id: "full", start: 0, duration: 1440 }] }, onOpenDay() {},
+    clockFormat: "24h", todayKey: "2026-12-06", nowMin: null, onMove, onNew() {}, onOpen() {}, onBusy() {},
+  });
+  const block = root.querySelector(".tasktime-week-block")!;
+  block.rect = { left: 0, right: 720, width: 720, top: 396, bottom: 440, height: 44 };
+  const event = (x: number, y: number) => ({ target: block, pointerId: 1, pointerType: "mouse", button: 0, clientX: x, clientY: y, preventDefault() {}, stopPropagation() {} });
+  block.fire("pointerdown", event(10, 418));
+  doc.fire("pointermove", event(10, 462));
+  doc.fire("pointermove", event(1000, 462));
+  expect(block.classList.contains("is-invalid-drop")).toBe(true);
+  doc.fire("pointerup", event(1000, 462));
+  expect(onMove).not.toHaveBeenCalled();
+  expect(block.classList.contains("is-invalid-drop")).toBe(false);
+});

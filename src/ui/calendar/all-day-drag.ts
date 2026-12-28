@@ -1,3 +1,5 @@
+import { edgeScroll } from "./edge-scroll";
+export { scrollDragPane } from "./edge-scroll";
 import { positionTouchPreview } from "./touch-hold";
 import { formatDuration, freeSlotAt, toTime } from "../../domain/plan";
 import type { Activity } from "../../core/types";
@@ -27,36 +29,16 @@ export function bindAllDayTimeTarget(host: Element, plan: Activity[], minuteAt: 
     return span ? { date, ...span } : null;
   }, (task, destination) => drop(task.date, task.id, { start: destination.start!, duration: destination.duration! }), (destination) => preview?.(destination ? { start: destination.start!, duration: destination.duration! } : null));
 }
-/** Scroll the nearest overflowing pane at its edge, leaving child controls independent. */
-export function scrollDragPane(node: Element | null, y: number): boolean {
-  while (node) {
-    const pane = node as HTMLElement;
-    const rect = pane.getBoundingClientRect();
-    const overflow = pane.ownerDocument?.defaultView?.getComputedStyle?.(pane).overflowY;
-    if ((!overflow || /auto|scroll/.test(overflow)) && pane.scrollHeight > pane.clientHeight && pane.clientHeight > 0 && y >= rect.top && y <= rect.bottom) {
-      const edge = Math.min(36, rect.height / 4);
-      const direction = y < rect.top + edge ? -1 : y > rect.bottom - edge ? 1 : 0;
-      const before = pane.scrollTop;
-      if (direction && (direction < 0 ? before > 0 : before < pane.scrollHeight - pane.clientHeight)) {
-        pane.scrollTop = Math.max(0, Math.min(pane.scrollHeight - pane.clientHeight, before + direction * 10));
-        if (pane.scrollTop !== before) return true;
-      }
-    }
-    node = node.parentElement;
-  }
-  return false;
-}
 /** Pointer dragging supports mouse, pen and touch; task data remains in memory only. */
 export function bindAllDaySource(handle: HTMLElement, task: AllDayDrag, busy: (value: boolean) => void) {
   let dragged = false;
   handle.addEventListener("click", event => { if (dragged) { event.preventDefault(); event.stopPropagation(); dragged = false; } }, true);
   handle.addEventListener("pointerdown", (down: PointerEvent) => {
-    if (down.button !== 0) return;
+    if (down.button !== 0 || down.isPrimary === false) return;
     dragged = false;
     down.preventDefault(); down.stopPropagation(); active?.cancel();
     const doc = handle.ownerDocument;
     let previewZone: Zone | undefined;
-    let frame: number | undefined, lastPoint: PointerEvent | undefined;
     let dragging = false, ghost: HTMLElement | undefined, highlighted: Element | undefined;
     const find = (point: { clientX: number; clientY: number }) => {
       let node = doc.elementFromPoint(point.clientX, point.clientY);
@@ -79,16 +61,19 @@ export function bindAllDaySource(handle: HTMLElement, task: AllDayDrag, busy: (v
         dragging = true; dragged = true; busy(true);
         ghost = doc.body.createDiv({ cls: "tasktime-all-day-drag-preview" });
       }
-      lastPoint = event;
-      if (frame === undefined && doc.defaultView?.requestAnimationFrame) frame = doc.defaultView.requestAnimationFrame(tick);
+      pan.update(event);
       const target = find(event);
       if (previewZone !== target?.zone) previewZone?.preview?.(null);
       previewZone = target?.zone;
       previewZone?.preview?.(target!.destination);
-      highlighted?.classList.remove("tasktime-all-day-drop-target");
-      highlighted = target?.node;
-      highlighted?.classList.add("tasktime-all-day-drop-target");
-      ghost!.textContent = target ? `${target.destination.label ?? `${target.destination.date} · ${task.preserveTime && target.destination.preserveTime ? "Keep time" : target.destination.start === undefined ? "All-day" : toTime(target.destination.start)}`} · ${task.name}` : "Drop on a day or free time slot";
+      if (highlighted !== target?.node) {
+        highlighted?.classList.remove("tasktime-all-day-drop-target");
+        highlighted = target?.node;
+        highlighted?.classList.add("tasktime-all-day-drop-target");
+      }
+      if (target) ghost!.classList.remove("is-invalid-preview");
+      else ghost!.classList.add("is-invalid-preview");
+      ghost!.textContent = target ? `${target.destination.label ?? `${target.destination.date} · ${task.preserveTime && target.destination.preserveTime ? "Keep time" : target.destination.start === undefined ? "All-day" : toTime(target.destination.start)}`} · ${task.name}` : task.preserveTime ? "Unavailable · Choose a day or all-day section" : "Unavailable · Choose a day or free time";
       if (event.pointerType === "touch") {
         if (target?.destination.duration) ghost!.textContent += " · " + formatDuration(target.destination.duration);
         positionTouchPreview(ghost!, event);
@@ -96,16 +81,11 @@ export function bindAllDaySource(handle: HTMLElement, task: AllDayDrag, busy: (v
         ghost!.style.left = `${event.clientX + 12}px`; ghost!.style.top = `${event.clientY + 12}px`;
       }
     };
-    const tick = () => {
-      frame = undefined;
-      if (!dragging || !lastPoint) return;
-      scrollDragPane(doc.elementFromPoint(lastPoint.clientX, lastPoint.clientY), lastPoint.clientY);
-      move(lastPoint); // Recompute the target and preview even while the pointer is stationary.
-    };
+    const pan = edgeScroll(handle, move, true);
     const cleanup = () => {
-      if (frame !== undefined) doc.defaultView?.cancelAnimationFrame(frame);
-      frame = undefined; lastPoint = undefined;
+      pan.stop();
       previewZone?.preview?.(null); previewZone = undefined;
+      doc.removeEventListener("pointerdown", secondTouch, true);
       doc.removeEventListener("pointermove", move, true);
       doc.removeEventListener("pointerup", up, true);
       doc.removeEventListener("pointercancel", cancel, true);
@@ -126,6 +106,10 @@ export function bindAllDaySource(handle: HTMLElement, task: AllDayDrag, busy: (v
     const cancel = (event: PointerEvent) => { if (event.pointerId === down.pointerId) void finish(); };
     const abort = () => { void finish(); };
     const key = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); abort(); } };
+    const secondTouch = (event: PointerEvent) => {
+      if (event.pointerType === "touch" && event.pointerId !== down.pointerId) abort();
+    };
+    doc.addEventListener("pointerdown", secondTouch, true);
     active = { handle, cancel: abort };
     try { handle.setPointerCapture(down.pointerId); } catch { /* optional capture */ }
     doc.addEventListener("pointermove", move, { capture: true, passive: false });

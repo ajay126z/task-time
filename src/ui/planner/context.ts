@@ -40,6 +40,7 @@ export interface PlannerContext {
   selectDate(date: string): void;
   setZoom(value: number, point?: ZoomPoint): void;
   positionTimeline(): void;
+  previewCapture(date: string, start: number, duration: number): () => void;
   focusCapture(date?: string, start?: number, duration?: number, plainBullet?: boolean, name?: string): void;
   drawAllDay(root: HTMLElement, day: string): void;
   childDisclosure(day: string, id: string): { collapsed: boolean; onChange(collapsed: boolean): void };

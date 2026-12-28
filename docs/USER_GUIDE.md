@@ -21,6 +21,8 @@ Open **Settings → TaskTime**. Each row opens a page. Editable pages show a cur
 
 Turn on optional features to reveal their controls. For example, enable **Weekly Tasks** in **Notes and storage** to set the heading and choose the provider in **Integrations**. **Troubleshooting → Sync now** rereads loaded notes without editing them.
 
+Under **Appearance → Feedback**, turn off **Show planner tooltips** to hide hover hints or **Show notifications** to silence confirmations and Undo popups. Toolbar Undo, errors, confirmation dialogs and drag previews remain available.
+
 Most changes save immediately. Use **Save day hours**, **Save slices** and **Save all** in Categories to apply related edits together before leaving the page. **Reset** at the bottom of each editable page asks for confirmation and restores only that page’s settings. It leaves Markdown unchanged. Resetting Categories clears custom rules and aliases, so existing tags may lose their colors. Resetting Repeating activities clears the selection and keeps the rules file.
 
 Changing a heading or provider changes where TaskTime reads and saves entries. It leaves existing notes in place. Choosing **Update tags in notes** can rewrite Markdown after you review and confirm the affected files. Automatic repeat generation can add entries to Daily Notes.
@@ -45,7 +47,7 @@ In Mixed mode, right-click a timed entry and choose **Convert to event** or **Co
 
 Enter **Name**, choose **Type** in Mixed mode and pick a **Category** if configured.
 
-- **Time selected on the Clock, a timeline or Blocks** — Schedule starts collapsed. Its summary shows the date, time range and duration. Save directly or expand it to adjust the selection.
+- **Time selected on the Clock, a timeline or Blocks** — The selected time stays highlighted behind the category picker and full editor until you save or dismiss the dialog. Schedule starts collapsed. Its summary shows the date, time range and duration. Save directly or expand it to adjust the selection.
 - **Toolbar or daily task list +** — Schedule opens on the selected date with **All-day** on. Turn it off to start at the configured day start (09:00 by default) for 30 minutes. You can change both values.
 - **Weekly Tasks +** — The task stays in the Weekly Note without a daily schedule.
 - **Editing or duplicating** — Schedule opens for review. If a date or time fails validation, Schedule reopens automatically.
@@ -249,12 +251,16 @@ Focus follows your local time, regardless of the date you’re browsing. It show
 - At the scheduled end, Focus advances automatically. It leaves unfinished tasks unchecked.
 - Closing Focus leaves your schedule intact. Opening it creates no notes. The countdown stops when you close the dialog.
 
+**Keyboard access to activities** — Tab to a timeline entry or task row, then press **Enter** or **Space** to edit. Press **Shift+F10** for actions on supported entries. In Blocks, use the arrow keys to move between tiles. **Home** and **End** go to the first and last tiles on that date. Enter activates the focused tile, including immediate scheduling when Paint is on.
+
 ### Planning on mobile
 
 - Swipe left or right on the date bar to go forward or back by the same step as the arrows. This works in Day, Week and Month. You can also swipe across a vertical or Blocks grid when it fits the pane width. Horizontal timelines keep sideways scrolling.
 - Swipe up to scroll later in a vertical or Blocks grid. The top row folds away. Scroll back or tap the down chevron beside the date to show it again.
 - Tap a task or event to edit it in a bottom sheet. Scroll the form to see details and subtasks. The action buttons stay below the form. Tap **Cancel** to discard the draft.
 - Hold a time slot or entry until the preview appears, then drag to select, move or resize. An immediate swipe scrolls or changes dates. Pinch to zoom and cancel a pending drag. On narrow screens the zoom controls can collapse to the percentage button. Tap it to reset zoom.
+- While dragging, pause near the edge of a scrollable timeline or Blocks grid to reveal more time. Move toward the center to stop scrolling. An unavailable destination shows a warning. Release there to cancel, or move back to a valid slot.
+- With reduced motion enabled on your device, feedback appears without animation and edge scrolling slows down.
 - Choose **View options → Full screen** to expand the current planner. Tap **Exit full screen** to return to your pane.
 
 ### View options on desktop
@@ -396,7 +402,7 @@ Untimed tasks stay untimed and get a `(copy)` suffix. The menu for an untimed We
 
 Both methods preserve the entry type, title, tags, note links, nested checklists and bullets. Copied checkboxes start unchecked. TaskTime omits trailing Obsidian block IDs from the copy. Text metadata such as Tasks due dates stays unchanged. Duplicating a planned repeat makes a separate one-off entry and leaves the occurrence available. **Create copy** on a planned repeat instead saves that occurrence and records it in the rules note.
 
-**Undo.** Select the curved arrow in the toolbar or run **TaskTime: Undo last schedule change**. TaskTime remembers a single scheduling change in memory, including an addition, copy, move or resize. Undo restores the entire saved change, including any other fields edited at the same time. A later task edit can replace or clear that record. Restarting or reloading TaskTime clears it. Deletions and series management are outside this command.
+**Undo.** Choose **Undo** in the brief confirmation after a scheduling change, select the curved arrow in the toolbar or run **TaskTime: Undo last schedule change**. TaskTime remembers a single scheduling change in memory, including an addition, copy, move or resize. Undo restores the entire saved change, including any other fields edited at the same time. A later task edit can replace or clear that record. Restarting or reloading TaskTime clears it. Deletions and series management are outside this command.
 
 TaskTime checks the affected notes before restoring them. If a note changed, review it manually. Undo keeps any newly created note and its original template. No undo history is written to plugin settings.
 

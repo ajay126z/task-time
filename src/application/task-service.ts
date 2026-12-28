@@ -35,6 +35,7 @@ export interface TaskServiceHost {
   getApp(): App;
   getData(): TaskTimeData;
   onChange(): void;
+  onCommit?(message: string, current?: () => boolean): void;
 }
 
 /** Owns the in-memory projections and the single serialized read/write queue. */
@@ -520,6 +521,16 @@ export class TaskService {
         if (from !== to) await this.readDay(to);
         if (!automatic) this.lastSchedule = undo;
         this.host.onChange();
+        if (!automatic && this.host.onCommit) {
+          const completion = child?.done ?? (change && !!original?.done !== !!change.done ? !!change.done : undefined);
+          const kind = child ? "Subtask" : "Task";
+          const message = completion !== undefined ? kind + (completion ? " completed" : " reopened")
+            : !undo ? "" : !original ? (change?.plainBullet ? "Event added" : "Task added")
+            : from !== to ? "Activity moved" : change?.allDay ? "Moved to all-day" : "Schedule updated";
+          // Feedback is optional. A notification failure cannot roll back committed Markdown.
+          try { this.host.onCommit(message, undo ? () => this.lastSchedule === undo && this.canUndoSchedule : undefined); }
+          catch (error) { console.error("TaskTime feedback failed", error); }
+        }
         return true;
       } catch (error) {
         if (uncertainWrite) this.report(new Error("Write outcome uncertain. Check repeat rules before retrying."));

@@ -118,8 +118,8 @@ export function categorySettings(plugin: TaskTimePlugin,
         await save();
         if (plan?.writes.length) {
           await plugin.applyCategoryUpdates(plan, batch.rules);
-          new Notice("Updated category tags in " + plan.writes.length + " notes.");
-        } else new Notice("Categories saved.");
+          if (d.showNotifications) new Notice("Updated category tags in " + plan.writes.length + " notes.");
+        } else if (d.showNotifications) new Notice("Categories saved.");
       } catch (error) {
         new Notice("Category update stopped. " + (error instanceof Error ? error.message : String(error)) +
           " Check the settings and use Save all to retry.", 10000);

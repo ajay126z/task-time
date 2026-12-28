@@ -9,7 +9,7 @@ import { drawDial } from "../calendar/dial";
 import { drawTimeline } from "../calendar/timeline";
 import { WEEK_HOUR_PX, drawWeek } from "../calendar/week";
 import type { PlannerContext } from "./context";
-type CalendarContext = Pick<PlannerContext, "brush" | "clockActivities" | "blockHighlight" | "displayedDays" | "date" | "plugin" | "zoom" | "captureSpan" | "priorityTags" | "hideAllDay" | "childDisclosure" | "drawAllDay" | "focusCapture" | "mode" | "selectDate" | "busy" | "dirty" | "render" | "horizontalWeekScroll" | "horizontalWeekTop" | "focusNow" | "weekScroll" | "half" | "contentEl" | "dialScroll" | "dayTimelineObserver" | "centerTimeline" | "tlScroll" | "positionTimeline">;
+type CalendarContext = Pick<PlannerContext, "brush" | "clockActivities" | "blockHighlight" | "displayedDays" | "date" | "plugin" | "zoom" | "captureSpan" | "priorityTags" | "hideAllDay" | "childDisclosure" | "drawAllDay" | "previewCapture" | "focusCapture" | "mode" | "selectDate" | "busy" | "dirty" | "render" | "horizontalWeekScroll" | "horizontalWeekTop" | "focusNow" | "weekScroll" | "half" | "contentEl" | "dialScroll" | "dayTimelineObserver" | "centerTimeline" | "tlScroll" | "positionTimeline">;
 
 /** Adapts view state and plugin actions to the calendar renderers and restores scroll. */
 export class PlannerCalendarBindings {
@@ -20,7 +20,8 @@ export class PlannerCalendarBindings {
       const rules = enabledActivityColors(plugin.data);
       if (rules?.length) {
         return pickCategory(plugin, rules, day, start, duration,
-          (event, title) => this.context.focusCapture(day, start, duration, event, title));
+          (event, title) => this.context.focusCapture(day, start, duration, event, title),
+          this.context.previewCapture(day, start, duration));
       }
       return this.context.focusCapture(day, start, duration);
     }

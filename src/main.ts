@@ -30,8 +30,10 @@ export default class TaskTimePlugin extends Plugin {
   data!: TaskTimeData;
   private tasks = new TaskService({
     getApp: () => this.app, getData: () => this.data, onChange: () => this.refreshViews(),
+    onCommit: (message, current) => this.scheduleFeedback(message, current),
   });
 
+  private feedback?: Notice;
   private focusModal?: FocusModal;
   private refreshTimer?: number;
   private generationTimer?: number;
@@ -134,6 +136,7 @@ export default class TaskTimePlugin extends Plugin {
   }
   onunload() {
     this.stopped = true;
+    this.feedback?.hide();
     this.focusModal?.close();
     this.futureRepeats?.stop();
     if (this.generationTimer !== undefined) window.clearTimeout(this.generationTimer);
@@ -161,7 +164,15 @@ export default class TaskTimePlugin extends Plugin {
     this.focusModal?.refresh();
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) if (leaf.view instanceof TaskTimeView) leaf.view.refresh();
   }
-  async persist() { await this.saveData(configuration(this.data)); await this.syncAll(); this.refreshViews(); }
+  async persist() {
+    if (!this.data.showNotifications) {
+      this.feedback?.hide();
+      this.feedback = undefined;
+    }
+    await this.saveData(configuration(this.data));
+    await this.syncAll();
+    this.refreshViews();
+  }
 
   private async checkPendingRepeats() {
     const path = this.data.repeatNotePath;
@@ -223,10 +234,31 @@ export default class TaskTimePlugin extends Plugin {
   scheduleAllDay(date: string, activity: Activity) {
     this.openActivityModal(date, { ...activity, allDay: false, start: 9 * 60, duration: 30 });
   }
+  private scheduleFeedback(message: string, current?: () => boolean) {
+    this.feedback?.hide();
+    this.feedback = undefined;
+    if (!this.data.showNotifications || !message || this.stopped || typeof createFragment !== "function") return;
+    const fragment = createFragment();
+    const status = fragment.createSpan({ cls: "tasktime-feedback", attr: { role: "status" } });
+    status.createSpan({ text: message });
+    if (current) {
+      const action = status.createEl("button", { text: "Undo", attr: { "aria-label": "Undo " + message.toLowerCase() } });
+      action.onclick = event => {
+        event.stopPropagation();
+        if (action.disabled || this.stopped || !current()) return;
+        action.disabled = true;
+        void this.undoSchedule();
+      };
+    }
+    this.feedback = new Notice(fragment, current ? 6500 : 1800);
+  }
+
   get canUndoSchedule() { return this.tasks.canUndoSchedule; }
   async undoSchedule() {
+    this.feedback?.hide();
+    this.feedback = undefined;
     const restored = await this.tasks.undoSchedule();
-    if (restored) new Notice("Schedule change undone.");
+    if (restored) this.scheduleFeedback("Schedule change undone");
     return restored;
   }
   copyActivity(from: string, id: string, to: string, start: number) {
@@ -278,7 +310,7 @@ export default class TaskTimePlugin extends Plugin {
       const snapshot = await this.tasks.seriesSnapshot();
       new RepeatRuleModal(this.app, this.data.weekStartsOn, snapshot.path,
         (link, pattern, item, nested) => this.tasks.appendRepeatRule(snapshot, link, pattern, item, nested),
-        this.data.timedTaskFormat === "bullet" ? "event" : "task").open();
+        this.data.timedTaskFormat === "bullet" ? "event" : "task", this.data.showNotifications).open();
     } catch (error) { this.report(error); }
   }
 
@@ -328,7 +360,7 @@ export default class TaskTimePlugin extends Plugin {
         ". Each entry saves separately. Canceling or a failed save stops the remaining entries.";
       return confirmAction(this.app, "Add repeats for " + day + "?", message, "Add " + ready.length);
     });
-    if (result) new Notice("Saved " + result.saved + " of " + result.total + " repeats for " + day + ".");
+    if (result && (this.data.showNotifications || result.saved < result.total)) new Notice("Saved " + result.saved + " of " + result.total + " repeats for " + day + ".");
   }
 
   async addFutureRepeats(file: TFile) {
@@ -361,6 +393,7 @@ export default class TaskTimePlugin extends Plugin {
   }
   async skipOccurrence(task: Activity) {
     if (!await this.tasks.updateSchedule(task, "skip")) return false;
+    if (!this.data.showNotifications) return true;
     const message = createFragment();
     message.createSpan({ text: "Occurrence skipped. " });
     const undo = message.createEl("button", { text: "Undo skip" });

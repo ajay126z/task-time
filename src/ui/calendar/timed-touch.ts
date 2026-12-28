@@ -20,6 +20,7 @@ export function bindTimelineTask(block: HTMLElement, open: (point: TaskMenuPoint
 
   return {
     begin(event: PointerEvent) {
+      if (event.isPrimary === false) return false;
       mouseMenu = event.pointerType === "mouse" && (event.button === 2 || event.ctrlKey);
       menuAttempted = false;
       return event.pointerType !== "mouse" || (event.button === 0 && !event.ctrlKey);

@@ -193,6 +193,14 @@ Obsidian 1.13.4 is the minimum supported version. The settings home groups 14 na
 
 Delete and nested-item removal use Obsidian confirmation dialogs; dismissal cancels the action. Closing a planner while dragging cancels the gesture rather than saving a partial move. Disabling or updating the plugin leaves pane restoration to Obsidian.
 
+## Interaction feedback and accessibility
+
+Calendar gestures share frame-based edge scrolling. Each frame rechecks the pointer against the scrolled calendar. The loop stops at the scroll limit, on cancellation and on release. Reduced motion lowers the speed and removes decorative animation. Invalid drops have text and an outline in addition to color.
+
+The editor is reachable from timeline entries and task rows with Enter or Space. Nested links and checklist controls keep their own actions. Blocks use arrow keys for spatial navigation and Home and End for date boundaries.
+
+Successful schedule writes offer one short-lived Undo action. The action checks the current transaction before restoring Markdown. A later edit invalidates the previous action. Successful completion changes receive a shorter status message.
+
 ## Blocks layout
 
 The [Blocos](https://blocos.co/) idea of selecting units of time translates to hourly rows for Day and aligned date columns for Week. Tiles follow calendar visibility so hidden summary counts never remove scheduled entries. Summary settings supply the preferred duration. The layout remains usable with summaries off. The shared Block shape preference defaults to rectangles. Squares and circles stay centered in the same time slots, with equal width and height even in wide panes. Normal selection protects the whole tile. Occupancy follows the time axis, horizontally in Day and vertically in Week. Multiple entries share separate lanes. In Paint mode, dashed gaps identify available targets, with a colored preview and exact times during a drag. Closing the palette restores editing gestures. The editor preserves minute precision.
