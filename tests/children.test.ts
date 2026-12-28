@@ -1,8 +1,10 @@
+import { checklistProgress } from "../src/ui/children-view";
 import { expect, it } from "vitest";
 import { nestedDraft, nestedLines, readChildItems, toggleChild } from "../src/notes/children";
 import { readEntries } from "../src/notes/note-store";
 it("reads mixed bullet/checklist hierarchies without turning children into calendar tasks", () => {
   const raw = ["- [ ] 16:20 - 17:50 Parent #priority/medium", "  - [ ] First", "    * [X] Nested [[Note]]", "  + Plain bullet", "  1. Numbered", "    continuation text", "  - [ ] 18:00 - 19:00 Child with a time"];
+  expect(checklistProgress(readChildItems(raw))).toEqual({ done: 1, total: 3 });
   expect(readChildItems(raw)).toEqual([
     { line: 1, text: "First", depth: 0, marker: "-", checked: false },
     { line: 2, text: "Nested [[Note]]", depth: 1, marker: "*", checked: true },

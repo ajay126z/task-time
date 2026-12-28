@@ -1,3 +1,4 @@
+import { renderActivityLabel } from "../activity-label";
 import { enabledActivityColors, tintActivity } from "../activity-tint";
 import { markRepeat } from "../task-tooltip";
 import { completionCounts } from "../../domain/task-details";
@@ -91,7 +92,7 @@ export class PlannerTaskLists {
         check.disabled = false;
       };
       const title = row.createSpan({ cls: task.done ? "tasktime-all-day-title is-done" : "tasktime-all-day-title" });
-      renderTaskTitle(title, displayTaskName(task.name, this.context.priorityTags, task.plainBullet, this.colors), (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, day));
+      renderActivityLabel(title, displayTaskName(task.name, this.context.priorityTags, task.plainBullet), this.colors, (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, day));
       const priority = !task.plainBullet && priorityFromTitle(task.name, this.context.priorityTags);
       if (priority) title.createSpan({ cls: "tasktime-priority", text: priority });
       if (task.repeat) title.title = task.repeat.description;
@@ -149,7 +150,7 @@ export class PlannerTaskLists {
       }
       const title = row.createSpan({ cls: task.done ? "tasktime-weekly-title is-done" : "tasktime-weekly-title" });
       const tags = this.context.priorityTags;
-      renderTaskTitle(title, displayTaskName(task.name, tags, task.plainBullet, this.colors), (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, weeklyKey(start)));
+      renderActivityLabel(title, displayTaskName(task.name, tags, task.plainBullet), this.colors, (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, weeklyKey(start)));
       const priority = !task.plainBullet && tags && priorityFromTitle(task.name, tags);
       if (priority) title.createSpan({ cls: "tasktime-priority", text: priority });
       const plan = row.createEl("button", { text: "Plan…", attr: { "aria-label": `Choose a day for ${task.name}` } });
@@ -245,13 +246,14 @@ export class PlannerTaskLists {
           this.context.busy = busy; if (!busy && this.context.dirty) this.context.render();
         });
       }
-      renderTaskTitle(label.createSpan({ cls: "tasktime-item-name" }), displayTaskName(a.name, this.context.priorityTags, a.plainBullet, this.colors), (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, date));
+      renderActivityLabel(label.createSpan({ cls: "tasktime-item-name" }), displayTaskName(a.name, this.context.priorityTags, a.plainBullet), this.colors, (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, date));
       const priority = !a.plainBullet && priorityFromTitle(a.name, this.context.priorityTags);
       if (priority) label.createSpan({ cls: "tasktime-priority", text: priority, attr: { "aria-label": `${priority} priority` } });
-      li.createSpan({
+      const time = li.createSpan({
         cls: "tasktime-item-time",
-        text: `${formatClock(a.start, fmt)}–${formatClock(a.start + a.duration, fmt)} · ${formatDuration(a.duration)}`,
+        text: `${formatClock(a.start, fmt)}–${formatClock(a.start + a.duration, fmt)}`,
       });
+      time.createSpan({ cls: "tasktime-item-duration", text: " · " + formatDuration(a.duration) });
       drawChildItems(li, a.children, (line, done) => this.context.plugin.markChildDone(date, a.id, line, done),
         (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, date), this.context.childDisclosure(date, a.id));
       this.taskActions(li, li, date, a);

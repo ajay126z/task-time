@@ -38,6 +38,10 @@ In Mixed mode, right-click a timed entry and choose **Convert to event** or **Co
 
 Plain bullets reserve time and support nested checklists. They have no completion controls and do not affect completion totals. You can still check off their subtasks individually.
 
+In task lists, a checkbox marks a task and a diamond marks an event. When activity colors are on, matching tags appear as category labels. A checklist heading such as **Checklist 2/3** counts completed subtasks and excludes plain bullets. Select it to collapse or expand the details. Narrow panes keep the time range and hide the extra duration label.
+
+Hover over a scheduled entry on the clock, timeline, Blocks grid or Month calendar to preview its time, categories and first six child items. Press Escape to dismiss the preview. Open the entry for the complete list.
+
 ## Repeating tasks and events
 
 Use repeating tasks and events to see your schedule before the corresponding Daily Notes exist. Browsing Day, Week or Month never creates those notes. Other plugins can only find entries actually saved in Markdown.

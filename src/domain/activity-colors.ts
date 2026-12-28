@@ -109,20 +109,24 @@ export function withCategory(title: string, tag: string, rules: ActivityColor[])
 }
 
 /** Render category names once. Keep the Markdown title intact for editing. */
-export function categoryDisplay(title: string, rules?: ActivityColor[]) {
-  if (!rules?.length) return title;
+export function categoryParts(title: string, rules?: ActivityColor[]) {
+  if (!rules?.length) return { name: title, categories: [] };
   const tokens = tagTokens(title);
-  const labels = new Set<string>();
+  const labels = new Map<string, ActivityColor>();
   for (const match of tokens.reverse()) {
     const rule = rules.find(r => ruleTags(r).includes(match[0].toLowerCase()));
     if (!rule) continue;
-    labels.add(categoryLabel(rule));
+    labels.set(categoryLabel(rule), rule);
     title = title.slice(0, match.index) + title.slice(match.index + match[0].length).trimStart();
   }
-  if (!labels.size) return title;
-  const name = title.trim();
-  return [name, ...Array.from(labels).reverse().filter(label => label.toLowerCase() !== name.toLowerCase())]
-    .filter(Boolean).join(" · ");
+  const name = labels.size ? title.trim() : title;
+  const categories = [...labels.values()].reverse().filter(rule => categoryLabel(rule).toLowerCase() !== name.toLowerCase());
+  return { name, categories };
+}
+
+export function categoryDisplay(title: string, rules?: ActivityColor[]) {
+  const { name, categories } = categoryParts(title, rules);
+  return [name, ...categories.map(categoryLabel)].filter(Boolean).join(" · ");
 }
 
 /** Count the union of scheduled minutes per tag per visible date, independent of tile size. */

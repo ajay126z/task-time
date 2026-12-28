@@ -10,7 +10,7 @@ import { trackTaskDrag } from "./drag-lifecycle";
 import { drawBlockGrid } from "./block-grid";
 import type { BlockDuration, GridInterval, TaskTimeData } from "../../core/types";
 import { fittedHorizontalScale, fittedVerticalScale } from "./fit";
-import { markRepeat, taskIsPast } from "../task-tooltip";
+import { bindTaskTooltip, markRepeat, taskIsPast } from "../task-tooltip";
 import { displayTaskName } from "../../domain/priority";
 import type { TaskPriority } from "../../core/types";
 import { bindTimelineTask } from "./timed-touch";
@@ -292,11 +292,10 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
       block.classList.toggle("is-done", !!a.done);
       block.classList.toggle("is-past", taskIsPast(a, day < o.todayKey, day === o.todayKey ? o.nowMin : null));
       block.setAttribute("tabindex", "0");
-      block.title = [titleFor(a, a.start, a.duration), a.repeat?.description].filter(Boolean).join("\n");
-      if (a.plainBullet) {
-        block.classList.add("is-event");
-        block.setAttribute("aria-label", block.title);
-      }
+      block.setAttribute("aria-label", titleFor(a, a.start, a.duration));
+      bindTaskTooltip(block, a, formatClock(a.start, fmt) + "–" + formatClock(a.start + a.duration, fmt)
+        + " · " + formatDuration(a.duration), o.priorityTags, o.activityColors);
+      if (a.plainBullet) block.classList.add("is-event");
       if (a.duration >= 30) {
         renderTaskTitle(block.createDiv({ cls: "tasktime-week-block-name" }), displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors), o.onLink ? (target, newLeaf) => o.onLink!(day, target, newLeaf) : undefined);
         if (a.duration >= 50) {
@@ -313,7 +312,6 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
         o.onChildDone ? (line, done) => o.onChildDone!(day, a.id, line, done) : undefined,
         o.onLink ? (target, newLeaf) => o.onLink!(day, target, newLeaf) : undefined, o.childDisclosure?.(day, a.id));
 
-      if (a.repeat) block.setAttribute("aria-label", titleFor(a, a.start, a.duration));
       markRepeat(block, a);
       const gesture = bindTimelineTask(block, point => o.onMenu?.(point, day, a));
       block.addEventListener("pointermove", (e: PointerEvent) => {
@@ -412,7 +410,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
           }
           if (copying) return;
           placeBlock(block, target, cur.start, cur.duration);
-          block.title = titleFor(a, cur.start, cur.duration);
+          block.setAttribute("aria-label", titleFor(a, cur.start, cur.duration));
           const time = block.querySelector<HTMLElement>(".tasktime-week-block-time");
           if (time) time.textContent = `${formatClock(cur.start, fmt)}–${formatClock(cur.start + cur.duration, fmt)}`;
         };
@@ -435,7 +433,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
           }
           if (allDay.finish(commit)) {
             placeBlock(block, day, orig.start, orig.duration);
-            block.title = titleFor(a, orig.start, orig.duration);
+            block.setAttribute("aria-label", titleFor(a, orig.start, orig.duration));
             o.onBusy(false); return;
           }
           o.onBusy(false);
@@ -446,7 +444,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
           const unchanged = target === day && cur.start === orig.start && cur.duration === orig.duration;
           if (!commit || unchanged) {
             placeBlock(block, day, orig.start, orig.duration);
-            block.title = titleFor(a, orig.start, orig.duration);
+            block.setAttribute("aria-label", titleFor(a, orig.start, orig.duration));
             const time = block.querySelector<HTMLElement>(".tasktime-week-block-time");
             if (time) time.textContent = `${formatClock(orig.start, fmt)}–${formatClock(orig.start + orig.duration, fmt)}`;
             return;

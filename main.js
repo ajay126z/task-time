@@ -208,19 +208,23 @@ function withCategory(title, tag, rules) {
   const id = (_a = clean.match(/(?:^|\s)(\^[\w-]+)$/u)) == null ? void 0 : _a[1];
   return [id ? clean.slice(0, -id.length).trimEnd() : clean, tag, id].filter(Boolean).join(" ");
 }
-function categoryDisplay(title, rules) {
-  if (!(rules == null ? void 0 : rules.length)) return title;
+function categoryParts(title, rules) {
+  if (!(rules == null ? void 0 : rules.length)) return { name: title, categories: [] };
   const tokens = tagTokens(title);
-  const labels = /* @__PURE__ */ new Set();
+  const labels = /* @__PURE__ */ new Map();
   for (const match of tokens.reverse()) {
     const rule = rules.find((r) => ruleTags(r).includes(match[0].toLowerCase()));
     if (!rule) continue;
-    labels.add(categoryLabel(rule));
+    labels.set(categoryLabel(rule), rule);
     title = title.slice(0, match.index) + title.slice(match.index + match[0].length).trimStart();
   }
-  if (!labels.size) return title;
-  const name = title.trim();
-  return [name, ...Array.from(labels).reverse().filter((label) => label.toLowerCase() !== name.toLowerCase())].filter(Boolean).join(" \xB7 ");
+  const name = labels.size ? title.trim() : title;
+  const categories = [...labels.values()].reverse().filter((rule) => categoryLabel(rule).toLowerCase() !== name.toLowerCase());
+  return { name, categories };
+}
+function categoryDisplay(title, rules) {
+  const { name, categories } = categoryParts(title, rules);
+  return [name, ...categories.map(categoryLabel)].filter(Boolean).join(" \xB7 ");
 }
 function activitySummary(days, plans, rules, from, to) {
   var _a, _b, _c;
@@ -5148,13 +5152,72 @@ function clockCornerSpace(width, diameter, controlHeight) {
   return width / 2 - Math.sqrt(depth * (diameter - depth));
 }
 
-// src/domain/task-details.ts
-function completionCounts(tasks) {
-  const checkboxes = tasks.filter((task) => !task.plainBullet);
-  return { done: checkboxes.filter((task) => task.done).length, total: checkboxes.length };
+// src/ui/activity-label.ts
+function renderActivityLabel(host, title, colors, open) {
+  const { name, categories } = categoryParts(title, colors);
+  renderTaskTitle(host, open ? name : taskTitleParts(name).map((part) => part.text).join(""), open);
+  for (const rule of categories) {
+    const label = categoryLabel(rule);
+    const chip = host.createSpan({ cls: "tasktime-category-chip", text: label, attr: { "aria-label": "Category " + label } });
+    chip.style.setProperty("--tt-tint", rule.color);
+  }
 }
-function completionLabel(task) {
-  return task.plainBullet ? "" : task.done ? "Completed" : "Not completed";
+
+// src/ui/children-view.ts
+function checklistProgress(items) {
+  const checks = items.filter((item) => item.checked !== void 0);
+  return { done: checks.filter((item) => item.checked).length, total: checks.length };
+}
+function drawChildItems(parent, items, toggle, open, disclosure) {
+  var _a;
+  if (!(items == null ? void 0 : items.length)) return;
+  const list2 = parent.createEl("ul", { cls: "tasktime-children", attr: { "aria-label": "Task checklist and notes", tabindex: "0" } });
+  let collapsed = (_a = disclosure == null ? void 0 : disclosure.collapsed) != null ? _a : false;
+  const control = list2.createEl("li", { cls: "tasktime-children-control" });
+  const button = control.createEl("button", { cls: "tasktime-children-toggle", attr: { type: "button" } });
+  const { done, total } = checklistProgress(items);
+  const summary = total ? "Checklist " + done + "/" + total : "Notes \xB7 " + items.length;
+  if (total) {
+    list2.setAttribute("aria-label", "Checklist: " + done + " of " + total + " complete");
+    button.style.setProperty("--tt-progress", 100 * done / total + "%");
+    button.classList.add("has-progress");
+  }
+  const update = () => {
+    list2.classList.toggle("is-collapsed", collapsed);
+    button.textContent = `${collapsed ? "\u25B8" : "\u25BE"} ${summary}`;
+    button.setAttribute("aria-expanded", String(!collapsed));
+  };
+  update();
+  button.onclick = (event) => {
+    event.stopPropagation();
+    collapsed = !collapsed;
+    disclosure == null ? void 0 : disclosure.onChange(collapsed);
+    update();
+  };
+  list2.addEventListener("pointerdown", (event) => event.stopPropagation());
+  list2.addEventListener("click", (event) => event.stopPropagation());
+  list2.addEventListener("keydown", (event) => event.stopPropagation());
+  for (const item of items) {
+    const row = list2.createEl("li", { cls: item.checked ? "tasktime-child is-done" : "tasktime-child" });
+    row.style.paddingInlineStart = `${item.depth * 12}px`;
+    if (item.checked !== void 0) {
+      const check = row.createEl("input", { attr: { type: "checkbox", "aria-label": item.text || "Checklist item" } });
+      check.checked = item.checked;
+      check.disabled = !toggle;
+      check.onchange = async () => {
+        const done2 = check.checked;
+        check.disabled = true;
+        try {
+          if (!await (toggle == null ? void 0 : toggle(item.line, done2))) check.checked = item.checked;
+        } catch (e) {
+          check.checked = item.checked;
+        } finally {
+          check.disabled = !toggle;
+        }
+      };
+    } else row.createSpan({ cls: "tasktime-child-marker", text: /^\d/.test(item.marker) ? item.marker : "\u2022", attr: { "aria-hidden": "true" } });
+    renderTaskTitle(row.createSpan({ cls: "tasktime-child-text" }), item.text, open);
+  }
 }
 
 // src/ui/task-tooltip.ts
@@ -5170,8 +5233,9 @@ var nextId = 0;
 function bindTaskTooltip(host, task, time, tags = DEFAULT_PRIORITY_TAGS, colors) {
   let close;
   const hide = () => close == null ? void 0 : close();
-  const show = () => {
-    var _a, _b, _c;
+  const show = (event) => {
+    var _a;
+    if ("buttons" in event && event.buttons || event.type === "focus" && !host.matches(":focus-visible")) return;
     activeClose == null ? void 0 : activeClose();
     const doc = host.ownerDocument, win = doc.defaultView;
     if (!win || !host.isConnected) return;
@@ -5181,17 +5245,25 @@ function bindTaskTooltip(host, task, time, tags = DEFAULT_PRIORITY_TAGS, colors)
     const add = (cls, text) => {
       return popup.createDiv({ cls, text });
     };
-    add("tasktime-tooltip-name", displayTaskName(task.name, tags, task.plainBullet, colors));
-    add("tasktime-tooltip-time", task.plainBullet ? `Event \xB7 ${time}` : time);
-    if (task.repeat) add("tasktime-tooltip-meta", "\u21BB " + task.repeat.description);
+    tintActivity(popup, task.name, colors);
+    const kind = task.plainBullet ? "Event" : task.done ? "Completed task" : "Task";
+    const header = add("tasktime-tooltip-kind", kind);
+    if (task.plainBullet) header.addClass("is-event");
     const priority = !task.plainBullet && priorityFromTitle(task.name, tags);
-    const meta = [priority && `${priority[0].toUpperCase()}${priority.slice(1)} priority`, completionLabel(task)].filter(Boolean).join(" \xB7 ");
-    if (meta) add("tasktime-tooltip-meta", meta);
-    for (const item of ((_a = task.children) != null ? _a : []).slice(0, 10)) {
-      const row = add("tasktime-tooltip-child", `${item.checked === void 0 ? "\u2022" : item.checked ? "\u2611" : "\u2610"} ${item.text}`);
-      row.style.paddingInlineStart = `${item.depth * 12}px`;
+    if (priority) header.createSpan({ cls: "tasktime-priority", text: priority + " priority" });
+    renderActivityLabel(add("tasktime-tooltip-name", ""), displayTaskName(task.name, tags, task.plainBullet), colors);
+    add("tasktime-tooltip-time", time);
+    if (task.repeat) add("tasktime-tooltip-meta", "\u21BB " + task.repeat.description);
+    const children = (_a = task.children) != null ? _a : [];
+    const { done, total } = checklistProgress(children);
+    if (children.length) add("tasktime-tooltip-summary", total ? done + "/" + total + " complete" : "Notes");
+    for (const item of children.slice(0, 6)) {
+      const text = taskTitleParts(item.text).map((part) => part.text).join("");
+      const row = add("tasktime-tooltip-child", (item.checked === void 0 ? "\u2022 " : item.checked ? "\u2611 " : "\u2610 ") + text);
+      if (item.checked) row.addClass("is-done");
+      row.style.paddingInlineStart = String(item.depth * 12) + "px";
     }
-    if (((_c = (_b = task.children) == null ? void 0 : _b.length) != null ? _c : 0) > 10) add("tasktime-tooltip-meta", `${task.children.length - 10} more items \xB7 Open the task to see all`);
+    if (children.length > 6) add("tasktime-tooltip-meta", "+" + (children.length - 6) + " more");
     host.setAttribute("aria-describedby", popup.id);
     const r = host.getBoundingClientRect(), p = popup.getBoundingClientRect();
     popup.style.left = `${Math.max(8, Math.min(r.left, win.innerWidth - p.width - 8))}px`;
@@ -6174,7 +6246,7 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
         appearance.track(button, a);
         if (o.showBlockLabels !== false) run(button, index, entries.length === 1, continuation, key, (a.plainBullet ? "\u25C6 " : a.done ? "\u2713 " : "\u25A1 ") + name);
         markRepeat(button, a);
-        bindTaskTooltip(button, a, range(a), o.priorityTags, o.activityColors);
+        bindTaskTooltip(button, a, range(a) + " \xB7 " + formatDuration(a.duration), o.priorityTags, o.activityColors);
         if (paint) button.disabled = true;
         else gestures2.bind(button, day, cell, a);
       }
@@ -6192,58 +6264,6 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
   if (mobileUI(body.ownerDocument)) {
     const column = body.querySelector(".tasktime-block-column");
     if (column) body.style.setProperty("--tt-target-width", column.getBoundingClientRect().width / across + "px");
-  }
-}
-
-// src/ui/children-view.ts
-function drawChildItems(parent, items, toggle, open, disclosure) {
-  var _a;
-  if (!(items == null ? void 0 : items.length)) return;
-  const list2 = parent.createEl("ul", { cls: "tasktime-children", attr: { "aria-label": "Task checklist and notes", tabindex: "0" } });
-  let collapsed = (_a = disclosure == null ? void 0 : disclosure.collapsed) != null ? _a : false;
-  const control = list2.createEl("li", { cls: "tasktime-children-control" });
-  const button = control.createEl("button", { cls: "tasktime-children-toggle", attr: { type: "button" } });
-  const update = () => {
-    list2.classList.toggle("is-collapsed", collapsed);
-    button.textContent = `${collapsed ? "\u25B8" : "\u25BE"} Checklist / notes \xB7 ${items.length}`;
-    button.setAttribute("aria-expanded", String(!collapsed));
-  };
-  update();
-  button.onclick = (event) => {
-    event.stopPropagation();
-    collapsed = !collapsed;
-    disclosure == null ? void 0 : disclosure.onChange(collapsed);
-    update();
-  };
-  const checks = items.filter((item) => item.checked !== void 0);
-  if (checks.length) {
-    const progress = `${checks.filter((item) => item.checked).length}/${checks.length} complete`;
-    list2.setAttribute("data-progress", progress);
-    list2.setAttribute("aria-label", `Checklist: ${progress}`);
-  }
-  list2.addEventListener("pointerdown", (event) => event.stopPropagation());
-  list2.addEventListener("click", (event) => event.stopPropagation());
-  list2.addEventListener("keydown", (event) => event.stopPropagation());
-  for (const item of items) {
-    const row = list2.createEl("li", { cls: item.checked ? "tasktime-child is-done" : "tasktime-child" });
-    row.style.paddingInlineStart = `${item.depth * 12}px`;
-    if (item.checked !== void 0) {
-      const check = row.createEl("input", { attr: { type: "checkbox", "aria-label": item.text || "Checklist item" } });
-      check.checked = item.checked;
-      check.disabled = !toggle;
-      check.onchange = async () => {
-        const done = check.checked;
-        check.disabled = true;
-        try {
-          if (!await (toggle == null ? void 0 : toggle(item.line, done))) check.checked = item.checked;
-        } catch (e) {
-          check.checked = item.checked;
-        } finally {
-          check.disabled = !toggle;
-        }
-      };
-    } else row.createSpan({ cls: "tasktime-child-marker", text: /^\d/.test(item.marker) ? item.marker : "\u2022", attr: { "aria-hidden": "true" } });
-    renderTaskTitle(row.createSpan({ cls: "tasktime-child-text" }), item.text, open);
   }
 }
 
@@ -6553,7 +6573,7 @@ function drawTimeline(parent, o) {
 // src/ui/calendar/week.ts
 var WEEK_HOUR_PX = 44;
 function drawWeek(root, o) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o;
   const { from, to } = visibleHours(o.hours);
   const trackActivity = o.blockSize ? void 0 : activityLegend(root, o.days, o.plans, o.activityColors, from, to, o.blockHighlight, o.showActivityLegend);
   const weekendClass = (day) => o.shadeWeekends && isWeekend(day, o.weekendDays) ? " tasktime-weekend" : "";
@@ -6769,18 +6789,16 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
       block.classList.toggle("is-done", !!a.done);
       block.classList.toggle("is-past", taskIsPast(a, day < o.todayKey, day === o.todayKey ? o.nowMin : null));
       block.setAttribute("tabindex", "0");
-      block.title = [titleFor(a, a.start, a.duration), (_n = a.repeat) == null ? void 0 : _n.description].filter(Boolean).join("\n");
-      if (a.plainBullet) {
-        block.classList.add("is-event");
-        block.setAttribute("aria-label", block.title);
-      }
+      block.setAttribute("aria-label", titleFor(a, a.start, a.duration));
+      bindTaskTooltip(block, a, formatClock(a.start, fmt) + "\u2013" + formatClock(a.start + a.duration, fmt) + " \xB7 " + formatDuration(a.duration), o.priorityTags, o.activityColors);
+      if (a.plainBullet) block.classList.add("is-event");
       if (a.duration >= 30) {
         renderTaskTitle(block.createDiv({ cls: "tasktime-week-block-name" }), displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors), o.onLink ? (target, newLeaf) => o.onLink(day, target, newLeaf) : void 0);
         if (a.duration >= 50) {
           block.createDiv({ cls: "tasktime-week-block-time", text: `${formatClock(a.start, fmt)}\u2013${formatClock(a.start + a.duration, fmt)}` });
         }
       }
-      if ((_o = a.children) == null ? void 0 : _o.length) {
+      if ((_n = a.children) == null ? void 0 : _n.length) {
         block.classList.add("has-children");
         block.createEl("button", { cls: "tasktime-block-grip", text: "\u283F", attr: { "aria-label": `Drag ${a.name} to another day or time`, title: "Drag task (including checklist)" } });
       }
@@ -6789,9 +6807,8 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
         a.children,
         o.onChildDone ? (line, done) => o.onChildDone(day, a.id, line, done) : void 0,
         o.onLink ? (target, newLeaf) => o.onLink(day, target, newLeaf) : void 0,
-        (_p = o.childDisclosure) == null ? void 0 : _p.call(o, day, a.id)
+        (_o = o.childDisclosure) == null ? void 0 : _o.call(o, day, a.id)
       );
-      if (a.repeat) block.setAttribute("aria-label", titleFor(a, a.start, a.duration));
       markRepeat(block, a);
       const gesture = bindTimelineTask(block, (point) => {
         var _a2;
@@ -6893,7 +6910,7 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
           }
           if (copying) return;
           placeBlock(block, target, cur.start, cur.duration);
-          block.title = titleFor(a, cur.start, cur.duration);
+          block.setAttribute("aria-label", titleFor(a, cur.start, cur.duration));
           const time = block.querySelector(".tasktime-week-block-time");
           if (time) time.textContent = `${formatClock(cur.start, fmt)}\u2013${formatClock(cur.start + cur.duration, fmt)}`;
         };
@@ -6916,7 +6933,7 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
           }
           if (allDay.finish(commit)) {
             placeBlock(block, day, orig.start, orig.duration);
-            block.title = titleFor(a, orig.start, orig.duration);
+            block.setAttribute("aria-label", titleFor(a, orig.start, orig.duration));
             o.onBusy(false);
             return;
           }
@@ -6928,7 +6945,7 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
           const unchanged = target === day && cur.start === orig.start && cur.duration === orig.duration;
           if (!commit || unchanged) {
             placeBlock(block, day, orig.start, orig.duration);
-            block.title = titleFor(a, orig.start, orig.duration);
+            block.setAttribute("aria-label", titleFor(a, orig.start, orig.duration));
             const time = block.querySelector(".tasktime-week-block-time");
             if (time) time.textContent = `${formatClock(orig.start, fmt)}\u2013${formatClock(orig.start + orig.duration, fmt)}`;
             return;
@@ -8284,6 +8301,12 @@ function displayedWeekDays(date, data, pageStart) {
   return visibleWeekDays(date, { weekStartsOn: data.weekStartsOn, weekDaysShown: count, weekendDays: data.weekendDays });
 }
 
+// src/domain/task-details.ts
+function completionCounts(tasks) {
+  const checkboxes = tasks.filter((task) => !task.plainBullet);
+  return { done: checkboxes.filter((task) => task.done).length, total: checkboxes.length };
+}
+
 // src/ui/calendar/month.ts
 function monthDays(date, firstWeekday) {
   const first = `${date.slice(0, 7)}-01`;
@@ -8384,14 +8407,16 @@ function drawMonth(root, options) {
       const time = task.allDay ? "All-day" : formatClock(task.start, options.clockFormat);
       const preview = cell.createSpan({
         cls: `tasktime-month-preview${task.done ? " is-done" : ""}${task.allDay ? " is-all-day" : ""}`,
-        attr: { title: `${task.plainBullet ? "Event \xB7 " : ""}${time} \xB7 ${name} \u2014 Drag to another date` }
+        // Prevent the date button's native availability tooltip from covering this preview.
+        attr: { title: "", "aria-label": `${task.plainBullet ? "Event \xB7 " : ""}${time} \xB7 ${name} \u2014 Drag to another date` }
       });
       tintActivity(preview, task.name, options.activityColors);
       if (task.plainBullet) preview.addClass("is-event");
       if (!task.allDay) preview.createSpan({ cls: "tasktime-month-start", text: time });
       preview.createSpan({ cls: "tasktime-month-name", text: name });
       preview.classList.toggle("is-past", taskIsPast(task, day < options.today, day === options.today ? nowMin : null));
-      if (task.repeat) preview.title = name + " \xB7 " + time + " \xB7 " + task.repeat.description;
+      const range = task.allDay ? time : time + "\u2013" + formatClock(task.start + task.duration, options.clockFormat) + " \xB7 " + formatDuration(task.duration);
+      bindTaskTooltip(preview, task, range, options.priorityTags, options.activityColors);
       markRepeat(preview, task);
       bindTaskContext(
         preview,
@@ -8863,7 +8888,7 @@ var PlannerTaskLists = class {
         check.disabled = false;
       };
       const title = row.createSpan({ cls: task.done ? "tasktime-all-day-title is-done" : "tasktime-all-day-title" });
-      renderTaskTitle(title, displayTaskName(task.name, this.context.priorityTags, task.plainBullet, this.colors), (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, day));
+      renderActivityLabel(title, displayTaskName(task.name, this.context.priorityTags, task.plainBullet), this.colors, (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, day));
       const priority = !task.plainBullet && priorityFromTitle(task.name, this.context.priorityTags);
       if (priority) title.createSpan({ cls: "tasktime-priority", text: priority });
       if (task.repeat) title.title = task.repeat.description;
@@ -8933,7 +8958,7 @@ var PlannerTaskLists = class {
       }
       const title = row.createSpan({ cls: task.done ? "tasktime-weekly-title is-done" : "tasktime-weekly-title" });
       const tags = this.context.priorityTags;
-      renderTaskTitle(title, displayTaskName(task.name, tags, task.plainBullet, this.colors), (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, weeklyKey(start)));
+      renderActivityLabel(title, displayTaskName(task.name, tags, task.plainBullet), this.colors, (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, weeklyKey(start)));
       const priority = !task.plainBullet && tags && priorityFromTitle(task.name, tags);
       if (priority) title.createSpan({ cls: "tasktime-priority", text: priority });
       const plan = row.createEl("button", { text: "Plan\u2026", attr: { "aria-label": `Choose a day for ${task.name}` } });
@@ -9035,13 +9060,14 @@ var PlannerTaskLists = class {
           if (!busy && this.context.dirty) this.context.render();
         });
       }
-      renderTaskTitle(label.createSpan({ cls: "tasktime-item-name" }), displayTaskName(a.name, this.context.priorityTags, a.plainBullet, this.colors), (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, date));
+      renderActivityLabel(label.createSpan({ cls: "tasktime-item-name" }), displayTaskName(a.name, this.context.priorityTags, a.plainBullet), this.colors, (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, date));
       const priority = !a.plainBullet && priorityFromTitle(a.name, this.context.priorityTags);
       if (priority) label.createSpan({ cls: "tasktime-priority", text: priority, attr: { "aria-label": `${priority} priority` } });
-      li.createSpan({
+      const time = li.createSpan({
         cls: "tasktime-item-time",
-        text: `${formatClock(a.start, fmt)}\u2013${formatClock(a.start + a.duration, fmt)} \xB7 ${formatDuration(a.duration)}`
+        text: `${formatClock(a.start, fmt)}\u2013${formatClock(a.start + a.duration, fmt)}`
       });
+      time.createSpan({ cls: "tasktime-item-duration", text: " \xB7 " + formatDuration(a.duration) });
       drawChildItems(
         li,
         a.children,

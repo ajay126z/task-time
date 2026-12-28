@@ -4,6 +4,13 @@
 
 TaskTime provides a compact calendar over tasks that remain readable and editable in ordinary notes. Views are alternate presentations of the same note content. The plugin avoids a second task database and advanced project-management state.
 
+## Activity appearance
+
+- Keep checkboxes for tasks and diamonds for events. Use a subtle surface and a stronger edge for configured colors. Past cards mute the label while the controls stay legible.
+- Render matched categories as chips in lists and tooltips. Compact calendar labels use the same category names inline. Preserve wiki links in interactive titles and show their visible text in passive previews.
+- Keep checklist counts in the disclosure control so collapsing a list keeps its progress visible. Exclude notes and numbered bullets from the count.
+- Calendar tooltips share a single passive popup. Show the entry type, title, range, optional priority and recurrence, and a short child preview. Suppress hover while a pointer button is held.
+
 ## Visual foundation
 
 TaskTime follows the active Obsidian theme. The opening rules in `styles.css` define local spacing, type, surface, border, shadow and interaction values. The planner, settings rows, dialogs, previews and floating elements each establish their own scope so these values also work in separate windows.

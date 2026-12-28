@@ -1,6 +1,9 @@
 import type { Activity, ActivityColor, TaskPriority } from "../core/types";
 import { DEFAULT_PRIORITY_TAGS, displayTaskName, priorityFromTitle } from "../domain/priority";
-import { completionLabel } from "../domain/task-details";
+import { renderActivityLabel } from "./activity-label";
+import { checklistProgress } from "./children-view";
+import { tintActivity } from "./activity-tint";
+import { taskTitleParts } from "./task-links";
 export function markRepeat(host: Element, task: Activity) {
   if (!task.repeat) return;
   host.classList.toggle("is-repeat", true);
@@ -16,24 +19,33 @@ let nextId = 0;
 export function bindTaskTooltip(host: Element, task: Activity, time: string, tags = DEFAULT_PRIORITY_TAGS as Record<TaskPriority, string>, colors?: ActivityColor[]) {
   let close: (() => void) | undefined;
   const hide = () => close?.();
-  const show = () => {
+  const show = (event: Event) => {
+    if (("buttons" in event && event.buttons) || (event.type === "focus" && !host.matches(":focus-visible"))) return;
     activeClose?.();
     const doc = host.ownerDocument, win = doc.defaultView;
     if (!win || !host.isConnected) return;
     const popup = doc.body.createDiv({ cls: "tasktime-task-tooltip" });
     popup.id = `tasktime-task-tooltip-${++nextId}`; popup.setAttribute("role", "tooltip");
     const add = (cls: string, text: string) => { return popup.createDiv({ cls, text }); };
-    add("tasktime-tooltip-name", displayTaskName(task.name, tags, task.plainBullet, colors));
-    add("tasktime-tooltip-time", task.plainBullet ? `Event · ${time}` : time);
-    if (task.repeat) add("tasktime-tooltip-meta", "↻ " + task.repeat.description);
+    tintActivity(popup, task.name, colors);
+    const kind = task.plainBullet ? "Event" : task.done ? "Completed task" : "Task";
+    const header = add("tasktime-tooltip-kind", kind);
+    if (task.plainBullet) header.addClass("is-event");
     const priority = !task.plainBullet && priorityFromTitle(task.name, tags);
-    const meta = [priority && `${priority[0].toUpperCase()}${priority.slice(1)} priority`, completionLabel(task)].filter(Boolean).join(" · ");
-    if (meta) add("tasktime-tooltip-meta", meta);
-    for (const item of (task.children ?? []).slice(0, 10)) {
-      const row = add("tasktime-tooltip-child", `${item.checked === undefined ? "•" : item.checked ? "☑" : "☐"} ${item.text}`);
-      row.style.paddingInlineStart = `${item.depth * 12}px`;
+    if (priority) header.createSpan({ cls: "tasktime-priority", text: priority + " priority" });
+    renderActivityLabel(add("tasktime-tooltip-name", ""), displayTaskName(task.name, tags, task.plainBullet), colors);
+    add("tasktime-tooltip-time", time);
+    if (task.repeat) add("tasktime-tooltip-meta", "↻ " + task.repeat.description);
+    const children = task.children ?? [];
+    const { done, total } = checklistProgress(children);
+    if (children.length) add("tasktime-tooltip-summary", total ? done + "/" + total + " complete" : "Notes");
+    for (const item of children.slice(0, 6)) {
+      const text = taskTitleParts(item.text).map(part => part.text).join("");
+      const row = add("tasktime-tooltip-child", (item.checked === undefined ? "• " : item.checked ? "☑ " : "☐ ") + text);
+      if (item.checked) row.addClass("is-done");
+      row.style.paddingInlineStart = String(item.depth * 12) + "px";
     }
-    if ((task.children?.length ?? 0) > 10) add("tasktime-tooltip-meta", `${task.children!.length - 10} more items · Open the task to see all`);
+    if (children.length > 6) add("tasktime-tooltip-meta", "+" + (children.length - 6) + " more");
     host.setAttribute("aria-describedby", popup.id);
     const r = host.getBoundingClientRect(), p = popup.getBoundingClientRect();
     popup.style.left = `${Math.max(8, Math.min(r.left, win.innerWidth - p.width - 8))}px`;

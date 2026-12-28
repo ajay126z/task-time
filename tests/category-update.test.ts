@@ -2,12 +2,22 @@ import { expect, it, vi } from "vitest";
 import type { TFile, Vault } from "obsidian";
 import { configuration } from "../src/core/config";
 import { categoryTitle } from "../src/domain/block-paint";
-import { activityColor, categoryBatch, categoryDisplay, suggestActivityTag, withCategory } from "../src/domain/activity-colors";
+import { activityColor, categoryBatch, categoryDisplay, categoryParts, suggestActivityTag, withCategory } from "../src/domain/activity-colors";
 import { updateCategoryText } from "../src/notes/category-update";
 import { applyCategoryUpdates } from "../src/application/category-update";
 
 vi.mock("../src/integrations/daily", () => ({}));
 vi.mock("../src/integrations/weekly-notes", () => ({}));
+
+it("keeps category colors with their labels and preserves links and unconfigured tags", () => {
+  const work = { tag: "#task/work", aliases: ["#office"], color: "#4789e6" };
+  const gym = { tag: "#task/gym", color: "#26976c" };
+  const title = "Read [[Plan|Brief]] #other #office #task/work #task/gym";
+  expect(categoryParts(title, [gym, work])).toEqual({ name: "Read [[Plan|Brief]] #other", categories: [work, gym] });
+  expect(categoryParts(title)).toEqual({ name: title, categories: [] });
+  expect(categoryParts("Gym #task/gym", [gym])).toEqual({ name: "Gym", categories: [] });
+  expect(categoryParts("#office", [work])).toEqual({ name: "", categories: [work] });
+});
 
 const data = configuration({ noteHeading: "Tasks", weeklyTaskHeading: "Week" });
 const replacements = new Map([["#work", "#task/office"]]);

@@ -1,14 +1,14 @@
 import type { Activity, ActivityColor, BlockDuration, TaskPriority } from "../../core/types";
 import { activityColor } from "../../domain/activity-colors";
 import { tintActivity } from "../activity-tint";
-import { markRepeat } from "../task-tooltip";
+import { bindTaskTooltip, markRepeat } from "../task-tooltip";
 import { bindTaskContext, type TaskMenuPoint } from "../task-actions";
 import { completionCounts } from "../../domain/task-details";
 import type { DayHours } from "../../domain/hours";
 import { formatBlocks, timeBlocks } from "../../domain/time-blocks";
 import { taskIsPast } from "../task-tooltip";
 import { bindAllDaySource, bindAllDayTarget } from "./all-day-drag";
-import { addDays, dateKey, formatClock, parseKey } from "../../domain/plan";
+import { addDays, dateKey, formatClock, formatDuration, parseKey } from "../../domain/plan";
 import { isWeekend, weekStart, weekNumber } from "../../domain/weekly";
 import { displayTaskName } from "../../domain/priority";
 
@@ -113,13 +113,16 @@ export function drawMonth(root: HTMLElement, options: {
       const name = displayTaskName(task.name, options.priorityTags, task.plainBullet, options.activityColors);
       const time = task.allDay ? "All-day" : formatClock(task.start, options.clockFormat);
       const preview = cell.createSpan({ cls: `tasktime-month-preview${task.done ? " is-done" : ""}${task.allDay ? " is-all-day" : ""}`,
-        attr: { title: `${task.plainBullet ? "Event · " : ""}${time} · ${name} — Drag to another date` } });
+        // Prevent the date button's native availability tooltip from covering this preview.
+        attr: { title: "", "aria-label": `${task.plainBullet ? "Event · " : ""}${time} · ${name} — Drag to another date` } });
       tintActivity(preview, task.name, options.activityColors);
       if (task.plainBullet) preview.addClass("is-event");
       if (!task.allDay) preview.createSpan({ cls: "tasktime-month-start", text: time });
       preview.createSpan({ cls: "tasktime-month-name", text: name });
       preview.classList.toggle("is-past", taskIsPast(task, day < options.today, day === options.today ? nowMin : null));
-      if (task.repeat) preview.title = name + " · " + time + " · " + task.repeat.description;
+      const range = task.allDay ? time : time + "–" + formatClock(task.start + task.duration, options.clockFormat)
+        + " · " + formatDuration(task.duration);
+      bindTaskTooltip(preview, task, range, options.priorityTags, options.activityColors);
       markRepeat(preview, task);
       bindTaskContext(preview, point => options.onMenu(point, day, task),
         event => !("pointerType" in event && event.pointerType === "touch"));

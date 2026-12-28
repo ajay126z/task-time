@@ -2,6 +2,11 @@ import type { ChildItem } from "../notes/children";
 import { renderTaskTitle } from "./task-links";
 import type { OpenTaskLink } from "./task-links";
 
+export function checklistProgress(items: ChildItem[]) {
+  const checks = items.filter(item => item.checked !== undefined);
+  return { done: checks.filter(item => item.checked).length, total: checks.length };
+}
+
 /** Compact, scrollable in calendar blocks; fully expanded in task lists. */
 export function drawChildItems(parent: HTMLElement, items: ChildItem[] | undefined,
   toggle: ((line: number, done: boolean) => Promise<boolean>) | undefined, open?: OpenTaskLink, disclosure?: { collapsed: boolean; onChange(collapsed: boolean): void }): void {
@@ -10,19 +15,20 @@ export function drawChildItems(parent: HTMLElement, items: ChildItem[] | undefin
   let collapsed = disclosure?.collapsed ?? false;
   const control = list.createEl("li", { cls: "tasktime-children-control" });
   const button = control.createEl("button", { cls: "tasktime-children-toggle", attr: { type: "button" } });
+  const { done, total } = checklistProgress(items);
+  const summary = total ? "Checklist " + done + "/" + total : "Notes · " + items.length;
+  if (total) {
+    list.setAttribute("aria-label", "Checklist: " + done + " of " + total + " complete");
+    button.style.setProperty("--tt-progress", (100 * done / total) + "%");
+    button.classList.add("has-progress");
+  }
   const update = () => {
     list.classList.toggle("is-collapsed", collapsed);
-    button.textContent = `${collapsed ? "▸" : "▾"} Checklist / notes · ${items.length}`;
+    button.textContent = `${collapsed ? "▸" : "▾"} ${summary}`;
     button.setAttribute("aria-expanded", String(!collapsed));
   };
   update();
   button.onclick = (event) => { event.stopPropagation(); collapsed = !collapsed; disclosure?.onChange(collapsed); update(); };
-  const checks = items.filter((item) => item.checked !== undefined);
-  if (checks.length) {
-    const progress = `${checks.filter((item) => item.checked).length}/${checks.length} complete`;
-    list.setAttribute("data-progress", progress);
-    list.setAttribute("aria-label", `Checklist: ${progress}`);
-  }
   list.addEventListener("pointerdown", (event) => event.stopPropagation());
   list.addEventListener("click", (event) => event.stopPropagation());
   list.addEventListener("keydown", (event) => event.stopPropagation());

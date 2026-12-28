@@ -1,7 +1,7 @@
 import { paintRange, tileGaps } from "../../domain/block-paint";
 import type { Activity, BlockDuration } from "../../core/types";
 import { outsideHours, visibleHours } from "../../domain/hours";
-import { formatClock, MIN_ACTIVITY, type Span } from "../../domain/plan";
+import { formatClock, formatDuration, MIN_ACTIVITY, type Span } from "../../domain/plan";
 import { displayTaskName } from "../../domain/priority";
 import { mobileUI } from "../mobile";
 import { blockAppearance } from "./block-appearance";
@@ -156,7 +156,7 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
         appearance.track(button, a);
         if (o.showBlockLabels !== false) run(button, index, entries.length === 1, continuation, key, (a.plainBullet ? "◆ " : a.done ? "✓ " : "□ ") + name);
         markRepeat(button, a);
-        bindTaskTooltip(button, a, range(a), o.priorityTags, o.activityColors);
+        bindTaskTooltip(button, a, range(a) + " · " + formatDuration(a.duration), o.priorityTags, o.activityColors);
         if (paint) button.disabled = true;
         else gestures.bind(button, day, cell, a);
       }

@@ -282,7 +282,10 @@ module.exports = class DesktopQA extends Plugin {
         blockDensity: t.data.blockDensity, blockShape: t.data.blockShape };
       try {
         t.getPlan = date => date === day(1) ? [
-          { id: "focus", name: "Focus #task/work", start: 480, duration: 30 },
+          { id: "focus", name: "Focus #task/work", start: 480, duration: 30, children: [
+            { text: "Review [[Folder/Brief|Brief]]", checked: true, line: 1, depth: 0, marker: "-" },
+            { text: "Notes", line: 2, depth: 0, marker: "-" },
+          ] },
           { id: "walk", name: "Walk #task/health", start: 520, duration: 10, plainBullet: true },
         ] : [];
         Object.assign(t.data, { blockSpacing: 6, blockDensity: "roomy", blockShape: "rectangle" });
@@ -336,6 +339,33 @@ module.exports = class DesktopQA extends Plugin {
             const event = root.querySelector(selector + ".tasktime-tinted.is-event");
             assert.equal(task?.style.getPropertyValue("--tt-tint"), "#4789e6", mode + selector);
             assert.equal(event?.style.getPropertyValue("--tt-tint"), "#26976c", mode + selector + " event");
+            if (selector === ".tasktime-item") {
+              assert.equal(task.querySelector(".tasktime-category-chip")?.textContent, "Work");
+              assert.ok(task.querySelector(".tasktime-completion"));
+              assert.ok(event.querySelector(".tasktime-event-marker"));
+              assert.ok(!event.querySelector(".tasktime-completion"));
+              const toggle = task.querySelector(".tasktime-children-toggle");
+              assert.match(toggle.textContent, /1\/1/);
+              toggle.click();
+              assert.equal(toggle.getAttribute("aria-expanded"), "false");
+              toggle.click();
+            } else {
+              if (selector === ".tasktime-month-preview") assert.equal(task.getAttribute("title"), "");
+              const popup = () => root.ownerDocument.querySelector(".tasktime-task-tooltip");
+              task.dispatchEvent(new MouseEvent("mouseenter"));
+              assert.equal(popup()?.querySelector(".tasktime-tooltip-kind").textContent, "Task");
+              assert.equal(popup().querySelector(".tasktime-category-chip").textContent, "Work");
+              assert.equal(popup().querySelector(".tasktime-tooltip-summary").textContent, "1/1 complete");
+              assert.equal(popup().querySelector(".tasktime-tooltip-child").textContent, "☑ Review Brief");
+              task.dispatchEvent(new MouseEvent("mouseleave"));
+              assert.ok(!popup());
+              event.dispatchEvent(new MouseEvent("mouseenter", { buttons: 1 }));
+              assert.ok(!popup());
+              event.dispatchEvent(new MouseEvent("mouseenter"));
+              assert.equal(popup()?.querySelector(".tasktime-tooltip-kind").textContent, "Event");
+              root.ownerDocument.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+              assert.ok(!popup());
+            }
             if (selector === ".tasktime-seg") assert.equal(getComputedStyle(event).fill, "rgb(38, 151, 108)");
             else assert.equal(getComputedStyle(task).borderInlineStartColor, "rgb(71, 137, 230)", mode + selector);
           }
