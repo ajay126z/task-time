@@ -91,6 +91,15 @@ module.exports = class DesktopQA extends Plugin {
       await until(() => button(label));
     };
     try {
+      const filesBeforeGuide = files();
+      assert.ok(app.commands.executeCommandById("tasktime:getting-started"));
+      await until(() => modal && button("Copy example"));
+      assert.ok(modal.contentEl.querySelector("pre code").textContent.includes("## TaskTime"));
+      assert.ok(modal.contentEl.textContent.includes(journal ? "QA" : "Daily Notes"));
+      assert.ok(button("Open today"));
+      modal.close();
+      assert.deepEqual(files(), filesBeforeGuide);
+      pass("Getting started matches the active provider and creates no notes");
       report("Checking mobile planner with simulated touch");
       const body = app.workspace.containerEl.ownerDocument.body;
       const leaf = app.workspace.getLeaf("tab");
@@ -838,7 +847,7 @@ module.exports = class DesktopQA extends Plugin {
               bubbles: true, cancelable: true, pointerId: 53, isPrimary: true, pointerType: touch ? "touch" : "mouse",
               clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2,
             }));
-            if (start && touch) await wait(410);
+            if (start && touch) await until(() => grid.classList.contains("is-block-dragging"));
             if (type === "pointermove") {
               assert.ok(header().closest(".tasktime-all-day-drop-target"), JSON.stringify({
                 date, rect, connected: button.isConnected, hit: root.ownerDocument.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)?.className,

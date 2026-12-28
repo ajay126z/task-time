@@ -1,3 +1,4 @@
+import { GettingStarted } from "./ui/getting-started";
 import { FocusModal } from "./ui/focus-modal";
 import { activeAt } from "./domain/focus";
 import { SeriesManager } from "./ui/series-manager";
@@ -469,6 +470,7 @@ export default class TaskTimePlugin extends Plugin {
     const view = current ?? await this.revealSidebar();
     view?.showPlanner(target);
   }
+  openGuide() { new GettingStarted(this).open(); }
   openToday() { void this.activateView(); }
   async openInMainPane() {
     const workspace = this.app.workspace;

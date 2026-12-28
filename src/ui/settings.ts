@@ -97,6 +97,10 @@ export class TaskTimeSettingTab extends PluginSettingTab {
     };
 
     page(general, "Notes and storage", () => d.timedTaskFormat, "Daily and weekly Markdown sections and entry format. Choose note providers in Integrations.");
+    group("Getting started");
+    row("Plan your first day", "See an example using your heading, time format and task type. Opening the guide leaves your notes unchanged.", setting => {
+      setting.addButton(button => button.setButtonText("Open guide").onClick(() => this.plugin.openGuide()));
+    });
     group("Schedule section");
     row("Daily schedule heading", "New timed entries are written here. Renaming this setting leaves existing headings unchanged. All-day checkboxes can appear anywhere in the note.", setting => {
       setting.addText(text => text.setPlaceholder(DEFAULT_NOTE_HEADING).setValue(d.noteHeading).onChange(async value => {

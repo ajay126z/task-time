@@ -4,9 +4,19 @@ A minimal daily, weekly, and monthly planner with timed and all-day tasks. Daily
 
 This standalone TaskTime plugin uses the `tasktime` plugin ID and `.obsidian/plugins/tasktime/` folder. Its default Daily Note heading is `TaskTime`; choose any existing heading in settings to read tasks from your current notes.
 
-**[New in 0.7.28](releases/0.7.28.md)** · [Blocks layout](#blocks-layout) · [Duplicate and undo](#duplicate-and-undo) · [Focus mode](#focus-mode) · [Planning on mobile](#planning-on-mobile) · [Appearance previews](#appearance-previews) · [Time strip](#day-week-and-month-progress)
+**[New in 0.7.29](releases/0.7.29.md)** · [Blocks layout](#blocks-layout) · [Duplicate and undo](#duplicate-and-undo) · [Focus mode](#focus-mode) · [Planning on mobile](#planning-on-mobile) · [Appearance previews](#appearance-previews) · [Time strip](#day-week-and-month-progress)
 
 [Drag to select a duration](#drag-to-select-a-duration) · [Choose your weekend](#weekend-days) · [Set exact day hours](#day-hours) · [Understand partial blocks](#partial-blocks)
+
+## Plan your first day
+
+Run **TaskTime: Open getting started guide** or select **Settings → TaskTime → Notes and storage → Open guide**. The example uses your current heading level, heading name, clock format and timed entry format. Opening the guide creates no notes. **Copy example** copies plain Markdown to your clipboard.
+
+1. Paste the example into today’s Daily Note. If the heading already exists, paste just the list under it. You can also skip the example and drag across empty time on the calendar.
+2. Choose **Open today** to open the Day sidebar. Under **All-day**, drag **Book train tickets** to a free time. Its line in the note now includes the time range.
+3. To change the duration, drag an edge or open the entry and expand **Schedule**. Drag a checkbox task back to **All-day** to remove the time.
+
+If the schedule is empty, check **Integrations** for the correct source and **Notes and storage** for the exact heading. Run **TaskTime: Reload Daily Notes** after correcting a note.
 
 ## Find a setting
 
@@ -847,6 +857,7 @@ The release script runs lint, both TypeScript checks, Vitest and the production 
 
 Search for **TaskTime** in Obsidian’s command palette. Enable repeats and select a rules note to unlock the repeat commands. The future-note command also requires future generation and an open Markdown file other than the rules note. TaskTime checks its date and provider when you run the command.
 
+- **Open getting started guide** shows a [sample day](#plan-your-first-day) using your current settings.
 - **Open focus mode** shows the [current and next activities](#focus-mode).
 - **Undo last schedule change** — [restore one scheduling change](#duplicate-and-undo) when the toolbar arrow is available.
 - **Create repeat rule** — [add a Markdown rule](#create-a-rule-without-saving-the-first-entry) without creating a Daily Note.
@@ -868,7 +879,7 @@ Use these shortcuts to navigate the planner.
 - **Previous period** and **Next period** move by the same amount as the toolbar arrows. Assign shortcuts in **Settings → Hotkeys**.
 - **Go to today in current view** — preserves Day/Week/Month mode.
 
-Day, Week, and Month shortcuts reuse the planner in either sidebar and preserve its selected date. If neither sidebar has a planner, they open one on the right. The previous, next and today commands use the active planner when available and otherwise open the sidebar planner. Layout choices follow the same saved settings as the view selector. Day Timeline and Week Horizontal commands are unavailable when their corresponding settings are disabled. **Add timed task for today** opens a timed dialog. **Reload Daily Notes** refreshes dates the planner has loaded. The same refresh is available under **Daily notes → Sync now**. Commands can be assigned shortcuts in Obsidian's Hotkeys settings.
+Day, Week, and Month shortcuts reuse the planner in either sidebar and preserve its selected date. If neither sidebar has a planner, they open one on the right. The previous, next and today commands use the active planner when available and otherwise open the sidebar planner. Layout choices follow the same saved settings as the view selector. Day Timeline and Week Horizontal commands are unavailable when their corresponding settings are disabled. **Add timed task for today** opens a timed dialog. **Reload Daily Notes** refreshes dates the planner has loaded. The same refresh is available under **Troubleshooting → Sync now**. Commands can be assigned shortcuts in Obsidian's Hotkeys settings.
 
 ## Architecture and design
 

@@ -4,6 +4,7 @@ import type { PlannerTarget } from "../ui/view";
 
 /** Register once; availability checks never open a view or alter state. */
 export function registerPlannerCommands(plugin: TaskTimePlugin, openSidebar: () => Promise<void>) {
+  plugin.addCommand({ id: "getting-started", name: "Open getting started guide", callback: () => plugin.openGuide() });
   plugin.addRibbonIcon("clock", "Open TaskTime", () => void openSidebar());
   plugin.addCommand({ id: "open-sidebar", name: "Open weekly planner in sidebar", callback: () => void openSidebar() });
   plugin.addCommand({ id: "open-main-pane", name: "Open weekly planner in main pane", callback: () => void plugin.openInMainPane() });
