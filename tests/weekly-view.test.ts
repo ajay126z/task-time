@@ -366,21 +366,18 @@ it("orders layout, visibility and note controls before Add task across planner m
     expect(dateNav.children[4]).toBe(dateNav.querySelector(".tasktime-jump"));
     expect(dateNav.querySelector(".tasktime-date-label")!.textContent).toBe("2026-12-09");
     const nav = root.querySelector(".tasktime-actions")!;
+    const views = root.querySelector(".tasktime-views")!;
+    expect(views.children[0]).toBe(views.querySelector(".tasktime-mode-switch"));
     if (mode !== "month") {
-      const separators = nav.querySelectorAll(".tasktime-action-separator");
-      expect(separators).toHaveLength(2);
-      expect(nav.children[0]).toBe(nav.querySelector(".tasktime-mode-switch"));
-      expect(nav.children[1]).toBe(separators[0]);
-      expect(nav.children[2]).toBe(nav.querySelector(".tasktime-layout-picker"));
-      const firstToggle = nav.children.indexOf(nav.querySelector(".tasktime-spacer")!) + 1;
-      expect(nav.children.slice(firstToggle, firstToggle + 3).map(n => n.attrs["aria-label"])).toEqual([
-        "Hide all-day tasks", "Show tasks list", "Day hours only",
-      ]);
-      expect(nav.children[firstToggle + 3].attrs["aria-label"]).toBe("View options");
-      expect(nav.children[firstToggle + 4]).toBe(separators[1]);
-      expect(nav.children[firstToggle + 5].attrs["aria-label"]).toBe(labels[4]);
-    } else expect(nav.querySelector(".tasktime-action-separator")).toBeNull();
-    expect(nav.all().filter(n => n.tag === "select" || (n.tag === "button" && !n.classList.contains("tasktime-visibility-menu"))).map(n => n.attrs["aria-label"]).filter(Boolean)).toEqual(labels);
+      expect(views.children[1]).toBe(views.querySelector(".tasktime-action-separator"));
+      expect(views.children[2]).toBe(views.querySelector(".tasktime-layout-picker"));
+      expect(nav.children[3].attrs["aria-label"]).toBe("View options");
+      expect(nav.children[4]).toBe(nav.querySelector(".tasktime-action-separator"));
+    } else {
+      expect(views.querySelector(".tasktime-layout-picker")).toBeNull();
+      expect(nav.querySelector(".tasktime-action-separator")).toBeNull();
+    }
+    expect([...views.all(), ...nav.all()].filter(n => n.tag === "select" || (n.tag === "button" && !n.classList.contains("tasktime-visibility-menu"))).map(n => n.attrs["aria-label"]).filter(Boolean)).toEqual(labels);
   }
 });
 
@@ -405,8 +402,7 @@ it("shows the shared day-hours toggle only in Day and Week calendars when blocks
     view.refresh();
     expect(toggle()).toBeNull();
     const nav = root.querySelector(".tasktime-actions")!;
-    const spacer = nav.children.indexOf(nav.querySelector(".tasktime-spacer")!);
-    expect(nav.children[spacer + 1].attrs["aria-label"]).toBe("Hide all-day tasks");
+    expect(nav.children[0].attrs["aria-label"]).toBe("Hide all-day tasks");
     expect(data.hideOutsideHours).toBe(before);
     if (layout === "circle") {
       expect(vi.mocked(drawDial).mock.lastCall![1].hours).toBeUndefined();
@@ -589,9 +585,8 @@ it.each([false, true])("keeps shared Day and Week actions in order with day hour
   for (const mode of ["day", "week"]) {
     Object.assign(view, { mode });
     view.refresh();
-    const nav = root.querySelector(".tasktime-weekly-enabled")!;
-    const afterSpacer = nav.children.slice(nav.children.indexOf(nav.querySelector(".tasktime-spacer")!) + 1);
-    const actions = afterSpacer.slice(0, afterSpacer.indexOf(nav.querySelectorAll(".tasktime-action-separator")[1]));
+    const nav = root.querySelector(".tasktime-actions")!;
+    const actions = nav.children.slice(0, nav.children.indexOf(nav.querySelector(".tasktime-action-separator")!));
     expect(actions.filter(n => n.classList.contains("tasktime-visibility-shortcut")).map(n => n.attrs["aria-label"])).toEqual(mode === "week" ? ["Hide Weekly Tasks", ...shared] : shared);
   }
 });
@@ -1413,6 +1408,10 @@ it.each(["vertical", "horizontal", "list"] as const)("pages three days without g
   check(crossing);
   picker().value = "2027-01-30";
   picker().onchange!();
+  check(["2027-01-30", "2027-01-31", "2027-02-01"]);
+  view.showPlanner("next");
+  check(["2027-02-02", "2027-02-03", "2027-02-04"]);
+  view.showPlanner("previous");
   check(["2027-01-30", "2027-01-31", "2027-02-01"]);
 });
 

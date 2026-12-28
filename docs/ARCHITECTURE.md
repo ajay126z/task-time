@@ -117,8 +117,8 @@ flowchart TD
 `ui/view.ts` remains the Obsidian view entry point. It owns lifecycle, layout composition, selected date, separate Day and Week zoom scales, scroll positions, disclosure state and active interactions. `ui/planner/context.ts` describes a live adapter to that state; each component accepts a narrower `Pick` of the fields and callbacks it uses. Getters and setters retain live state across event callbacks rather than copying a render-time snapshot.
 
 - `main.ts` routes Day, Week, and Month shortcuts to a sidebar leaf. The ribbon and sidebar command select today in Day mode. Go to today preserves the active planner mode and falls back to the sidebar. It reuses either sidebar and creates a right sidebar leaf when needed. Explicit main-pane commands use a separate path.
-- `period-nav.ts` renders one pair of arrows and a compact date picker for the active view. The continuous Month agenda updates the navigation label and date picker in place to preserve scroll position.
-- `toolbar.ts` builds navigation and layout controls and converts each view’s rendering scale to a percentage of its own default.
+- `period-nav.ts` shares one period step between the arrows, mobile swipes and previous/next commands. It keeps native date-picker keyboard behavior separate from the navigation keys. The continuous Month agenda updates the navigation label and date picker in place to preserve scroll position.
+- `toolbar.ts` groups the segmented view switch, native layout selector, contextual actions and date controls. CSS container queries adapt these groups to the planner pane. Stable control identifiers restore keyboard focus when the view refreshes. The toolbar converts each view’s rendering scale to a percentage of its own default.
 - `icon-button.ts` provides Obsidian icons, accessible names, and tooltips for toolbar and task-list actions.
 - `task-lists.ts` renders daily, weekly and weekly-note task sections, actions and list drop targets.
 - `calendar-bindings.ts` wires view state and task operations into the existing calendar renderers, including scroll restoration and timeline observers.

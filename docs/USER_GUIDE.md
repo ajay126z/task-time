@@ -198,7 +198,9 @@ Run **Check** again after each repair. Review handles one pending operation at a
 
 ## Planning
 
-The first toolbar row groups views, layouts, visibility controls and actions. The second keeps the date on the left and zoom on the right when available. The current period and active controls are highlighted. Click or double-click the zoom percentage to reset it.
+The segmented **Day**, **Week** and **Month** buttons stay on the left. The layout selector beside them shows the current layout name in wider panes and its icon in compact panes. View options and note actions stay near **Add task** on the right. In wide panes the date and zoom controls sit between these groups. In narrow panes they move to the next row. Click the zoom percentage to reset it. Month and the Week tasks list omit zoom.
+
+**Keyboard navigation** works when the corresponding controls have focus. Tab to a view button and press **Left** or **Right** to switch views. **Home** selects Day and **End** selects Month. On the previous, current or next period button, press **Left** or **Right** to move by a period and **Home** to return to today. The date input keeps its native editing keys.
 
 Use the **Day**, **Week** and **Month** buttons to switch views. The arrows move one day in Day and one month in Month. In Week they move by the number of days shown, except that Workweek moves by a full week. Click the center button (**Mon**, **W51** or **Dec**, for example) to return to today. The date picker beside the arrows shows `YYYY-MM-DD`. The default week begins on Monday. Change it under **Settings → TaskTime → Week view → Week starts on**. Click it to jump to a different date.
 
@@ -809,9 +811,10 @@ Use these shortcuts to navigate the planner.
 - **Open Week: Horizontal**
 - **Open Week: Tasks list**
 - **Open Month**
+- **Previous period** and **Next period** move by the same amount as the toolbar arrows. Assign shortcuts in **Settings → Hotkeys**.
 - **Go to today in current view** — preserves Day/Week/Month mode.
 
-Day, Week, and Month shortcuts reuse the planner in either sidebar and preserve its selected date. If neither sidebar has a planner, they open one on the right. **Go to today in current view** uses the active planner when available. Layout choices follow the same saved settings as the view selector. Day Timeline and Week Horizontal commands are unavailable when their corresponding settings are disabled. **Add timed task for today** opens a timed dialog. **Reload Daily Notes** refreshes dates the planner has loaded. The same refresh is available under **Daily notes → Sync now**. Commands can be assigned shortcuts in Obsidian's Hotkeys settings.
+Day, Week, and Month shortcuts reuse the planner in either sidebar and preserve its selected date. If neither sidebar has a planner, they open one on the right. The previous, next and today commands use the active planner when available and otherwise open the sidebar planner. Layout choices follow the same saved settings as the view selector. Day Timeline and Week Horizontal commands are unavailable when their corresponding settings are disabled. **Add timed task for today** opens a timed dialog. **Reload Daily Notes** refreshes dates the planner has loaded. The same refresh is available under **Daily notes → Sync now**. Commands can be assigned shortcuts in Obsidian's Hotkeys settings.
 
 ## Architecture and design
 

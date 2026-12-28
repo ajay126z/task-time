@@ -27,8 +27,6 @@
 
 .tasktime-nav { display: flex; align-items: center; gap: var(--size-4-1); }
 
-.tasktime-spacer { flex: 1; }
-
 .tasktime-dial { position: relative; }
 
 .tasktime-dial svg { width: 100%; max-width: 300px; height: auto; display: block; margin: 0 auto; }
@@ -371,8 +369,41 @@
 .tasktime-task-list-header h4 { margin: 0; font-size: var(--tt-body); font-weight: var(--tt-strong); line-height: 1.35; }
 
 /* Compact planning controls and readable nested cards, using the active Obsidian theme. */
-.tasktime-toolbar { display: flex; flex-direction: column; gap: var(--tt-space-1); border-bottom: 1px solid var(--tt-line); padding-bottom: var(--tt-space-2); }
-.tasktime-actions, .tasktime-tools-row { gap: 2px; }
+/* Keep the view switch and task actions at opposite edges. Groups wrap as units. */
+.tasktime-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  flex: none; gap: var(--tt-space-1); border-bottom: 1px solid var(--tt-line); padding-bottom: var(--tt-space-2);
+}
+.tasktime-toolbar .tasktime-nav { gap: 2px; min-width: 0; }
+.tasktime-toolbar .tasktime-views { flex-wrap: nowrap; }
+.tasktime-toolbar .tasktime-actions { margin-inline-start: auto; justify-content: flex-end; }
+.tasktime-toolbar .tasktime-tools-row { flex: 1 0 100%; }
+.tasktime-toolbar .tasktime-mode-switch { flex: none; }
+/* Keep the text metrics identical when a segment becomes active. */
+.tasktime-toolbar .tasktime-views .tasktime-mode-switch button { min-width: 3.6em; font-weight: var(--tt-strong); }
+.tasktime-toolbar .tasktime-views .tasktime-layout-picker {
+  background: var(--tt-surface); color: var(--text-normal); gap: 4px; width: 114px; flex-basis: 114px;
+  justify-content: flex-start; padding-inline: 8px; font-size: var(--tt-body); height: 28px;
+}
+.tasktime-views .tasktime-layout-icon, .tasktime-layout-chevron { display: flex; flex: none; pointer-events: none; }
+.tasktime-layout-icon svg { width: var(--icon-size); height: var(--icon-size); }
+.tasktime-layout-chevron { margin-inline-start: auto; color: var(--text-muted); }
+.tasktime-layout-chevron svg { width: 12px; height: 12px; }
+.tasktime-layout-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tasktime-view .tasktime-toolbar .tasktime-layout-picker:hover { background: var(--tt-hover); }
+.tasktime-toolbar .tasktime-layout-picker:focus-within { outline-offset: -2px; }
+.tasktime-toolbar .tasktime-layout-picker select { margin: 0; }
+.tasktime-date-label { white-space: nowrap; }
+.tasktime-toolbar .tasktime-jump { font-weight: var(--font-medium, 500); }
+.tasktime-toolbar .tasktime-date-nav { border-radius: var(--radius-m); }
+.tasktime-toolbar .tasktime-today { font-variant-numeric: tabular-nums; }
+.tasktime-toolbar .tasktime-date-symbol { display: none; }
+@container (min-width: 436px) {
+  .tasktime-toolbar .tasktime-jump { display: flex; align-items: center; gap: 6px; padding-inline: 8px; }
+  .tasktime-toolbar .tasktime-date-symbol { display: flex; color: var(--text-muted); }
+  .tasktime-date-symbol svg { width: 14px; height: 14px; }
+}
+.tasktime-toolbar .tasktime-actions.tasktime-no-note .tasktime-add { margin-inline-start: 28px; }
 .tasktime-view .tasktime-actions button.tasktime-visibility-menu { display: none; }
 .is-mobile .tasktime-view .tasktime-actions button.tasktime-visibility-shortcut,
 .tasktime-view .tasktime-actions[data-view-options="menu"] button.tasktime-visibility-shortcut { display: none; }
@@ -571,37 +602,43 @@
 .tasktime-month-start { font-size: 10px; color: var(--text-muted); }
 .tasktime-month-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tasktime-month-preview.is-done { text-decoration: line-through; opacity: .6; border-color: var(--text-faint); }
-@container (max-width: 370px) {
-  .tasktime-weekly-enabled { gap: 0; }
-  .tasktime-view .tasktime-weekly-enabled .tasktime-mode-switch button { padding-inline: 4px; font-size: var(--font-ui-smaller); }
-  .tasktime-view .tasktime-weekly-enabled button.tasktime-icon-button, .tasktime-weekly-enabled .tasktime-layout-picker { width: 26px; flex-basis: 26px; }
+/* In wide panes the date stays centered even when a layout has no zoom controls. */
+@container (min-width: 960px) {
+  .tasktime-toolbar {
+    display: grid; grid-template-columns: minmax(0, 1fr) 324px minmax(0, 1fr);
+    grid-template-areas: "views date actions"; gap: var(--tt-space-2);
+  }
+  .tasktime-toolbar .tasktime-views { grid-area: views; }
+  .tasktime-toolbar .tasktime-actions { grid-area: actions; }
+  .tasktime-toolbar .tasktime-tools-row { grid-area: date; }
+  .tasktime-toolbar .tasktime-date-nav { gap: 3px; }
+  .tasktime-toolbar .tasktime-views .tasktime-mode-switch button { min-width: 4em; }
 }
-@container (max-width: 320px) {
-  .tasktime-view .tasktime-mode-switch button { padding-inline: 4px; font-size: var(--font-ui-smaller); }
-  .tasktime-tools-row, .tasktime-actions { gap: 0; }
-  .tasktime-view .tasktime-actions button.tasktime-icon-button, .tasktime-actions .tasktime-layout-picker { width: 25px; flex-basis: 25px; }
-  .tasktime-view button.tasktime-today, .tasktime-jump, .tasktime-toolbar .tasktime-zoom-controls button { font-size: var(--font-ui-smaller); padding-inline: 3px; }
+@container (max-width: 555px) {
+  .tasktime-toolbar .tasktime-views .tasktime-layout-picker {
+    justify-content: center; padding: 0; gap: 2px; width: 38px; flex-basis: 38px;
+  }
+  .tasktime-layout-name { display: none; }
+  .tasktime-layout-chevron { margin-inline-start: 0; }
+  .tasktime-toolbar .tasktime-views .tasktime-mode-switch button { min-width: 0; padding-inline: 5px; }
 }
-@container (max-width: 305px) {
-  .tasktime-weekly-enabled .tasktime-action-separator { margin-inline: 1px; }
-  .tasktime-weekly-enabled .tasktime-mode-switch { gap: 0; padding-inline: 0; }
-  .tasktime-view .tasktime-weekly-enabled .tasktime-mode-switch button { padding-inline: 2px; }
+@container (max-width: 435px) {
+  .tasktime-toolbar .tasktime-nav { gap: 0; }
+  .tasktime-toolbar .tasktime-action-separator { margin-inline: 2px; }
+  .tasktime-toolbar .tasktime-views .tasktime-mode-switch button { font-size: var(--tt-caption); padding-inline: 4px; }
+  .tasktime-toolbar .tasktime-actions.tasktime-no-note .tasktime-add { margin-inline-start: 26px; }
+}
+@container (max-width: 325px) {
+  .tasktime-view button.tasktime-today, .tasktime-jump, .tasktime-toolbar .tasktime-zoom-controls button {
+    font-size: var(--tt-caption); padding-inline: 3px;
+  }
+  .tasktime-toolbar .tasktime-views .tasktime-layout-picker { width: 32px; flex-basis: 32px; }
+  .tasktime-toolbar .tasktime-views .tasktime-mode-switch button { padding-inline: 3px; }
+  .tasktime-toolbar .tasktime-action-separator { margin-inline: 1px; }
 }
 @container (max-width: 275px) {
-  .tasktime-view .tasktime-mode-switch button { padding-inline: 3px; }
-  .tasktime-view .tasktime-actions button.tasktime-icon-button, .tasktime-actions .tasktime-layout-picker { width: 24px; flex-basis: 24px; }
-}
-@container (max-width: 280px) {
-  .tasktime-view .tasktime-weekly-enabled .tasktime-mode-switch button { padding-inline: 1px; }
-  .tasktime-view .tasktime-weekly-enabled button.tasktime-icon-button, .tasktime-weekly-enabled .tasktime-layout-picker { width: 24px; flex-basis: 24px; }
-}
-@container (min-width: 290px) {
-  .is-mobile .tasktime-view .tasktime-actions button.tasktime-icon-button,
-  .is-mobile .tasktime-view .tasktime-actions .tasktime-layout-picker {
-    width: 34px;
-    flex-basis: 34px;
-    height: 34px;
-  }
+  .tasktime-toolbar .tasktime-actions.tasktime-no-note .tasktime-add { margin-inline-start: 0; }
+  .tasktime-toolbar .tasktime-views .tasktime-mode-switch button { padding-inline: 2px; }
 }
 @media (pointer: coarse) {
   .tasktime-view button.tasktime-today, .tasktime-jump, .tasktime-view .tasktime-mode-switch button { height: 34px; }
@@ -1237,9 +1274,16 @@
 .tasktime-sheet-actions .setting-item-control button { min-height: 44px; padding-inline: 12px; flex: 1 0 auto; }
 .tasktime-sheet-actions .setting-item-control button.mod-cta { flex-grow: 2; }
 
+.is-mobile .tasktime-toolbar .tasktime-views .tasktime-layout-picker { min-height: 40px; }
+.is-mobile .tasktime-toolbar .tasktime-actions.tasktime-no-note .tasktime-add { margin-inline-start: 40px; }
+@container (max-width: 435px) {
+  .is-mobile .tasktime-toolbar .tasktime-actions.tasktime-no-note .tasktime-add { margin-inline-start: 38px; }
+}
+@container (max-width: 365px) {
+  .is-mobile .tasktime-toolbar .tasktime-actions.tasktime-no-note .tasktime-add { margin-inline-start: 34px; }
+}
 /* Finger targets are scoped to mobile. Keep the date and zoom controls on one row. */
 .is-mobile .tasktime-view .tasktime-actions button.tasktime-icon-button,
-.is-mobile .tasktime-view .tasktime-actions .tasktime-layout-picker,
 .is-mobile .tasktime-view .tasktime-date-nav button.tasktime-icon-button {
   width: 38px; flex: 0 0 38px; height: 42px; --icon-size: 18px;
 }
@@ -1269,7 +1313,6 @@
   .is-mobile .tasktime-view .tasktime-actions .tasktime-action-separator { margin-inline: 1px; }
   .is-mobile .tasktime-view .tasktime-mode-switch button { padding-inline: 4px; font-size: var(--font-ui-smaller); }
   .is-mobile .tasktime-view .tasktime-actions button.tasktime-icon-button,
-  .is-mobile .tasktime-view .tasktime-actions .tasktime-layout-picker,
   .is-mobile .tasktime-view .tasktime-date-nav button.tasktime-icon-button { flex-basis: 34px; width: 34px; }
   .is-mobile .tasktime-view .tasktime-zoom-controls button { min-width: 32px; }
 }
@@ -1284,7 +1327,7 @@
 .is-mobile .tasktime-view .tasktime-tl-scroll { touch-action: none; -webkit-touch-callout: none; }
 .is-mobile .tasktime-date-nav { touch-action: pan-y; }
 .is-mobile .tasktime-view .tasktime-nav button.tasktime-nav-restore { display: none; }
-.is-mobile .tasktime-view.tasktime-nav-folded .tasktime-actions { display: none; }
+.is-mobile .tasktime-view.tasktime-nav-folded :is(.tasktime-actions, .tasktime-views) { display: none; }
 .is-mobile .tasktime-view.tasktime-nav-folded button.tasktime-nav-restore { display: inline-flex; min-height: 38px; }
 .is-mobile .tasktime-view.tasktime-nav-folded .tasktime-zoom-controls { margin-inline-start: auto; }
 .is-mobile .tasktime-view .tasktime-touch-ready { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }

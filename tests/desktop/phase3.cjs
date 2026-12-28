@@ -218,6 +218,64 @@ module.exports = class DesktopQA extends Plugin {
         body.classList.add(originalTheme);
       }
       pass("Theme-responsive controls, isolated styles and stable toolbar geometry");
+      report("Checking toolbar layout and keyboard navigation");
+      const navRoot = view.contentEl;
+      const navKey = (el, key) => {
+        el.focus();
+        el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      };
+      const activeMode = () => navRoot.querySelector('.tasktime-mode-switch [aria-pressed="true"]');
+      navKey(activeMode(), "Home");
+      assert.equal(activeMode().textContent, "Day");
+      navKey(activeMode(), "ArrowRight");
+      assert.equal(activeMode().textContent, "Week");
+      assert.equal(navRoot.ownerDocument.activeElement, activeMode());
+      navKey(activeMode(), "End");
+      assert.equal(activeMode().textContent, "Month");
+      navKey(navRoot.querySelector(".tasktime-next-period"), "ArrowRight");
+      assert.equal(view.date, "2035-02-01");
+      navKey(navRoot.querySelector(".tasktime-next-period"), "ArrowLeft");
+      assert.equal(view.date, day(1));
+      const fixturePane = body.createDiv({ cls: "tasktime-view" });
+      fixturePane.style.cssText = "position:fixed;left:0;top:0;visibility:hidden;padding:0;";
+      const positions = new Map(), shared = new Map();
+      const navSettings = { dayLayout: t.data.dayLayout, weekLayout: t.data.weekLayout, weeklyTasksEnabled: t.data.weeklyTasksEnabled, dayHoursEnabled: t.data.dayHoursEnabled,
+        timeBlocksEnabled: t.data.timeBlocksEnabled, hideWeeklyNoteTasks: t.data.hideWeeklyNoteTasks };
+      try {
+        Object.assign(t.data, { weeklyTasksEnabled: true, hideWeeklyNoteTasks: true, dayHoursEnabled: true, timeBlocksEnabled: true });
+        for (const mode of ["day-vertical", "week-vertical", "week-list", "month"]) {
+          view.mode = mode.split("-")[0];
+          t.data.dayLayout = "vertical";
+          t.data.weekLayout = mode === "week-list" ? "list" : "vertical";
+          view.refresh();
+          fixturePane.replaceChildren(navRoot.querySelector(".tasktime-toolbar").cloneNode(true));
+          const toolbar = fixturePane.firstElementChild;
+          const actions = toolbar.querySelector(".tasktime-actions");
+          const addButton = toolbar.querySelector(".tasktime-add");
+          // Include the optional Undo slot even though this test has not written any notes.
+          actions.prepend(addButton.cloneNode(true));
+          actions.firstElementChild.classList.remove("tasktime-add");
+          for (const width of [280, 320, 400, 401, 420, 556, 600, 960, 1000]) {
+            fixturePane.style.width = width + "px";
+            const rect = selector => toolbar.querySelector(selector).getBoundingClientRect();
+            const tabs = rect(".tasktime-mode-switch"), add = rect(".tasktime-add"), date = rect(".tasktime-date-nav");
+            assert.ok(toolbar.scrollWidth <= toolbar.clientWidth + 1, mode + " overflow at " + width);
+            assert.ok(Math.abs(tabs.top - add.top) < 4, mode + " actions wrapped at " + width);
+            assert.equal(date.top >= tabs.bottom, width < 960);
+            const actual = [tabs.left, add.right, date.left].map(Math.round);
+            if (!positions.has(width)) positions.set(width, actual);
+            assert.deepEqual(actual, positions.get(width), mode + " controls moved at " + width);
+            if (mode !== "month") {
+              assert.equal(rect(".tasktime-layout-name").width > 0, width > 555);
+              const anchors = [rect(".tasktime-layout-picker").left, rect(".tasktime-visibility-menu").right].map(Math.round);
+              if (!shared.has(width)) shared.set(width, anchors);
+              assert.deepEqual(anchors, shared.get(width), mode + " layout or view menu moved at " + width);
+            }
+            assert.equal(!!toolbar.querySelector(".tasktime-zoom-controls"), mode !== "month" && mode !== "week-list");
+          }
+        }
+      } finally { Object.assign(t.data, navSettings); fixturePane.remove(); }
+      pass("Keyboard navigation and stable toolbar positions from 280 to 1000 pixels");
       report("Checking block appearance and activity highlights");
       const originalPlan = t.getPlan;
       const savedAppearance = { activityColorsEnabled: t.data.activityColorsEnabled, blockSpacing: t.data.blockSpacing,

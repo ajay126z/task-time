@@ -409,7 +409,7 @@ export default class TaskTimePlugin extends Plugin {
     }
   }
   async openPlannerView(target: PlannerTarget) {
-    const current = target === "today" ? this.app.workspace.getActiveViewOfType(TaskTimeView) : null;
+    const current = target === "today" || target === "previous" || target === "next" ? this.app.workspace.getActiveViewOfType(TaskTimeView) : null;
     const view = current ?? await this.revealSidebar();
     view?.showPlanner(target);
   }

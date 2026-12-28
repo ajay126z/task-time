@@ -1740,6 +1740,8 @@ function registerPlannerCommands(plugin, openSidebar) {
     ["week-vertical", "Open Week: Vertical"],
     ["week-horizontal", "Open Week: Horizontal"],
     ["week-list", "Open Week: Tasks list"],
+    ["previous", "Previous period"],
+    ["next", "Next period"],
     ["month", "Open Month"],
     ["today", "Go to today in current view"]
   ];
@@ -9066,6 +9068,12 @@ function updatePeriodNav(root, date, mode, first) {
   const picker = root.querySelector(".tasktime-date-picker");
   if (picker) picker.value = date;
 }
+function movePeriod(context, step) {
+  const { mode, date } = context;
+  const count = mode === "week" ? weekStep(context.plugin.data) : 1;
+  const anchor = mode === "week" && count < 7 ? context.displayedDays[0] : date;
+  context.selectDate(mode === "month" ? shiftMonth(date, step) : addDays(anchor, step * count));
+}
 function renderPeriodNav(context, tools, date, isToday) {
   const nav = tools.createDiv({ cls: "tasktime-date-nav", attr: { role: "group", "aria-label": "Date navigation" } });
   const { mode } = context;
@@ -9073,11 +9081,14 @@ function renderPeriodNav(context, tools, date, isToday) {
   const shortWeek = mode === "week" && count < 7;
   const anchor = shortWeek ? context.displayedDays[0] : date;
   const period = shortWeek ? count === 1 ? "day" : `${count} days` : mode;
-  const move = (step) => context.selectDate(mode === "month" ? shiftMonth(context.date, step) : addDays(shortWeek ? anchor : context.date, step * count));
+  const move = (step) => movePeriod(context, step);
   if (mobileUI(nav.ownerDocument)) bindDateSwipe(nav, move);
-  iconButton(nav, "chevron-left", `Previous ${period}`, () => move(-1)).addClass("tasktime-previous-period");
+  const previous = iconButton(nav, "chevron-left", `Previous ${period}`, () => move(-1));
+  previous.addClass("tasktime-previous-period");
+  previous.setAttribute("data-tt-nav", "previous");
   const label = isToday && mode === "day" ? "Return to the current time" : "Return to today";
   const center = nav.createEl("button", { cls: "tasktime-today", attr: { "aria-label": label } });
+  center.setAttribute("data-tt-nav", "today");
   const today = dateKey(/* @__PURE__ */ new Date());
   const current = mode === "week" ? context.displayedDays.includes(today) : mode === "month" ? date.slice(0, 7) === today.slice(0, 7) : isToday;
   if (current) center.setAttribute("aria-current", "date");
@@ -9089,9 +9100,20 @@ function renderPeriodNav(context, tools, date, isToday) {
     context.selectDate(dateKey(/* @__PURE__ */ new Date()));
   };
   (0, import_obsidian22.setTooltip)(center, label);
-  iconButton(nav, "chevron-right", `Next ${period}`, () => move(1)).addClass("tasktime-next-period");
+  const next = iconButton(nav, "chevron-right", `Next ${period}`, () => move(1));
+  next.addClass("tasktime-next-period");
+  next.setAttribute("data-tt-nav", "next");
+  nav.onkeydown = (event) => {
+    if (event.target === picker || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (!["ArrowLeft", "ArrowRight", "Home"].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === "Home") center.click();
+    else move(event.key === "ArrowLeft" ? -1 : 1);
+  };
   nav.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
   const jump = nav.createDiv({ cls: "tasktime-jump" });
+  (0, import_obsidian22.setIcon)(jump.createSpan({ cls: "tasktime-date-symbol", attr: { "aria-hidden": "true" } }), "calendar-days");
   jump.createSpan({ cls: "tasktime-date-label", attr: { "aria-hidden": "true" } });
   (0, import_obsidian22.setTooltip)(jump, "Jump to date");
   const picker = jump.createEl("input", { cls: "tasktime-date-picker", attr: { type: "date", "aria-label": "Jump to date" } });
@@ -9186,10 +9208,62 @@ function renderPlannerToolbar(context, root, isToday) {
   const toolbar = root.createDiv({ cls: "tasktime-toolbar" });
   const days = context.mode === "week" ? context.displayedDays : [context.date];
   const selectedDate = days.includes(context.date) ? context.date : days[0];
-  const views = toolbar.createDiv({ cls: "tasktime-nav tasktime-actions", attr: { role: "group", "aria-label": "Planner views and actions" } });
+  const views = toolbar.createDiv({ cls: "tasktime-nav tasktime-views", attr: { role: "group", "aria-label": "View and layout" } });
+  renderViewSwitch(context, views);
+  if (context.mode !== "month") renderLayout(context, views);
+  const actions = toolbar.createDiv({ cls: "tasktime-nav tasktime-actions", attr: { role: "group", "aria-label": "View options and tasks" } });
+  const hasTimeline = context.mode === "day" || context.mode === "week" && context.plugin.data.weekLayout !== "list";
+  if (context.plugin.canUndoSchedule) iconButton(actions, "undo-2", "Undo last schedule change", () => void context.plugin.undoSchedule());
+  renderVisibilityControls(actions, context, hasTimeline);
+  if (context.mode !== "week") {
+    iconButton(actions, "file-text", "Open selected Daily Note", () => void context.plugin.openDailyNote(context.date));
+  } else if (context.plugin.data.weeklyTasksEnabled) {
+    iconButton(actions, "file-text", "Open weekly note", () => void context.plugin.openWeeklyNote(weekStart(days[0], context.plugin.data.weekStartsOn)));
+  } else actions.addClass("tasktime-no-note");
+  iconButton(actions, "plus", "Add task", () => context.plugin.openTaskFromList(context.mode === "week" ? selectedDate : context.date)).addClass("tasktime-add");
+  const tools = toolbar.createDiv({ cls: "tasktime-nav tasktime-tools-row", attr: { role: "group", "aria-label": "Date and zoom" } });
+  if (context.screen) iconButton(
+    tools,
+    "chevron-down",
+    "Show planner toolbar",
+    () => root.removeClass("tasktime-nav-folded")
+  ).addClass("tasktime-nav-restore");
+  renderPeriodNav(context, tools, selectedDate, isToday);
+  if (hasTimeline) renderZoom(context, tools);
+}
+function renderZoom(context, tools) {
+  const zoomTools = tools.createDiv({ cls: "tasktime-nav tasktime-zoom-controls", attr: { role: "group", "aria-label": "Schedule zoom" } });
+  const baseline = context.mode === "day" ? DAY_DEFAULT_ZOOM : 1;
+  const less = zoomTools.createEl("button", { text: "\u2212", attr: { "aria-label": "Zoom out" } });
+  less.setAttribute("data-tt-nav", "out");
+  less.disabled = context.zoom <= MIN_ZOOM;
+  less.onclick = () => context.setZoom(context.zoom / 1.25);
+  const reset = zoomTools.createEl("button", { text: `${Math.round(context.zoom / baseline * 100)}%`, attr: { "aria-label": "Reset zoom to 100%", title: "Reset zoom \xB7 pinch or Ctrl/Command + scroll to zoom" } });
+  reset.setAttribute("data-tt-nav", "reset");
+  reset.setAttribute("data-zoomed", String(context.zoom !== baseline));
+  reset.onclick = reset.ondblclick = () => context.setZoom(baseline);
+  const moreZoom = zoomTools.createEl("button", { text: "+", attr: { "aria-label": "Zoom in" } });
+  moreZoom.setAttribute("data-tt-nav", "in");
+  moreZoom.disabled = context.zoom >= MAX_ZOOM;
+  moreZoom.onclick = () => context.setZoom(context.zoom * 1.25);
+}
+function renderViewSwitch(context, views) {
   const tabs = views.createDiv({ cls: "tasktime-mode-switch", attr: { "aria-label": "Planner view", role: "group" } });
-  for (const mode of ["day", "week", "month"]) {
+  const modes = ["day", "week", "month"];
+  for (const mode of modes) {
     const button = tabs.createEl("button", { text: mode === "day" ? "Day" : mode === "week" ? "Week" : "Month", attr: { "aria-pressed": String(context.mode === mode) } });
+    button.setAttribute("data-tt-nav", mode);
+    button.onkeydown = (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const index = modes.indexOf(mode);
+      const next = event.key === "ArrowRight" ? (index + 1) % modes.length : event.key === "ArrowLeft" ? (index + modes.length - 1) % modes.length : event.key === "Home" ? 0 : event.key === "End" ? modes.length - 1 : -1;
+      if (next < 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const target = tabs.children[next];
+      target.focus({ preventScroll: true });
+      target.click();
+    };
     button.onclick = () => {
       if (context.mode === mode) return;
       context.mode = mode;
@@ -9200,57 +9274,33 @@ function renderPlannerToolbar(context, root, isToday) {
       context.render();
     };
   }
-  if (context.mode !== "month") {
-    if (context.plugin.data.weeklyTasksEnabled) views.addClass("tasktime-weekly-enabled");
-    views.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
-    const picker = views.createDiv({ cls: "tasktime-layout-picker" });
-    const symbol = picker.createSpan({ cls: "clickable-icon", attr: { "aria-hidden": "true" } });
-    const layout = picker.createEl("select", { attr: { "aria-label": "Schedule layout" } });
-    const data = context.plugin.data;
-    const options = context.mode === "day" ? ["circle", "vertical", "blocks"] : data.enableWeekHorizontal ? ["vertical", "horizontal", "blocks", "list"] : ["vertical", "blocks", "list"];
-    for (const value of options) layout.createEl("option", { value, text: layouts[value].name });
-    const selected2 = context.mode === "day" ? data.dayLayout : data.weekLayout === "horizontal" && !data.enableWeekHorizontal ? "vertical" : data.weekLayout;
-    layout.value = selected2;
-    (0, import_obsidian24.setIcon)(symbol, layouts[selected2].icon);
-    (0, import_obsidian24.setTooltip)(picker, `Schedule layout \xB7 ${layouts[selected2].name}`);
-    layout.onchange = () => {
-      if (context.mode === "day") context.plugin.data.dayLayout = layout.value;
-      else context.plugin.data.weekLayout = layout.value;
-      context.weekScroll = null;
-      context.centerTimeline = true;
-      void context.plugin.persist();
-    };
-  }
-  views.createDiv({ cls: "tasktime-spacer" });
-  const hasTimeline = context.mode === "day" || context.mode === "week" && context.plugin.data.weekLayout !== "list";
-  renderVisibilityControls(views, context, hasTimeline);
-  if (context.plugin.canUndoSchedule) iconButton(views, "undo-2", "Undo last schedule change", () => void context.plugin.undoSchedule());
-  if (context.mode !== "week") {
-    iconButton(views, "file-text", "Open selected Daily Note", () => void context.plugin.openDailyNote(context.date));
-  } else if (context.plugin.data.weeklyTasksEnabled) {
-    iconButton(views, "file-text", "Open weekly note", () => void context.plugin.openWeeklyNote(weekStart(days[0], context.plugin.data.weekStartsOn)));
-  }
-  iconButton(views, "plus", "Add task", () => context.plugin.openTaskFromList(context.mode === "week" ? selectedDate : context.date)).addClass("tasktime-add");
-  const tools = toolbar.createDiv({ cls: "tasktime-nav tasktime-tools-row", attr: { role: "group", "aria-label": "Date and zoom" } });
-  if (context.screen) iconButton(
-    tools,
-    "chevron-down",
-    "Show planner toolbar",
-    () => root.removeClass("tasktime-nav-folded")
-  ).addClass("tasktime-nav-restore");
-  renderPeriodNav(context, tools, selectedDate, isToday);
-  const zoomTools = tools.createDiv({ cls: "tasktime-nav tasktime-zoom-controls", attr: { role: "group", "aria-label": "Schedule zoom" } });
-  if (!hasTimeline) zoomTools.classList.toggle("tasktime-display-none", true);
-  const baseline = context.mode === "day" ? DAY_DEFAULT_ZOOM : 1;
-  const less = zoomTools.createEl("button", { text: "\u2212", attr: { "aria-label": "Zoom out" } });
-  less.disabled = context.zoom <= MIN_ZOOM;
-  less.onclick = () => context.setZoom(context.zoom / 1.25);
-  const reset = zoomTools.createEl("button", { text: `${Math.round(context.zoom / baseline * 100)}%`, attr: { "aria-label": "Reset zoom to 100%", title: "Reset zoom \xB7 pinch or Ctrl/Command + scroll to zoom" } });
-  reset.setAttribute("data-zoomed", String(context.zoom !== baseline));
-  reset.onclick = reset.ondblclick = () => context.setZoom(baseline);
-  const moreZoom = zoomTools.createEl("button", { text: "+", attr: { "aria-label": "Zoom in" } });
-  moreZoom.disabled = context.zoom >= MAX_ZOOM;
-  moreZoom.onclick = () => context.setZoom(context.zoom * 1.25);
+}
+function renderLayout(context, views) {
+  views.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
+  const picker = views.createDiv({ cls: "tasktime-layout-picker" });
+  const symbol = picker.createSpan({ cls: "tasktime-layout-icon", attr: { "aria-hidden": "true" } });
+  const label = picker.createSpan({ cls: "tasktime-layout-name", attr: { "aria-hidden": "true" } });
+  (0, import_obsidian24.setIcon)(picker.createSpan({ cls: "tasktime-layout-chevron", attr: { "aria-hidden": "true" } }), "chevron-down");
+  const layout = picker.createEl("select", { attr: { "aria-label": "Schedule layout", "data-tt-nav": "layout" } });
+  const data = context.plugin.data;
+  const options = context.mode === "day" ? ["circle", "vertical", "blocks"] : data.enableWeekHorizontal ? ["vertical", "horizontal", "blocks", "list"] : ["vertical", "blocks", "list"];
+  for (const value of options) layout.createEl("option", { value, text: layouts[value].name });
+  const selected2 = context.mode === "day" ? data.dayLayout : data.weekLayout === "horizontal" && !data.enableWeekHorizontal ? "vertical" : data.weekLayout;
+  layout.value = selected2;
+  const display = (key) => {
+    (0, import_obsidian24.setIcon)(symbol, layouts[key].icon);
+    label.textContent = layouts[key].name;
+    (0, import_obsidian24.setTooltip)(picker, "Schedule layout \xB7 " + layouts[key].name);
+  };
+  display(selected2);
+  layout.onchange = () => {
+    display(layout.value);
+    if (context.mode === "day") context.plugin.data.dayLayout = layout.value;
+    else context.plugin.data.weekLayout = layout.value;
+    context.weekScroll = null;
+    context.centerTimeline = true;
+    void context.plugin.persist();
+  };
 }
 
 // src/ui/view.ts
@@ -9567,7 +9617,7 @@ var TaskTimeView = class extends import_obsidian25.ItemView {
     this.render();
   }
   render() {
-    var _a, _b, _c, _d, _e, _f, _g;
+    var _a, _b, _c, _d, _e, _f, _g, _h;
     if (this.disposed) return;
     if (this.busy) {
       this.dirty = true;
@@ -9598,6 +9648,8 @@ var TaskTimeView = class extends import_obsidian25.ItemView {
     const oldDial = root.querySelector(".tasktime-dial-viewport");
     if (oldDial) this.dialScroll = { left: oldDial.scrollLeft, top: oldDial.scrollTop };
     this.clockActivities = void 0;
+    const active2 = root.ownerDocument.activeElement;
+    const navFocus = active2 && root.contains(active2) ? active2.getAttribute("data-tt-nav") : null;
     root.empty();
     root.style.setProperty("--tasktime-grid-light", String(this.plugin.data.gridLightVisibility / 100));
     root.style.setProperty("--tasktime-grid-dark", String(this.plugin.data.gridDarkVisibility / 100));
@@ -9608,6 +9660,7 @@ var TaskTimeView = class extends import_obsidian25.ItemView {
     const today = dateKey(now);
     if (this.mode !== "week" || weekStep(this.plugin.data) === 7) this.weekPageStart = void 0;
     this.drawNav(root, this.date === today);
+    if (navFocus) (_g = root.querySelector('[data-tt-nav="' + navFocus + '"]')) == null ? void 0 : _g.focus({ preventScroll: true });
     const mode = this.mode;
     drawBlockSummary(
       root,
@@ -9743,7 +9796,7 @@ var TaskTimeView = class extends import_obsidian25.ItemView {
         this.blockHighlight,
         this.plugin.data.showActivityLegend
       );
-      const half = to <= 720 ? 0 : from >= 720 ? 1 : (_g = this.half) != null ? _g : isToday && nowMin >= 720 ? 1 : 0;
+      const half = to <= 720 ? 0 : from >= 720 ? 1 : (_h = this.half) != null ? _h : isToday && nowMin >= 720 ? 1 : 0;
       this.drawClock(upper, plan, half, isToday ? nowMin : null);
       if (isToday && plan.length) this.drawPills(upper, plan, nowMin);
       if (this.plugin.data.showDayTimeline) {
@@ -9816,6 +9869,10 @@ var TaskTimeView = class extends import_obsidian25.ItemView {
     if (this.busy) return;
     if (target === "week-horizontal" && !this.plugin.data.enableWeekHorizontal) return;
     if (target === "day-timeline" && !this.plugin.data.showDayTimeline) return;
+    if (target === "previous" || target === "next") {
+      movePeriod(this.renderContext, target === "previous" ? -1 : 1);
+      return;
+    }
     if (target === "today") {
       this.selectDate(dateKey(/* @__PURE__ */ new Date()));
       return;
@@ -10484,7 +10541,7 @@ var TaskTimePlugin = class extends import_obsidian26.Plugin {
     }
   }
   async openPlannerView(target) {
-    const current = target === "today" ? this.app.workspace.getActiveViewOfType(TaskTimeView) : null;
+    const current = target === "today" || target === "previous" || target === "next" ? this.app.workspace.getActiveViewOfType(TaskTimeView) : null;
     const view = current != null ? current : await this.revealSidebar();
     view == null ? void 0 : view.showPlanner(target);
   }

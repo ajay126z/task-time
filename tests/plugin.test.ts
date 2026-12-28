@@ -582,10 +582,10 @@ it("registers palette destinations without opening panes during availability che
   const { plugin } = upgradeFixture(); await plugin.onload();
   const open = vi.spyOn(plugin, "openPlannerView").mockResolvedValue();
   const commands = vi.mocked(plugin.addCommand).mock.calls.map(([command]) => command).filter(command => command.id.startsWith("planner-"));
-  expect(commands).toHaveLength(10);
+  expect(commands).toHaveLength(12);
   const ids = commands.map(command => command.id);
-  expect(new Set(ids).size).toBe(10);
-  expect(ids).toEqual(expect.arrayContaining(["planner-day-blocks", "planner-week-blocks"]));
+  expect(new Set(ids).size).toBe(12);
+  expect(ids).toEqual(expect.arrayContaining(["planner-day-blocks", "planner-week-blocks", "planner-previous", "planner-next"]));
   for (const command of commands) expect(command.checkCallback!(true)).toBe(true);
   expect(open).not.toHaveBeenCalled();
   commands.find(command => command.id === "planner-month")!.checkCallback!(false);
@@ -619,8 +619,10 @@ it("opens planner shortcuts in a sidebar even when a main planner is active", as
   expect(revealLeaf).toHaveBeenLastCalledWith(fresh);
   expect(fresh.view.showPlanner).toHaveBeenCalledWith("day-clock");
   expect(getLeaf).not.toHaveBeenCalled();
-  await plugin.openPlannerView("today");
-  expect(pane.view.showPlanner).toHaveBeenCalledWith("today");
+  for (const target of ["today", "previous", "next"] as const) {
+    await plugin.openPlannerView(target);
+    expect(pane.view.showPlanner).toHaveBeenCalledWith(target);
+  }
 });
 
 it("unloads without detaching planner leaves", () => {

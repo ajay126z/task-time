@@ -51,6 +51,8 @@ In **Mixed** mode, select a free slot and choose **Task** or **Event** under **T
 
 ## Choose your view
 
+Switch between **Day**, **Week** and **Month** on the left. The layout selector shows its name when space allows. Date controls move below the view switch in narrower panes. Use **Previous period** and **Next period** from the command palette or assign them shortcuts in Obsidian’s **Hotkeys** settings.
+
 | View | How to use it |
 | --- | --- |
 | **Day** | Choose Clock, Vertical or Blocks. Expand the horizontal timeline below the clock for a closer look. |

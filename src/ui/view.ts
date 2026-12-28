@@ -16,6 +16,7 @@ import type { PlannerContext } from "./planner/context";
 import { resizePlannerPanes } from "./planner/pane-resize";
 import { PlannerTaskLists } from "./planner/task-lists";
 import { updatePeriodNav } from "./planner/period-nav";
+import { movePeriod } from "./planner/period-nav";
 import { renderPlannerToolbar } from "./planner/toolbar";
 
 import { ItemView, setTooltip, WorkspaceLeaf } from "obsidian";
@@ -32,7 +33,7 @@ import { bindPlannerZoom, clampZoom, loadZoom, saveZoom, zoomScroll } from "./ca
 import { weekDays } from "../domain/weekly";
 
 export const VIEW_TYPE = "tasktime-view";
-export type PlannerTarget = "day-blocks" | "week-blocks" | "day-clock" | "day-timeline" | "day-vertical" | "week-vertical" | "week-horizontal" | "week-list" | "month" | "today";
+export type PlannerTarget = "day-blocks" | "week-blocks" | "day-clock" | "day-timeline" | "day-vertical" | "week-vertical" | "week-horizontal" | "week-list" | "month" | "today" | "previous" | "next";
 
 export class TaskTimeView extends ItemView {
   private screen?: ReturnType<typeof mobileScreen>;
@@ -227,6 +228,9 @@ export class TaskTimeView extends ItemView {
     const oldDial = root.querySelector(".tasktime-dial-viewport");
     if (oldDial) this.dialScroll = { left: oldDial.scrollLeft, top: oldDial.scrollTop };
     this.clockActivities = undefined;
+    // Sync and minute ticks rebuild the toolbar. Keep keyboard navigation in this pane.
+    const active = root.ownerDocument.activeElement;
+    const navFocus = active && root.contains(active) ? active.getAttribute("data-tt-nav") : null;
     root.empty();
     root.style.setProperty("--tasktime-grid-light", String(this.plugin.data.gridLightVisibility / 100));
     root.style.setProperty("--tasktime-grid-dark", String(this.plugin.data.gridDarkVisibility / 100));
@@ -238,6 +242,7 @@ export class TaskTimeView extends ItemView {
     const today = dateKey(now);
     if (this.mode !== "week" || weekStep(this.plugin.data) === 7) this.weekPageStart = undefined;
     this.drawNav(root, this.date === today);
+    if (navFocus) root.querySelector<HTMLElement>('[data-tt-nav="' + navFocus + '"]')?.focus({ preventScroll: true });
     const mode = this.mode;
     drawBlockSummary(root, mode, this.date, today, nowMin, this.plugin.data, day => this.plugin.getPlan(day),
       mode === "week" ? this.displayedDays : [this.date], this.blockDetails[mode], open => { this.blockDetails[mode] = open; });
@@ -413,6 +418,10 @@ export class TaskTimeView extends ItemView {
     if (this.busy) return;
     if (target === "week-horizontal" && !this.plugin.data.enableWeekHorizontal) return;
     if (target === "day-timeline" && !this.plugin.data.showDayTimeline) return;
+    if (target === "previous" || target === "next") {
+      movePeriod(this.renderContext, target === "previous" ? -1 : 1);
+      return;
+    }
     if (target === "today") { this.selectDate(dateKey(new Date())); return; }
     const previousDay = this.plugin.data.dayLayout, previousWeek = this.plugin.data.weekLayout;
     if (target.startsWith("day-")) {
