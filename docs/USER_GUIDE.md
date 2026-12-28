@@ -228,7 +228,7 @@ Use the **Day**, **Week** and **Month** buttons to switch views. The arrows move
 
 Run **TaskTime: Open focus mode** from the command palette, even when the planner is closed. You can also select **Open focus mode** from the eye menu or an active entry’s action menu, or tap the **Now** label below today’s Clock.
 
-Focus follows your local time, regardless of the date you’re browsing. It shows the current task or event, its scheduled range, a countdown and an elapsed progress bar. The next activity includes its start time. If today has no later entry, Focus looks through tomorrow. During a gap it shows **Free time**. It skips all-day entries and completed tasks.
+Focus follows your local time, regardless of the date you’re browsing. It shows the current task or event, its scheduled range, a countdown and a ring showing the percentage elapsed. The ring follows the activity color when configured. The next activity shows its start time, duration and whether you have a break, a direct transition or an overlapping start. If today has no later entry, Focus looks through tomorrow. During a gap it shows **Free time** and counts down to the next activity if one is scheduled today or tomorrow. It skips all-day entries and completed tasks.
 
 - For overlapping activities, Focus follows the most recently started entry. To choose another, open Focus from that entry’s menu.
 - **Complete** checks off the current task in its Daily Note. For a repeating preview, this follows the normal copy and note creation prompts. Events have no completion button.
@@ -605,11 +605,15 @@ The bar below navigation shows how much of the chosen calculation period has ela
 
 Choose **View options → Time blocks** in the compact toolbar or use **Hide time blocks** and **Show time blocks** in the wide toolbar. Each view remembers its choice across restarts. All Day layouts share one choice, and all Week layouts share another. Hiding blocks also hides Day slices or Month availability tooltips and the Month timer. Your durations, slice schedule and timer preference stay intact. If the button is missing, enable Time Blocks and choose a duration for the view.
 
-The strip shows the current block, elapsed progress, scheduled time and available time. Narrow panes place the times below the progress bar. Click or tap the strip, or focus it with Tab and press Enter or Space. Each view remembers whether you expanded it while the pane stays open.
+Click or tap the strip to switch appearances. With the strip focused, press Enter or Space. Day, Week and Month each start in **Compact** and remember their own choice while the pane stays open.
+
+**Compact** shows the current block, an elapsed progress line and time left in the calculation period. Time left includes the unfinished part of the current block and time already booked. For example, at 16:45 with a 17:00 day end and 30-minute blocks starting on the hour, the strip shows 15 minutes left even though there are no more whole blocks to schedule.
+
+**Expanded** adds scheduled and available time, an elapsed percentage, and a chart of booked and free blocks. Each row represents an included day. The accent color marks booked slots, elapsed time is faded and a red line marks now. In Week and Month, the number on the right shows free blocks still available on that date. Scroll inside the chart for other dates. The current block’s own time range and time left appear below the counts when applicable.
 
 - **Elapsed** measures time in blocks, including the fraction of the current block that has passed.
 - **Remaining** and **Available** count upcoming blocks. Available time is their unbooked capacity.
-- **Scheduled** covers timed tasks and events across the whole period, including earlier dates. The compact strip counts actual minutes inside the calculation range. The expanded count includes every block touched. A 15-minute event inside a 30-minute block adds 15 scheduled minutes and reserves one block. Overlaps count once.
+- **Scheduled** covers timed tasks and events across the whole period, including earlier dates. The scheduled time counts actual minutes inside the calculation range. The scheduled block count includes every block touched. A 15-minute event inside a 30-minute block adds 15 scheduled minutes and reserves one block. Overlaps count once.
 - **Tasks done** counts completed timed checkboxes out of all timed checkboxes in the calculation range. Events and all-day tasks are excluded.
 
 The expanded strip also shows the scope, hours, block length and total capacity. When the calculation period is in the future or the current time falls outside the planning window, the strip shows the total without a current block.

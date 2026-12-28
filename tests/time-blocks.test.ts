@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { activeDayHours, timeBlockHours, visibleHours } from "../src/domain/hours";
 import { configuration } from "../src/core/config";
-import { periodBlocks, periodSchedule, timeBlocks } from "../src/domain/time-blocks";
+import { bookedSlots, periodBlocks, periodSchedule, timeBlocks } from "../src/domain/time-blocks";
 
 const task = (start: number, duration: number) => ({ id: String(start), name: "Task", start, duration });
 
@@ -158,4 +158,12 @@ it("counts clipped and overlapping bookings once and excludes events from comple
     scheduledMinutes: 70, scheduledBlocks: 2.5, tasks: 3, completed: 1,
   });
   expect(plan[0].start).toBe(525);
+});
+
+it("visualizes touched blocks once, from the exact start through a partial last slot", () => {
+  const plan = [task(480, 30), task(500, 15), task(510, 15), task(629, 60), task(640, 30),
+    { ...task(570, 60), allDay: true }];
+  expect([...bookedSlots(plan, 60, 510, 640)]).toEqual([1, 1, 1]);
+  expect([...bookedSlots([task(510, 60), task(630, 10)], 60, 510, 640)]).toEqual([1, 0, 1]);
+  expect(bookedSlots(plan, 60, 700, 640)).toHaveLength(0);
 });

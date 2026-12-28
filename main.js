@@ -292,6 +292,14 @@ function countdown(seconds) {
   if (value >= 3600) parts.unshift(Math.floor(value / 3600));
   return parts.map((n) => String(n).padStart(2, "0")).join(":");
 }
+function focusProgress(current, seconds) {
+  const total = current.duration * 60;
+  const elapsed = Math.min(total, Math.max(0, seconds - current.start * 60));
+  return { remaining: total - elapsed, percent: total ? 100 * elapsed / total : 0 };
+}
+function focusTransition(current, next, tomorrow) {
+  return next.start + (tomorrow ? 1440 : 0) - current.start - current.duration;
+}
 
 // src/domain/colors.ts
 var COLORS = {
@@ -668,30 +676,56 @@ var FocusModal = class extends import_obsidian.Modal {
     root.empty();
     this.updateTime = void 0;
     const stage = root.createDiv({ cls: "tasktime-focus-stage", attr: { "aria-live": "polite" } });
+    const colors = enabledActivityColors(plugin.data);
     if (current) {
-      tintActivity(stage, current.name, enabledActivityColors(plugin.data));
+      const tint = tintActivity(stage, current.name, colors);
       const end = current.start + current.duration;
       const endLabel = end === 1440 && plugin.data.clockFormat === "24h" ? "24:00" : clock(end);
       stage.createDiv({ cls: "tasktime-focus-type", text: current.plainBullet ? "Event" : "Task" });
       title(stage.createEl("h2"), current, day);
       stage.createDiv({ cls: "tasktime-focus-range", text: clock(current.start) + " \u2013 " + endLabel });
-      const timer = root.createDiv({ cls: "tasktime-focus-time", attr: { role: "timer", "aria-label": "Time remaining" } });
-      root.createDiv({ cls: "tasktime-focus-caption", text: "remaining" });
-      const bar = root.createEl("progress", { attr: { max: String(current.duration * 60), "aria-label": "Activity elapsed" } });
+      const ring = root.createDiv({ cls: "tasktime-focus-ring" });
+      if (tint) ring.style.setProperty("--tt-ring-color", tint);
+      const meter = ring.createDiv({ cls: "tasktime-focus-percent", attr: {
+        role: "progressbar",
+        "aria-label": "Activity elapsed",
+        "aria-valuemin": "0",
+        "aria-valuemax": "100"
+      } });
+      const timer = ring.createDiv({ cls: "tasktime-focus-time", attr: { role: "timer", "aria-label": "Time remaining" } });
+      ring.createDiv({ cls: "tasktime-focus-caption", text: "remaining" });
       this.updateTime = (seconds) => {
-        timer.setText(countdown(end * 60 - seconds));
-        bar.value = seconds - current.start * 60;
+        const { remaining, percent } = focusProgress(current, seconds);
+        timer.setText(countdown(remaining));
+        timer.classList.toggle("is-long", remaining >= 3600);
+        ring.style.setProperty("--tt-elapsed", percent + "%");
+        const value = String(Math.floor(percent));
+        if (meter.getAttribute("aria-valuenow") !== value) {
+          meter.setAttribute("aria-valuenow", value);
+          meter.setText(value + "% elapsed");
+        }
       };
     } else {
       stage.createEl("h2", { text: "Free time" });
-      stage.createDiv({ cls: "tasktime-focus-range", text: "Nothing scheduled right now" });
+      if (next) {
+        const start = (next.start + (state.tomorrow ? 1440 : 0)) * 60;
+        const timer = root.createDiv({ cls: "tasktime-focus-time", attr: { role: "timer", "aria-label": "Time until next activity" } });
+        root.createDiv({ cls: "tasktime-focus-caption", text: "until next activity" });
+        this.updateTime = (seconds) => timer.setText(countdown(start - seconds));
+      }
     }
     const upcoming = root.createDiv({ cls: "tasktime-focus-next" });
     if (next) {
-      tintActivity(upcoming, next.name, enabledActivityColors(plugin.data));
+      tintActivity(upcoming, next.name, colors);
       upcoming.createSpan({ cls: "tasktime-focus-next-label", text: state.tomorrow ? "Next \xB7 Tomorrow" : "Next" });
       upcoming.createSpan({ cls: "tasktime-focus-next-time", text: clock(next.start) });
       title(upcoming.createEl("strong"), next, state.tomorrow ? tomorrow : day);
+      const info = [next.plainBullet ? "Event" : "Task", formatDuration(next.duration)];
+      if (current) {
+        const gap = focusTransition(current, next, state.tomorrow);
+        info.push(gap === 0 ? "Back to back" : gap > 0 ? formatDuration(gap) + " break" : "Starts during this activity");
+      }
+      upcoming.createDiv({ cls: "tasktime-focus-transition", text: info.join(" \xB7 ") });
     } else upcoming.setText("Nothing else scheduled through tomorrow");
     const actions = root.createDiv({ cls: "tasktime-focus-actions" });
     actions.createEl("button", { text: "Close" }).onclick = () => this.close();
@@ -3206,13 +3240,7 @@ function rangeBlocks(plan, duration, nowMin, start, end, origin, dayEnd = end) {
   const now = nowMin != null ? nowMin : 0;
   const next = Math.max(first, origin + Math.ceil((now - origin) / duration) * duration);
   const remainingMinutes = Math.max(0, stop - next);
-  const busy = new Uint8Array(Math.ceil(remainingMinutes / duration));
-  for (const task of plan) {
-    if (task.allDay || task.duration <= 0 || task.start >= stop || task.start + task.duration <= next) continue;
-    const left = Math.max(0, Math.floor((task.start - next) / duration));
-    const right = Math.ceil((task.start + task.duration - next) / duration);
-    busy.fill(1, left, right);
-  }
+  const busy = bookedSlots(plan, duration, next, stop);
   let availableMinutes = remainingMinutes;
   for (let i = 0; i < busy.length; i++) {
     if (busy[i]) availableMinutes -= Math.min(duration, remainingMinutes - i * duration);
@@ -3277,6 +3305,16 @@ function periodSchedule(plans, duration, hours) {
     reservedMinutes += Math.round((blocks.total - blocks.available) * duration);
   }
   return { scheduledMinutes, scheduledBlocks: reservedMinutes / duration, tasks, completed };
+}
+function bookedSlots(plan, duration, next, stop) {
+  const busy = new Uint8Array(Math.ceil(Math.max(0, stop - next) / duration));
+  for (const task of plan) {
+    if (task.allDay || task.duration <= 0 || task.start >= stop || task.start + task.duration <= next) continue;
+    const left = Math.max(0, Math.floor((task.start - next) / duration));
+    const right = Math.ceil((task.start + task.duration - next) / duration);
+    busy.fill(1, left, right);
+  }
+  return busy;
 }
 
 // src/domain/day-slices.ts
@@ -8545,6 +8583,57 @@ function displayedWeekDays(date, data, pageStart) {
   return visibleWeekDays(date, { weekStartsOn: data.weekStartsOn, weekDaysShown: count, weekendDays: data.weekendDays });
 }
 
+// src/ui/planner/block-map.ts
+var shortDate = new Intl.DateTimeFormat(void 0, { weekday: "short", day: "numeric" });
+function drawBlockMap(root, plans, rows2, today, minute, duration, from, to, format) {
+  const span = to - from;
+  const clock = (time) => time === 1440 && format === "24h" ? "24:00" : formatClock(time, format);
+  const head = root.createDiv({ cls: "tasktime-map-header" });
+  head.createSpan({ text: clock(from) });
+  head.createSpan({ cls: "tasktime-map-booked", text: "Booked" });
+  head.createSpan({ cls: "tasktime-map-free", text: "Free" });
+  head.createSpan({ text: clock(to) });
+  const list2 = root.createDiv({ cls: "tasktime-map-days", attr: { role: "group", "aria-label": "Blocks by date" } });
+  const balances = new Map(rows2.map((row) => [row.day, row]));
+  let current;
+  for (const [day, plan] of plans) {
+    const row = balances.get(day);
+    const availability = row ? formatBlocks(row.available) + " free of " + formatBlocks(row.remaining) + " left" : "Elapsed";
+    const line = list2.createDiv({ cls: "tasktime-map-day", attr: {
+      title: day + " \xB7 " + availability,
+      role: "img",
+      "aria-label": day + " \xB7 " + availability
+    } });
+    if (day === today) {
+      current = line;
+      line.addClass("is-today");
+    }
+    if (plans.size > 1) line.createSpan({ cls: "tasktime-map-date", text: shortDate.format(parseKey(day)) });
+    const track = line.createDiv({ cls: "tasktime-map-track" });
+    track.style.setProperty("--tt-slot", 100 * duration / span + "%");
+    const slots = bookedSlots(plan, duration, from, to);
+    for (let i = 0; i < slots.length; ) {
+      if (!slots[i]) {
+        i++;
+        continue;
+      }
+      const start = i * duration;
+      while (slots[i]) i++;
+      const run = track.createSpan({ cls: "tasktime-map-run" });
+      run.style.setProperty("--tt-start", 100 * start / span + "%");
+      run.style.setProperty("--tt-end", 100 * Math.min(span, i * duration) / span + "%");
+    }
+    const passed = day < today ? span : day > today ? 0 : Math.min(span, Math.max(0, minute - from));
+    if (passed) track.style.setProperty("--tt-passed", 100 * passed / span + "%");
+    if (day === today && minute >= from && minute < to) track.addClass("has-now");
+    if (plans.size > 1) line.createSpan({ cls: "tasktime-map-balance", text: row ? formatBlocks(row.available) : "\u2013" });
+  }
+  if (plans.size > 1) {
+    list2.setAttribute("tabindex", "0");
+    if (current) list2.scrollTop = current.offsetTop - list2.clientHeight / 2;
+  }
+}
+
 // src/domain/task-details.ts
 function completionCounts(tasks) {
   const checkboxes = tasks.filter((task) => !task.plainBullet);
@@ -8710,12 +8799,13 @@ function drawBlockSummary(root, mode, date, today, nowMin, data, getPlan, displa
   const scope = mode === "week" && !calendarWeek ? "Displayed days" : label;
   const schedule = periodSchedule(plans.values(), duration, hours);
   const panel = root.createEl("details", { cls: "tasktime-block-panel" });
+  const { from, to } = visibleHours(hours);
+  const left = formatDuration(minutes - elapsed) + " left";
   panel.open = expanded;
-  const group = panel.createEl("summary", { cls: "tasktime-block-summary" });
+  const group = panel.createEl("summary", { cls: "tasktime-block-summary", attr: { "data-tt-nav": "time-strip" } });
   group.onclick = (event) => {
     event.preventDefault();
-    panel.open = !panel.open;
-    onToggle(panel.open);
+    onToggle(!panel.open);
   };
   group.createSpan({ cls: "tasktime-block-ordinal", text: ordinal });
   group.createEl("progress", { cls: "tasktime-block-progress", attr: {
@@ -8724,12 +8814,16 @@ function drawBlockSummary(root, mode, date, today, nowMin, data, getPlan, displa
     "aria-label": `${label} elapsed`,
     "aria-valuetext": `${percent}% elapsed`
   } });
-  group.createSpan({ cls: "tasktime-block-percent", text: `${percent}% elapsed` });
+  group.createSpan({ cls: "tasktime-block-left", text: left });
+  const totals = panel.createDiv({ cls: "tasktime-block-totals" });
+  totals.createSpan({ cls: "tasktime-block-percent", text: `${percent}% elapsed` });
   const scheduled = "Scheduled " + formatDuration(schedule.scheduledMinutes);
   const free = "Available " + formatDuration(Math.round(available * duration));
-  group.createSpan({ cls: "tasktime-block-scheduled", text: scheduled });
-  group.createSpan({ cls: "tasktime-block-available", text: free });
-  group.setAttribute("aria-label", [scope, ordinal + capacity, `${percent}% elapsed`, scheduled, free, "Block details"].join(" \xB7 "));
+  totals.createSpan({ cls: "tasktime-block-scheduled", text: scheduled });
+  totals.createSpan({ cls: "tasktime-block-available", text: free });
+  group.setAttribute("aria-label", [scope, ordinal + capacity, left, `${percent}% elapsed`, scheduled, free, "Block details"].join(" \xB7 "));
+  const map = panel.createDiv({ cls: "tasktime-block-map" });
+  if (expanded) drawBlockMap(map, plans, rows2, today, nowMin, duration, from, to, data.clockFormat);
   const stats = panel.createDiv({ cls: "tasktime-block-stats" });
   const metric = (key, title, value) => {
     const item = stats.createDiv();
@@ -8741,6 +8835,12 @@ function drawBlockSummary(root, mode, date, today, nowMin, data, getPlan, displa
   metric("scheduled", "Scheduled", formatBlocks(schedule.scheduledBlocks));
   metric("available", "Available", formatBlocks(available));
   metric("completed", "Tasks done", schedule.completed + "/" + schedule.tasks);
+  if (current !== null) {
+    const start = from + Math.floor((nowMin - from) / duration) * duration;
+    const end = Math.min(to, start + duration);
+    const endText = end === 1440 && data.clockFormat === "24h" ? "24:00" : formatClock(end, data.clockFormat);
+    panel.createDiv({ cls: "tasktime-block-window", text: "Current block \xB7 " + formatClock(start, data.clockFormat) + "\u2013" + endText + " \xB7 " + formatDuration(end - nowMin) + " left" });
+  }
   const range = (hours == null ? void 0 : hours.hideOutsideHours) ? formatClock(configuredHours(hours).from, data.clockFormat) + "\u2013" + formatClock(configuredHours(hours).to, data.clockFormat) : "24 hours";
   panel.createEl("small", { cls: "tasktime-block-scope", text: [scope, range, duration + "m blocks", formatBlocks(total) + " total"].join(" \xB7 ") });
   const details = mode === "month" ? [excludeWeekends ? "Hover over a working day for availability." : "Hover over a date for daily availability."] : rows2.map((row) => `${row.day} \xB7 ${formatBlocks(row.available)} free of ${formatBlocks(row.remaining)} left`);
@@ -9930,7 +10030,6 @@ var TaskTimeView = class extends import_obsidian27.ItemView {
     const today = dateKey(now);
     if (this.mode !== "week" || weekStep(this.plugin.data) === 7) this.weekPageStart = void 0;
     this.drawNav(root, this.date === today);
-    if (navFocus) (_g = root.querySelector('[data-tt-nav="' + navFocus + '"]')) == null ? void 0 : _g.focus({ preventScroll: true });
     const mode = this.mode;
     drawBlockSummary(
       root,
@@ -9944,8 +10043,10 @@ var TaskTimeView = class extends import_obsidian27.ItemView {
       this.blockDetails[mode],
       (open) => {
         this.blockDetails[mode] = open;
+        this.render();
       }
     );
+    if (navFocus) (_g = root.querySelector('[data-tt-nav="' + navFocus + '"]')) == null ? void 0 : _g.focus({ preventScroll: true });
     if (this.mode === "month") {
       const continuous = this.plugin.data.continuousMonthAgenda;
       if (this.renderedMonthContinuous !== continuous) this.monthListJump = true;

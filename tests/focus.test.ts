@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Activity } from "../src/core/types";
-import { activeAt, countdown, focusSchedule } from "../src/domain/focus";
+import { activeAt, countdown, focusProgress, focusSchedule, focusTransition } from "../src/domain/focus";
 
 function task(start: number, extra: Partial<Activity> = {}): Activity {
   return { id: String(start), name: "Plan", start, duration: 30, ...extra };
@@ -40,3 +40,16 @@ it.each([[86400, "24:00:00"], [3600, "01:00:00"], [3599, "59:59"], [5, "00:05"],
   "formats %i seconds of local schedule time", (seconds, expected) => {
     expect(countdown(seconds)).toBe(expected);
   });
+
+it("measures actual elapsed seconds within an activity, including midnight", () => {
+  const last = task(1410);
+  expect(focusProgress(last, 0)).toEqual({ remaining: 1800, percent: 0 });
+  expect(focusProgress(last, 1425 * 60)).toEqual({ remaining: 900, percent: 50 });
+  expect(focusProgress(last, 86400)).toEqual({ remaining: 0, percent: 100 });
+});
+it("distinguishes gaps, adjacent events and overlaps through tomorrow", () => {
+  expect(focusTransition(task(540), task(560), false)).toBe(-10);
+  expect(focusTransition(task(540), task(570), false)).toBe(0);
+  expect(focusTransition(task(1410), task(0), true)).toBe(0);
+  expect(focusTransition(task(1380), task(30), true)).toBe(60);
+});

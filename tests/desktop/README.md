@@ -13,6 +13,8 @@ Keep the desktop session available. If Obsidian presents a startup prompt, verif
 
 The editor checks cover disclosure, title and subtask keyboard handling, suggestion acceptance, category shortcuts, inline validation, duplicate submission, simulated write failure and retry, duration presets, custom minutes, midnight, all-day switching, task defaults, explicit event selection and a saved 45-minute task.
 
+The time strip checks cover compact height, expanded charts and fitting across all periods. Focus checks cover the countdown ring, task completion and waiting for tomorrow’s entry.
+
 The calendar checks measure overlap separation in both orientations, day column alignment, sticky headers, equal row heights and joins between consecutive rectangular blocks.
 
 The appearance checks exercise category chips, task checkboxes, event diamonds, checklist disclosure and progress, wiki link aliases, and tooltip dismissal and suppression while dragging.

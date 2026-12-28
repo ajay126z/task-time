@@ -30,3 +30,14 @@ export function countdown(seconds: number) {
   if (value >= 3600) parts.unshift(Math.floor(value / 3600));
   return parts.map(n => String(n).padStart(2, "0")).join(":");
 }
+
+/** Local schedule time, including the next day when the planner has crossed midnight. */
+export function focusProgress(current: Activity, seconds: number) {
+  const total = current.duration * 60;
+  const elapsed = Math.min(total, Math.max(0, seconds - current.start * 60));
+  return { remaining: total - elapsed, percent: total ? 100 * elapsed / total : 0 };
+}
+
+export function focusTransition(current: Activity, next: Activity, tomorrow: boolean) {
+  return next.start + (tomorrow ? 1440 : 0) - current.start - current.duration;
+}

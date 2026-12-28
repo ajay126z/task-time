@@ -123,11 +123,20 @@ module.exports = class DesktopQA extends Plugin {
           phone.refresh();
           const panel = () => root.querySelector(".tasktime-block-panel");
           assert.equal(panel().open, false, layout);
+          const summary = panel().querySelector("summary");
+          assert.ok(summary.querySelector(".tasktime-block-left").textContent.endsWith(" left"));
+          assert.equal(panel().querySelector(".tasktime-block-totals").offsetHeight, 0);
+          assert.equal(panel().querySelectorAll(".tasktime-map-day").length, 0);
+          assert.ok(summary.offsetHeight <= 44, layout + " compact height");
           assert.ok(panel().querySelector(".tasktime-block-scheduled").textContent.startsWith("Scheduled "));
           panel().querySelector("summary").click();
           await wait(80);
           phone.refresh();
           assert.equal(panel().open, true, layout + " preserves expanded strip");
+          const chart = panel().querySelector(".tasktime-map-track");
+          assert.ok(chart.getBoundingClientRect().width > 60, layout + " visible map");
+          assert.ok(panel().querySelector(".tasktime-block-totals").offsetHeight > 0);
+          assert.ok(panel().querySelector(".tasktime-map-run"), layout + " booked slots");
           for (const width of [320, 390, 700]) {
             root.style.maxWidth = width + "px";
             assert.ok(panel().scrollWidth <= panel().clientWidth + 1, layout + " strip at " + width);
@@ -1371,6 +1380,11 @@ module.exports = class DesktopQA extends Plugin {
         assert.equal(modal.contentEl.querySelector("h2").textContent, "Focus work · Visual design");
         assert.equal(modal.contentEl.querySelector(".tasktime-focus-stage").style.getPropertyValue("--tt-tint"), "#ab1234");
         const clock = () => modal.contentEl.querySelector(".tasktime-focus-time").textContent;
+        const ring = modal.contentEl.querySelector(".tasktime-focus-ring");
+        assert.ok(ring && ring.clientWidth >= 120);
+        assert.equal(ring.style.getPropertyValue("--tt-ring-color"), "#ab1234");
+        assert.ok(ring.querySelector('[role="progressbar"]').hasAttribute("aria-valuenow"));
+        assert.ok(ring.querySelector(".tasktime-focus-time").getBoundingClientRect().width <= ring.clientWidth - 14);
         const initial = clock();
         await until(() => clock() !== initial);
         assert.equal(await read(daily), sample);
@@ -1378,6 +1392,16 @@ module.exports = class DesktopQA extends Plugin {
         await until(async () => (await read(daily)).includes("- [x] 00:00"));
         assert.equal(await read(daily), sample.replace("- [ ] 00:00", "- [x] 00:00"));
         await until(() => modal.contentEl.querySelector("h2")?.textContent === "Free time");
+        const storedPlan = t.getPlan;
+        try {
+          t.getPlan = date => date === today ? [] : [{ id: "tomorrow", name: "Check plan", start: 540, duration: 45 }];
+          modal.refresh();
+          assert.equal(modal.contentEl.querySelector(".tasktime-focus-next-label").textContent, "Next · Tomorrow");
+          assert.equal(modal.contentEl.querySelector(".tasktime-focus-caption").textContent, "until next activity");
+          assert.match(clock(), /^\d\d:\d\d:\d\d$/);
+          assert.equal(modal.contentEl.querySelector(".tasktime-focus-transition").textContent, "Task · 45m");
+          assert.ok(!button("Complete"));
+        } finally { t.getPlan = storedPlan; }
         await vault.process(todayFile, () => header + "## TaskTime\n- 00:00 - 24:00 Focus event\n");
         await t.syncDay(today);
         await until(() => modal.contentEl.querySelector("h2")?.textContent === "Focus event");

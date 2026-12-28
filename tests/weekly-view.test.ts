@@ -907,6 +907,14 @@ it("shows elapsed time and whole free blocks only for the selected Day or displa
     expect(summary()).toEqual(["Block 25/48", "50% elapsed", "22", "24", "30m blocks"]);
     expect(root.querySelector(".tasktime-block-scheduled")?.textContent).toBe("Scheduled 1hr");
     expect(root.querySelector(".tasktime-block-available")?.textContent).toBe("Available 11hr");
+    expect(root.querySelector(".tasktime-block-left")?.textContent).toBe("12hr left");
+    expect(root.querySelector(".tasktime-block-window")?.textContent).toContain("30m left");
+    expect(root.querySelector(".tasktime-map-day")).toBeNull();
+    (root.querySelector(".tasktime-block-summary")!.onclick as (event: { preventDefault(): void }) => void)({ preventDefault() {} });
+    expect(root.querySelectorAll(".tasktime-map-day")).toHaveLength(1);
+    expect(root.querySelectorAll(".tasktime-map-run")).toHaveLength(1);
+    expect(root.querySelector(".tasktime-map-track")?.style["--tt-passed"]).toBe("50%");
+    (root.querySelector(".tasktime-block-summary")!.onclick as (event: { preventDefault(): void }) => void)({ preventDefault() {} });
     expect(root.querySelector(".tasktime-stat-elapsed")?.textContent).toBe("24");
     expect(root.querySelector(".tasktime-stat-scheduled")?.textContent).toBe("2");
     expect(root.querySelector(".tasktime-stat-completed")?.textContent).toBe("0/1");

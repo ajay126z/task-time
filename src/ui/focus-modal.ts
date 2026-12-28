@@ -2,8 +2,8 @@ import { enabledActivityColors, tintActivity } from "./activity-tint";
 import { Modal, Notice } from "obsidian";
 import type TaskTimePlugin from "../main";
 import type { Activity } from "../core/types";
-import { activeAt, countdown, focusSchedule } from "../domain/focus";
-import { addDays, dateKey, formatClock } from "../domain/plan";
+import { activeAt, countdown, focusProgress, focusSchedule, focusTransition } from "../domain/focus";
+import { addDays, dateKey, formatClock, formatDuration } from "../domain/plan";
 import { displayTaskName, effectivePriorityTags } from "../domain/priority";
 import { renderTaskTitle } from "./task-links";
 
@@ -81,30 +81,53 @@ export class FocusModal extends Modal {
     root.empty();
     this.updateTime = undefined;
     const stage = root.createDiv({ cls: "tasktime-focus-stage", attr: { "aria-live": "polite" } });
+    const colors = enabledActivityColors(plugin.data);
     if (current) {
-      tintActivity(stage, current.name, enabledActivityColors(plugin.data));
+      const tint = tintActivity(stage, current.name, colors);
       const end = current.start + current.duration;
       const endLabel = end === 1440 && plugin.data.clockFormat === "24h" ? "24:00" : clock(end);
       stage.createDiv({ cls: "tasktime-focus-type", text: current.plainBullet ? "Event" : "Task" });
       title(stage.createEl("h2"), current, day);
       stage.createDiv({ cls: "tasktime-focus-range", text: clock(current.start) + " – " + endLabel });
-      const timer = root.createDiv({ cls: "tasktime-focus-time", attr: { role: "timer", "aria-label": "Time remaining" } });
-      root.createDiv({ cls: "tasktime-focus-caption", text: "remaining" });
-      const bar = root.createEl("progress", { attr: { max: String(current.duration * 60), "aria-label": "Activity elapsed" } });
+      const ring = root.createDiv({ cls: "tasktime-focus-ring" });
+      if (tint) ring.style.setProperty("--tt-ring-color", tint);
+      const meter = ring.createDiv({ cls: "tasktime-focus-percent", attr: {
+        role: "progressbar", "aria-label": "Activity elapsed", "aria-valuemin": "0", "aria-valuemax": "100",
+      } });
+      const timer = ring.createDiv({ cls: "tasktime-focus-time", attr: { role: "timer", "aria-label": "Time remaining" } });
+      ring.createDiv({ cls: "tasktime-focus-caption", text: "remaining" });
       this.updateTime = seconds => {
-        timer.setText(countdown(end * 60 - seconds));
-        bar.value = seconds - current.start * 60;
+        const { remaining, percent } = focusProgress(current, seconds);
+        timer.setText(countdown(remaining));
+        timer.classList.toggle("is-long", remaining >= 3600);
+        ring.style.setProperty("--tt-elapsed", percent + "%");
+        const value = String(Math.floor(percent));
+        if (meter.getAttribute("aria-valuenow") !== value) {
+          meter.setAttribute("aria-valuenow", value);
+          meter.setText(value + "% elapsed");
+        }
       };
     } else {
       stage.createEl("h2", { text: "Free time" });
-      stage.createDiv({ cls: "tasktime-focus-range", text: "Nothing scheduled right now" });
+      if (next) {
+        const start = (next.start + (state.tomorrow ? 1440 : 0)) * 60;
+        const timer = root.createDiv({ cls: "tasktime-focus-time", attr: { role: "timer", "aria-label": "Time until next activity" } });
+        root.createDiv({ cls: "tasktime-focus-caption", text: "until next activity" });
+        this.updateTime = seconds => timer.setText(countdown(start - seconds));
+      }
     }
     const upcoming = root.createDiv({ cls: "tasktime-focus-next" });
     if (next) {
-      tintActivity(upcoming, next.name, enabledActivityColors(plugin.data));
+      tintActivity(upcoming, next.name, colors);
       upcoming.createSpan({ cls: "tasktime-focus-next-label", text: state.tomorrow ? "Next · Tomorrow" : "Next" });
       upcoming.createSpan({ cls: "tasktime-focus-next-time", text: clock(next.start) });
       title(upcoming.createEl("strong"), next, state.tomorrow ? tomorrow : day);
+      const info = [next.plainBullet ? "Event" : "Task", formatDuration(next.duration)];
+      if (current) {
+        const gap = focusTransition(current, next, state.tomorrow);
+        info.push(gap === 0 ? "Back to back" : gap > 0 ? formatDuration(gap) + " break" : "Starts during this activity");
+      }
+      upcoming.createDiv({ cls: "tasktime-focus-transition", text: info.join(" · ") });
     } else upcoming.setText("Nothing else scheduled through tomorrow");
     const actions = root.createDiv({ cls: "tasktime-focus-actions" });
     actions.createEl("button", { text: "Close" }).onclick = () => this.close();

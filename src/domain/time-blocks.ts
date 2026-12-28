@@ -29,13 +29,7 @@ export function rangeBlocks(plan: readonly Activity[], duration: BlockDuration, 
   const now = nowMin ?? 0;
   const next = Math.max(first, origin + Math.ceil((now - origin) / duration) * duration);
   const remainingMinutes = Math.max(0, stop - next);
-  const busy = new Uint8Array(Math.ceil(remainingMinutes / duration));
-  for (const task of plan) {
-    if (task.allDay || task.duration <= 0 || task.start >= stop || task.start + task.duration <= next) continue;
-    const left = Math.max(0, Math.floor((task.start - next) / duration));
-    const right = Math.ceil((task.start + task.duration - next) / duration);
-    busy.fill(1, left, right);
-  }
+  const busy = bookedSlots(plan, duration, next, stop);
   let availableMinutes = remainingMinutes;
   for (let i = 0; i < busy.length; i++) {
     if (busy[i]) availableMinutes -= Math.min(duration, remainingMinutes - i * duration);
@@ -95,4 +89,16 @@ export function periodSchedule(plans: Iterable<readonly Activity[]>, duration: B
     reservedMinutes += Math.round((blocks.total - blocks.available) * duration);
   }
   return { scheduledMinutes, scheduledBlocks: reservedMinutes / duration, tasks, completed };
+}
+
+/** Shared by capacity calculations and the strip. Partial bookings reserve the touched slot. */
+export function bookedSlots(plan: readonly Activity[], duration: BlockDuration, next: number, stop: number) {
+  const busy = new Uint8Array(Math.ceil(Math.max(0, stop - next) / duration));
+  for (const task of plan) {
+    if (task.allDay || task.duration <= 0 || task.start >= stop || task.start + task.duration <= next) continue;
+    const left = Math.max(0, Math.floor((task.start - next) / duration));
+    const right = Math.ceil((task.start + task.duration - next) / duration);
+    busy.fill(1, left, right);
+  }
+  return busy;
 }

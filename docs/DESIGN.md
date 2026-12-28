@@ -71,7 +71,7 @@ The Day and Week task panes are hidden by default and have separate saved visibi
 
 ## Focus mode
 
-The Focus dialog gives the current activity and remaining time visual priority. The next entry sits in a separate, quieter row. In a gap, the dialog keeps the next start time visible. The horizon ends tomorrow. The dialog uses the local clock and the planner’s timed entry format independently of the selected date, zoom, time blocks or visible hours. Only active checkbox tasks offer completion. Closing the dialog returns to the previous workspace without changing the selected date.
+The Focus dialog gives the current activity and remaining time visual priority. The countdown sits inside a ring measuring elapsed seconds of the active entry. The next row reports its type, start, duration and transition. In a gap the timer counts down to the next start without showing a percentage for unscheduled time. The horizon ends tomorrow. The dialog uses the local clock and the planner’s timed entry format independently of the selected date, zoom, time blocks or visible hours. Only active checkbox tasks offer completion. Closing the dialog returns to the previous workspace without changing the selected date.
 
 ## Task creation and editing
 
@@ -136,6 +136,8 @@ Day/Week calendar drags stay within the selected week. Month cells and date head
 Each view has one duration dropdown with an Off choice. The master switch preserves individual choices. Week layouts share a duration, Month date tooltips follow Month, and Day slices follow Day.
 
 The Clock center shows planned time and separate task and event counts for the visible ring. Scheduling and drag previews temporarily replace those values. Time Blocks appear in the strip below navigation.
+
+Compact uses one row for the ordinal, elapsed progress and remaining planning minutes. Expanded adds scheduled and available minutes, a per-date occupancy chart, counts and the active slot window. The chart uses the same slot reservation calculation as availability. Each contiguous run of booked slots uses a single span. Ticks use the configured duration and clip at the day boundary. Changing the strip height refits the calendar. Each pane holds separate transient preferences for Day, Week and Month.
 
 Each view pairs its duration with a calculation range. Within a view, block numbers, elapsed progress and availability share the same planning day. The default **Follow calendar visibility** uses configured hours when the timer is highlighted. **Always use day hours** and **Always use 24 hours** keep the count fixed as users expand or crop the timeline. Choosing a fixed range for Month hides its timer. Day and Week retain their calendar controls. Disabling Day hours makes every mode count 24 hours. Switching AM and PM rings leaves the planning day unchanged.
 

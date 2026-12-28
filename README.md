@@ -73,7 +73,7 @@ Switch between **Day**, **Week** and **Month** on the left. The layout selector 
 
 **[Activity colors](docs/USER_GUIDE.md#activity-colors)** are off by default. In **Settings → TaskTime → Time blocks**, turn on **Enable activity colors** and assign colors to nested tags such as `#task/work`. Choose **Add category** to set a display name, tag and color. Add or remove several categories, then choose **Save all**. Changing a tag keeps previous tags as aliases by default. You can also review and update matching notes. The same color follows each activity across Day, Week, Month and Focus mode. Pick a **Category** in the task dialog to add its tag. Select a legend tag on the Clock, timelines or Blocks to highlight matching activities. Select it again to clear.
 
-**[Focus mode](docs/USER_GUIDE.md#focus-mode)** shows your current activity, a live countdown and what’s next. Run **TaskTime: Open focus mode** from the command palette or tap **Now** in the activity row below today’s Clock. You can complete a checkbox task directly from the popup.
+**[Focus mode](docs/USER_GUIDE.md#focus-mode)** shows your current activity, a live countdown ring and what’s next. During a gap it counts down to the next scheduled activity. Run **TaskTime: Open focus mode** from the command palette or tap **Now** in the activity row below today’s Clock. You can complete a checkbox task directly from the popup.
 
 **On your phone**, swipe the date bar to change dates. Tap a block to edit it in a bottom sheet, or hold until the preview appears to move or resize it. For extra room, open **View options → Full screen**.
 
@@ -127,7 +127,7 @@ If you work **08:30–17:00**, you can keep evening appointments visible while c
 
 With hourly blocks, the last slot runs from 16:30 to 17:00. It gets its own number and adds half an hour to the total. [Learn how partial blocks work](docs/USER_GUIDE.md#partial-blocks).
 
-Click or tap the **Time blocks** strip to see how many blocks are left, how many are available and how many timed tasks you’ve completed. The compact strip shows elapsed progress and the time scheduled and available across the selected period.
+The **Time blocks** strip starts in **Compact** with the current block, an elapsed progress line and time left. Click or tap it for **Expanded** to see booked and free blocks by date, scheduled and available time, and completed tasks. Day, Week and Month each remember your choice while the pane stays open.
 
 To count all 168 hours of a week on a three-day phone screen, choose **Always use 24 hours** and **Full calendar week**. By default, counts [follow calendar visibility](docs/USER_GUIDE.md#time-block-calculation-range). Choose **Off** for any view where you don’t need the strip.
 

@@ -1,5 +1,6 @@
 import { viewBlockDuration } from "../../core/config";
-import { configuredHours, timeBlockHours } from "../../domain/hours";
+import { drawBlockMap } from "./block-map";
+import { configuredHours, timeBlockHours, visibleHours } from "../../domain/hours";
 import { monthDays } from "../calendar/month";
 import { formatClock, formatDuration } from "../../domain/plan";
 import { daySlices } from "../../domain/day-slices";
@@ -36,25 +37,30 @@ export function drawBlockSummary(root: HTMLElement, mode: "day" | "week" | "mont
   const scope = mode === "week" && !calendarWeek ? "Displayed days" : label;
   const schedule = periodSchedule(plans.values(), duration, hours);
   const panel = root.createEl("details", { cls: "tasktime-block-panel" });
+  const { from, to } = visibleHours(hours);
+  const left = formatDuration(minutes - elapsed) + " left";
   panel.open = expanded;
-  const group = panel.createEl("summary", { cls: "tasktime-block-summary" });
+  const group = panel.createEl("summary", { cls: "tasktime-block-summary", attr: { "data-tt-nav": "time-strip" } });
   // A pending sync can replace the panel before the browser delivers its toggle event.
   group.onclick = event => {
     event.preventDefault();
-    panel.open = !panel.open;
-    onToggle(panel.open);
+    onToggle(!panel.open);
   };
   group.createSpan({ cls: "tasktime-block-ordinal", text: ordinal });
   group.createEl("progress", { cls: "tasktime-block-progress", attr: {
     max: String(minutes), value: String(elapsed), "aria-label": `${label} elapsed`, "aria-valuetext": `${percent}% elapsed`,
   } });
-  group.createSpan({ cls: "tasktime-block-percent", text: `${percent}% elapsed` });
+  group.createSpan({ cls: "tasktime-block-left", text: left });
+  const totals = panel.createDiv({ cls: "tasktime-block-totals" });
+  totals.createSpan({ cls: "tasktime-block-percent", text: `${percent}% elapsed` });
   const scheduled = "Scheduled " + formatDuration(schedule.scheduledMinutes);
   const free = "Available " + formatDuration(Math.round(available * duration));
-  group.createSpan({ cls: "tasktime-block-scheduled", text: scheduled });
-  group.createSpan({ cls: "tasktime-block-available", text: free });
-  group.setAttribute("aria-label", [scope, ordinal + capacity, `${percent}% elapsed`, scheduled, free, "Block details"].join(" · "));
+  totals.createSpan({ cls: "tasktime-block-scheduled", text: scheduled });
+  totals.createSpan({ cls: "tasktime-block-available", text: free });
+  group.setAttribute("aria-label", [scope, ordinal + capacity, left, `${percent}% elapsed`, scheduled, free, "Block details"].join(" · "));
 
+  const map = panel.createDiv({ cls: "tasktime-block-map" });
+  if (expanded) drawBlockMap(map, plans, rows, today, nowMin, duration, from, to, data.clockFormat);
   const stats = panel.createDiv({ cls: "tasktime-block-stats" });
   const metric = (key: string, title: string, value: string) => {
     const item = stats.createDiv();
@@ -66,6 +72,13 @@ export function drawBlockSummary(root: HTMLElement, mode: "day" | "week" | "mont
   metric("scheduled", "Scheduled", formatBlocks(schedule.scheduledBlocks));
   metric("available", "Available", formatBlocks(available));
   metric("completed", "Tasks done", schedule.completed + "/" + schedule.tasks);
+  if (current !== null) {
+    const start = from + Math.floor((nowMin - from) / duration) * duration;
+    const end = Math.min(to, start + duration);
+    const endText = end === 1440 && data.clockFormat === "24h" ? "24:00" : formatClock(end, data.clockFormat);
+    panel.createDiv({ cls: "tasktime-block-window", text: "Current block · " + formatClock(start, data.clockFormat)
+      + "–" + endText + " · " + formatDuration(end - nowMin) + " left" });
+  }
   const range = hours?.hideOutsideHours
     ? formatClock(configuredHours(hours).from, data.clockFormat) + "–" + formatClock(configuredHours(hours).to, data.clockFormat)
     : "24 hours";
