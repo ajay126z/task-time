@@ -13,7 +13,7 @@ const readOnly = { onOpen: noop, onMove: noop, onNew: noop, onBusy: noop };
 
 /** Each settings page owns its examples. No vault reads, command handlers or planner state. */
 export class AppearancePreviews {
-  blockPeriod: "day" | "week" = "day";
+  blockPeriod: "day" | "week" | "narrow" = "day";
   private hosts = new Map<Preview, HTMLElement>();
   constructor(private data: () => TaskTimeData) {}
 
@@ -112,12 +112,27 @@ export class AppearancePreviews {
       id: String(i), name: name + (rules[i] ? " " + rules[i].tag : i === 0 ? " #work" : ""),
       start: [545, 580, 620][i], duration: i === 2 ? 15 : 30, plainBullet: i === 1, done: i === 2,
     }));
-    const week = key === "blocks" && this.blockPeriod === "week";
-    const days = week ? [sampleDay, "2026-01-06", "2026-01-07"] : [sampleDay];
-    const plans = week ? Object.fromEntries(days.map((day, i) =>
-      [day, [{ ...plan[i], start: [555, 585, 550][i], duration: [60, 75, 10][i] }]])) : { [sampleDay]: plan };
+    const narrow = key === "blocks" && this.blockPeriod === "narrow";
+    const week = key === "blocks" && this.blockPeriod !== "day";
+    host.toggleClass("is-narrow-week", narrow);
+    const days = week ? ["2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09", "2026-01-10", "2026-01-11"].slice(0, narrow ? 7 : 3) : [sampleDay];
+    const plans: Record<string, Activity[]> = { [sampleDay]: plan };
+    if (week) {
+      plan.forEach((item, i) => {
+        plans[days[i]] = [{ ...item, start: [555, 585, 550][i], duration: [60, 75, 10][i] }];
+      });
+      if (narrow) {
+        plans[days[3]] = [{ id: "review", name: "Design review", start: 570, duration: 60 }];
+        plans[days[4]] = [{ id: "lunch", name: "Lunch", start: 555, duration: 60, plainBullet: true }];
+      }
+    }
     drawWeek(host, {
       ...readOnly, onOpenDay: noop, days, plans, todayKey: week ? days[1] : sampleDay,
+      renderAllDay: narrow ? (cell, day) => {
+        const index = days.indexOf(day);
+        const count = [1, 0, 2, 0, 1, 0, 0][index];
+        cell.createEl("button", { cls: "tasktime-all-day-toggle" + (count ? "" : " is-empty-count"), text: String(count) });
+      } : undefined,
       showDayHeaders: week, clockFormat: d.clockFormat, nowMin: 585, blockSize: week ? 30 : 10, zoom: week ? 1 : 0.65,
       hours: { startHour: 9, endHour: 11, hideOutsideHours: true },
       blockShape: d.blockShape, blockSpacing: d.blockSpacing, blockDensity: d.blockDensity,

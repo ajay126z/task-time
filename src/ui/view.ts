@@ -51,6 +51,7 @@ export class TaskTimeView extends ItemView {
   private monthListJump = true;
   private renderedMonthContinuous: boolean | undefined;
   private showCircleTimeline = true;
+  private expandedAllDay?: string;
   private collapsedAllDay = new Set<string>();
   private get hideAllDay() {
     if (this.mode === "day") return this.plugin.data.hideDayAllDay;
@@ -124,6 +125,7 @@ export class TaskTimeView extends ItemView {
       get showTasks() { return view.showTasks; }, set showTasks(value) { view.showTasks = value; },
       get hideAllDay() { return view.hideAllDay; }, set hideAllDay(value) { view.hideAllDay = value; },
       get weeklyTasksCollapsed() { return view.weeklyTasksCollapsed; }, set weeklyTasksCollapsed(value) { view.weeklyTasksCollapsed = value; },
+      get expandedAllDay() { return view.expandedAllDay; }, set expandedAllDay(value) { view.expandedAllDay = value; },
       get collapsedAllDay() { return view.collapsedAllDay; },
       get busy() { return view.busy; }, set busy(value) { view.busy = value; },
       get dirty() { return view.dirty; }, set dirty(value) { view.dirty = value; },
@@ -642,7 +644,7 @@ export class TaskTimeView extends ItemView {
 
   private drawPills(root: HTMLElement, plan: ReturnType<TaskTimePlugin["getPlan"]>, nowMin: number) { return new PlannerTaskLists(this.renderContext).drawPills(root, plan, nowMin); }
 
-  private drawAllDay(root: HTMLElement, day: string) { return new PlannerTaskLists(this.renderContext).drawAllDay(root, day); }
+  private drawAllDay(...args: Parameters<PlannerContext["drawAllDay"]>) { return new PlannerTaskLists(this.renderContext).drawAllDay(...args); }
 
   private drawWeeklyNoteTasks(root: HTMLElement) { return new PlannerTaskLists(this.renderContext).drawWeeklyNoteTasks(root); }
 

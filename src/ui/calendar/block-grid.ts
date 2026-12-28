@@ -52,7 +52,10 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
   body.addClass("tasktime-shape-" + (o.blockShape ?? "rectangle"));
   body.setAttribute("data-run-axis", across === 1 ? "vertical" : "horizontal");
   body.setAttribute("data-hour-px", String(height * 60 / step));
-  body.style.setProperty("--tt-gap", (o.blockSpacing ?? 2) + "px");
+  // Preserve the chosen gap unless it crowds out the label in a narrow pane.
+  const cellWidth = (body.clientWidth - parseFloat(gutter)) / (o.days.length * across);
+  const gap = o.blockSpacing ?? 2;
+  body.style.setProperty("--tt-gap", (cellWidth > 0 && cellWidth < 44 ? Math.min(gap, 2) : gap) + "px");
   body.style.setProperty("--tt-cell-height", height + "px");
   body.style.setProperty("--tt-cell-count", String(across));
   body.addEventListener("keydown", event => {

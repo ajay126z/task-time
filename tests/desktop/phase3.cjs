@@ -887,6 +887,49 @@ module.exports = class DesktopQA extends Plugin {
         await drop(day(6));
         await until(() => t.getAllDay(day(6)).some(a => a.done && a.name === "Moved"));
         assert.equal(await read(target), saved.replace("11:00 - 11:30 ", ""));
+        if (weekly) {
+          const originalWidth = root.style.width;
+          const scrollRule = root.ownerDocument.head.createEl("style", { text: ".tasktime-view .tasktime-block-grid { overflow-y: scroll; }" });
+          const originalDays = t.data.weekDaysShown;
+          try {
+            root.style.width = "340px";
+            for (const count of [7, 3]) {
+              t.data.weekDaysShown = count;
+              view.selectDate(day(6));
+              view.refresh();
+              const buttons = () => [...root.querySelectorAll(".is-compact-all-day .tasktime-all-day-toggle")];
+              const current = () => buttons().find(el => el.dataset.day === day(6));
+              assert.equal(buttons().length, count);
+              current().click();
+              const drawer = root.querySelector(".tasktime-all-day-drawer");
+              assert.ok(drawer.textContent.includes("Moved"));
+              assert.ok(drawer.querySelector(".tasktime-all-day-grip"));
+              assert.ok(drawer.clientWidth > 200 && drawer.scrollWidth <= drawer.clientWidth);
+              assert.equal(current().getAttribute("aria-expanded"), "true");
+              assert.ok(root.ownerDocument.activeElement === current());
+              const grid = root.querySelector(".tasktime-block-grid");
+              const headers = root.querySelectorAll(".tasktime-week-day");
+              const center = element => {
+                const box = element.getBoundingClientRect();
+                return box.left + box.width / 2;
+              };
+              grid.querySelectorAll(".tasktime-block-column").forEach((column, i) => {
+                assert.ok(Math.abs(center(column) - center(headers[i])) < 1);
+                assert.ok(Math.abs(center(column) - center(buttons()[i])) < 1);
+              });
+              buttons().find(el => el !== current()).click();
+              assert.equal(current().getAttribute("aria-expanded"), "false");
+              buttons().find(el => el.getAttribute("aria-expanded") === "true").click();
+              assert.ok(!root.querySelector(".tasktime-all-day-drawer"));
+            }
+          } finally {
+            scrollRule.remove();
+            root.style.width = originalWidth;
+            t.data.weekDaysShown = originalDays;
+            view.refresh();
+          }
+          pass("Week count alignment, keyboard focus and full-width all-day lists at three and seven days");
+        }
         assert.ok(await t.undoSchedule());
         assert.equal(await read(target), saved);
       }
@@ -1415,6 +1458,13 @@ module.exports = class DesktopQA extends Plugin {
         joinToggle.click();
         assert.ok(preview("Block").querySelector(".joins-next"));
       }
+      selectValue(period, "narrow");
+      const compactPreview = preview("Block");
+      assert.equal(compactPreview.querySelectorAll(".is-compact-all-day .tasktime-all-day-toggle").length, 7);
+      const initials = compactPreview.querySelector('[data-initials="DR"]');
+      assert.ok(initials && getComputedStyle(initials, "::after").content.includes("DR"));
+      assert.ok(initials.closest("button").getAttribute("aria-label").includes("Design review"));
+      selectValue(period, "day");
       selectValue(settingRow("Block shape").querySelector("select"), "circle");
       assert.equal(preview("Block").querySelector(".joins-next"), null);
       selectValue(settingRow("Block spacing").querySelector("select"), "6");

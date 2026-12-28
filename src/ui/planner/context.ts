@@ -14,6 +14,7 @@ export interface PlannerContext {
   showTasks: boolean;
   hideAllDay: boolean;
   weeklyTasksCollapsed: boolean;
+  expandedAllDay?: string;
   readonly collapsedAllDay: Set<string>;
   busy: boolean;
   dirty: boolean;
@@ -42,6 +43,6 @@ export interface PlannerContext {
   positionTimeline(): void;
   previewCapture(date: string, start: number, duration: number): () => void;
   focusCapture(date?: string, start?: number, duration?: number, plainBullet?: boolean, name?: string): void;
-  drawAllDay(root: HTMLElement, day: string): void;
+  drawAllDay(root: HTMLElement, day: string, variant?: "count" | "drawer"): void;
   childDisclosure(day: string, id: string): { collapsed: boolean; onChange(collapsed: boolean): void };
 }

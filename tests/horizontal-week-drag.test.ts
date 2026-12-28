@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("obsidian", () => ({ Modal: class {}, setIcon: vi.fn(), getIcon: (id: string) => id === "star" ? new Node(new Doc()) : null, moment: () => ({ format: () => "Dec" }) }));
 vi.mock("../src/ui/task-links", () => ({ renderTaskTitle: vi.fn() }));
 import { drawTimeline } from "../src/ui/calendar/timeline";
+import { blockInitials } from "../src/ui/calendar/block-appearance";
 import { drawWeek } from "../src/ui/calendar/week";
 import type { Activity } from "../src/core/types";
 
@@ -565,6 +566,23 @@ describe("Blocks calendar", () => {
     };
     return { root, col, onNew, onOpen, drag, doc, onAllDayDrop, onBusy, onMove, onCopy };
   }
+  it.each([
+    ["Design review #task/work", "DR"], ["#work [[Folder/Project Alpha|Beta team]]", "BT"],
+    ["[[Folder/Notes]]", "N"], ["🍵 Écrire demain", "ÉD"], ["散歩 公園", "散公"],
+  ])("derives readable initials for %s", (name, expected) => {
+    expect(blockInitials(name)).toBe(expected);
+  });
+
+  it.each(["rectangle", "circle", "square"] as const)("keeps an initials fallback on %s partial activities", blockShape => {
+    const task = { ...source, name: "Design review #work", start: 520, duration: 10 };
+    const activityColors = [{ tag: "#work", icon: "missing", color: "#abcdef" }];
+    for (const blockLabelMode of ["both", "text", "icon"]) {
+      const { col } = grid(true, [task], { blockShape, activityColors, blockLabelMode });
+      expect(col.querySelector(".tasktime-block-label")?.attrs["data-initials"]).toBe("DR");
+      expect(col.querySelector(".tasktime-block-task")?.attrs["aria-label"]).toContain("Design review");
+    }
+  });
+
   it.each([false, true])("shows one category icon per run and retains accessible text (week %s)", weekly => {
     const activityColors = [{ tag: "#project", color: "#abcdef", icon: "star", aliases: ["#old"] }];
     for (const blockLabelMode of ["icon", "both", "text", "none"]) {

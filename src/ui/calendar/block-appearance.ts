@@ -3,6 +3,15 @@ import { addCategoryIcon } from "../category-icon";
 import { activityLegend } from "./activity-legend";
 import type { WeekViewOptions } from "./week";
 
+/** Use title words rather than tag paths or the target of an aliased wikilink. */
+export function blockInitials(title: string): string {
+  const clean = title.replace(/\[\[([^\]]+)\]\]/gu, (_, link: string) =>
+    link.split("|")[1] ?? link.split("/").pop() ?? link).replace(/(?:^|\s)#[^\s]+/gu, " ");
+  const words = clean.match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu);
+  if (!words) return Array.from(clean.trim() || title.trim())[0] ?? "";
+  return words.slice(0, 2).map(word => word.match(/^.\p{M}*/u)?.[0]).join("").toLocaleUpperCase();
+}
+
 function indicator(activity: Activity, options: WeekViewOptions) {
   if (activity.plainBullet) return options.showBlockEventDiamond ? "◆" : "";
   switch (options.blockTaskStatus) {
@@ -55,6 +64,7 @@ export function blockAppearance(wrap: HTMLElement, o: WeekViewOptions, from: num
         const hasIcon = mode !== "text" && addCategoryIcon(label, category?.icon);
         if (mode === "icon") label.addClass("is-icon-only");
         const status = indicator(activity, o);
+        if (!hasIcon && (mode !== "icon" || !status)) label.setAttribute("data-initials", blockInitials(activity.name));
         if (status) {
           // Keep the badge in the first tile even when its title spans a whole run.
           if (mode === "icon" && hasIcon) {

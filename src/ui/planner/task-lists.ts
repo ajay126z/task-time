@@ -6,7 +6,7 @@ import { iconButton } from "./icon-button";
 import { moment } from "../../integrations/moment";
 import { setIcon } from "obsidian";
 import type { Activity, Slot } from "../../core/types";
-import { currentSlot, dateKey, formatClock, formatDuration, parseKey, slotColor } from "../../domain/plan";
+import { currentSlot, dateKey, formatClock, formatDuration, parseKey, slotColor, weekdayName } from "../../domain/plan";
 import { displayTaskName, priorityFromTitle } from "../../domain/priority";
 import { isWeekend, weekNumber, weekStart, weeklyKey } from "../../domain/weekly";
 import type TaskTimePlugin from "../../main";
@@ -15,7 +15,7 @@ import { drawChildItems } from "../children-view";
 import { bindEntryKeys, bindTaskContext } from "../task-actions";
 import { renderTaskTitle } from "../task-links";
 import type { PlannerContext } from "./context";
-type TaskListContext = Pick<PlannerContext, "displayedDays" | "plugin" | "date" | "mode" | "selectDate" | "hideAllDay" | "collapsedAllDay" | "render" | "busy" | "dirty" | "priorityTags" | "childDisclosure" | "weeklyTasksCollapsed">;
+type TaskListContext = Pick<PlannerContext, "displayedDays" | "plugin" | "date" | "mode" | "selectDate" | "hideAllDay" | "collapsedAllDay" | "expandedAllDay" | "contentEl" | "render" | "busy" | "dirty" | "priorityTags" | "childDisclosure" | "weeklyTasksCollapsed">;
 
 /** Daily, weekly-note, and grouped task presentation; mutations stay in the plugin API. */
 export class PlannerTaskLists {
@@ -51,27 +51,39 @@ export class PlannerTaskLists {
     if (next) row("Next", next, formatClock(next.start, this.context.plugin.data.clockFormat));
   }
 
-  drawAllDay(root: HTMLElement, day: string) {
+  drawAllDay(root: HTMLElement, day: string, variant?: "count" | "drawer") {
     if (this.context.hideAllDay) return;
     const host = root.createDiv({ cls: "tasktime-all-day" });
     const items = this.context.plugin.getAllDay(day);
-    const collapsed = this.context.collapsedAllDay.has(day);
-    const toggle = host.createEl("button", {
-      cls: "tasktime-all-day-label tasktime-all-day-toggle",
-      text: `${collapsed ? "▸" : "▾"} All-day · ${items.length}`,
-      attr: { "aria-expanded": String(!collapsed), "aria-label": `${collapsed ? "Expand" : "Collapse"} all-day tasks for ${day}` }
-    });
-    toggle.onclick = () => {
-      if (collapsed) this.context.collapsedAllDay.delete(day); else this.context.collapsedAllDay.add(day);
-      this.context.render();
-    };
+    const collapsed = variant ? this.context.expandedAllDay !== day : this.context.collapsedAllDay.has(day);
+    if (variant === "drawer") {
+      host.createDiv({ cls: "tasktime-all-day-label", text: weekdayName(day) + " · " + day });
+    } else {
+      const count = variant === "count";
+      const toggle = host.createEl("button", {
+        cls: "tasktime-all-day-label tasktime-all-day-toggle",
+        text: count ? String(items.length) : `${collapsed ? "▸" : "▾"} All-day · ${items.length}`,
+        attr: { "aria-expanded": String(!collapsed), "aria-label": `${collapsed ? "Expand" : "Collapse"} all-day tasks for ${day} (${items.length})` }
+      });
+      if (count) {
+        toggle.setAttribute("data-day", day);
+        if (!items.length) toggle.addClass("is-empty-count");
+      }
+      toggle.onclick = () => {
+        if (count) this.context.expandedAllDay = collapsed ? day : undefined;
+        else if (collapsed) this.context.collapsedAllDay.delete(day);
+        else this.context.collapsedAllDay.add(day);
+        this.context.render();
+        if (count) this.context.contentEl.querySelector<HTMLElement>(`.tasktime-all-day-toggle[data-day="${day}"]`)?.focus({ preventScroll: true });
+      };
+    }
     bindAllDayTarget(host, () => ({ date: day, convertToAllDay: true }), (task, target) => {
       if (this.context.mode === "month") return task.preserveTime
         ? this.context.plugin.moveTimedToAllDay(task.date, task.id, target.date, true)
         : this.context.plugin.moveTaskToDate(task.date, task.id, target.date);
       return task.preserveTime ? this.context.plugin.moveTimedToAllDay(task.date, task.id, target.date) : this.context.plugin.moveAllDay(task.date, task.id, target.date);
     });
-    if (collapsed) return; // Keep the header registered as a drop target while folded.
+    if (variant === "count" || collapsed) return; // Keep the header registered as a drop target while folded.
     if (!items.length && this.context.mode !== "month") host.createDiv({ cls: "tasktime-all-day-empty", text: "Drop here to make all-day" });
     for (const task of items) {
       const row = host.createDiv({ cls: "tasktime-all-day-task" });

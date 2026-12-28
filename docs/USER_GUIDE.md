@@ -299,7 +299,7 @@ Open **Settings → TaskTime** and choose a page below. The examples use sample 
 | **Calendar preferences** and **Week** | Check the week start and shading, then compare desktop and mobile day counts. |
 | **Day hours** | Check the selected range and its duration before saving. |
 | **Categories** | Preview a draft category color on the sample schedule before saving. |
-| **Blocks** | Switch the preview between Day (10-minute tiles) and Week (30-minute tiles). Try different shapes, densities and spacing. **Block labels** defaults to **Icon and text**. **Show block progress** starts on. |
+| **Blocks** | Switch between Day (10-minute tiles), Week (30-minute tiles) and Narrow week (seven dates in a sidebar). Try different shapes, densities and spacing. **Block labels** defaults to **Icon and text**. **Show block progress** starts on. |
 
 In **Settings → TaskTime → Blocks**, turn on **Show tags in block titles** to include tags and category names on Day and Week timeline bars and block tiles. Colors, tooltips and Markdown stay intact. With tags hidden, titles containing only tags show **Task** or **Event**. New installations hide tags by default. Existing preferences carry over.
 
@@ -311,13 +311,14 @@ Choose **Blocks** in the Day or Week layout selector, or run **TaskTime: Open Da
 
 **Blocks** is a calendar layout for scheduling. **Time blocks** is the optional progress strip above the calendar. You can use either one on its own. To change tile duration, enable **Settings → TaskTime → Time blocks → Enable time blocks**, then choose **Day blocks** or **Week blocks**. Hide the strip through **View options** to keep your preferred tile size without showing the counts.
 
-In **Settings → TaskTime → Blocks → Block shape**, choose **Rectangle** (default), **Square** or **Circle**. The choice applies to both Day and Week and remains available when progress summaries are off. Use **Block density** to choose Compact, Standard or Roomy rows and **Block spacing** to change the gaps. New setups use Standard rows and Small gaps. Saved spacing is preserved. Rows expand to fill the pane when there are only a few visible hours.
+In **Settings → TaskTime → Blocks → Block shape**, choose **Rectangle** (default), **Square** or **Circle**. The choice applies to both Day and Week and remains available when progress summaries are off. Use **Block density** to choose Compact, Standard or Roomy rows and **Block spacing** to change the gaps. New setups use Standard rows and Small gaps. Very narrow cells temporarily reduce the gap to keep labels readable. Your saved spacing returns when you widen the pane. Rows expand to fill the pane when there are only a few visible hours.
 
-Labels start inside the colored part of a block. For example, an 08:30 meeting in an hourly Week grid starts halfway down the 08:00 tile. Longer titles can extend through connected rectangles up to the end of the booking. Small fills show the category icon or status symbol when available. Hover or focus for details, or tap to open the entry. Completed tasks use a softer fill.
+Labels start inside the colored part of a block. For example, an 08:30 meeting in an hourly Week grid starts halfway down the 08:00 tile. Longer titles can extend through connected rectangles up to the end of the booking. Small fills use the category icon or initials from the title. For example, **Design review** becomes **DR**. Labels shorten automatically without changing the note. Hover or focus for details, or tap to open the entry. Completed tasks use a softer fill.
 
-Day groups each hour into a row. At 10 minutes per block, a full day has 144 blocks. Week gives each displayed date a column. The outlined block fills from left to right as minutes pass. Earlier blocks are filled. Hover over an empty block to see its exact time.
+Day groups each hour into a row. At 10 minutes per block, a full day has 144 blocks. Week gives each displayed date a column. The current block fills from left to right in Day and from top to bottom in Week. Earlier blocks are filled. Hover over an empty block to see its exact time.
 
 - Tap a free block for a draft covering that block. Drag across free blocks in either direction to include both ends. On touchscreens, hold until the first block highlights before dragging. For 09:00–11:00 in an hourly Week grid, select the 09:00 and 10:00 blocks.
+- When the columns in Week Blocks or Week Vertical are narrow, the **All-day** row shows a count under each date. Select a count to open that day’s tasks across the pane. Select a different count to switch days, or the same count to close the list. You can drop a task on any count, including zero.
 - Drag an all-day task by its handle onto a free block. The highlighted block sets the date, start and duration. A shorter final block uses only its visible minutes.
 - **Connect consecutive blocks** is on by default in **Settings → TaskTime → Blocks**. Touching rectangles with the same title, category, type and completion status share a tint and one label. Connections follow each Day row or Week column and stop at gaps and shared tiles. Hourly Day blocks connect vertically. Circles and squares stay separate.
 - Select any tile to edit its original entry. Turning connections off restores the gaps between rectangles and gives each separate entry its own label. Neither choice changes your notes.
@@ -328,7 +329,7 @@ Choosing **Off** for a period uses the layout default of 10 minutes in Day or 60
 
 #### Task status indicators
 
-Open **Settings → TaskTime → Blocks**. The live preview shows partial bookings for an unfinished task, an event and a completed task. Switch between Day and Week to check how the labels fit. **Task status indicator** controls the first tile of each activity in Day and Week Blocks.
+Open **Settings → TaskTime → Blocks**. The live preview shows partial bookings for an unfinished task, an event and a completed task. Select **Narrow week** in the preview to check all-day counts and how small blocks use icons or initials. **Task status indicator** controls the first tile of each activity in Day and Week Blocks.
 
 | Indicator | Unfinished | Completed |
 | --- | --- | --- |
@@ -349,12 +350,12 @@ Choose **None** for the task indicator to keep category icons without task symbo
 
 | Choice | First tile of each activity |
 | --- | --- |
-| Icon only | Category icon with an optional corner badge. Without an icon, only the enabled indicator appears. |
+| Icon only | Category icon with an optional corner badge. If no icon is available, the enabled indicator or title initials appear. |
 | Text only | Title and any enabled indicator |
 | Icon and text | Category icon alongside the usual label |
 | None | Color only, with the full accessible name retained |
 
-On very small square or circular tiles, the icon or status symbol takes precedence over the title. The icon also appears in the activity legend and category shortcuts. Changing icons leaves note text untouched. If you previously turned off block labels, **None** stays selected.
+On small tiles, icons or initials take precedence over the full title. The status symbol stays visible when space allows. The icon also appears in the activity legend and category shortcuts. Changing icons leaves note text untouched. If you previously turned off block labels, **None** stays selected.
 
 #### Activity colors
 

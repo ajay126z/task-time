@@ -6469,6 +6469,19 @@ function paintChoices(data, entries) {
 }
 
 // src/ui/calendar/block-appearance.ts
+function blockInitials(title) {
+  var _a;
+  const clean = title.replace(/\[\[([^\]]+)\]\]/gu, (_, link) => {
+    var _a2, _b;
+    return (_b = (_a2 = link.split("|")[1]) != null ? _a2 : link.split("/").pop()) != null ? _b : link;
+  }).replace(/(?:^|\s)#[^\s]+/gu, " ");
+  const words = clean.match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu);
+  if (!words) return (_a = Array.from(clean.trim() || title.trim())[0]) != null ? _a : "";
+  return words.slice(0, 2).map((word) => {
+    var _a2;
+    return (_a2 = word.match(/^.\p{M}*/u)) == null ? void 0 : _a2[0];
+  }).join("").toLocaleUpperCase();
+}
 function indicator(activity, options) {
   if (activity.plainBullet) return options.showBlockEventDiamond ? "\u25C6" : "";
   switch (options.blockTaskStatus) {
@@ -6518,6 +6531,7 @@ function blockAppearance(wrap, o, from, to) {
         const hasIcon = mode !== "text" && addCategoryIcon(label, category == null ? void 0 : category.icon);
         if (mode === "icon") label.addClass("is-icon-only");
         const status = indicator(activity, o);
+        if (!hasIcon && (mode !== "icon" || !status)) label.setAttribute("data-initials", blockInitials(activity.name));
         if (status) {
           if (mode === "icon" && hasIcon) {
             label.addClass("has-status-badge");
@@ -6761,7 +6775,9 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
   body.addClass("tasktime-shape-" + ((_b = o.blockShape) != null ? _b : "rectangle"));
   body.setAttribute("data-run-axis", across === 1 ? "vertical" : "horizontal");
   body.setAttribute("data-hour-px", String(height * 60 / step));
-  body.style.setProperty("--tt-gap", ((_c = o.blockSpacing) != null ? _c : 2) + "px");
+  const cellWidth = (body.clientWidth - parseFloat(gutter)) / (o.days.length * across);
+  const gap = (_c = o.blockSpacing) != null ? _c : 2;
+  body.style.setProperty("--tt-gap", (cellWidth > 0 && cellWidth < 44 ? Math.min(gap, 2) : gap) + "px");
   body.style.setProperty("--tt-cell-height", height + "px");
   body.style.setProperty("--tt-cell-count", String(across));
   body.addEventListener("keydown", (event) => {
@@ -6797,7 +6813,7 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
     const intersects = (a, b) => a.start < b.start + b.duration && a.start + a.duration > b.start;
     const preview = (span) => {
       if (paint) {
-        for (const [button, gap] of targets) button.classList.toggle("is-paint-preview", !!span && intersects(gap, span));
+        for (const [button, gap2] of targets) button.classList.toggle("is-paint-preview", !!span && intersects(gap2, span));
       } else tiles.forEach((tile, i) => tile.classList.toggle("is-selected", !!span && intersects(cells[i], span)));
     };
     const blocked = paint ? (_e = o.plans[day]) != null ? _e : [] : cells.filter((c) => c.entries.length || c.duration < MIN_ACTIVITY).map((c) => ({ id: String(c.start), name: "", start: c.start, duration: c.duration }));
@@ -6821,7 +6837,7 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
         if (previous === void 0 && y * across + x >= cells.length) return NaN;
         return cells[Math.min(cells.length - 1, Math.max(0, y * across + x))].start;
       },
-      resolve: (gap, anchor, at) => paintRange(gap, anchor, at, from, to, size),
+      resolve: (gap2, anchor, at) => paintRange(gap2, anchor, at, from, to, size),
       preview,
       onBusy: (busy) => o.onBusy(busy),
       onNew: (start, duration) => paint ? paint.save(day, start, duration) : o.onNew(day, start, duration)
@@ -6901,11 +6917,11 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
         else gestures2.bind(button, day, cell, a);
       }
       if (paint) {
-        for (const gap of tileGaps(cell, entries)) {
-          if (gap.duration < MIN_ACTIVITY) continue;
+        for (const gap2 of tileGaps(cell, entries)) {
+          if (gap2.duration < MIN_ACTIVITY) continue;
           const slot = tile.createEl("button", { cls: "tasktime-paint-gap" });
-          positionInTile(slot, cell, gap);
-          paintTarget(slot, gap);
+          positionInTile(slot, cell, gap2);
+          paintTarget(slot, gap2);
         }
       }
     }
@@ -7375,15 +7391,26 @@ function drawWeek(root, o) {
   }
   if (o.renderAllDay) {
     const band2 = wrap.createDiv({ cls: "tasktime-week-all-day-band" });
-    band2.createDiv({ cls: "tasktime-week-gutter" }).style.flexBasis = gutterWidth;
+    const compact = o.days.length > 1 && wrap.clientWidth > 0 && (wrap.clientWidth - parseFloat(gutterWidth) - 16) / o.days.length < 180;
+    if (compact) band2.addClass("is-compact-all-day");
+    const gutter2 = band2.createDiv({ cls: "tasktime-week-gutter", text: compact ? "All-day" : "" });
+    gutter2.style.flexBasis = gutterWidth;
     for (const day of o.days) {
       const cell = band2.createDiv({ cls: "tasktime-week-all-day-cell" + weekendClass(day) });
-      o.renderAllDay(cell, day);
+      o.renderAllDay(cell, day, compact ? "count" : void 0);
+    }
+    if (compact && o.expandedAllDay && o.days.includes(o.expandedAllDay)) {
+      const drawer = wrap.createDiv({ cls: "tasktime-all-day-drawer" });
+      o.renderAllDay(drawer, o.expandedAllDay, "drawer");
     }
   }
   const body = wrap.createDiv({ cls: "tasktime-week-body" });
   body.setAttribute("data-period", o.showDayHeaders === false ? "day" : "week");
-  if (o.blockSize) return drawBlockGrid(wrap, body, o, o.blockSize, gutterWidth, weekendClass);
+  if (o.blockSize) {
+    drawBlockGrid(wrap, body, o, o.blockSize, gutterWidth, weekendClass);
+    alignWeekColumns(wrap, body);
+    return;
+  }
   hourPx = fittedVerticalScale(to - from, body.clientHeight, zoom, !!((_g = o.hours) == null ? void 0 : _g.hideOutsideHours), WEEK_HOUR_PX / 60) * 60;
   body.setAttribute("data-hour-px", String(hourPx));
   const gutter = body.createDiv({ cls: "tasktime-week-hours" });
@@ -7742,6 +7769,9 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
       if (slot) o.onNew(day, slot.start, slot.duration);
     };
   }
+  alignWeekColumns(wrap, body);
+}
+function alignWeekColumns(wrap, body) {
   const scrollbar = body.offsetWidth - body.clientWidth;
   if (scrollbar > 0) wrap.style.setProperty("--tt-scrollbar", scrollbar + "px");
 }
@@ -7862,15 +7892,31 @@ var AppearancePreviews = class {
       plainBullet: i === 1,
       done: i === 2
     }));
-    const week = key === "blocks" && this.blockPeriod === "week";
-    const days = week ? [sampleDay, "2026-01-06", "2026-01-07"] : [sampleDay];
-    const plans = week ? Object.fromEntries(days.map((day, i) => [day, [{ ...plan[i], start: [555, 585, 550][i], duration: [60, 75, 10][i] }]])) : { [sampleDay]: plan };
+    const narrow = key === "blocks" && this.blockPeriod === "narrow";
+    const week = key === "blocks" && this.blockPeriod !== "day";
+    host.toggleClass("is-narrow-week", narrow);
+    const days = week ? ["2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09", "2026-01-10", "2026-01-11"].slice(0, narrow ? 7 : 3) : [sampleDay];
+    const plans = { [sampleDay]: plan };
+    if (week) {
+      plan.forEach((item, i) => {
+        plans[days[i]] = [{ ...item, start: [555, 585, 550][i], duration: [60, 75, 10][i] }];
+      });
+      if (narrow) {
+        plans[days[3]] = [{ id: "review", name: "Design review", start: 570, duration: 60 }];
+        plans[days[4]] = [{ id: "lunch", name: "Lunch", start: 555, duration: 60, plainBullet: true }];
+      }
+    }
     drawWeek(host, {
       ...readOnly,
       onOpenDay: noop,
       days,
       plans,
       todayKey: week ? days[1] : sampleDay,
+      renderAllDay: narrow ? (cell, day) => {
+        const index = days.indexOf(day);
+        const count = [1, 0, 2, 0, 1, 0, 0][index];
+        cell.createEl("button", { cls: "tasktime-all-day-toggle" + (count ? "" : " is-empty-count"), text: String(count) });
+      } : void 0,
       showDayHeaders: week,
       clockFormat: d.clockFormat,
       nowMin: 585,
@@ -8797,10 +8843,10 @@ var TaskTimeSettingTab = class extends import_obsidian21.PluginSettingTab {
     });
     page(views, "Blocks", () => d.blockShape, "Tile shape, spacing, density, labels and progress");
     group("Tile appearance");
-    row("Block preview", "Compare partial blocks and connected activities. Narrow fills show the category icon when space permits.", (setting) => {
+    row("Block preview", "Try Narrow week to see all-day counts and compact labels. Small blocks show a category icon or title initials.", (setting) => {
       setting.settingEl.addClass("tasktime-block-preview-row");
-      setting.addDropdown((dd) => dd.addOption("day", "Day").addOption("week", "Week").setValue(previews.blockPeriod).onChange((value) => {
-        previews.blockPeriod = value === "week" ? "week" : "day";
+      setting.addDropdown((dd) => dd.addOption("day", "Day").addOption("week", "Week").addOption("narrow", "Narrow week").setValue(previews.blockPeriod).onChange((value) => {
+        previews.blockPeriod = value === "week" || value === "narrow" ? value : "day";
         previews.paint("blocks");
       }));
       previews.mount("blocks", setting);
@@ -9668,7 +9714,8 @@ var PlannerCalendarBindings = class {
       nowMin,
       hideAllDay: this.context.hideAllDay,
       childDisclosure: (day, id) => this.context.childDisclosure(day, id),
-      renderAllDay: this.context.hideAllDay ? void 0 : (host, day) => this.context.drawAllDay(host, day),
+      expandedAllDay: this.context.expandedAllDay,
+      renderAllDay: this.context.hideAllDay ? void 0 : this.context.drawAllDay,
       onToAllDay: (from, id, to) => this.context.plugin.moveTimedToAllDay(from, id, to),
       onAllDayDrop: (from, id, day, span) => this.context.plugin.moveAllDay(from, id, day, span.start, span.duration),
       onMenu: (point, day, task) => this.context.plugin.showTaskMenu(point, day, task),
@@ -9881,26 +9928,38 @@ var PlannerTaskLists = class {
     if (current) row("Now", current, `${formatDuration(current.start + current.duration - nowMin)} left`);
     if (next) row("Next", next, formatClock(next.start, this.context.plugin.data.clockFormat));
   }
-  drawAllDay(root, day) {
+  drawAllDay(root, day, variant) {
     if (this.context.hideAllDay) return;
     const host = root.createDiv({ cls: "tasktime-all-day" });
     const items = this.context.plugin.getAllDay(day);
-    const collapsed = this.context.collapsedAllDay.has(day);
-    const toggle = host.createEl("button", {
-      cls: "tasktime-all-day-label tasktime-all-day-toggle",
-      text: `${collapsed ? "\u25B8" : "\u25BE"} All-day \xB7 ${items.length}`,
-      attr: { "aria-expanded": String(!collapsed), "aria-label": `${collapsed ? "Expand" : "Collapse"} all-day tasks for ${day}` }
-    });
-    toggle.onclick = () => {
-      if (collapsed) this.context.collapsedAllDay.delete(day);
-      else this.context.collapsedAllDay.add(day);
-      this.context.render();
-    };
+    const collapsed = variant ? this.context.expandedAllDay !== day : this.context.collapsedAllDay.has(day);
+    if (variant === "drawer") {
+      host.createDiv({ cls: "tasktime-all-day-label", text: weekdayName(day) + " \xB7 " + day });
+    } else {
+      const count = variant === "count";
+      const toggle = host.createEl("button", {
+        cls: "tasktime-all-day-label tasktime-all-day-toggle",
+        text: count ? String(items.length) : `${collapsed ? "\u25B8" : "\u25BE"} All-day \xB7 ${items.length}`,
+        attr: { "aria-expanded": String(!collapsed), "aria-label": `${collapsed ? "Expand" : "Collapse"} all-day tasks for ${day} (${items.length})` }
+      });
+      if (count) {
+        toggle.setAttribute("data-day", day);
+        if (!items.length) toggle.addClass("is-empty-count");
+      }
+      toggle.onclick = () => {
+        var _a;
+        if (count) this.context.expandedAllDay = collapsed ? day : void 0;
+        else if (collapsed) this.context.collapsedAllDay.delete(day);
+        else this.context.collapsedAllDay.add(day);
+        this.context.render();
+        if (count) (_a = this.context.contentEl.querySelector(`.tasktime-all-day-toggle[data-day="${day}"]`)) == null ? void 0 : _a.focus({ preventScroll: true });
+      };
+    }
     bindAllDayTarget(host, () => ({ date: day, convertToAllDay: true }), (task, target) => {
       if (this.context.mode === "month") return task.preserveTime ? this.context.plugin.moveTimedToAllDay(task.date, task.id, target.date, true) : this.context.plugin.moveTaskToDate(task.date, task.id, target.date);
       return task.preserveTime ? this.context.plugin.moveTimedToAllDay(task.date, task.id, target.date) : this.context.plugin.moveAllDay(task.date, task.id, target.date);
     });
-    if (collapsed) return;
+    if (variant === "count" || collapsed) return;
     if (!items.length && this.context.mode !== "month") host.createDiv({ cls: "tasktime-all-day-empty", text: "Drop here to make all-day" });
     for (const task of items) {
       const row = host.createDiv({ cls: "tasktime-all-day-task" });
@@ -10499,6 +10558,12 @@ var TaskTimeView = class extends import_obsidian30.ItemView {
       },
       set weeklyTasksCollapsed(value) {
         view.weeklyTasksCollapsed = value;
+      },
+      get expandedAllDay() {
+        return view.expandedAllDay;
+      },
+      set expandedAllDay(value) {
+        view.expandedAllDay = value;
       },
       get collapsedAllDay() {
         return view.collapsedAllDay;
@@ -11182,8 +11247,8 @@ var TaskTimeView = class extends import_obsidian30.ItemView {
   drawPills(root, plan, nowMin) {
     return new PlannerTaskLists(this.renderContext).drawPills(root, plan, nowMin);
   }
-  drawAllDay(root, day) {
-    return new PlannerTaskLists(this.renderContext).drawAllDay(root, day);
+  drawAllDay(...args) {
+    return new PlannerTaskLists(this.renderContext).drawAllDay(...args);
   }
   drawWeeklyNoteTasks(root) {
     return new PlannerTaskLists(this.renderContext).drawWeeklyNoteTasks(root);

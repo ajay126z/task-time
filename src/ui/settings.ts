@@ -283,11 +283,11 @@ export class TaskTimeSettingTab extends PluginSettingTab {
 
     page(views, "Blocks", () => d.blockShape, "Tile shape, spacing, density, labels and progress");
     group("Tile appearance");
-    row("Block preview", "Compare partial blocks and connected activities. Narrow fills show the category icon when space permits.", setting => {
+    row("Block preview", "Try Narrow week to see all-day counts and compact labels. Small blocks show a category icon or title initials.", setting => {
       setting.settingEl.addClass("tasktime-block-preview-row");
-      setting.addDropdown(dd => dd.addOption("day", "Day").addOption("week", "Week")
+      setting.addDropdown(dd => dd.addOption("day", "Day").addOption("week", "Week").addOption("narrow", "Narrow week")
         .setValue(previews.blockPeriod).onChange(value => {
-          previews.blockPeriod = value === "week" ? "week" : "day";
+          previews.blockPeriod = value === "week" || value === "narrow" ? value : "day";
           previews.paint("blocks");
         }));
       previews.mount("blocks", setting);

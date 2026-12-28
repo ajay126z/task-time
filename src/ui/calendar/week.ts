@@ -65,7 +65,8 @@ export interface WeekViewOptions {
   onMenu?(point: TaskMenuPoint, day: string, task: Activity): void;
   onToAllDay?(from: string, id: string, to: string): Promise<boolean>;
   hours?: DayHours;
-  renderAllDay?(host: HTMLElement, day: string): void;
+  expandedAllDay?: string;
+  renderAllDay?(host: HTMLElement, day: string, variant?: "count" | "drawer"): void;
   onAllDayDrop?(from: string, id: string, day: string, span: Span): Promise<boolean>;
   onChildDone?(day: string, id: string, line: number, done: boolean): Promise<boolean>;
   zoom?: number;
@@ -189,16 +190,28 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
 
   if (o.renderAllDay) {
     const band = wrap.createDiv({ cls: "tasktime-week-all-day-band" });
-    band.createDiv({ cls: "tasktime-week-gutter" }).style.flexBasis = gutterWidth;
+    const compact = o.days.length > 1 && wrap.clientWidth > 0 &&
+      (wrap.clientWidth - parseFloat(gutterWidth) - 16) / o.days.length < 180;
+    if (compact) band.addClass("is-compact-all-day");
+    const gutter = band.createDiv({ cls: "tasktime-week-gutter", text: compact ? "All-day" : "" });
+    gutter.style.flexBasis = gutterWidth;
     for (const day of o.days) {
       const cell = band.createDiv({ cls: "tasktime-week-all-day-cell" + weekendClass(day) });
-      o.renderAllDay(cell, day);
+      o.renderAllDay(cell, day, compact ? "count" : undefined);
+    }
+    if (compact && o.expandedAllDay && o.days.includes(o.expandedAllDay)) {
+      const drawer = wrap.createDiv({ cls: "tasktime-all-day-drawer" });
+      o.renderAllDay(drawer, o.expandedAllDay, "drawer");
     }
   }
 
   const body = wrap.createDiv({ cls: "tasktime-week-body" });
   body.setAttribute("data-period", o.showDayHeaders === false ? "day" : "week");
-  if (o.blockSize) return drawBlockGrid(wrap, body, o, o.blockSize, gutterWidth, weekendClass);
+  if (o.blockSize) {
+    drawBlockGrid(wrap, body, o, o.blockSize, gutterWidth, weekendClass);
+    alignWeekColumns(wrap, body);
+    return;
+  }
   hourPx = fittedVerticalScale(to - from, body.clientHeight, zoom, !!o.hours?.hideOutsideHours, WEEK_HOUR_PX / 60) * 60;
   body.setAttribute("data-hour-px", String(hourPx));
   const gutter = body.createDiv({ cls: "tasktime-week-hours" });
@@ -533,7 +546,11 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
       if (slot) o.onNew(day, slot.start, slot.duration);
     };
   }
-  // Non-overlay scrollbars consume space inside the time body only.
+  alignWeekColumns(wrap, body);
+}
+
+// Non-overlay scrollbars consume space inside the time body only.
+function alignWeekColumns(wrap: HTMLElement, body: HTMLElement) {
   const scrollbar = body.offsetWidth - body.clientWidth;
   if (scrollbar > 0) wrap.style.setProperty("--tt-scrollbar", scrollbar + "px");
 }
