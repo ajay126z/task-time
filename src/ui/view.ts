@@ -93,7 +93,7 @@ export class TaskTimeView extends ItemView {
   private tlScroll: number | null = null;
   private dayTimelineObserver?: ResizeObserver;
   private centerTimeline = true;
-  private readonly brush = { open: false, name: "", event: true };
+  private readonly brush = { open: false, name: "", event: false };
   private readonly blockHighlight = {};
   private clockActivities?: TrackActivity;
   private weekScroll: number | null = null;

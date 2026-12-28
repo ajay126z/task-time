@@ -14,7 +14,7 @@ vi.mock("obsidian", () => ({
     value: unknown;
     change = (_value: string) => {};
     inputEl = {};
-    settingEl = { style: {}, toggle: (visible: boolean) => { this.visible = visible; } };
+    settingEl = { style: {}, addClass() {}, toggle: (visible: boolean) => { this.visible = visible; } };
     setName(name: string) { rows.set(name, this); return this; }
     setDesc(desc: string) { this.desc = desc; return this; }
     setValue(value: unknown) { this.value = value; return this; }
@@ -41,7 +41,7 @@ function openEditor(plainBullet: boolean, timedTaskFormat = "mixed", allDay = fa
   const plugin = { data: configuration({ timedTaskFormat, prioritiesEnabled, activityColorsEnabled, activityColors: ["work", "health", "personal"].map(name => ({ tag: "#" + name, color: "#123456" })), repeatsEnabled, repeatNotePath: "Rules.md" }), startSeries: vi.fn(async () => true), saveActivityEdit: vi.fn(async () => true), getPlan: () => [] };
   const entry = { id: "1", name: "[[Plan]] #work", start: 540, duration: 30, allDay, plainBullet, done: !plainBullet };
   const dialog = new ActivityModal({} as never, plugin as never, "2026-12-09", entry);
-  Object.assign(dialog, { contentEl: { addClass() {}, empty() {}, createEl: () => ({}), createDiv: () => ({ toggle() {}, setText() {}, empty() {}, createDiv() { return this; }, createEl() { return {}; } }), addEventListener() {} } });
+  Object.assign(dialog, { contentEl: { addClass() {}, empty() {}, createEl: () => ({}), createDiv: () => ({ toggle() {}, setText() {}, setAttribute() {}, empty() {}, createDiv() { return this; }, createEl() { return { setAttribute() {} }; } }), addEventListener() {} } });
   dialog.onOpen();
   return { plugin, save: () => (dialog as unknown as { save(): Promise<void> }).save() };
 }
@@ -124,7 +124,7 @@ it("edits the template with the remaining count and never submits a single-entry
     reviseSeries: vi.fn(async () => true), saveActivityEdit: vi.fn() };
   const edit = { snapshot: { text, path: "Rules.md", rules }, rule: rules[0], date: "2026-12-04" };
   const dialog = new ActivityModal({} as never, plugin as never, edit.date, rules[0].template, undefined, undefined, undefined, false, edit);
-  const root = { addClass() {}, empty() {}, createEl: () => ({}), createDiv() { return this; }, addEventListener() {}, toggle() {}, setText() {} };
+  const root = { addClass() {}, empty() {}, setAttribute() {}, createEl: () => ({ setAttribute() {} }), createDiv() { return this; }, addEventListener() {}, toggle() {}, setText() {} };
   Object.assign(dialog, { contentEl: root });
   dialog.onOpen();
   rows.get("Name")!.change("New name");

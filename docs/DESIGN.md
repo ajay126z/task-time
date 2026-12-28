@@ -75,6 +75,12 @@ The Focus dialog gives the current activity and remaining time visual priority. 
 
 ## Task creation and editing
 
+The activity editor leads with the name and type, groups scheduling controls in one panel and keeps optional categories, priority, repeats and nested items below it. Mobile uses a separate action row above the keyboard. Weekly entries omit the schedule. All-day drafts hide the timing controls without clearing their values.
+
+The duration field and six preset buttons share one draft in minutes. Exact calendar selections survive opening the dialog. The live end time follows the clock format. Midnight is a valid end, and later presets are disabled. Saving still validates the schedule and checks for overlaps.
+
+Mixed mode starts new entries, category choices, Paint suggestions and repeat templates as tasks. Explicit event choices and reused activities retain their type.
+
 Clicking free time opens a timed draft of up to 30 minutes. Dragging previews the selected interval and opens the same editor on release. Touch uses a brief hold to distinguish selection from scrolling. Add-task controls open an untimed form. The selected span is a preview, not a saved task, and disappears on close. A rejected save leaves the dialog draft available for correction.
 
 ```mermaid

@@ -1559,8 +1559,8 @@ it("shares Quick add between Clock and timeline and restores the editor when clo
   await Promise.resolve();
   timeline.onNew(720, 30);
   expect(plugin.addActivity.mock.calls).toEqual([
-    [date, { name: "Work #work", start: 510, duration: 45, plainBullet: true }],
-    [date, { name: "Work #work", start: 720, duration: 30, plainBullet: true }],
+    [date, { name: "Work #work", start: 510, duration: 45, plainBullet: false }],
+    [date, { name: "Work #work", start: 720, duration: 30, plainBullet: false }],
   ]);
   expect(plugin.openActivityModal).not.toHaveBeenCalled();
   root.querySelector(".tasktime-paint-close")!.onclick!();

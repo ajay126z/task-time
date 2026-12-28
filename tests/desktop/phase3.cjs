@@ -170,6 +170,32 @@ module.exports = class DesktopQA extends Plugin {
         assert.ok(sheet.width <= 321 && sheet.height <= 430);
         assert.ok(Math.abs(sheet.bottom - modal.containerEl.getBoundingClientRect().bottom) <= 2);
         assert.ok(save.getBoundingClientRect().height >= 44);
+        const editor = modal.contentEl;
+        assert.equal(editor.querySelector("select").value, "task");
+        const duration = editor.querySelector('input[type="number"]');
+        const end = editor.querySelector(".tasktime-editor-end");
+        assert.equal(editor.querySelectorAll(".tasktime-duration-options button").length, 6);
+        assert.ok(button("2h").getBoundingClientRect().height >= 44);
+        assert.ok(editor.scrollWidth <= editor.clientWidth + 1);
+        assert.equal(button("1h").getAttribute("aria-pressed"), "true");
+        button("2h").click();
+        assert.equal(duration.value, "120");
+        assert.match(end.textContent, /06:00|6:00 AM/);
+        input('input[type="number"]', "37");
+        assert.ok(!editor.querySelector('.tasktime-duration-options [aria-pressed="true"]'));
+        assert.match(end.textContent, /04:37|4:37 AM/);
+        input('input[type="time"]', "23:45");
+        assert.ok(button("30m").disabled);
+        assert.equal(end.dataset.invalid, "true");
+        button("15m").click();
+        assert.equal(end.textContent, "Ends at midnight");
+        const allDay = editor.querySelector(".tasktime-editor-date .checkbox-container");
+        allDay.click();
+        assert.ok(!duration.isShown());
+        allDay.click();
+        assert.ok(duration.isShown());
+        assert.equal(duration.value, "15");
+        pass("Task default, custom duration, preset selection, midnight boundary and all-day draft restoration");
         modal.close();
         assert.deepEqual(files(), ["Rules.md"]);
         pass("Simulated mobile date swipe, full screen, hold preview, cancellation and mobile sheet");
@@ -649,9 +675,9 @@ module.exports = class DesktopQA extends Plugin {
             await click("Work");
           }
           const name = onDemand ? "Write [[Draft]] #task/work" : "Work";
-          await until(() => plan(6).some(a => a.name === name && !!a.plainBullet !== onDemand));
+          await until(() => plan(6).some(a => a.name === name && !a.plainBullet));
           const time = clock ? "04:00 - 06:00 " : "04:00 - 04:30 ";
-          assert.ok((await read(target)).includes((onDemand ? "- [ ] " : "- ") + time + name), mode);
+          assert.ok((await read(target)).includes("- [ ] " + time + name), mode);
           if (!onDemand) {
             assert.ok(root.querySelector(".tasktime-quick-add"));
             root.querySelector(".tasktime-paint-close").click();
@@ -675,17 +701,18 @@ module.exports = class DesktopQA extends Plugin {
       assert.equal(await read(target), saved);
       selectBlock();
       await click("Open full dialog");
-      await until(() => button("Add event"));
+      await until(() => button("Add task"));
       await click("Cancel");
       const quickTitle = 'input[aria-label="Activity title"]';
       selectBlock();
       input(quickTitle, "  Draft [[Project]] #other  ");
       await click("Work");
-      await until(() => plan(6).some(a => a.name === "Draft [[Project]] #other #task/work" && a.duration === 10 && a.plainBullet));
+      await until(() => plan(6).some(a => a.name === "Draft [[Project]] #other #task/work" && a.duration === 10 && !a.plainBullet));
       assert.ok(await t.undoSchedule());
       assert.equal(await read(target), saved);
       selectBlock();
       assert.equal(modal.contentEl.querySelector(quickTitle).value, "");
+      input("select", "event");
       input(quickTitle, "   ");
       await click("Work");
       await until(() => plan(6).some(a => a.name === "Work #task/work" && a.duration === 10 && a.plainBullet));
@@ -709,6 +736,7 @@ module.exports = class DesktopQA extends Plugin {
       await until(() => button("Add task"));
       assert.equal(modal.contentEl.querySelector('input[type="number"]').value, "60");
       assert.equal(modal.contentEl.querySelector('input[placeholder="Deep work"]').value, "Review [[Plan]]");
+      button("45m").click();
       input('input[placeholder="Deep work"]', "Report [[Plan]] #task/personal #other");
       const category = [...modal.contentEl.querySelectorAll(".setting-item")].find(row =>
         row.querySelector(".setting-item-name")?.textContent === "Category").querySelector("select");
@@ -716,7 +744,7 @@ module.exports = class DesktopQA extends Plugin {
       category.value = "#task/work";
       category.dispatchEvent(new Event("change", { bubbles: true }));
       await click("Add task");
-      await until(() => plan(6).some(a => a.name === "Report [[Plan]] #other #task/work" && a.duration === 60));
+      await until(() => plan(6).some(a => a.name === "Report [[Plan]] #other #task/work" && a.duration === 45 && !a.plainBullet));
       assert.ok(await t.undoSchedule());
       assert.equal(await read(target), saved);
       t.data.showPaintButton = true;
@@ -751,6 +779,10 @@ module.exports = class DesktopQA extends Plugin {
           await until(() => plan(6).some(a => a.start === 690 && a.duration === 30 && !a.plainBullet));
           assert.ok((await read(target)).includes("- [ ] 11:30 - 12:00 Plan #design"));
         } else {
+          const paintType = root.querySelector(".tasktime-paint-row select");
+          assert.equal(paintType.value, "task");
+          paintType.value = "event";
+          paintType.dispatchEvent(new Event("change"));
           grid.scrollTop = 0;
           for (const type of ["pointerdown", "pointermove", "pointerup"]) {
             const start = type === "pointerdown";
@@ -848,6 +880,8 @@ module.exports = class DesktopQA extends Plugin {
       const before = files();
       assert.ok(app.commands.executeCommandById("tasktime:create-repeat-rule"));
       await until(() => button("Create rule"));
+      assert.equal(modal.contentEl.querySelector("select").value, "task");
+      input("select", "event");
       input('input[type=date]', "2026-12-18");
       await click("FR");
       await click("TU");

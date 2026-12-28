@@ -1281,6 +1281,61 @@
 .tasktime-dialog .tasktime-nested-row { border-radius: var(--radius-s); }
 .tasktime-dialog .tasktime-nested-row:focus-within { background-color: var(--tt-surface); }
 
+/* Task editor. Scope compact fields to this form so repeat settings keep their own layout. */
+.tasktime-editor { container-type: inline-size; }
+.tasktime-editor :is(.tasktime-editor-title, .tasktime-editor-identity, .tasktime-editor-schedule, .tasktime-editor-details) .setting-item {
+  padding: 0; border: 0; gap: var(--tt-space-1); min-width: 0;
+}
+.tasktime-editor :is(.tasktime-editor-title, .tasktime-editor-fields, .tasktime-editor-details) .setting-item {
+  flex-direction: column; align-items: stretch;
+}
+.tasktime-editor :is(.tasktime-editor-title, .tasktime-editor-fields, .tasktime-editor-details) :is(input, select) {
+  width: 100%; min-width: 0; max-width: 100%;
+}
+.tasktime-editor .setting-item-control { min-width: 0; }
+.tasktime-editor-title input { font-size: var(--tt-heading); height: 38px; }
+.tasktime-editor-identity, .tasktime-editor-date, .tasktime-editor-details {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--tt-space-2) var(--tt-space-4);
+}
+.tasktime-editor-identity:not(:empty), .tasktime-editor-details:not(:empty) { margin-block: var(--tt-space-3); }
+.tasktime-editor :is(.tasktime-editor-identity, .tasktime-editor-date) .setting-item:first-child { flex: 1 1 200px; }
+.tasktime-editor :is(.tasktime-editor-identity, .tasktime-editor-date) .setting-item + .setting-item { flex: 1 1 96px; }
+.tasktime-editor-details { align-items: flex-end; }
+.tasktime-editor-details .setting-item { flex: 1 1 170px; }
+.tasktime-editor-schedule {
+  padding: var(--tt-space-3); margin-block: var(--tt-space-3);
+  border: 1px solid var(--tt-line); background: var(--tt-surface); border-radius: var(--radius-m);
+}
+.tasktime-editor-fields, .tasktime-duration-options {
+  display: grid; gap: var(--tt-space-2); margin-top: var(--tt-space-3);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.tasktime-duration-options { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--tt-space-1); }
+.tasktime-duration-options button {
+  background: var(--background-primary); box-shadow: inset 0 0 0 1px var(--tt-line);
+  font-size: var(--tt-body); padding: 0; min-width: 0; border-radius: var(--radius-s); font-variant-numeric: tabular-nums;
+}
+.tasktime-duration-options button:enabled:hover { background: var(--tt-hover); }
+.tasktime-duration-options button[aria-pressed="true"]:enabled {
+  color: var(--text-on-accent); background: var(--interactive-accent); font-weight: var(--tt-strong);
+}
+.tasktime-duration-options button:disabled { opacity: .45; }
+.tasktime-editor-end {
+  margin-top: var(--tt-space-2); color: var(--text-muted); font-size: var(--tt-caption);
+  font-variant-numeric: tabular-nums; text-align: end;
+}
+.tasktime-editor-end[data-invalid="true"] { color: var(--text-error); }
+.tasktime-editor .tasktime-editor-subheading { margin: var(--tt-space-3) 0 var(--tt-space-2); font-size: var(--tt-body); }
+.tasktime-editor .tasktime-editor-actions {
+  margin-top: var(--tt-space-3); padding-block: var(--tt-space-3) 0; position: sticky; bottom: 0;
+  z-index: 2; background: var(--modal-background, var(--background-primary));
+}
+.tasktime-sheet .tasktime-duration-options button { min-height: 44px; }
+@container (max-width: 324px) {
+  .tasktime-duration-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tasktime-editor-fields .setting-item-name { font-size: var(--tt-caption); }
+}
+
 /* The mobile task sheet keeps actions outside the scrolling form, above the keyboard. */
 .is-mobile .modal-container.tasktime-sheet-host {
   top: var(--tt-viewport-top, 0px); bottom: auto; height: var(--tt-viewport, 100dvh);
@@ -1303,8 +1358,6 @@
 .tasktime-sheet .modal-content select {
   min-height: 42px; max-width: 100%; min-width: 0; font-size: 16px;
 }
-.tasktime-sheet .modal-content .setting-item:first-of-type { flex-direction: column; align-items: stretch; }
-.tasktime-sheet .modal-content .setting-item:first-of-type input { width: 100%; }
 .tasktime-sheet .tasktime-nested-rows { max-height: none; overflow-y: visible; }
 .tasktime-sheet .tasktime-nested-row { grid-template-columns: 34px 24px minmax(0, 1fr); }
 .tasktime-sheet .tasktime-nested-row-actions { position: static; opacity: 1; pointer-events: auto; grid-column: 1/-1; justify-content: flex-end; }

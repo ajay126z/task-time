@@ -277,7 +277,8 @@ export default class TaskTimePlugin extends Plugin {
     try {
       const snapshot = await this.tasks.seriesSnapshot();
       new RepeatRuleModal(this.app, this.data.weekStartsOn, snapshot.path,
-        (link, pattern, item, nested) => this.tasks.appendRepeatRule(snapshot, link, pattern, item, nested)).open();
+        (link, pattern, item, nested) => this.tasks.appendRepeatRule(snapshot, link, pattern, item, nested),
+        this.data.timedTaskFormat === "bullet" ? "event" : "task").open();
     } catch (error) { this.report(error); }
   }
 

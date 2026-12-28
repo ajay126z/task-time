@@ -15,7 +15,7 @@ export class RepeatRuleModal extends Modal {
   private suggest?: NoteLinkSuggest;
   private children?: NestedEditor;
 
-  constructor(app: App, private first: number, private path: string, private saveRule: SaveRule) {
+  constructor(app: App, private first: number, private path: string, private saveRule: SaveRule, private defaultType: "task" | "event") {
     super(app);
   }
 
@@ -24,7 +24,7 @@ export class RepeatRuleModal extends Modal {
     const root = this.contentEl;
     root.createEl("h3", { text: "Create repeat rule" });
     root.createEl("p", { cls: "tasktime-hint", text: "Append to " + this.path + ". No Daily Notes will be created." });
-    let name = "", id = "", date = dateKey(new Date()), kind = "event", start = "09:00", end = "09:30", nested = "";
+    let name = "", id = "", date = dateKey(new Date()), kind: string = this.defaultType, start = "09:00", end = "09:30", nested = "";
     let saving = false;
     const suggestId = () => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 80).replace(/^-|-$/g, "");
     const idField = new Setting(root).setName("Rule ID").setDesc("Unique within this note. Leave blank to use the suggested ID.");
@@ -42,8 +42,8 @@ export class RepeatRuleModal extends Modal {
       t.inputEl.type = "date";
       t.setValue(date).onChange(value => { date = value; repeat.refresh(); });
     });
-    new Setting(root).setName("Type").addDropdown(dd => dd.addOption("event", "Event (plain bullet)")
-      .addOption("task", "Task (checkbox)").addOption("all", "All-day task").setValue(kind)
+    new Setting(root).setName("Type").addDropdown(dd => dd.addOption("task", "Task (checkbox)")
+      .addOption("event", "Event (plain bullet)").addOption("all", "All-day task").setValue(kind)
       .onChange(value => { kind = value; time.settingEl.toggle(value !== "all"); }));
     const time = new Setting(root).setName("Time").addText(t => {
       t.inputEl.type = "time";

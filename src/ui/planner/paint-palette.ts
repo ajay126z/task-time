@@ -53,8 +53,8 @@ export function paintPalette(root: HTMLElement, context: Pick<PlannerContext, "b
   input.value = brush.name;
   if (data.timedTaskFormat !== "mixed") brush.event = data.timedTaskFormat === "bullet";
   const type = row.createEl("select", { attr: { "aria-label": blocks ? "Paint as" : "Add as" } });
-  type.createEl("option", { text: "Event", value: "event" });
   type.createEl("option", { text: "Task", value: "task" });
+  type.createEl("option", { text: "Event", value: "event" });
   type.disabled = data.timedTaskFormat !== "mixed";
   const close = iconButton(row, "x", blocks ? "Stop painting" : "Stop quick add", () => {
     if (context.busy) return;

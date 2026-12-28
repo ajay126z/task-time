@@ -14,10 +14,10 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
   picker.setTitle("Choose a category");
   const clock = (minute: number) => formatClock(minute, plugin.data.clockFormat);
   root.createEl("p", { text: [day, clock(start) + "–" + clock(start + duration), formatDuration(duration)].join(" · ") });
-  let event = plugin.data.timedTaskFormat !== "checkbox";
+  let event = plugin.data.timedTaskFormat === "bullet";
   if (plugin.data.timedTaskFormat === "mixed") {
-    new Setting(root).setName("Add as").addDropdown(dd => dd.addOption("event", "Event").addOption("task", "Task")
-      .setValue("event").onChange(value => { event = value === "event"; }));
+    new Setting(root).setName("Add as").addDropdown(dd => dd.addOption("task", "Task").addOption("event", "Event")
+      .setValue("task").onChange(value => { event = value === "event"; }));
   }
   let title = "";
   new Setting(root).setName("Title (optional)").addText(field => {

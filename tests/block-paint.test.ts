@@ -23,7 +23,7 @@ describe("activity painting", () => {
   const task = { id: "1", name: "Read [[Notes]] ^id", done: true, start: 540, duration: 60 };
   it("offers tagged presets and distinct visible types without completion, identifiers or all-day items", () => {
     expect(paintChoices(data, [task, task, { ...task, plainBullet: true }, { ...task, name: "Skip", allDay: true }]))
-      .toEqual([{ name: "Deep work #work/deep-work", event: true }, { name: "Read [[Notes]]", event: false },
+      .toEqual([{ name: "Deep work #work/deep-work", event: false }, { name: "Read [[Notes]]", event: false },
         { name: "Read [[Notes]]", event: true }]);
   });
   it.each(["checkbox", "bullet"] as const)("respects %s format with colors disabled", timedTaskFormat => {

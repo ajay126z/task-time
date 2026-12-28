@@ -4,6 +4,7 @@ import { RepeatEditor } from "./repeat-editor";
 import { confirmAction } from "./confirm-action";
 import type { ActivityPreset } from "../domain/duplicate";
 import { mobileUI, presentTaskSheet } from "./mobile";
+import { renderDurationFields } from "./duration-fields";
 import { NestedEditor } from "./nested-editor";
 import { nestedDraft } from "../notes/children";
 import { NoteLinkSuggest } from "./note-link-suggest";
@@ -51,7 +52,7 @@ export class ActivityModal extends Modal {
   }
 
   onOpen() {
-    this.contentEl.addClass("tasktime-dialog");
+    this.contentEl.addClass("tasktime-dialog", "tasktime-editor");
     const { contentEl } = this;
     const mobile = mobileUI(contentEl.ownerDocument);
     this.releaseSheet?.();
@@ -83,7 +84,7 @@ export class ActivityModal extends Modal {
     let nameInput: TextComponent | null = null;
     let syncCategory: (() => void) | undefined;
     const updateName = (value: string) => { this.name = value; syncPriority?.(); syncCategory?.(); };
-    new Setting(contentEl).setName("Name").addText((t) => {
+    new Setting(contentEl.createDiv({ cls: "tasktime-editor-title" })).setName("Name").addText((t) => {
       nameInput = t;
       t.setPlaceholder("Deep work").setValue(this.name).onChange(updateName);
       this.noteSuggest = new NoteLinkSuggest(this.app, t.inputEl, updateName);
@@ -92,9 +93,52 @@ export class ActivityModal extends Modal {
       }, 0);
     });
 
+    const identity = contentEl.createDiv({ cls: "tasktime-editor-identity" });
+    const canChooseType = this.existing ? !this.allDay : !this.weekly;
+    if (canChooseType && this.plugin.data.timedTaskFormat === "mixed") {
+      typeSetting = new Setting(identity).setName("Type").addDropdown(dd => dd
+        .addOption("task", "Task (checkbox)").addOption("event", "Event (plain bullet)")
+        .setValue(this.event ? "event" : "task").onChange(value => {
+          this.event = value === "event";
+          updateType();
+        }));
+    }
+    if (!this.series && this.existing && (!this.existing.plainBullet || typeSetting)) {
+      completedSetting = new Setting(identity).setName("Completed")
+        .addToggle((toggle) => toggle.setValue(this.done).onChange((done) => { this.done = done; }));
+    }
+    if (this.weekly) contentEl.createEl("p", { cls: "tasktime-hint", text: `Week of ${this.date} · ${this.plugin.data.weeklyTaskHeading}. Save to the weekly note; schedule on a day later.` });
+    if (!this.weekly) {
+      const schedule = contentEl.createDiv({ cls: "tasktime-editor-schedule" });
+      const dateRow = schedule.createDiv({ cls: "tasktime-editor-date" });
+      new Setting(dateRow).setName("Date")
+        .setDesc(this.series ? "First date of the new schedule. Earlier dates stay unchanged." : "")
+        .addText(t => {
+          t.inputEl.type = "date";
+          t.setValue(this.selectedDate).onChange(value => { this.selectedDate = value; this.repeats?.refresh(); });
+        });
+
+      const timing = schedule.createDiv({ cls: "tasktime-editor-timing" });
+      if (!this.existing) {
+        new Setting(dateRow).setName("All-day").addToggle(toggle => toggle.setValue(this.allDay).onChange(value => {
+          this.allDay = value;
+          timing.toggle(!value);
+          updateType();
+        }));
+      }
+      timing.toggle(!this.allDay);
+      if (!this.existing || !this.allDay) {
+        renderDurationFields(timing, this.plugin.data.clockFormat, this.start, this.duration, (start, duration) => {
+          this.start = start;
+          this.duration = duration;
+        });
+      }
+    }
+
+    const details = contentEl.createDiv({ cls: "tasktime-editor-details" });
     const rules = enabledActivityColors(this.plugin.data);
     if (rules?.length) {
-      new Setting(contentEl).setName("Category").setDesc("Changing this replaces the configured category tags in the name.").addDropdown(dd => {
+      new Setting(details).setName("Category").setDesc("Updates category tags in the name.").addDropdown(dd => {
         dd.addOption("", "None");
         for (const rule of rules) dd.addOption(rule.tag, categoryLabel(rule));
         syncCategory = () => { dd.setValue(activityColor(this.name, rules)?.tag ?? ""); };
@@ -107,7 +151,7 @@ export class ActivityModal extends Modal {
     }
     if (this.plugin.data.prioritiesEnabled) {
       const { priorityTags: tags, priorityFormat } = this.plugin.data;
-      prioritySetting = new Setting(contentEl).setName("Priority").addDropdown(dd => {
+      prioritySetting = new Setting(details).setName("Priority").addDropdown(dd => {
         dd.addOption("", "None");
         if (priorityFormat !== "emoji") for (const level of ["high", "medium", "low"] as const) {
           if (tags[level]) dd.addOption(level, level[0].toUpperCase() + level.slice(1) + " · " + tags[level]);
@@ -135,41 +179,6 @@ export class ActivityModal extends Modal {
         });
       });
     }
-    if (this.weekly) contentEl.createEl("p", { cls: "tasktime-hint", text: `Week of ${this.date} · ${this.plugin.data.weeklyTaskHeading}. Save to the weekly note; schedule on a day later.` });
-    if (!this.weekly) {
-      new Setting(contentEl).setName("Date")
-        .setDesc(this.series ? "First date of the new schedule. Earlier dates stay unchanged." : "Choose any date for this task.")
-        .addText((t) => {
-          t.inputEl.type = "date";
-          t.setValue(this.selectedDate).onChange((value) => { this.selectedDate = value; this.repeats?.refresh(); });
-        });
-
-      if (!this.existing) {
-        new Setting(contentEl).setName("All-day").setDesc("Create an untimed checkbox in this Daily Note. Turn off to choose a time.")
-          .addToggle((toggle) => toggle.setValue(this.allDay).onChange((value) => {
-            this.allDay = value;
-            updateType();
-            startSetting.settingEl.style.display = value ? "none" : "";
-            durationSetting.settingEl.style.display = value ? "none" : "";
-          }));
-      }
-      const startSetting = new Setting(contentEl).setName("Start").addText((t) => {
-        t.inputEl.type = "time";
-        t.setValue(this.start).onChange((v) => (this.start = v));
-      });
-      const durationSetting = new Setting(contentEl).setName("Duration (minutes)").setDesc("At least 10 minutes; the block must end by midnight.").addText((t) => {
-        t.inputEl.type = "number";
-        t.inputEl.min = "10";
-        t.inputEl.max = "1440";
-        t.inputEl.step = "1";
-        t.setValue(this.duration).onChange((v) => (this.duration = v));
-      });
-
-      startSetting.settingEl.style.display = this.allDay ? "none" : "";
-      durationSetting.settingEl.style.display = this.allDay ? "none" : "";
-
-    }
-
     if (!this.weekly && this.plugin.data.repeatsEnabled) {
       if (this.series) {
         const { rule, snapshot, date } = this.series;
@@ -189,38 +198,18 @@ export class ActivityModal extends Modal {
         this.repeats = new RepeatEditor(contentEl, () => this.selectedDate, this.plugin.data.weekStartsOn, undefined, false, !!this.existing);
       } else contentEl.createEl("p", { cls: "tasktime-hint", text: "To repeat, choose or create a rules note in TaskTime settings." });
     }
-    const canChooseType = this.existing ? !this.allDay : !this.weekly;
-    if (canChooseType && this.plugin.data.timedTaskFormat === "mixed") {
-      typeSetting = new Setting(contentEl).setName("Type").addDropdown(dd => dd
-        .addOption("task", "Task (checkbox)").addOption("event", "Event (plain bullet)")
-        .setValue(this.event ? "event" : "task").onChange(value => {
-          this.event = value === "event";
-          updateType();
-        }));
-    }
-    if (!this.series && this.existing && (!this.existing.plainBullet || typeSetting)) {
-      completedSetting = new Setting(contentEl).setName("Completed").setDesc("Turn off to mark unfinished.")
-        .addToggle((toggle) => toggle.setValue(this.done).onChange((done) => { this.done = done; }));
-    }
-
-
-    new Setting(contentEl).setName("Subtasks and bullet lists")
-      .setDesc("Edit items below. Drag the grip to reorder; use arrows to move or nest items. Changes are applied when you save the task.");
+    contentEl.createEl("h4", { cls: "tasktime-editor-subheading", text: "Subtasks and bullet lists" });
     this.nestedEditor = new NestedEditor(this.app, contentEl.createDiv({ cls: "tasktime-nested-editor" }), this.nested, value => { this.nested = value; });
 
     const row = new Setting(contentEl);
+    row.settingEl.addClass("tasktime-editor-actions");
     if (this.existing && !this.series) row.addButton((b) => b.setButtonText(this.existing?.repeat ? "Skip" : "Delete").setDestructive().onClick(() => void this.remove()));
     row.addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()));
     row.addButton(b => { submit = b.setCta().onClick(() => void this.save()); });
     updateType();
 
     if (mobile) this.releaseSheet = presentTaskSheet(this, row.settingEl);
-    else contentEl.createEl("p", {
-      cls: "tasktime-hint",
-      text: this.existing
-        ? "Tip: Mod+Enter saves."
-        : "Tip: Mod+Enter adds this entry.",
-    });
+    else row.setDesc("Ctrl / ⌘ + Enter to save");
 
     contentEl.addEventListener("keydown", (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {

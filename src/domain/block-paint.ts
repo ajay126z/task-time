@@ -46,9 +46,9 @@ export function paintChoices(data: Pick<TaskTimeData, "timedTaskFormat" | "activ
     if (name && !choices.some(c => c.name === name && c.event === event)) choices.push({ name, event });
   }
   if (data.activityColorsEnabled && data.activityColors.length) {
-    for (const rule of data.activityColors) add(categoryTitle(rule), true);
+    for (const rule of data.activityColors) add(categoryTitle(rule), false);
   } else {
-    for (const name of ["Work", "Meeting", "Break"]) add(name, true);
+    for (const name of ["Work", "Meeting", "Break"]) add(name, false);
   }
   for (const entry of entries) {
     if (entry.allDay) continue;

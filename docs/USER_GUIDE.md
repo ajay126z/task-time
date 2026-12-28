@@ -36,6 +36,10 @@ In Mixed mode, right-click a timed entry and choose **Convert to event** or **Co
 
 **Checkbox** and **Plain bullet** each show only their own timed entries. Switching modes leaves your notes untouched. To prevent double booking, existing time ranges in either format still block overlapping saves. All-day and untimed Weekly Tasks remain checkboxes. Uncheck a completed task before scheduling it as a plain bullet. Moving a plain bullet back to All-day or Weekly Tasks gives it an unchecked box so it remains visible there.
 
+For a timed entry, choose **10m**, **15m**, **30m**, **45m**, **1h** or **2h** under **Start** and **Duration (minutes)**. You can also type any whole number of minutes from 10 through the time remaining in the day. Check the end time before saving. Shortcuts that would run past midnight are disabled. For example, starting at 23:45 lets you choose **15m** to finish at midnight.
+
+Dragging on the calendar keeps the exact selected duration. Turning **All-day** on hides the time fields. Turn it off before saving to restore your draft times.
+
 Plain bullets reserve time and support nested checklists. They have no completion controls and do not affect completion totals. You can still check off their subtasks individually.
 
 In task lists, a checkbox marks a task and a diamond marks an event. When activity colors are on, matching tags appear as category labels. A checklist heading such as **Checklist 2/3** counts completed subtasks and excludes plain bullets. Select it to collapse or expand the details. Narrow panes keep the time range and hide the extra duration label.
@@ -102,7 +106,7 @@ Run **TaskTime: Create repeat rule** from the command palette. The dialog shows 
 4. Leave **Ends** at **Never** or choose a limit. Check **First occurrence** and **Last occurrence**, then use **+ Bullet** to add **Review agenda**.
 5. Choose **Create rule**. TaskTime adds a `tasktime-repeat` block to your selected Markdown note. The command itself writes only the template. Automatic generation or a manual action can create the first copy.
 
-The rule dialog starts with **Event (plain bullet)**. Choose **Task (checkbox)** or **All-day task** for a checklist entry. The dialog also supports daily and monthly schedules. Your timed entry format determines which events and tasks appear on the calendar.
+The rule dialog starts with **Task (checkbox)** in Mixed and Checkbox modes and **Event (plain bullet)** in Plain bullet mode. Choose **All-day task** for an untimed checkbox. The dialog also supports daily and monthly schedules. Your timed entry format determines which events and tasks appear on the calendar.
 
 ### Create a series
 
@@ -314,6 +318,8 @@ A red outline and a message explain why the change would overlap another entry, 
 
 ### Quick add
 
+In Mixed mode, new Quick add and Paint choices start as **Task**. Choose **Event** to reserve time without a checkbox. Reusing an existing activity keeps its type.
+
 To select time first and then enter a title, use the [quick category picker](#quick-category-picker). To select an activity first, leave **Show Paint and Quick add** on.
 
 Use **Quick add** on the Clock, its horizontal timeline, Day Vertical, Week Vertical or Week Horizontal. The Clock and its timeline share a single selection.
@@ -329,7 +335,7 @@ The selection stays available for more entries in this pane. Choose **×** or sw
 
 In **Settings → TaskTime → Time blocks**, enable **Activity colors**, configure your tags and turn off **Show Paint and Quick add**. This hides the activity row across the Clock, Day and Week timelines and Blocks. The setting is on by default and keeps your previous **Show Paint button** preference.
 
-Tap free time on the Clock or a timeline for up to 30 minutes, or drag to select a range. In Blocks, select one or more free tiles. In Week, start on the date you want. The picker shows the date, time and duration before anything is saved. In Mixed mode choose **Event** (default) or **Task**.
+Tap free time on the Clock or a timeline for up to 30 minutes, or drag to select a range. In Blocks, select one or more free tiles. In Week, start on the date you want. The picker shows the date, time and duration before anything is saved. In Mixed mode the picker starts with **Task**. Choose **Event** for a plain bullet.
 
 - Enter a **Title (optional)** and choose a category to save immediately. For example, enter `Review proposal` and choose **Work** to save `Review proposal #task/work`. Leave the title blank to save `Work #task/work`. The category you choose replaces configured category tags in the title and keeps unrelated tags and note links.
 - Choose **Open full dialog** to keep the title, selected date, time, duration and type while adding details or subtasks.
