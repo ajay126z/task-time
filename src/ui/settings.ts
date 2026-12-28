@@ -1,5 +1,6 @@
+import { resetGroup, type Section } from "./settings-sections";
 import { AppearancePreviews } from "./appearance-preview";
-import { blockSettings } from "./block-settings";
+import { blockSettings, activitySettings } from "./block-settings";
 import { repeatSettings } from "./repeat-settings";
 import { parseSlices } from "../domain/day-slices";
 import { BLOCK_DURATIONS, normalizeBlockRange, normalizeBlockDuration, HEADING_LEVELS, normalizeHeadingLevel, normalizeWeekDaysShown, WEEK_DAY_COUNTS } from "../core/config";
@@ -24,14 +25,18 @@ export class TaskTimeSettingTab extends PluginSettingTab {
   getSettingDefinitions(): SettingDefinitionItem[] {
     const d = this.plugin.data;
     const previews = this.previews;
-    const notes: SettingDefinitionPage[] = [];
-    const calendar: SettingDefinitionPage[] = [];
-    const time: SettingDefinitionPage[] = [];
+    const general: SettingDefinitionPage[] = [];
+    const views: SettingDefinitionPage[] = [];
+    const planning: SettingDefinitionPage[] = [];
+    const advanced: SettingDefinitionPage[] = [];
+    const editable = new Map<Section, SettingDefinitionGroup[]>();
     let sections: SettingDefinitionGroup[];
     let current: SettingDefinitionGroup;
-    const page = (category: SettingDefinitionPage[], name: string, displayValue: () => string, desc?: string) => {
+    const page = (category: SettingDefinitionPage[], name: Section | "Troubleshooting", displayValue: () => string, desc?: string) => {
       sections = [];
       category.push({ type: "page", name, desc, displayValue, items: sections });
+      if (name !== "Troubleshooting") editable.set(name, sections);
+      return sections;
     };
     const group = (heading: string) => {
       current = { type: "group", heading, items: [] };
@@ -77,6 +82,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
           for (const n of HEADING_LEVELS) dd.addOption(String(n), `H${n} (${"#".repeat(n)})`);
           dd.setValue(String(d[level])).onChange(async value => {
             d[level] = normalizeHeadingLevel(Number(value));
+            previews.paint(kind);
             await this.plugin.persist();
           });
         });
@@ -84,91 +90,95 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       row(`Add separator before ${kind} heading`, "Insert --- between existing note content and a new task section.", setting => {
         setting.addToggle(toggle => toggle.setValue(d[separator]).onChange(async value => {
           d[separator] = value;
+          previews.paint(kind);
           await this.plugin.persist();
         }));
       });
     };
 
-    page(notes, "Daily notes", () => d.noteSource === "journals" ? "Journals" : "Daily Notes",
-      "Source, schedule heading and task format");
-    group("Note source");
-    row("Daily-note source", "Planner edits are saved directly to your Daily Notes. Switching sources reloads the schedule.", setting => {
-      setting.addDropdown(dd => dd.addOption("daily", "Daily Notes / Periodic Notes").addOption("journals", "Journals")
-        .setValue(d.noteSource).onChange(async value => { d.noteSource = value === "journals" ? "journals" : "daily"; await rebuild(); }));
-    });
-    if (d.noteSource === "journals") journal(false);
-    row("Sync now", "Reload the daily notes currently known to the planner.", setting => { setting.addButton(button => button.setButtonText("Sync").onClick(() => void this.plugin.syncAll())); });
+    page(general, "Notes and storage", () => d.timedTaskFormat, "Daily and weekly Markdown sections and entry format. Choose note providers in Integrations.");
     group("Schedule section");
-    row("Daily schedule heading", "Timed entries come from this heading. All-day checkboxes can appear anywhere in the note.", setting => {
+    row("Daily schedule heading", "New timed entries are written here. Renaming this setting leaves existing headings unchanged. All-day checkboxes can appear anywhere in the note.", setting => {
       setting.addText(text => text.setPlaceholder(DEFAULT_NOTE_HEADING).setValue(d.noteHeading).onChange(async value => {
-        d.noteHeading = value.replace(/^#+\s*/, "").trim() || DEFAULT_NOTE_HEADING; await reload();
+        d.noteHeading = value.replace(/^#+\s*/, "").trim() || DEFAULT_NOTE_HEADING; previews.paint("daily"); await reload();
       }));
     });
     headingOptions("daily");
+    row("Daily Markdown preview", "Example of a new section below existing text.", setting => previews.mount("daily", setting));
     group("Tasks and events");
     row("Timed task format", "Mixed shows checkbox tasks and events together. A diamond marks each event. Events have no completion status. Switching leaves notes unchanged.", setting => {
       setting.addDropdown(dd => dd.addOption("mixed", "Mixed (tasks and events)")
         .addOption("checkbox", "Checkbox (- [ ])").addOption("bullet", "Plain bullet (-)")
         .setValue(d.timedTaskFormat).onChange(async value => {
           d.timedTaskFormat = value === "checkbox" || value === "bullet" ? value : "mixed";
+          previews.paint("daily");
           await reload();
         }));
     });
 
-    page(notes, "Weekly notes", () => !d.weeklyTasksEnabled ? "Off" : d.weeklyNoteSource === "journals" ? "Journals" : "Periodic Notes",
-      "Weekly task list and note source");
     group("Weekly Tasks");
     row("Enable Weekly Tasks", "Read a weekly note's task list in Week view and move tasks between weekly and daily notes.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.weeklyTasksEnabled).onChange(async value => { d.weeklyTasksEnabled = value; await rebuild(); }));
     });
     if (d.weeklyTasksEnabled) {
-      row("Weekly note source", "Choose the provider for weekly tasks.", setting => {
-        setting.addDropdown(dd => dd.addOption("periodic", "Periodic Notes / Calendar").addOption("journals", "Journals")
-          .setValue(d.weeklyNoteSource).onChange(async value => { d.weeklyNoteSource = value === "journals" ? "journals" : "periodic"; await rebuild(); }));
-      });
-      if (d.weeklyNoteSource === "journals") journal(true);
-      group("Task section");
       row("Weekly tasks heading", "Read tasks and nested details under this heading. Date metadata stays unchanged.", setting => {
-        setting.addText(text => text.setValue(d.weeklyTaskHeading).onChange(async value => { d.weeklyTaskHeading = value.replace(/^#+\s*/, "").trim() || "Tasks"; await reload(); }));
+        setting.addText(text => text.setValue(d.weeklyTaskHeading).onChange(async value => { d.weeklyTaskHeading = value.replace(/^#+\s*/, "").trim() || "Tasks"; previews.paint("weekly"); await reload(); }));
       });
       headingOptions("weekly");
+      row("Weekly Markdown preview", "Example of a new weekly section.", setting => previews.mount("weekly", setting));
     }
 
-    notes.push({
-      type: "page", name: "Repeating tasks and events", desc: "Templates, automatic copies and recovery",
-      displayValue: () => {
-        if (!d.repeatsEnabled) return "Off";
-        if (!d.repeatNotePath) return "Choose note";
-        if (!this.plugin.app.vault.getFileByPath(d.repeatNotePath)) return "Missing note";
-        return d.autoGenerateRepeats || d.generateFutureRepeats ? "Automatic" : "Manual";
-      },
-      items: repeatSettings(this.plugin, () => this.update()),
-    });
-
-    page(notes, "Priorities", () => enabled(d.prioritiesEnabled), "Priority tags and Tasks emojis");
-    group("Priorities");
-    row("Enable priorities", "Use configured tags or Tasks emojis (🔺 ⏫ 🔼 🔽 ⏬) on checkbox tasks. Disabling keeps both in your notes.", setting => {
-      setting.addToggle(toggle => toggle.setValue(d.prioritiesEnabled).onChange(async value => { d.prioritiesEnabled = value; await this.plugin.persist(); this.update(); }));
-    });
-    if (d.prioritiesEnabled) row("Priority format", "Choose which markers to offer in task dialogs. Existing tags and emojis are still recognized.", setting => {
-      setting.addDropdown(dd => dd.addOption("both", "Tags and Tasks emojis").addOption("tags", "Tags only")
-        .addOption("emoji", "Tasks emojis only").setValue(d.priorityFormat).onChange(async value => {
-          d.priorityFormat = value === "tags" || value === "emoji" ? value : "both";
-          await this.plugin.persist();
-          this.update();
-        }));
-    });
-    if (d.prioritiesEnabled && d.priorityFormat !== "emoji") for (const priority of ["high", "medium", "low"] as const) {
-      row(`${priority[0].toUpperCase()}${priority.slice(1)} priority`, "Choose a unique tag, or leave empty to hide this tag option.", setting => {
-        setting.addText(text => text.setValue(d.priorityTags[priority]).onChange(async value => {
-          const tag = value.trim();
-          if (tag && !/^#[\p{L}\p{N}_/-]+$/u.test(tag)) return;
-          if (tag && Object.entries(d.priorityTags).some(([key, other]) => key !== priority && other === tag)) return;
-          d.priorityTags[priority] = tag; await this.plugin.persist();
-        }));
+    page(general, "Calendar preferences", () => weekdays[d.weekStartsOn] + " start", "Week start, weekends and time format");
+    group("Dates and times");
+    row("Calendar preview", "Week order and weekend shading.", setting => previews.mount("calendar", setting));
+    row("Week starts on", "First day of the planning week.", setting => {
+      setting.addDropdown(dd => {
+        for (const [index, name] of weekdays.entries()) {
+          dd.addOption(String(index), name);
+        }
+        dd.setValue(String(d.weekStartsOn)).onChange(value => {
+          d.weekStartsOn = Number(value);
+          previews.paint("calendar");
+          void this.plugin.persist().catch((error: unknown) => new Notice(error instanceof Error ? error.message : String(error)));
+        });
       });
-    }
-    page(calendar, "Toolbar and grid", () => d.gridInterval + " min", "View controls, grid spacing and contrast");
+    });
+    row("Weekend days", "Select days to shade or exclude in Week and Month. Workweek hides these days. Leave at least one working day.", setting => {
+      setting.controlEl.addClass("tasktime-weekend-picker");
+      for (let offset = 0; offset < 7; offset++) {
+        const day = (d.weekStartsOn + offset) % 7;
+        const name = weekdays[day];
+        setting.addButton(button => {
+          button.setButtonText(name.slice(0, 3));
+          button.buttonEl.setAttribute("aria-label", name);
+          button.buttonEl.setAttribute("aria-pressed", String(d.weekendDays.includes(day)));
+          button.onClick(() => {
+            const selected = d.weekendDays.includes(day);
+            if (!selected && d.weekendDays.length === 6) {
+              new Notice("Leave at least one working day.");
+              return;
+            }
+            d.weekendDays = selected ? d.weekendDays.filter(value => value !== day) : [...d.weekendDays, day];
+            previews.paint("calendar");
+            button.buttonEl.setAttribute("aria-pressed", String(!selected));
+            void this.plugin.persist().catch((error: unknown) => new Notice(error instanceof Error ? error.message : String(error)));
+          });
+        });
+      }
+    });
+    row("Shade weekends", "Shade selected weekend days in Week calendars, Week task lists and the Month calendar. Block counts follow their own settings.", setting => {
+      setting.addToggle(toggle => toggle.setValue(d.shadeWeekends).onChange(async value => {
+        d.shadeWeekends = value;
+        previews.paint("calendar");
+        await this.plugin.persist();
+      }));
+    });
+    row("Clock format", "Changes calendar labels and the time format written when saving entries. Existing lines are unchanged until edited.", setting => {
+      setting.addDropdown(dd => dd.addOption("24h", "24-hour").addOption("12h", "12-hour").setValue(d.clockFormat)
+        .onChange(async value => { d.clockFormat = value === "12h" ? "12h" : "24h"; previews.paint("calendar"); await this.plugin.persist(); }));
+    });
+
+    page(general, "Appearance", () => d.gridInterval + " min", "View controls, grid spacing and contrast");
     group("Toolbar");
     row("Desktop view options", "Automatic uses the dropdown in panes up to 400 px wide and individual buttons in wider panes. Mobile always uses the dropdown.", setting => {
       setting.addDropdown(dd => dd.addOption("auto", "Automatic").addOption("buttons", "Individual buttons")
@@ -192,7 +202,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       });
     }
 
-    page(calendar, "Day view", () => d.ringHours + "-hour ring", "Clock, time format and timeline");
+    page(views, "Day", () => d.ringHours + "-hour ring", "Clock and timeline");
     group("Clock and timeline");
     row("Clock preview", "Sample morning schedule at 09:25.", setting => previews.mount("clock", setting));
     row("Show horizontal timeline in Day", "Show the collapsible timeline beneath the Clock view.", setting => {
@@ -220,24 +230,10 @@ export class TaskTimeSettingTab extends PluginSettingTab {
           await this.plugin.persist();
         }));
     });
-    row("Clock format", "Time label format.", setting => {
-      setting.addDropdown(dd => dd.addOption("24h", "24-hour").addOption("12h", "12-hour").setValue(d.clockFormat)
-        .onChange(async value => { d.clockFormat = value === "12h" ? "12h" : "24h"; previews.paint("clock"); await this.plugin.persist(); }));
-    });
 
-    page(calendar, "Week view", () => weekdays[d.weekStartsOn] + " start", "Visible days, weekends and layout");
+    page(views, "Week", () => "Desktop " + d.weekDaysShown + " · Mobile " + d.mobileWeekDaysShown, "Days shown on desktop and mobile, horizontal layout");
     group("Week layout");
-    row("Week starts on", "First day of the planning week.", setting => {
-      setting.addDropdown(dd => {
-        for (const [index, name] of weekdays.entries()) {
-          dd.addOption(String(index), name);
-        }
-        dd.setValue(String(d.weekStartsOn)).onChange(value => {
-          d.weekStartsOn = Number(value);
-          void this.plugin.persist().catch((error: unknown) => new Notice(error instanceof Error ? error.message : String(error)));
-        });
-      });
-    });
+    row("Week preview", "Visible days on desktop and mobile.", setting => previews.mount("week", setting));
     for (const [key, label] of [["weekDaysShown", "Days shown on desktop"], ["mobileWeekDaysShown", "Days shown on mobile"]] as const) {
       row(label, "Show consecutive days from your week start, or choose Workweek to hide your selected weekend days.", setting => {
         setting.addDropdown(dd => {
@@ -247,46 +243,19 @@ export class TaskTimeSettingTab extends PluginSettingTab {
           }
           dd.setValue(String(d[key])).onChange(async value => {
             d[key] = normalizeWeekDaysShown(value === "workweek" ? value : Number(value), key === "mobileWeekDaysShown" ? 3 : 7);
+            previews.paint("week");
             await this.plugin.persist();
           });
         });
       });
     }
-    row("Weekend days", "Select days to shade or exclude in Week and Month. Workweek hides these days. Leave at least one working day.", setting => {
-      setting.controlEl.addClass("tasktime-weekend-picker");
-      for (let offset = 0; offset < 7; offset++) {
-        const day = (d.weekStartsOn + offset) % 7;
-        const name = weekdays[day];
-        setting.addButton(button => {
-          button.setButtonText(name.slice(0, 3));
-          button.buttonEl.setAttribute("aria-label", name);
-          button.buttonEl.setAttribute("aria-pressed", String(d.weekendDays.includes(day)));
-          button.onClick(() => {
-            const selected = d.weekendDays.includes(day);
-            if (!selected && d.weekendDays.length === 6) {
-              new Notice("Leave at least one working day.");
-              return;
-            }
-            d.weekendDays = selected ? d.weekendDays.filter(value => value !== day) : [...d.weekendDays, day];
-            button.buttonEl.setAttribute("aria-pressed", String(!selected));
-            void this.plugin.persist().catch((error: unknown) => new Notice(error instanceof Error ? error.message : String(error)));
-          });
-        });
-      }
-    });
-    row("Shade weekends", "Shade selected weekend days in Week calendars, Week task lists and the Month calendar. Block counts follow their own settings.", setting => {
-      setting.addToggle(toggle => toggle.setValue(d.shadeWeekends).onChange(async value => {
-        d.shadeWeekends = value;
-        await this.plugin.persist();
-      }));
-    });
     row("Enable horizontal Week view", "Turning it off switches an active horizontal layout to Vertical.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.enableWeekHorizontal).onChange(async value => {
         d.enableWeekHorizontal = value; if (!value && d.weekLayout === "horizontal") d.weekLayout = "vertical"; await this.plugin.persist();
       }));
     });
 
-    page(calendar, "Month view", () => d.continuousMonthAgenda ? "Continuous" : "Selected day", "Agenda and week numbers");
+    page(views, "Month", () => d.continuousMonthAgenda ? "Continuous" : "Selected day", "Agenda and week numbers");
     group("Calendar and agenda");
     row("Continuous Month agenda", "Scroll through the month and highlight the focused date. Turn off to show only the selected day's tasks.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.continuousMonthAgenda).onChange(async value => { d.continuousMonthAgenda = value; await this.plugin.persist(); }));
@@ -295,7 +264,20 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       setting.addToggle(toggle => toggle.setValue(d.showMonthWeeks).onChange(async value => { d.showMonthWeeks = value; await this.plugin.persist(); }));
     });
 
-    page(time, "Day hours", () => d.dayHoursEnabled ? toTime(configuredHours(d).from) + "–" + toTime(configuredHours(d).to) : "All hours",
+    page(views, "Blocks", () => d.blockShape, "Tile shape, spacing, density, labels and progress");
+    group("Tile appearance");
+    row("Block preview", "Two sample hours with 10-minute tiles.", setting => previews.mount("blocks", setting));
+    row("Block shape", "Choose the shape of tiles in the Day and Week Blocks layouts.", setting => {
+      setting.addDropdown(dd => dd.addOption("rectangle", "Rectangle").addOption("square", "Square")
+        .addOption("circle", "Circle").setValue(d.blockShape).onChange(async value => {
+          d.blockShape = value === "circle" || value === "square" ? value : "rectangle";
+          previews.paint("blocks");
+          await this.plugin.persist();
+        }));
+    });
+    blockSettings(this.plugin, row, () => previews.paint("blocks"));
+
+    page(planning, "Day hours", () => d.dayHoursEnabled ? toTime(configuredHours(d).from) + "–" + toTime(configuredHours(d).to) : "All hours",
       "Visible hours and shading");
     group("Time range");
     row("Enable day hours", "Use a custom time range in Day and Week. Turn off to show all hours without shading and hide the timer.", setting => {
@@ -310,6 +292,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
         setting.addToggle(toggle => toggle.setValue(d.hideOutsideHours).onChange(async value => { d.hideOutsideHours = value; await this.plugin.persist(); }));
       });
       const draft = { start: toTime(bounds.from), end: toTime(bounds.to % 1440) };
+      row("Day hours preview", "Selected range across a 24-hour day. Save to apply both times.", setting => previews.mount("hours", setting));
       for (const key of ["start", "end"] as const) {
         const label = key === "start" ? "Start time" : "End time";
         row(label, key === "start" ? "Pick a time or type the exact minute." : "Midnight (00:00) ends the day at 24:00.", setting => {
@@ -319,7 +302,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
             // Keep exact typed minutes valid even when they fall between picker steps.
             const syncStep = (value: string) => { field.inputEl.step = toMinutes(value) % 5 ? "60" : "300"; };
             syncStep(draft[key]);
-            field.setValue(draft[key]).onChange(value => { draft[key] = value; syncStep(value); });
+            field.setValue(draft[key]).onChange(value => { draft[key] = value; syncStep(value); previews.paintHours(draft); });
           });
         });
       }
@@ -340,18 +323,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       });
     }
 
-    page(time, "Time blocks", () => enabled(d.timeBlocksEnabled), "Block appearance, activity colors, duration, progress and day slices");
-    group("Time blocks");
-    row("Block preview", "Two sample hours with 10-minute tiles.", setting => previews.mount("blocks", setting));
-    row("Block shape", "Choose the shape of tiles in the Day and Week Blocks layouts.", setting => {
-      setting.addDropdown(dd => dd.addOption("rectangle", "Rectangle").addOption("square", "Square")
-        .addOption("circle", "Circle").setValue(d.blockShape).onChange(async value => {
-          d.blockShape = value === "circle" || value === "square" ? value : "rectangle";
-          previews.paint("blocks");
-          await this.plugin.persist();
-        }));
-    });
-    blockSettings(this.plugin, group, row, () => this.update(), draft => previews.paint("blocks", draft));
+    page(planning, "Time blocks", () => enabled(d.timeBlocksEnabled), "Durations, progress, counting rules and day slices");
     group("Progress summary");
     row("Enable time blocks", "Show progress and free blocks in Day, Week and Month.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.timeBlocksEnabled).onChange(async value => {
@@ -379,7 +351,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
             });
           });
         });
-        if (d.blockDurations[mode]) {
+        if (d.dayHoursEnabled && d.blockDurations[mode]) {
           row(`${label} block calculation range`, "When day hours are disabled, all 24 hours count.", setting => {
             setting.addDropdown(dd => dd
               .addOption("calendar", "Follow calendar visibility")
@@ -428,22 +400,94 @@ export class TaskTimeSettingTab extends PluginSettingTab {
             field.inputEl.setAttribute("aria-label", "Day slices");
             field.setValue(draft).onChange(value => { draft = value; });
           });
-          setting.addButton(button => button.setButtonText("Save slices").onClick(() => {
+          setting.addButton(button => button.setButtonText("Save slices").onClick(async () => {
             if (!parseSlices(draft)) {
               new Notice("Start at 00:00 and use increasing times with names, one per line, such as 07:00 Morning.");
               return;
             }
             d.daySliceSchedule = draft.trim();
-            void this.plugin.persist();
+            await this.plugin.persist();
+            new Notice("Day slices saved.");
           }));
         });
       }
     }
 
+    page(planning, "Categories", () => d.activityColorsEnabled ? String(d.activityColors.length) : "Off",
+      "Activity colors, tags, legend, Paint and Quick add");
+    activitySettings(this.plugin, group, row, () => this.update(), draft => previews.paint("categories", draft),
+      setting => previews.mount("categories", setting));
+
+    page(planning, "Priorities", () => enabled(d.prioritiesEnabled), "Priority tags and Tasks emojis");
+    group("Priorities");
+    row("Enable priorities", "Use configured tags or Tasks emojis (🔺 ⏫ 🔼 🔽 ⏬) on checkbox tasks. Disabling keeps both in your notes.", setting => {
+      setting.addToggle(toggle => toggle.setValue(d.prioritiesEnabled).onChange(async value => { d.prioritiesEnabled = value; await this.plugin.persist(); this.update(); }));
+    });
+    if (d.prioritiesEnabled) row("Priority format", "Choose which markers to offer in task dialogs. Existing tags and emojis are still recognized.", setting => {
+      setting.addDropdown(dd => dd.addOption("both", "Tags and Tasks emojis").addOption("tags", "Tags only")
+        .addOption("emoji", "Tasks emojis only").setValue(d.priorityFormat).onChange(async value => {
+          d.priorityFormat = value === "tags" || value === "emoji" ? value : "both";
+          await this.plugin.persist();
+          this.update();
+        }));
+    });
+    if (d.prioritiesEnabled && d.priorityFormat !== "emoji") for (const priority of ["high", "medium", "low"] as const) {
+      row(`${priority[0].toUpperCase()}${priority.slice(1)} priority`, "Choose a unique tag, or leave empty to hide this tag option.", setting => {
+        setting.addText(text => text.setValue(d.priorityTags[priority]).onChange(async value => {
+          const tag = value.trim();
+          const invalid = tag && !/^#[\p{L}\p{N}_/-]+$/u.test(tag);
+          const duplicate = tag && Object.entries(d.priorityTags).some(([key, other]) => key !== priority && other === tag);
+          setting.setDesc(invalid ? "Enter a tag starting with # and no spaces. Changes have not been saved."
+            : duplicate ? "Another priority already uses this tag. Changes have not been saved."
+            : "Choose a unique tag, or leave empty to hide this tag option.");
+          if (invalid || duplicate) return;
+          d.priorityTags[priority] = tag; await this.plugin.persist();
+        }));
+      });
+    }
+    page(planning, "Repeating activities", () => {
+        if (!d.repeatsEnabled) return "Off";
+        if (!d.repeatNotePath) return "Choose note";
+        if (!this.plugin.app.vault.getFileByPath(d.repeatNotePath)) return "Missing note";
+        return d.autoGenerateRepeats || d.generateFutureRepeats ? "Automatic" : "Manual";
+      }, "Templates, automatic copies and recovery").push(...repeatSettings(this.plugin, () => this.update()));
+
+    page(advanced, "Integrations", () => d.noteSource === "journals" ? "Journals" : "Daily Notes",
+      "Daily Notes, Periodic Notes, Calendar and Journals");
+    group("Daily notes");
+    row("Daily-note source", "Planner edits are saved directly to your Daily Notes. Switching sources reloads the schedule.", setting => {
+      setting.addDropdown(dd => dd.addOption("daily", "Daily Notes / Periodic Notes").addOption("journals", "Journals")
+        .setValue(d.noteSource).onChange(async value => { d.noteSource = value === "journals" ? "journals" : "daily"; await rebuild(); }));
+    });
+    if (d.noteSource === "journals") journal(false);
+    if (d.weeklyTasksEnabled) {
+      group("Weekly notes");
+      row("Weekly note source", "Choose the provider for weekly tasks.", setting => {
+        setting.addDropdown(dd => dd.addOption("periodic", "Periodic Notes / Calendar").addOption("journals", "Journals")
+          .setValue(d.weeklyNoteSource).onChange(async value => { d.weeklyNoteSource = value === "journals" ? "journals" : "periodic"; await rebuild(); }));
+      });
+      if (d.weeklyNoteSource === "journals") journal(true);
+    }
+
+    page(advanced, "Troubleshooting", () => "", "Check note sources and refresh the planner");
+    group("Planner data");
+    row("Active sources", "Daily · " + (d.noteSource === "journals" ? d.journalName || "Choose a journal in Integrations" : "Daily Notes / Periodic Notes")
+      + "  ·  Weekly · " + (!d.weeklyTasksEnabled ? "Off" : d.weeklyNoteSource === "journals" ? d.weeklyJournalName || "Choose a journal in Integrations" : "Periodic Notes / Calendar"), () => {});
+    row("Sync now", "Reread loaded Daily Notes and Weekly Notes without editing Markdown.", setting => {
+      setting.addButton(button => button.setButtonText("Sync").onClick(async () => {
+        try {
+          await this.plugin.syncAll();
+          new Notice("Planner refreshed.");
+        } catch (error) { new Notice("Refresh failed. " + String(error)); }
+      }));
+    });
+
+    for (const [name, items] of editable) items.push(resetGroup(this.plugin, name, () => this.update()));
     return [
-      { type: "group", heading: "Notes and tasks", items: notes },
-      { type: "group", heading: "Calendar views", items: calendar },
-      { type: "group", heading: "Time", items: time },
+      { type: "group", heading: "General", items: general },
+      { type: "group", heading: "Views", items: views },
+      { type: "group", heading: "Planning", items: planning },
+      { type: "group", heading: "Advanced", items: advanced },
     ];
   }
 }

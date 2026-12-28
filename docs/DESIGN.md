@@ -44,7 +44,7 @@ The daily entry dialog defaults to a one-off entry. Choosing a preset reveals en
 
 A timed bullet is a scheduled event without a completion state. Its checkbox children remain actionable. The planner uses the Markdown marker to decide whether to show completion controls. Mixed mode is the default. A teal diamond identifies events even when the user cannot distinguish the accent colors. In compact Month cells the diamond indicates that the date includes an event. Mixed mode displays both types and offers a Type selector when creating or editing timed entries. Choosing Event hides the Completed toggle and warns if the saved task was complete. Switching back before saving restores the draft checkbox state. The context menu offers the opposite type directly and asks for confirmation before removing a completed checkbox. Single-format modes and untimed entries omit both conversion controls. Switching formats leaves existing notes untouched.
 
-Repeat templates have optional headings and dividers under **Repeating tasks and events → Rules note**. A shared heading groups templates, while `{title}` uses the entry name. These preferences leave existing templates and Daily Note copies untouched.
+Repeat templates have optional headings and dividers under **Repeating activities → Rules note**. A shared heading groups templates, while `{title}` uses the entry name. These preferences leave existing templates and Daily Note copies untouched.
 
 Daily and weekly task sections have separate heading controls. Defaults preserve the existing H2 layout. Formatting applies only when a write creates a missing section, so a template’s heading hierarchy takes precedence. The optional horizontal rule separates a new task section from previous content.
 
@@ -143,7 +143,7 @@ Each view pairs its duration with a calculation range. Within a view, block numb
 
 Mobile reserves a larger hit area around single-entry blocks, including the empty corners of a circle. Compact, standard and roomy rows have minimum heights of 38, 44 and 52 pixels. A short tap opens the task sheet with actions pinned below the scrollable fields. A 350 ms hold signals an edit with a floating preview. An earlier swipe pans or turns the page. The date bar stays available when the action row folds away.
 
-Mobile always uses an eye icon to open the checked View options menu. Desktop defaults to that menu at 400 px or narrower and individual buttons above 400 px. The **Toolbar and grid → Desktop view options** setting can force either style across all desktop widths. The Time blocks action remains available while the strip is hidden. The Month timer disappears with the strip because it has no timeline to control.
+Mobile always uses an eye icon to open the checked View options menu. Desktop defaults to that menu at 400 px or narrower and individual buttons above 400 px. The **Appearance → Desktop view options** setting can force either style across all desktop widths. The Time blocks action remains available while the strip is hidden. The Month timer disappears with the strip because it has no timeline to control.
 
 At 960 px and above, the toolbar places date navigation and zoom between the view and action groups. Narrower panes give the date and zoom a separate row. Groups can wrap when individual buttons are forced into a narrow sidebar. The strip below them combines a block number, elapsed progress and scheduled and available durations. At pane widths up to 610 px the bar spans the pane between the ordinal and duration rows. A disclosure reveals block counts, task completion and the calculation scope. The expanded layout adapts from five columns to three or two in narrow panes. The Clock center can display planned time while the strip keeps the block counts visible. Week shows the calculation scope and daily breakdown on hover. Displayed days follows the visible page by default. Full calendar week includes hidden days without expanding the calendar or task list. Month limits the totals to the selected calendar month and adds availability to date tooltips and accessible labels, preserving the existing task completion meters and drag targets. Month defaults to Full month. Exclude weekends counts weekdays while keeping all calendar cells and task actions available. The shared Shade weekends preference changes the Week and Month backgrounds independently of either calculation scope. Excluded dates omit block counts. Progress pauses on weekends and stays at 100% if the month ends on a weekend. Past periods omit the summary.
 
@@ -169,7 +169,7 @@ The grid interval is configurable to 10, 15, 30 or 60 minutes. Hour lines are st
 
 ## Appearance previews
 
-The Day view, Toolbar and grid, and Time blocks pages show local samples beside their controls. A fixed sample schedule makes comparisons repeatable. The grid shows light and dark examples together. The clock and tile examples use the calendar renderers with editing and keyboard focus disabled. A local color swatch keeps the pending color visible when the grid scrolls out of view.
+Day, Appearance, Blocks and Categories show local samples beside their controls. A fixed sample schedule makes comparisons repeatable. The grid shows light and dark examples together. The clock and tile examples use the calendar renderers with editing and keyboard focus disabled. A local color swatch keeps the pending color visible when the grid scrolls out of view.
 
 Clock labels and ticks are independent of grid lines, block duration and drag snapping. Hiding block labels keeps each tile’s accessible name and tooltip. Removing progress fills keeps the current outline and activity tint. All appearance defaults preserve the existing planner.
 
@@ -189,7 +189,7 @@ TaskTime calculates recurring dates from Markdown rules. The rules note keeps sc
 
 ## Community release controls
 
-Obsidian 1.13.4 is the minimum supported version. The settings home groups ten native pages under Notes and tasks, Calendar views and Time. Each page shows its current state on the home screen and keeps related controls one level deep. Settings use named definitions so Obsidian can index their names and descriptions. Custom render callbacks retain conditional provider and priority rows and validate day hours before saving them together.
+Obsidian 1.13.4 is the minimum supported version. The settings home groups 14 native pages under General, Views, Planning and Advanced. Each editable page shows its current state on the home screen and keeps related controls one level deep. Settings use named definitions so Obsidian can index their names and descriptions. Custom render callbacks retain conditional provider and priority rows and validate day hours before saving them together.
 
 Delete and nested-item removal use Obsidian confirmation dialogs; dismissal cancels the action. Closing a planner while dragging cancels the gesture rather than saving a partial move. Disabling or updating the plugin leaves pane restoration to Obsidian.
 

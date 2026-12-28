@@ -1562,6 +1562,13 @@
   color: var(--text-muted); font-size: var(--font-ui-small);
 }
 .tasktime-example-clock .tasktime-dial { width: min(100%, 200px); }
+.tasktime-example pre { margin: 0; padding: 10px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--background-secondary); border-radius: var(--radius-s); }
+.tasktime-example-days { display: flex; gap: 3px; margin: 4px 0 8px; }
+.tasktime-example-days span { flex: 1; min-width: 0; padding: 6px 0; text-align: center; overflow: hidden; text-overflow: ellipsis; border-radius: var(--radius-s); border: 1px solid var(--background-modifier-border); }
+.tasktime-example-days .is-weekend { background: var(--background-modifier-hover); color: var(--text-muted); }
+.tasktime-example:is(.tasktime-example-hours, .tasktime-example-calendar, .tasktime-example-week) { font-size: var(--font-ui-smaller); font-variant-numeric: tabular-nums; }
+.tasktime-hours-track { margin-bottom: 6px; overflow: hidden; background: var(--background-modifier-border); border-radius: var(--radius-s); }
+.tasktime-hours-track > div { height: 8px; background: var(--interactive-accent); border-radius: inherit; }
 .tasktime-example-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px; }
 .tasktime-example-grid > div { padding: 8px; border-radius: var(--radius-s); border: 1px solid var(--background-modifier-border); font-size: var(--font-ui-smaller); }
 .tasktime-example-grid-light { background: #fafafa; color: #363636; }

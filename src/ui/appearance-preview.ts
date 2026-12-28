@@ -1,10 +1,12 @@
 import type { Setting } from "obsidian";
 import type { Activity, ActivityColor, TaskTimeData } from "../core/types";
-import { formatClock } from "../domain/plan";
+import { isWeekend, visibleWeekDays } from "../domain/weekly";
+import { configuredHours } from "../domain/hours";
+import { formatClock, parseKey, toMinutes, toTime } from "../domain/plan";
 import { drawDial } from "./calendar/dial";
 import { drawWeek } from "./calendar/week";
 
-type Preview = "clock" | "grid" | "blocks";
+type Preview = "clock" | "grid" | "blocks" | "categories" | "daily" | "weekly" | "calendar" | "week" | "hours";
 const sampleDay = "2026-01-05";
 const noop = () => undefined;
 const readOnly = { onOpen: noop, onMove: noop, onNew: noop, onBusy: noop };
@@ -22,9 +24,24 @@ export class AppearancePreviews {
     const host = setting.settingEl.querySelector<HTMLElement>(".tasktime-example")
       ?? setting.settingEl.createDiv({ cls: "tasktime-example" });
     host.className = "tasktime-example tasktime-example-" + key;
+    if (key === "categories") host.addClass("tasktime-example-blocks");
     host.inert = true;
     this.hosts.set(key, host);
     this.paint(key);
+  }
+
+  paintHours({ start, end }: { start: string; end: string }) {
+    const host = this.hosts.get("hours");
+    if (!host) return;
+    host.empty();
+    const from = toMinutes(start), to = end === "00:00" ? 1440 : toMinutes(end);
+    if (!start || !end || !(to > from)) {
+      host.setText("Choose an end time after the start.");
+      return;
+    }
+    const track = host.createDiv({ cls: "tasktime-hours-track" });
+    track.createDiv().setCssProps({ "margin-inline-start": from / 1440 * 100 + "%", width: (to - from) / 1440 * 100 + "%" });
+    host.createSpan({ text: start + " – " + toTime(to) + " · " + Math.floor((to - from) / 60) + "h " + (to - from) % 60 + "m" });
   }
 
   paint(key: Preview, draft?: ActivityColor) {
@@ -32,6 +49,36 @@ export class AppearancePreviews {
     if (!host) return;
     host.empty();
     const d = this.data();
+    if (key === "hours") {
+      const { from, to } = configuredHours(d);
+      this.paintHours({ start: toTime(from), end: toTime(to % 1440) });
+      return;
+    }
+    if (key === "daily" || key === "weekly") {
+      const heading = key === "daily" ? d.noteHeading : d.weeklyTaskHeading;
+      const prefix = (key === "daily" ? d.dailyHeadingSeparator : d.weeklyHeadingSeparator) ? "---\n" : "";
+      const level = key === "daily" ? d.dailyHeadingLevel : d.weeklyHeadingLevel;
+      const entry = key === "weekly" ? "- [ ] Review plans" :
+        (d.timedTaskFormat === "bullet" ? "- " : "- [ ] ") + formatClock(540, d.clockFormat) + " - " + formatClock(570, d.clockFormat) + " Review plans";
+      host.createEl("pre", { text: prefix + "#".repeat(level) + " " + heading + "\n" + entry });
+      return;
+    }
+    if (key === "calendar" || key === "week") {
+      const showDays = (label: string, count: TaskTimeData["weekDaysShown"]) => {
+        host.createSpan({ text: label });
+        const row = host.createDiv({ cls: "tasktime-example-days" });
+        for (const date of visibleWeekDays(sampleDay, { ...d, weekDaysShown: count })) {
+          const cell = row.createSpan({ text: parseKey(date).toLocaleDateString(undefined, { weekday: "short" }) });
+          cell.toggleClass("is-weekend", d.shadeWeekends && isWeekend(date, d.weekendDays));
+        }
+      };
+      if (key === "calendar") showDays(formatClock(845, d.clockFormat), 7);
+      else {
+        showDays("Desktop", d.weekDaysShown);
+        showDays("Mobile", d.mobileWeekDaysShown);
+      }
+      return;
+    }
     if (key === "grid") {
       for (const theme of ["light", "dark"]) {
         const sample = host.createDiv({ cls: "tasktime-example-grid-" + theme });

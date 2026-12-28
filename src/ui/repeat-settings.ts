@@ -146,11 +146,13 @@ export function repeatSettings(plugin: TaskTimePlugin, update: () => void): Sett
   if (available) {
     setup("Repeat heading", "Leave blank to append at the end. Use {title} for the task or event name.", setting => {
       setting.addText(text => text.setPlaceholder("Repeating entries").setValue(data.repeatHeading).onChange(async value => {
+        const hadHeading = Boolean(data.repeatHeading);
         data.repeatHeading = normalizeRepeatHeading(value);
         await plugin.persist();
+        if (hadHeading !== Boolean(data.repeatHeading)) update();
       }));
     });
-    setup("Repeat heading level", "Only used when creating a heading.", setting => {
+    if (data.repeatHeading) setup("Repeat heading level", "Only used when creating a heading.", setting => {
       setting.addDropdown(dd => {
         for (const n of HEADING_LEVELS) dd.addOption(String(n), "H" + n + " (" + "#".repeat(n) + ")");
         dd.setValue(String(data.repeatHeadingLevel)).onChange(async value => {

@@ -361,11 +361,11 @@ it("remembers Mixed mode and refreshes the planner", async () => {
 it("groups settings into native pages with live summaries and no nested navigation", () => {
   const f = fixture(null, { vault: { getFileByPath: (path: string) => ({ path }) } });
   const groups = f.tab.getSettingDefinitions() as SettingDefinitionGroup[];
-  expect(groups.map(g => g.heading)).toEqual(["Notes and tasks", "Calendar views", "Time"]);
+  expect(groups.map(g => g.heading)).toEqual(["General", "Views", "Planning", "Advanced"]);
   const pages = groups.flatMap(g => g.items as SettingDefinitionPage[]);
   expect(pages.map(page => page.name)).toEqual([
-    "Daily notes", "Weekly notes", "Repeating tasks and events", "Priorities",
-    "Toolbar and grid", "Day view", "Week view", "Month view", "Day hours", "Time blocks",
+    "Notes and storage", "Calendar preferences", "Appearance", "Day", "Week", "Month", "Blocks",
+    "Day hours", "Time blocks", "Categories", "Priorities", "Repeating activities", "Integrations", "Troubleshooting",
   ]);
   for (const page of pages) {
     expect(page.type).toBe("page");
@@ -382,13 +382,13 @@ it("groups settings into native pages with live summaries and no nested navigati
   expect(summary("Day hours")).toBe("All hours");
   Object.assign(f.plugin.data, { dayHoursEnabled: true, startHour: 8, endHour: 17 });
   expect(summary("Day hours")).toBe("08:00–17:00");
-  expect(summary("Repeating tasks and events")).toBe("Off");
+  expect(summary("Repeating activities")).toBe("Off");
   f.plugin.data.repeatsEnabled = true;
-  expect(summary("Repeating tasks and events")).toBe("Choose note");
+  expect(summary("Repeating activities")).toBe("Choose note");
   f.plugin.data.repeatNotePath = "Plan.md";
-  expect(summary("Repeating tasks and events")).toBe("Automatic");
+  expect(summary("Repeating activities")).toBe("Automatic");
   f.plugin.data.autoGenerateRepeats = false;
-  expect(summary("Repeating tasks and events")).toBe("Manual");
+  expect(summary("Repeating activities")).toBe("Manual");
   expect(f.definitions().map(d => d.name)).toEqual(expect.arrayContaining(["Review recovery", "Manage repeats", "Repeat heading"]));
   expect(f.plugin.persist).not.toHaveBeenCalled();
 });
@@ -475,10 +475,10 @@ it("keeps appearance independent of progress and retains colors when disabled", 
   await f.render("Block density").change("roomy");
   await f.render("Block spacing").change("2");
   await f.render("Enable activity colors").change(true);
-  expect(names()).toContain("Categories");
+  expect(names()).toContain("Category list");
   await f.render("Show activity legend").change(false);
   await f.render("Enable activity colors").change(false);
-  expect(names()).not.toContain("Categories");
+  expect(names()).not.toContain("Category list");
   expect(configuration(f.plugin.data)).toMatchObject({
     blockSpacing: 2, blockDensity: "roomy", activityColorsEnabled: false,
     showActivityLegend: false, timeBlocksEnabled: false, activityColors: configuration(null).activityColors,
@@ -498,4 +498,40 @@ it("keeps appearance defaults and saves independent clock and block preferences"
     showBlockLabels: false, showBlockProgress: false, timeBlocksEnabled: false,
   });
   expect(f.plugin.persist).toHaveBeenCalledTimes(4);
+});
+
+it("confirms page resets, preserves unrelated settings and skips Markdown actions", async () => {
+  const f = fixture({ activityColorsEnabled: true, updateCategoryNotes: true, blockShape: "circle", noteHeading: "Plan" });
+  const reset = f.render("Reset Categories");
+  vi.mocked(confirmAction).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  await reset.click();
+  expect(f.plugin.persist).not.toHaveBeenCalled();
+  expect(f.plugin.data.activityColorsEnabled).toBe(true);
+  await reset.click();
+  expect(f.plugin.persist).toHaveBeenCalledTimes(1);
+  expect(f.plugin.data).toEqual(configuration({ blockShape: "circle", noteHeading: "Plan" }));
+  expect(f.definitions().some(d => d.name === "Category preview")).toBe(false);
+  expect(f.definitions().filter(d => String(d.name).startsWith("Reset "))).toHaveLength(13);
+});
+
+it("keeps existing settings when a reset fails", async () => {
+  const f = fixture({ blockShape: "circle" });
+  vi.mocked(confirmAction).mockResolvedValueOnce(true);
+  f.plugin.persist.mockRejectedValueOnce(new Error("Save failed"));
+  await f.render("Reset Blocks").click();
+  expect(f.plugin.data.blockShape).toBe("circle");
+});
+
+it("shows only applicable provider and range options and refreshes without saving", async () => {
+  const f = fixture({ timeBlocksEnabled: true });
+  const names = () => f.definitions().map(def => def.name);
+  expect(names()).not.toContain("Weekly note source");
+  expect(names()).not.toContain("Day block calculation range");
+  await f.render("Sync now").click();
+  expect(f.plugin.syncAll).toHaveBeenCalledOnce();
+  expect(f.plugin.persist).not.toHaveBeenCalled();
+  await f.render("Enable Weekly Tasks").change(true);
+  await f.render("Enable day hours").change(true);
+  expect(names()).toContain("Weekly note source");
+  expect(names()).toContain("Day block calculation range");
 });

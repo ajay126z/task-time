@@ -8,12 +8,12 @@ Requires Obsidian 1.13.4 or later.
 
 **New in 0.7.28** · Plan in [Day and Week Blocks](docs/USER_GUIDE.md#blocks-layout), [copy or undo a schedule change](docs/USER_GUIDE.md#duplicate-and-undo), and open [Focus mode](docs/USER_GUIDE.md#focus-mode) to see what’s happening now and what’s next.
 
-Open **Settings → TaskTime** to browse [settings by topic](docs/USER_GUIDE.md#find-a-setting) or search by name.
+Open **Settings → TaskTime** to browse [settings by topic](docs/USER_GUIDE.md#find-a-setting) or search by name. Most changes save immediately. Day hours, day slices and category edits have dedicated save buttons. You can reset an individual page without changing your Markdown files.
 
 ## Plan your first day
 
 1. Enable **Daily Notes** in Obsidian, or use your existing Periodic Notes or Journals setup.
-2. In **Settings → TaskTime → Daily notes**, select your note provider and the heading you use for scheduled tasks. The default is `TaskTime`.
+2. Choose your provider in **Settings → TaskTime → Integrations**. In **Notes and storage**, set the daily schedule heading. The default is `TaskTime`.
 3. Click the clock in the ribbon to open today in the sidebar. For a full tab, run **TaskTime: Open weekly planner in main pane** from the command palette.
 4. Click a free time on the Clock or timeline for a draft of up to 30 minutes. In Blocks, tap a tile to use its duration. Drag across empty time to choose a longer range. Use **+** for an all-day task.
 
@@ -40,7 +40,7 @@ The first two tasks appear on the timeline. Groceries appears in **All-day** bec
 
 ## Choose how timed entries look
 
-Under **Settings → TaskTime → Daily notes → Timed task format**, choose **Mixed** (default), **Checkbox**, or **Plain bullet**. Mixed lets you schedule tasks and events together. New entries default to **Task**. Choose **Event** for a plain bullet.
+Under **Settings → TaskTime → Notes and storage → Timed task format**, choose **Mixed** (default), **Checkbox**, or **Plain bullet**. Mixed lets you schedule tasks and events together. New entries default to **Task**. Choose **Event** for a plain bullet.
 
 For timed entries, pick a duration from **10m** to **2h** or enter custom minutes. The editor shows the end time and disables shortcuts that would run past midnight. Press **Enter** in the name field to save, or **Ctrl/Command+Enter** elsewhere. Expand **Subtasks and notes** for checklists and bullets.
 
@@ -67,21 +67,21 @@ Switch between **Day**, **Week** and **Month** on the left. The layout selector 
 
 **[Paint activities](docs/USER_GUIDE.md#paint-activities)** in Day or Week Blocks. Choose **Paint**, pick an activity or type a title, then tap or drag across free time. Each stroke saves one task or event in the Daily Note. Partly filled tiles show where a shorter entry fits.
 
-**[Quick category picker](docs/USER_GUIDE.md#quick-category-picker)** lets you choose time first on the Clock, Day and Week timelines and Blocks. Configure activity colors and turn off **Show Paint and Quick add** in **Time blocks**. Tap or drag across free time, enter an optional title and pick a category to save. A blank title uses the category name.
+**[Quick category picker](docs/USER_GUIDE.md#quick-category-picker)** lets you choose time first on the Clock, Day and Week timelines and Blocks. Configure activity colors and turn off **Show Paint and Quick add** in **Categories**. Tap or drag across free time, enter an optional title and pick a category to save. A blank title uses the category name.
 
-**[Personalize your planner](docs/USER_GUIDE.md#appearance-previews)** in Settings → TaskTime. Preview clock ticks and numbers in **Day view**, compare light and dark grid lines in **Toolbar and grid**, and try tile shapes, spacing, labels, progress fills and colors in **Time blocks**.
+**[Personalize your planner](docs/USER_GUIDE.md#appearance-previews)** in Settings → TaskTime. Preview clock ticks and numbers in **Day**, compare light and dark grid lines in **Appearance**, and try tile shapes, spacing, labels and progress fills in **Blocks**. Preview tag colors in **Categories**.
 
-**[Activity colors](docs/USER_GUIDE.md#activity-colors)** are off by default. In **Settings → TaskTime → Time blocks**, turn on **Enable activity colors** and assign colors to nested tags such as `#task/work`. Choose **Add category** to set a display name, tag and color. Add or remove several categories, then choose **Save all**. Changing a tag keeps previous tags as aliases by default. You can also review and update matching notes. The same color follows each activity across Day, Week, Month and Focus mode. Pick a **Category** in the task dialog to add its tag. Select a legend tag on the Clock, timelines or Blocks to highlight matching activities. Select it again to clear.
+**[Activity colors](docs/USER_GUIDE.md#activity-colors)** are off by default. In **Settings → TaskTime → Categories**, turn on **Enable activity colors** and assign colors to nested tags such as `#task/work`. Choose **Add category** to set a display name, tag and color. Add or remove several categories, then choose **Save all**. Changing a tag keeps previous tags as aliases by default. You can also review and update matching notes. The same color follows each activity across Day, Week, Month and Focus mode. Pick a **Category** in the task dialog to add its tag. Select a legend tag on the Clock, timelines or Blocks to highlight matching activities. Select it again to clear.
 
 **[Focus mode](docs/USER_GUIDE.md#focus-mode)** shows your current activity, a live countdown ring and what’s next. During a gap it counts down to the next scheduled activity. Run **TaskTime: Open focus mode** from the command palette or tap **Now** in the activity row below today’s Clock. You can complete a checkbox task directly from the popup.
 
 **On your phone**, swipe the date bar to change dates. Tap a block to edit it in a bottom sheet, or hold until the preview appears to move or resize it. For extra room, open **View options → Full screen**.
 
-Week on mobile shows three days by default. Tap the next arrow to go from Monday–Wednesday to Thursday–Saturday, then Sunday–Tuesday. Desktop starts with seven days. Choose each device’s range separately under **Settings → TaskTime → Week view**.
+Week on mobile shows three days by default. Tap the next arrow to go from Monday–Wednesday to Thursday–Saturday, then Sunday–Tuesday. Desktop starts with seven days. Choose each device’s range separately under **Settings → TaskTime → Week**.
 
-**Choose your weekend** under **Week view → Weekend days**. Saturday and Sunday are selected by default. If you work Sunday through Thursday, select Friday and Saturday instead. Choose **Workweek** to hide those dates in Week, or **Shade weekends** to mark them in Week and Month. [See how weekend settings work](docs/USER_GUIDE.md#weekend-days).
+**Choose your weekend** under **Calendar preferences → Weekend days**. Saturday and Sunday are selected by default. If you work Sunday through Thursday, select Friday and Saturday instead. Choose **Workweek** to hide those dates in Week, or **Shade weekends** to mark them in Week and Month. [See how weekend settings work](docs/USER_GUIDE.md#weekend-days).
 
-Use the eye icon to show or hide sections on mobile and in narrow desktop panes. Prefer a single menu on a wide screen too? Choose **Toolbar and grid → Desktop view options → Dropdown menu**. TaskTime remembers your visibility choices and saves Day and Week zoom separately on each device.
+Use the eye icon to show or hide sections on mobile and in narrow desktop panes. Prefer a single menu on a wide screen too? Choose **Appearance → Desktop view options → Dropdown menu**. TaskTime remembers your visibility choices and saves Day and Week zoom separately on each device.
 
 ## Change your plans
 
@@ -90,15 +90,15 @@ Use the eye icon to show or hide sections on mobile and in narrow desktop panes.
 - **Undo the last schedule change** with the curved arrow in the toolbar or the TaskTime command palette. Undo lasts for one change in the current session and checks for later note edits.
 - **Remove the time** by dragging a task from the Clock or a timeline into **All-day**, or choose **Move to all-day** from its menu. Drag it back onto the timeline when you’re ready to schedule it.
 - **Edit the details** by opening the task. Type `[[` to link a note, press Enter for another checklist item, or drag rows to reorder them.
-- **Plan before choosing a day** by turning on **Weekly notes → Enable Weekly Tasks** with Periodic Notes or Journals. Drag a weekly task onto a day or a free Week block. Drag the center of a scheduled block back to **Weekly Tasks** to remove its time and move it to the Weekly Note.
+- **Plan before choosing a day** by turning on **Notes and storage → Enable Weekly Tasks** and choosing Periodic Notes or Journals in **Integrations**. Drag a weekly task onto a day or a free Week block. Drag the center of a scheduled block back to **Weekly Tasks** to remove its time and move it to the Weekly Note.
 
 Moving a task between dates transfers it between Daily Notes with its links, tags, and nested items. TaskTime asks before creating a missing note. Browsing dates alone never creates notes.
 
 ## Repeat tasks and events
 
-Repeats are off by default. Under **Settings → TaskTime → Repeating tasks and events**, enable repeats to choose an existing Markdown note or create `TaskTime Repeats.md` in a folder you choose. By default, TaskTime copies due entries at startup, when the day changes and when today’s Daily Note appears. It asks before creating a missing note. Use the same page to turn automatic copies off, change the rules note or check your templates.
+Repeats are off by default. Under **Settings → TaskTime → Repeating activities**, enable repeats to choose an existing Markdown note or create `TaskTime Repeats.md` in a folder you choose. By default, TaskTime copies due entries at startup, when the day changes and when today’s Daily Note appears. It asks before creating a missing note. Use the same page to turn automatic copies off, change the rules note or check your templates.
 
-To create a schedule without writing any Daily Notes, run **TaskTime: Create repeat rule** from the command palette. Under **Repeating tasks and events → Rules note**, you can [organize templates with headings and dividers](docs/USER_GUIDE.md#organize-the-rules-note). [See the weekly meeting example](docs/USER_GUIDE.md#create-a-rule-without-saving-the-first-entry).
+To create a schedule without writing any Daily Notes, run **TaskTime: Create repeat rule** from the command palette. Under **Repeating activities → Rules note**, you can [organize templates with headings and dividers](docs/USER_GUIDE.md#organize-the-rules-note). [See the weekly meeting example](docs/USER_GUIDE.md#create-a-rule-without-saving-the-first-entry).
 
 In a daily task or event dialog, choose **Repeat** and a schedule. Weekly schedules can start on any date. The dialog previews the first and last matching dates. New entries are saved on the first matching day, with future dates shown dashed. Browsing never creates future notes. Choose **Create copy** on a preview or complete, move, resize or edit it. Each copy is an ordinary Markdown entry with no repeat comment. Moving or deleting a copy leaves the original date marked as generated, so TaskTime won’t recreate it. Use **Skip this occurrence** to leave a date out without creating its note.
 

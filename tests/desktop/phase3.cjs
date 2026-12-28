@@ -1033,12 +1033,12 @@ module.exports = class DesktopQA extends Plugin {
       let settingsRoot = app.setting.activeTab.containerEl.ownerDocument;
       const settingRow = name => [...settingsRoot.querySelectorAll(".setting-item-name")]
         .find(el => el.textContent.trim() === name && el.isShown())?.closest(".setting-item");
-      await until(() => settingRow("Repeating tasks and events"));
-      for (const name of ["Daily notes", "Weekly notes", "Priorities", "Toolbar and grid",
-        "Day view", "Week view", "Month view", "Day hours", "Time blocks"]) assert.ok(settingRow(name), name);
+      await until(() => settingRow("Repeating activities"));
+      for (const name of ["Notes and storage", "Calendar preferences", "Appearance", "Day", "Week", "Month", "Blocks",
+        "Day hours", "Time blocks", "Categories", "Priorities", "Integrations", "Troubleshooting"]) assert.ok(settingRow(name), name);
       assert.ok(!settingRow("Manage repeats"));
       assert.ok(!settingRow("Review recovery"));
-      settingRow("Repeating tasks and events").click();
+      settingRow("Repeating activities").click();
       await until(() => settingRow("Review recovery"));
       assert.ok(settingRow("Manage repeats"));
       assert.ok(!settingRow("Create repeat rules note"));
@@ -1180,7 +1180,7 @@ module.exports = class DesktopQA extends Plugin {
         await until(() => settingRow(page));
         settingRow(page).click();
       };
-      await openAppearance("Day view");
+      await openAppearance("Day");
       await until(() => settingRow("Clock ticks"));
       const preview = name => settingRow(name + " preview").querySelector(".tasktime-example");
       assert.ok(preview("Clock").inert && preview("Clock").offsetHeight > 0);
@@ -1190,7 +1190,7 @@ module.exports = class DesktopQA extends Plugin {
       assert.equal(preview("Clock").querySelectorAll(".tasktime-dial-minute").length, 96);
       assert.equal(preview("Clock").querySelectorAll(".tasktime-num").length, 8);
       app.setting.close();
-      await openAppearance("Toolbar and grid");
+      await openAppearance("Appearance");
       await until(() => settingRow("Grid line interval"));
       selectValue(settingRow("Grid line interval").querySelector("select"), "15");
       assert.equal(preview("Grid").querySelectorAll(".tasktime-tl-grid-line").length, 24);
@@ -1206,14 +1206,14 @@ module.exports = class DesktopQA extends Plugin {
       await app.setting.open();
       await app.setting.openTabById("tasktime");
       settingsRoot = app.setting.activeTab.containerEl.ownerDocument;
-      await until(() => settingRow("Time blocks"));
-      settingRow("Time blocks").click();
-      await until(() => settingRow("Enable activity colors"));
+      await until(() => settingRow("Blocks"));
+      settingRow("Blocks").click();
+      await until(() => settingRow("Block density"));
       assert.ok(settingRow("Block density") && settingRow("Block spacing"));
       assert.ok(preview("Block").inert && preview("Block").offsetHeight > 0);
       selectValue(settingRow("Block shape").querySelector("select"), "circle");
       selectValue(settingRow("Block spacing").querySelector("select"), "6");
-      const sampleGrid = () => preview("Block").querySelector(".tasktime-shape-circle");
+      const sampleGrid = () => preview(settingRow("Category preview") ? "Category" : "Block").querySelector(".tasktime-shape-circle");
       assert.equal(sampleGrid().style.getPropertyValue("--tt-gap"), "6px");
       assert.ok(sampleGrid().querySelector(".tasktime-block-label"));
       for (const name of ["Show block labels", "Show block progress"]) settingRow(name).querySelector(".checkbox-container").click();
@@ -1221,15 +1221,44 @@ module.exports = class DesktopQA extends Plugin {
       assert.ok(!sampleGrid().querySelector(".is-elapsed"));
       assert.ok(sampleGrid().querySelector(".is-current"));
       assert.ok(sampleGrid().querySelector(".tasktime-block-task").getAttribute("aria-label").includes("Plan"));
-      assert.ok(!settingRow("Categories"));
+      app.setting.close();
+      await openAppearance("Week");
+      await until(() => settingRow("Week preview"));
+      assert.equal(preview("Week").querySelectorAll(".tasktime-example-days").length, 2);
+      const desktopDays = () => settingRow("Days shown on desktop").querySelector("select");
+      selectValue(desktopDays(), "4");
+      await until(async () => (await t.loadData()).weekDaysShown === 4);
+      assert.equal(preview("Week").querySelector(".tasktime-example-days").children.length, 4);
+      for (const action of ["Cancel", "Reset"]) {
+        report("Week reset " + action);
+        const resetButton = () => [...settingRow("Reset Week").querySelectorAll("button")].find(b => b.textContent === "Reset");
+        await until(() => resetButton() && !resetButton().disabled && !resetButton().closest(".is-sliding"));
+        resetButton().click();
+        await until(() => modal?.contentEl.textContent.includes("Reset Week?"));
+        await click(action);
+        await until(() => !modal?.contentEl.textContent);
+        if (action === "Reset") await until(() => desktopDays()?.value === "7");
+        assert.equal(desktopDays().value, action === "Cancel" ? "4" : "7");
+        assert.equal(t.data.blockShape, "circle");
+      }
+      assert.equal(preview("Week").querySelector(".tasktime-example-days").children.length, 7);
+      pass("Week live preview and confirmed page-only reset");
+      app.setting.close();
+      await openAppearance("Notes and storage");
+      await until(() => settingRow("Daily Markdown preview"));
+      assert.ok(preview("Daily Markdown").textContent.includes(t.data.noteHeading));
+      app.setting.close();
+      await openAppearance("Categories");
+      await until(() => settingRow("Enable activity colors"));
+      assert.ok(!settingRow("Category list"));
       settingRow("Enable activity colors").querySelector(".checkbox-container").click();
-      await until(() => settingRow("Categories"));
-      await until(() => !settingRow("Categories")?.closest(".is-sliding") && settingRow("Categories")?.clientWidth > 440);
+      await until(() => settingRow("Category list"));
+      await until(() => !settingRow("Category list")?.closest(".is-sliding") && settingRow("Category list")?.clientWidth > 440);
       const categoryDayBefore = await read(target);
       const taggedDay = categoryDayBefore + "\n- [ ] Office #task/work\n  - [ ] Keep #task/work\n";
       await vault.process(vault.getFileByPath(target), () => taggedDay);
-      const categoryButton = text => [...settingRow("Categories").querySelectorAll("button")].find(b => b.textContent === text);
-      const categoryRows = () => [...settingRow("Categories").querySelectorAll(".tasktime-color-rule")];
+      const categoryButton = text => [...settingRow("Category list").querySelectorAll("button")].find(b => b.textContent === text);
+      const categoryRows = () => [...settingRow("Category list").querySelectorAll(".tasktime-color-rule")];
       const categoryTag = row => row.querySelector('[aria-label="Category tag"]');
       const categoryByTag = value => categoryRows().find(row => categoryTag(row).value === value);
       const categoryName = row => row.querySelector('[aria-label="Category name"]');
@@ -1269,7 +1298,7 @@ module.exports = class DesktopQA extends Plugin {
       }
       list.style.removeProperty("max-width");
       tag.value = savedTag;
-      assert.ok(settingRow("Categories").querySelector(".tasktime-category-status").textContent.includes("1 unsaved"));
+      assert.ok(settingRow("Category list").querySelector(".tasktime-category-status").textContent.includes("1 unsaved"));
       const otherToggle = categoryRows()[0].querySelector(".tasktime-color-toggle");
       otherToggle.click();
       assert.ok(palette.hidden);
@@ -1291,7 +1320,7 @@ module.exports = class DesktopQA extends Plugin {
       toggle.click();
       const badge = newColor.querySelector(".tasktime-color-sample");
       assert.equal(badge?.style.getPropertyValue("--tt-tint"), "#ab1234", "Inline draft tint");
-      assert.equal(settingRow("Block preview").querySelectorAll(".tasktime-example").length, 1);
+      assert.equal(settingRow("Category preview").querySelectorAll(".tasktime-example").length, 1);
       assert.equal(sampleGrid().querySelector(".tasktime-block-task").style.getPropertyValue("--tt-tint"), "#ab1234");
       assert.ok(!t.data.activityColors.some(r => r.tag === "#design"));
       pass("Live clock, grid and tile previews, accessible hidden labels and unsaved color draft");
@@ -1339,7 +1368,7 @@ module.exports = class DesktopQA extends Plugin {
       pass("Batch category edits, aliases, confirmation and scoped updates");
       assert.equal(t.data.activityColors.find(r => r.tag === "#design").color, "#ab1234");
       settingRow("Enable activity colors").querySelector(".checkbox-container").click();
-      await until(() => !settingRow("Categories"));
+      await until(() => !settingRow("Category list"));
       app.setting.close();
       pass("Optional tag and native color picker");
       report("Checking minute-level day hours");
@@ -1359,6 +1388,8 @@ module.exports = class DesktopQA extends Plugin {
         field.dispatchEvent(new Event("input", { bubbles: true }));
         assert.ok(field.validity.valid);
       }
+      assert.ok(preview("Day hours").textContent.includes("8h 37m"));
+      assert.notEqual(t.data.endMinute, 7);
       settingRow("Save day hours").querySelector("button").click();
       await until(async () => (await t.loadData()).endMinute === 7);
       app.setting.close();

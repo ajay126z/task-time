@@ -70,7 +70,7 @@ export function categorySettings(plugin: TaskTimePlugin,
   row: (name: string, desc: string, render: (setting: Setting) => void) => void,
   save: () => Promise<void>, preview: (draft?: ActivityColor) => void) {
   const d = plugin.data;
-  row("When changing category tags", "Changing a display name leaves notes untouched. Tag updates can include Daily Notes, Weekly Notes and repeat templates.", setting => {
+  row("When changing category tags", "Aliases keep Markdown unchanged. Update tags in notes asks for confirmation before rewriting tags in Daily Notes, Weekly Notes and repeat templates.", setting => {
     setting.addDropdown(dd => dd.addOption("alias", "Keep previous tags as aliases").addOption("update", "Update tags in notes")
       .setValue(d.updateCategoryNotes ? "update" : "alias").onChange(async value => {
         d.updateCategoryNotes = value === "update";
@@ -80,7 +80,7 @@ export function categorySettings(plugin: TaskTimePlugin,
   const drafts: Draft[] = d.activityColors.map(original => ({
     original, name: categoryLabel(original), tag: original.tag, color: original.color, removed: false,
   }));
-  row("Categories", "Edit names and colors here. Removing a category keeps its tags in your notes.", setting => {
+  row("Category list", "Edit names and colors here. Removing a category keeps its tags in your notes.", setting => {
     setting.settingEl.addClass("tasktime-category-editor");
     const list = setting.controlEl.createDiv({ cls: "tasktime-category-rows" });
     const header = list.createDiv({ cls: "tasktime-category-header", attr: { "aria-hidden": "true" } });
@@ -119,7 +119,7 @@ export function categorySettings(plugin: TaskTimePlugin,
         if (plan?.writes.length) {
           await plugin.applyCategoryUpdates(plan, batch.rules);
           new Notice("Updated category tags in " + plan.writes.length + " notes.");
-        }
+        } else new Notice("Categories saved.");
       } catch (error) {
         new Notice("Category update stopped. " + (error instanceof Error ? error.message : String(error)) +
           " Check the settings and use Save all to retry.", 10000);
