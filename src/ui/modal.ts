@@ -14,11 +14,11 @@ import { enabledActivityColors } from "./activity-tint";
 import { priorityChoice, TASKS_EMOJIS, withPriority } from "../domain/priority";
 import { validActivityInput } from "../domain/activity-input";
 import { App, Modal, Notice, Setting } from "obsidian";
-import type { ButtonComponent, TextComponent } from "obsidian";
+import type { ButtonComponent, DropdownComponent, TextComponent, ToggleComponent } from "obsidian";
 import type TaskTimePlugin from "../main";
 import type { NoteEntry } from "../notes/note-store";
 import type { Activity } from "../core/types";
-import { findOverlap, toMinutes, toTime } from "../domain/plan";
+import { findOverlap, formatClock, formatDuration, toMinutes, toTime } from "../domain/plan";
 
 
 type ErrorField = "title" | "date" | "timing" | "advanced" | "save";
@@ -41,6 +41,7 @@ export class ActivityModal extends Modal {
   private nested: string;
   private originalNested: string;
   private allDay: boolean;
+  private readonly selectedTime: boolean;
 
   constructor(app: App, private plugin: TaskTimePlugin, private date: string, private existing?: Activity, preset?: ActivityPreset, private onSaved?: () => void, private onClosed?: () => void, private weekly = false, private series?: SeriesEdit) {
     super(app);
@@ -53,6 +54,7 @@ export class ActivityModal extends Modal {
     const start = existing?.start ?? preset?.start ?? 9 * 60;
     this.duration = String(existing?.duration ?? preset?.duration ?? 30);
     this.selectedDate = date;
+    this.selectedTime = !existing && !!preset?.fromSelection;
     this.start = toTime(start);
 
   }
@@ -68,6 +70,10 @@ export class ActivityModal extends Modal {
     const heading = contentEl.createEl("h3");
     let submit: ButtonComponent;
     let typeSetting: Setting | undefined;
+    let typePicker: DropdownComponent | undefined;
+    let allDayToggle: ToggleComponent | undefined;
+    let scheduleSection: HTMLDetailsElement | undefined;
+    let refreshSchedule: (() => void) | undefined;
     let completedSetting: Setting | undefined;
     let prioritySetting: Setting | undefined;
     let syncPriority: (() => void) | undefined;
@@ -77,7 +83,7 @@ export class ActivityModal extends Modal {
       advanced.toggle(priority || repeatEnabled);
       advancedTitle.setText(priority && repeatEnabled ? "Priority and repeat" : priority ? "Priority" : "Repeat");
       prioritySetting?.settingEl.toggle(!event);
-      typeSetting?.settingEl.toggle(!this.allDay);
+      typePicker?.setValue(event ? "event" : "task");
       typeSetting?.setDesc(event && this.existing?.done ? "Saving as an event removes the completed checkbox." : "");
       if (typeSetting) completedSetting?.settingEl.toggle(!event);
       const kind = event ? "event" : this.weekly ? "weekly task" : "task";
@@ -106,46 +112,25 @@ export class ActivityModal extends Modal {
     const identity = contentEl.createDiv({ cls: "tasktime-editor-identity" });
     const canChooseType = this.existing ? !this.allDay : !this.weekly;
     if (canChooseType && this.plugin.data.timedTaskFormat === "mixed") {
-      typeSetting = new Setting(identity).setName("Type").addDropdown(dd => dd
-        .addOption("task", "Task (checkbox)").addOption("event", "Event (plain bullet)")
-        .setValue(this.event ? "event" : "task").onChange(value => {
-          this.event = value === "event";
-          updateType();
-        }));
+      typeSetting = new Setting(identity).setName("Type").addDropdown(dd => {
+        typePicker = dd;
+        dd.addOption("task", "Task (checkbox)").addOption("event", "Event (plain bullet)")
+          .onChange(value => {
+            this.event = value === "event";
+            if (this.event && this.allDay) {
+              this.allDay = false;
+              allDayToggle?.setValue(false);
+              if (scheduleSection) scheduleSection.open = true;
+              refreshSchedule?.();
+            }
+            updateType();
+          });
+      });
     }
     if (!this.series && this.existing && (!this.existing.plainBullet || typeSetting)) {
       completedSetting = new Setting(identity).setName("Completed")
         .addToggle((toggle) => toggle.setValue(this.done).onChange((done) => { this.done = done; }));
     }
-    if (this.weekly) contentEl.createEl("p", { cls: "tasktime-hint", text: `Week of ${this.date} · ${this.plugin.data.weeklyTaskHeading}. Save to the weekly note; schedule on a day later.` });
-    if (!this.weekly) {
-      const schedule = contentEl.createDiv({ cls: "tasktime-editor-schedule" });
-      const dateRow = schedule.createDiv({ cls: "tasktime-editor-date" });
-      new Setting(dateRow).setName("Date")
-        .setDesc(this.series ? "First date of the new schedule. Earlier dates stay unchanged." : "")
-        .addText(t => {
-          t.inputEl.type = "date";
-          t.setValue(this.selectedDate).onChange(value => { this.selectedDate = value; this.repeats?.refresh(); });
-        });
-
-      const timing = schedule.createDiv({ cls: "tasktime-editor-timing" });
-      if (!this.existing) {
-        new Setting(dateRow).setName("All-day").addToggle(toggle => toggle.setValue(this.allDay).onChange(value => {
-          this.allDay = value;
-          timing.toggle(!value);
-          updateType();
-        }));
-      }
-      timing.toggle(!this.allDay);
-      if (!this.existing || !this.allDay) {
-        renderDurationFields(timing, this.plugin.data.clockFormat, this.start, this.duration, (start, duration) => {
-          this.clearError?.();
-          this.start = start;
-          this.duration = duration;
-        });
-      }
-    }
-
     const rules = enabledActivityColors(this.plugin.data);
     if (rules?.length) {
       const details = contentEl.createDiv({ cls: "tasktime-editor-details" });
@@ -155,11 +140,56 @@ export class ActivityModal extends Modal {
       });
       syncCategory(this.name);
     }
+    if (this.weekly) contentEl.createEl("p", { cls: "tasktime-hint", text: `Week of ${this.date} · ${this.plugin.data.weeklyTaskHeading}. Save to the weekly note; schedule on a day later.` });
+    if (!this.weekly) {
+      scheduleSection = contentEl.createEl("details", { cls: "tasktime-editor-section tasktime-editor-when" });
+      scheduleSection.open = !this.selectedTime;
+      const when = scheduleSection.createEl("summary");
+      const schedule = scheduleSection.createDiv({ cls: "tasktime-editor-schedule" });
+      const dateRow = schedule.createDiv({ cls: "tasktime-editor-date" });
+      new Setting(dateRow).setName("Date")
+        .setDesc(this.series ? "First date of the new schedule. Earlier dates stay unchanged." : "")
+        .addText(t => {
+          t.inputEl.type = "date";
+          t.setValue(this.selectedDate).onChange(value => { this.selectedDate = value; refreshSchedule?.(); this.repeats?.refresh(); });
+        });
+
+      const timing = schedule.createDiv({ cls: "tasktime-editor-timing" });
+      refreshSchedule = () => {
+        timing.toggle(!this.allDay);
+        const from = toMinutes(this.start), minutes = Number(this.duration);
+        const format = this.plugin.data.clockFormat;
+        const end = from + minutes === 1440 ? "midnight" : formatClock(from + minutes, format);
+        const range = this.allDay ? "All-day" : validActivityInput(this.selectedDate, from, minutes)
+          ? formatClock(from, format) + "–" + end + " · " + formatDuration(minutes) : "Check schedule";
+        when.setText("Schedule · " + (this.selectedDate || "Choose date") + " · " + range);
+      };
+      if (!this.existing) {
+        new Setting(dateRow).setName("All-day").addToggle(toggle => {
+          allDayToggle = toggle;
+          toggle.setValue(this.allDay).onChange(value => {
+            this.allDay = value;
+            refreshSchedule?.();
+            updateType();
+          });
+        });
+      }
+      refreshSchedule();
+      if (!this.existing || !this.allDay) {
+        renderDurationFields(timing, this.plugin.data.clockFormat, this.start, this.duration, (start, duration) => {
+          this.clearError?.();
+          this.start = start;
+          this.duration = duration;
+          refreshSchedule?.();
+        });
+      }
+    }
+
     const repeatEnabled = !this.weekly && this.plugin.data.repeatsEnabled;
     const advanced = contentEl.createEl("details", { cls: "tasktime-editor-section tasktime-editor-advanced" });
     const advancedTitle = advanced.createEl("summary");
     advanced.open = !!this.series || !!this.existing?.repeat ||
-      (this.plugin.data.prioritiesEnabled && !this.event && !!priorityChoice(this.name, this.plugin.data.priorityTags));
+      (!this.selectedTime && this.plugin.data.prioritiesEnabled && !this.event && !!priorityChoice(this.name, this.plugin.data.priorityTags));
     if (this.plugin.data.prioritiesEnabled) {
       const { priorityTags: tags, priorityFormat } = this.plugin.data;
       prioritySetting = new Setting(advanced).setName("Priority").addDropdown(dd => {
@@ -235,6 +265,7 @@ export class ActivityModal extends Modal {
     this.showError = (field, message) => {
       this.clearError?.();
       if (field === "advanced") advanced.open = true;
+      if (scheduleSection && (field === "date" || field === "timing")) scheduleSection.open = true;
       const target = field === "save" ? contentEl : contentEl.querySelector<HTMLElement>(".tasktime-editor-" + field) ?? contentEl;
       if (target !== contentEl) {
         invalid = target;

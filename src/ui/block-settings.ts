@@ -23,6 +23,13 @@ export function blockSettings(plugin: TaskTimePlugin, row: Row, preview: () => v
         await plugin.persist();
       }));
   });
+  row("Show tags in block titles", "Include tags and category names on Day and Week timelines and Blocks. Hiding them keeps colors, tooltips and Markdown unchanged.", setting => {
+    setting.addToggle(toggle => toggle.setValue(d.showBlockTags).onChange(async value => {
+      d.showBlockTags = value;
+      preview();
+      await plugin.persist();
+    }));
+  });
   row("Show block labels", "Show activity names or symbols on tiles. Tooltips and accessible names stay available.", setting => {
     setting.addToggle(toggle => toggle.setValue(d.showBlockLabels).onChange(async value => {
       d.showBlockLabels = value;

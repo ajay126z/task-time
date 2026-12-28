@@ -56,6 +56,7 @@ export class PlannerCalendarBindings {
       blockShape: this.context.plugin.data.blockShape,
       blockDensity: this.context.plugin.data.blockDensity,
       blockSpacing: this.context.plugin.data.blockSpacing,
+      showBlockTags: plugin.data.showBlockTags,
       showBlockLabels: this.context.plugin.data.showBlockLabels,
       showBlockProgress: this.context.plugin.data.showBlockProgress,
       showActivityLegend: this.context.plugin.data.showActivityLegend,
@@ -144,6 +145,7 @@ export class PlannerCalendarBindings {
 
   drawTimeline(root: HTMLElement, plan: Activity[], nowMin: number | null) {
     const scroll = drawTimeline(root, {
+      showBlockTags: this.context.plugin.data.showBlockTags,
       gridInterval: this.context.plugin.data.gridInterval,
       onMenu: (point, task) => this.context.plugin.showTaskMenu(point, this.context.date, task),
       onToAllDay: (id, to) => this.context.plugin.moveTimedToAllDay(this.context.date, id, to),

@@ -198,7 +198,12 @@ module.exports = class DesktopQA extends Plugin {
         assert.equal(end.dataset.invalid, "true");
         button("15m").click();
         assert.equal(end.textContent, "Ends at midnight");
+        const date = editor.querySelector('input[type="date"]').getBoundingClientRect();
+        const start = editor.querySelector('input[type="time"]').getBoundingClientRect();
         const allDay = editor.querySelector(".tasktime-editor-date .checkbox-container");
+        assert.ok(Math.abs(date.left - start.left) < 2 && Math.abs(date.width - start.width) < 2);
+        assert.ok(Math.abs(allDay.getBoundingClientRect().left - duration.getBoundingClientRect().left) < 2);
+        assert.ok(Math.abs(start.top - duration.getBoundingClientRect().top) < 2, "Start and duration must align");
         allDay.click();
         assert.ok(!duration.isShown());
         allDay.click();
@@ -223,11 +228,28 @@ module.exports = class DesktopQA extends Plugin {
           return attempts > 2;
         };
         t.getPlan = () => [{ name: "Busy", start: 540, duration: 30, id: "busy" }];
-        t.openActivityModal(day(1), undefined, { start: 540, duration: 30 });
+        t.openTaskFromList(day(1));
+        const listDraft = modal.contentEl;
+        const schedule = listDraft.querySelector(".tasktime-editor-when");
+        assert.ok(schedule.open && schedule.querySelector("summary").textContent.includes(day(1)));
+        assert.ok(schedule.querySelector("summary").textContent.includes("All-day"));
+        assert.ok(!listDraft.querySelector('input[type="time"]').isShown());
+        const listType = listDraft.querySelector(".tasktime-editor-identity select");
+        assert.ok(listType.isShown());
+        schedule.querySelector("summary").click();
+        listType.value = "event";
+        listType.dispatchEvent(new Event("change", { bubbles: true }));
+        assert.ok(schedule.open && listDraft.querySelector('input[type="time"]').isShown());
+        assert.ok(!schedule.querySelector("summary").textContent.includes("All-day"));
+        assert.equal(listDraft.querySelector('input[type="number"]').value, "30");
+        modal.close();
+        t.openActivityModal(day(1), undefined, { start: 540, duration: 30, fromSelection: true });
         const form = modal.contentEl, field = ".tasktime-editor-title input";
         const title = form.querySelector(field);
         const key = (el, value, extra = {}) => el.dispatchEvent(new KeyboardEvent("keydown",
           { key: value, bubbles: true, cancelable: true, ...extra }));
+        const selectedSchedule = form.querySelector(".tasktime-editor-when");
+        assert.equal(selectedSchedule.open, false);
         assert.equal(form.querySelector(".tasktime-editor-advanced").open, false);
         const section = form.querySelector(".tasktime-editor-children");
         assert.equal(section.open, false);
@@ -239,7 +261,9 @@ module.exports = class DesktopQA extends Plugin {
         assert.ok(!form.querySelector(".is-invalid"));
         key(title, "Enter");
         assert.match(form.querySelector(".tasktime-editor-timing.is-invalid").textContent, /Busy/);
+        assert.ok(selectedSchedule.open);
         input('input[type="time"]', "10:00");
+        assert.match(selectedSchedule.querySelector("summary").textContent, /10:00.*10:30/);
         section.querySelector("summary").click();
         await click("+ Subtask");
         input(".tasktime-nested-text", "Review");
@@ -344,7 +368,7 @@ module.exports = class DesktopQA extends Plugin {
           // Include the optional Undo slot even though this test has not written any notes.
           actions.prepend(addButton.cloneNode(true));
           actions.firstElementChild.classList.remove("tasktime-add");
-          for (const width of [280, 320, 400, 401, 420, 556, 600, 960, 1000]) {
+          for (const width of [280, 320, 400, 401, 420, 480, 481, 556, 600, 960, 1000]) {
             fixturePane.style.width = width + "px";
             const rect = selector => toolbar.querySelector(selector).getBoundingClientRect();
             const tabs = rect(".tasktime-mode-switch"), add = rect(".tasktime-add"), date = rect(".tasktime-date-nav");
@@ -623,6 +647,12 @@ module.exports = class DesktopQA extends Plugin {
         await until(() => modal?.contentEl.querySelector('input[type="time"]'));
         assert.equal(modal.contentEl.querySelector('input[type="time"]').value, "04:00", mode);
         assert.equal(modal.contentEl.querySelector('input[type="number"]').value, "120", mode);
+        const when = modal.contentEl.querySelector(".tasktime-editor-when");
+        assert.equal(when.open, false, mode);
+        assert.match(when.querySelector("summary").textContent, /4:00.*6:00.*2hr/);
+        assert.equal(modal.contentEl.querySelector(".tasktime-editor-children").open, false);
+        when.querySelector("summary").click();
+        assert.ok(when.querySelector('input[type="time"]').isShown());
         await click("Cancel");
         await until(() => !view.contentEl.querySelector(".tasktime-selection, .tasktime-selection-arc, .tasktime-block-tile.is-selected"));
       }

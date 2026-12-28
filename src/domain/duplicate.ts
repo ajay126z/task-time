@@ -4,6 +4,7 @@ import { nestedDraft } from "../notes/children";
 import type { NoteEntry } from "../notes/note-store";
 
 export interface ActivityPreset {
+  fromSelection?: boolean;
   start: number;
   duration: number;
   allDay?: boolean;

@@ -154,7 +154,8 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
           attr: { "aria-label": [day, range(a), a.plainBullet ? "Event" : a.done ? "Completed task" : "Task", name].join(" · ") } });
         positionInTile(button, cell, a);
         appearance.track(button, a);
-        run(button, index, entries.length === 1, continuation, key, (a.plainBullet ? "◆ " : a.done ? "✓ " : "□ ") + name);
+        const title = o.showBlockTags === false ? displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors, false) : name;
+        run(button, index, entries.length === 1, continuation, key, (a.plainBullet ? "◆ " : a.done ? "✓ " : "□ ") + title);
         markRepeat(button, a);
         bindTaskTooltip(button, a, range(a) + " · " + formatDuration(a.duration), o.priorityTags, o.activityColors);
         if (paint) button.disabled = true;

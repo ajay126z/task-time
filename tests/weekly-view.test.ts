@@ -354,8 +354,8 @@ it("orders layout, visibility and note controls before Add task across planner m
   const plugin = { data: configuration({ weekLayout: "vertical", dayHoursEnabled: true }), getPlan: () => [], getAllDay: () => [] };
   const view = new TaskTimeView({} as never, plugin as never), root = new Node();
   for (const [mode, labels] of [
-    ["day", ["Schedule layout", "Hide all-day tasks", "Show tasks list", "Day hours only", "Open selected Daily Note", "Add task"]],
-    ["week", ["Schedule layout", "Hide all-day tasks", "Show tasks list", "Day hours only", "Add task"]],
+    ["day", ["Schedule layout", "Hide all-day tasks", "Hide quick add", "Show tasks list", "Day hours only", "Open selected Daily Note", "Add task"]],
+    ["week", ["Schedule layout", "Hide all-day tasks", "Hide quick add", "Show tasks list", "Day hours only", "Add task"]],
     ["month", ["Open selected Daily Note", "Add task"]],
   ] as const) {
     Object.assign(view, { contentEl: root, date: "2026-12-09", mode });
@@ -371,8 +371,8 @@ it("orders layout, visibility and note controls before Add task across planner m
     if (mode !== "month") {
       expect(views.children[1]).toBe(views.querySelector(".tasktime-action-separator"));
       expect(views.children[2]).toBe(views.querySelector(".tasktime-layout-picker"));
-      expect(nav.children[3].attrs["aria-label"]).toBe("View options");
-      expect(nav.children[4]).toBe(nav.querySelector(".tasktime-action-separator"));
+      expect(nav.children[4].attrs["aria-label"]).toBe("View options");
+      expect(nav.children[5]).toBe(nav.querySelector(".tasktime-action-separator"));
     } else {
       expect(views.querySelector(".tasktime-layout-picker")).toBeNull();
       expect(nav.querySelector(".tasktime-action-separator")).toBeNull();
@@ -581,7 +581,7 @@ it.each([false, true])("keeps shared Day and Week actions in order with day hour
   const plugin = { data, getPlan: () => [], getAllDay: () => [], getWeeklyTasks: () => [], getWeeklyError: () => undefined };
   const view = new TaskTimeView({} as never, plugin as never), root = new Node();
   Object.assign(view, { contentEl: root, date: "2026-12-09" });
-  const shared = ["Hide all-day tasks", "Show tasks list", ...(dayHoursEnabled ? ["Day hours only"] : [])];
+  const shared = ["Hide all-day tasks", "Hide quick add", "Show tasks list", ...(dayHoursEnabled ? ["Day hours only"] : [])];
   for (const mode of ["day", "week"]) {
     Object.assign(view, { mode });
     view.refresh();
@@ -1293,7 +1293,7 @@ it("offers checked visibility actions for the active layout and saves changes fr
     expect(plugin.openFocus).toHaveBeenCalled();
     return Object.fromEntries(menuItems.filter(item => item.title !== "Open focus mode").map(item => [item.title, item.checked]));
   };
-  expect(open("day")).toEqual({ "All-day tasks": true, "Tasks list": false, "Day hours only": false, "Time blocks": true });
+  expect(open("day")).toEqual({ "All-day tasks": true, "Quick add": true, "Tasks list": false, "Day hours only": false, "Time blocks": true });
   menuItems.find(i => i.title === "Tasks list")!.click();
   expect(open("day")["Tasks list"]).toBe(true);
   expect(open("week")["Weekly Tasks"]).toBe(true);
@@ -1600,15 +1600,15 @@ it.each(["vertical", "horizontal"] as const)("targets the selected date in Week 
 it("clears an armed activity when the row is hidden and opens the editor without categories", () => {
   vi.stubGlobal("document", { activeElement: null });
   const data = configuration({ activityColorsEnabled: false });
-  const plugin = { data, getAllDay: () => [], getPlan: () => [], openActivityModal: vi.fn(), addActivity: vi.fn() };
+  const plugin = { data, getAllDay: () => [], getPlan: () => [], persist: vi.fn(), openActivityModal: vi.fn(), addActivity: vi.fn() };
   const view = new TaskTimeView({} as never, plugin as never);
   const root = new Node(), date = "2026-12-09";
   Object.assign(view, { contentEl: root, date });
   view.refresh();
   root.querySelector(".tasktime-paint-choices")!.children[0].onclick!();
   expect(vi.mocked(drawDial).mock.lastCall![1].quickAdd).toBe(true);
-  data.showPaintButton = false;
-  view.refresh();
+  root.querySelector(".tasktime-quick-toggle")!.onclick!();
+  expect(configuration(data).showPaintButton).toBe(false);
   expect(root.querySelector(".tasktime-paint")).toBeNull();
   expect(vi.mocked(drawDial).mock.lastCall![1].quickAdd).toBe(false);
   vi.mocked(drawDial).mock.lastCall![1].onNew(555, 25);

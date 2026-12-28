@@ -80,6 +80,15 @@ function tagTokens(title: string) {
     (!index || /\s/.test(title[index - 1])) && (index + word.length === title.length || /\s/.test(title[index + word.length])));
 }
 
+/** Preserve Markdown links, code, issue numbers and inline hashes in compact labels. */
+export function compactBlockTitle(title: string) {
+  for (const match of tagTokens(title).reverse()) {
+    if (/^#\d+$/.test(match[0])) continue;
+    title = title.slice(0, match.index) + title.slice(match.index + match[0].length).trimStart();
+  }
+  return title.trim();
+}
+
 /** Replace only complete, unmasked tokens. Never re-scan a replacement. */
 export function replaceCategoryTags(line: string, replacements: ReadonlyMap<string, string>) {
   for (const match of tagTokens(line).reverse()) {

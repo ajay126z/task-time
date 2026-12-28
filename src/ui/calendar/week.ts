@@ -51,6 +51,7 @@ export interface WeekViewOptions {
   blockSpacing?: TaskTimeData["blockSpacing"];
   showBlockLabels?: boolean;
   showBlockProgress?: boolean;
+  showBlockTags?: boolean;
   activityColors?: TaskTimeData["activityColors"];
   showActivityLegend?: boolean;
   blockHighlight?: { tag?: string };
@@ -121,6 +122,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
         pixelsPerMinute: pxPerMin, hideTimeLabels: true, pastDay: day < o.todayKey,
         quickAdd: o.quickAdd,
         trackActivity,
+        showBlockTags: o.showBlockTags,
         activityColors: o.activityColors,
         priorityTags: o.priorityTags,
         onMenu: o.onMenu ? (point, task) => o.onMenu!(point, day, task) : undefined,
@@ -304,7 +306,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
       if (a.plainBullet) block.classList.add("is-event");
       // CSS uses the actual rendered size, including changes during zoom and resize.
       renderTaskTitle(block.createDiv({ cls: "tasktime-week-block-name" }),
-        displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors),
+        displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors, o.showBlockTags),
         o.onLink ? (target, newLeaf) => o.onLink!(day, target, newLeaf) : undefined);
       block.createDiv({ cls: "tasktime-week-block-time",
         text: formatClock(a.start, fmt) + "–" + formatClock(a.start + a.duration, fmt) });

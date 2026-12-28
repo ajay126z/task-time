@@ -28,6 +28,7 @@ export interface TaskTimeData {
   blockDensity: "compact" | "standard" | "roomy";
   blockSpacing: 2 | 4 | 6;
   showPaintButton: boolean;
+  showBlockTags: boolean;
   showBlockLabels: boolean;
   showBlockProgress: boolean;
   activityColorsEnabled: boolean;

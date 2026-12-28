@@ -108,7 +108,7 @@ export class AppearancePreviews {
     const rules = d.activityColorsEnabled ? d.activityColors.filter(rule => rule.tag !== draft?.tag) : [];
     if (draft) rules.unshift(draft);
     const plan: Activity[] = ["Plan", "Call", "Walk"].map((name, i) => ({
-      id: String(i), name: name + (rules[i] ? " " + rules[i].tag : ""),
+      id: String(i), name: name + (rules[i] ? " " + rules[i].tag : i === 0 ? " #work" : ""),
       start: [540, 580, 620][i], duration: 30, plainBullet: i === 1,
     }));
     drawWeek(host, {
@@ -116,6 +116,7 @@ export class AppearancePreviews {
       showDayHeaders: false, clockFormat: d.clockFormat, nowMin: 585, blockSize: 10, zoom: 0.65,
       hours: { startHour: 9, endHour: 11, hideOutsideHours: true },
       blockShape: d.blockShape, blockSpacing: d.blockSpacing, blockDensity: d.blockDensity,
+      showBlockTags: d.showBlockTags,
       showBlockLabels: d.showBlockLabels, showBlockProgress: d.showBlockProgress,
       activityColors: rules, showActivityLegend: d.showActivityLegend,
     });

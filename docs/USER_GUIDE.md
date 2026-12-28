@@ -35,13 +35,22 @@ The ribbon icon and **Open weekly planner in sidebar** return to today in Day vi
 
 Choose **Settings → TaskTime → Notes and storage → Timed task format**. **Checkbox** writes `- [ ] 09:00 - 10:00 Review`. **Plain bullet** writes `- 09:00 - 10:00 Review`. Both use your selected clock format.
 
-**Mixed** is the default unless you already chose a format. It shows tasks and events together. A teal diamond marks events on the clock, timelines, and lists. In a narrow Month calendar, the diamond marks dates that include events. Choose a time slot, then choose **Task (checkbox)** or **Event (plain bullet)** under **Type**. Task is the default. If you start with the **+** button, turn off **All-day** to see the choice. Moves and resizes preserve the entry type. Scheduling a checkbox from All-day or Weekly Tasks keeps it as a task in Mixed mode.
+**Mixed** is the default unless you already chose a format. It shows tasks and events together. A teal diamond marks events on the clock, timelines, and lists. In a narrow Month calendar, the diamond marks dates that include events. Choose a time slot, then choose **Task (checkbox)** or **Event (plain bullet)** under **Type**. Task is the default. When adding with **+**, choosing **Event** switches off **All-day** and shows the time fields. Moves and resizes preserve the entry type. Scheduling a checkbox from All-day or Weekly Tasks keeps it as a task in Mixed mode.
 
 In Mixed mode, right-click a timed entry and choose **Convert to event** or **Convert to task**. You can also use **⋯** in the task list, or open the entry, change **Type**, and select **Save**. The menu asks for confirmation before converting a completed task. Changing only the type adds or removes the parent checkbox. The original time range, tags, links, and nested items stay intact. Saving a completed task as an event clears its completion status. An event becomes an unchecked task unless you turn on **Completed** before saving.
 
 **Checkbox** and **Plain bullet** each show only their own timed entries. Switching modes leaves your notes untouched. To prevent double booking, existing time ranges in either format still block overlapping saves. All-day and untimed Weekly Tasks remain checkboxes. Uncheck a completed task before scheduling it as a plain bullet. Moving a plain bullet back to All-day or Weekly Tasks gives it an unchecked box so it remains visible there.
 
-For a timed entry, choose **10m**, **15m**, **30m**, **45m**, **1h** or **2h** under **Start** and **Duration (minutes)**. You can also type any whole number of minutes from 10 through the time remaining in the day. Check the end time before saving. Shortcuts that would run past midnight are disabled. For example, starting at 23:45 lets you choose **15m** to finish at midnight.
+### What opens in the editor
+
+Enter **Name**, choose **Type** in Mixed mode and pick a **Category** if configured.
+
+- **Time selected on the Clock, a timeline or Blocks** — Schedule starts collapsed. Its summary shows the date, time range and duration. Save directly or expand it to adjust the selection.
+- **Toolbar or daily task list +** — Schedule opens on the selected date with **All-day** on. Turn it off to start at the configured day start (09:00 by default) for 30 minutes. You can change both values.
+- **Weekly Tasks +** — The task stays in the Weekly Note without a daily schedule.
+- **Editing or duplicating** — Schedule opens for review. If a date or time fails validation, Schedule reopens automatically.
+
+For a timed entry, choose **10m**, **15m**, **30m**, **45m**, **1h** or **2h** under **Start** and **Duration (min)**. You can also type any whole number of minutes from 10 through the time remaining in the day. Check the end time before saving. Shortcuts that would run past midnight are disabled. For example, starting at 23:45 lets you choose **15m** to finish at midnight.
 
 Priority and repeat settings appear in a collapsible section when enabled. Existing priorities and repeat schedules open automatically. Expand **Subtasks and notes** to add items. Its heading shows the number of checklist and bullet rows, and existing items open automatically.
 
@@ -250,7 +259,7 @@ Focus follows your local time, regardless of the date you’re browsing. It show
 
 ### View options on desktop
 
-In **Settings → TaskTime → Appearance → Desktop view options**, choose how Day, Week and Month display their visibility controls. **Automatic** (default) uses a menu in panes up to 400 px wide and individual buttons in wider panes. Choose **Dropdown menu** or **Individual buttons** to keep one style at every desktop width. Mobile always uses the menu. Switching styles preserves your visibility preferences.
+In **Settings → TaskTime → Appearance → Desktop view options**, choose how Day, Week and Month display their visibility controls. **Automatic** (default) uses a menu in panes up to 480 px wide and individual buttons in wider panes. Choose **Dropdown menu** or **Individual buttons** to keep one style at every desktop width. Mobile always uses the menu. Switching styles preserves your visibility preferences.
 
 Open **View options** with the eye icon. A checkmark shows what is active. Select an item to toggle it. The menu includes only options available in the current layout, such as Weekly Tasks, All-day tasks, Tasks list, Day hours only and Time blocks. When no options apply, the eye is hidden. Open note and Add task stay on the toolbar when available.
 
@@ -275,6 +284,8 @@ Open **Settings → TaskTime** and choose a page below. The examples use sample 
 | **Day hours** | Check the selected range and its duration before saving. |
 | **Categories** | Preview a draft category color on the sample schedule before saving. |
 | **Blocks** | Preview two hours of sample 10-minute tiles. Try different shapes, densities and spacing. **Show block labels** and **Show block progress** both start on. |
+
+In **Settings → TaskTime → Blocks**, turn off **Show tags in block titles** to hide tags and category names on Day and Week timeline bars and block tiles. Colors, tooltips and Markdown stay intact. Titles containing only tags show **Task** or **Event**. This setting starts on.
 
 Turn off **Show block labels** to hide names and symbols. You can still focus or hover over tiles for details and select them to edit. Turn off **Show block progress** to remove elapsed fills while keeping the current tile outlined. These controls apply to Day and Week Blocks even if you hide the progress summary. They leave task durations, drag snapping, scheduling and the elapsed percentage in the time strip unchanged.
 
@@ -339,13 +350,15 @@ A red outline and a message explain why the change would overlap another entry, 
 
 ### Quick add
 
+Use the lightning button on the toolbar to show or hide **Quick add**. In Blocks the same control uses a brush icon for **Paint**. On mobile and in compact panes, open **View options**. This choice applies across Day and Week and survives restarts. Hiding the row stops immediate scheduling. Selecting free time then opens the category picker if categories are configured, or the full editor otherwise.
+
 In Mixed mode, new Quick add and Paint choices start as **Task**. Choose **Event** to reserve time without a checkbox. Reusing an existing activity keeps its type.
 
 To select time first and then enter a title, use the [quick category picker](#quick-category-picker). To select an activity first, leave **Show Paint and Quick add** on.
 
 Use **Quick add** on the Clock, its horizontal timeline, Day Vertical, Week Vertical or Week Horizontal. The Clock and its timeline share a single selection.
 
-1. Tap an activity in the scrollable row or choose **Quick add** and enter a title such as `Write [[Proposal]] #task/work`. Suggestions come from activity color tags and timed entries on the displayed dates. Without configured colors, the first choices are **Work**, **Meeting** and **Break**.
+1. Tap one of up to three shortcuts or choose **Quick add** to see all suggestions and enter a title such as `Write [[Proposal]] #task/work`. Suggestions come from activity color tags and timed entries on the displayed dates. Without configured colors, the first choices are **Work**, **Meeting** and **Break**.
 2. In Mixed mode, choose **Task** or **Event**. Reusing an activity takes its title and type only. TaskTime leaves completion, subtasks and repeat rules with the original.
 3. Tap free time to schedule up to 30 minutes or drag to select a duration. On touchscreens, hold before dragging. In Week, stay in the same date column or row. Release outside the starting surface or press Escape during a drag to cancel.
 4. **Each tap or completed drag saves immediately.** TaskTime asks before creating a missing Daily Note. Use **Undo last schedule change** to reverse the last addition.
@@ -393,7 +406,7 @@ These steps describe the default editor. Close [Quick add](#quick-add) first if 
 
 1. Find an empty stretch of time in Day or Week. For a two-hour meeting, start at **09:00**.
 2. Drag to **11:00**. A highlight follows the pointer. On a touchscreen, hold empty time until the highlight appears, then drag.
-3. Release. The editor opens with **Start** set to **09:00** and **Duration (minutes)** set to **120**. In Mixed mode, choose **Task** or **Event**. Enter a title, adjust the draft if needed and save.
+3. Release. The collapsed **Schedule** shows the two-hour selection. Expand it to change **Start** or **Duration (min)**. In Mixed mode, choose **Task** or **Event**. Enter a title, adjust the draft if needed and save.
 
 | Where | How to select |
 | --- | --- |

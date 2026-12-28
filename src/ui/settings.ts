@@ -180,7 +180,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
 
     page(general, "Appearance", () => d.gridInterval + " min", "View controls, grid spacing and contrast");
     group("Toolbar");
-    row("Desktop view options", "Automatic uses the dropdown in panes up to 400 px wide and individual buttons in wider panes. Mobile always uses the dropdown.", setting => {
+    row("Desktop view options", "Automatic uses the dropdown in panes up to 480 px wide and individual buttons in wider panes. Mobile always uses the dropdown.", setting => {
       setting.addDropdown(dd => dd.addOption("auto", "Automatic").addOption("buttons", "Individual buttons")
         .addOption("menu", "Dropdown menu").setValue(d.desktopViewOptions).onChange(async value => {
           d.desktopViewOptions = value === "buttons" || value === "menu" ? value : "auto";

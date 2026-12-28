@@ -71,3 +71,11 @@ it("prefers emoji and changes only explicit priority markers", () => {
   expect(priorityFromTitle("Plan 🔺extra", DEFAULT_PRIORITY_TAGS)).toBeUndefined();
   expect(priorityFromTitle("Plan ⏫", { high: "", medium: "", low: "" })).toBe("high");
 });
+
+it("hides tags in compact titles without damaging links, code or issue numbers", () => {
+  const raw = "Plan #work/team [[Project#Notes]] `#demo` #42 #urgent";
+  const colors = [{ tag: "#work/team", color: "#123456", name: "Team" }];
+  expect(displayTaskName(raw, undefined, false, colors, false)).toBe("Plan [[Project#Notes]] `#demo` #42");
+  expect(displayTaskName(raw, undefined, true, colors)).toContain("Team");
+  expect(displayTaskName("#work/team", undefined, true, colors, false)).toBe("Event");
+});

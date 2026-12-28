@@ -35,6 +35,7 @@ export interface TimelineOptions {
   pastDay?: boolean;
   gridInterval?: GridInterval;
   trackActivity?: import("./activity-legend").TrackActivity;
+  showBlockTags?: boolean;
   activityColors?: ActivityColor[];
   priorityTags?: Record<TaskPriority, string>;
   onMenu?(point: TaskMenuPoint, task: Activity): void;
@@ -163,7 +164,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
       bar.setAttribute("aria-label", `Event · ${a.name} · ${range(a.start, a.duration)}`);
     }
     bar.setAttribute("tabindex", "0");
-    renderTaskTitle(bar.createSpan({ cls: "tasktime-bar-name" }), displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors), o.onLink);
+    renderTaskTitle(bar.createSpan({ cls: "tasktime-bar-name" }), displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors, o.showBlockTags), o.onLink);
     bindTaskTooltip(bar, a, range(a.start, a.duration), o.priorityTags, o.activityColors);
     bar.classList.toggle("is-past", taskIsPast(a, !!o.pastDay, o.nowMin));
 

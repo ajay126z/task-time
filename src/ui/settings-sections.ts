@@ -13,7 +13,7 @@ const fields = {
   Day: ["showDayTimeline", "ringHours", "clockTickInterval", "clockLabelInterval"],
   Week: ["weekDaysShown", "mobileWeekDaysShown", "enableWeekHorizontal"],
   Month: ["continuousMonthAgenda", "showMonthWeeks"],
-  Blocks: ["blockDensity", "blockShape", "blockSpacing", "showBlockLabels", "showBlockProgress"],
+  Blocks: ["blockDensity", "blockShape", "blockSpacing", "showBlockLabels", "showBlockTags", "showBlockProgress"],
   "Day hours": ["dayHoursEnabled", "hideOutsideHours", "startHour", "startMinute", "endHour", "endMinute"],
   "Time blocks": ["timeBlocksEnabled", "blockDurations", "timeBlockCalculationRanges", "weekBlockScope",
     "excludeMonthBlockWeekends", "daySlicesEnabled", "daySliceSchedule"],

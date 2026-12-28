@@ -12,7 +12,7 @@ export function renderDurationFields(parent: HTMLElement, format: "12h" | "24h",
     input.inputEl.type = "time";
     input.setValue(start).onChange(value => { start = value; refresh(); });
   });
-  new Setting(fields).setName("Duration (minutes)").addText(input => {
+  new Setting(fields).setName("Duration (min)").addText(input => {
     minutes = input;
     input.inputEl.type = "number";
     input.inputEl.min = String(MIN_ACTIVITY);

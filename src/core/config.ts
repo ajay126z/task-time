@@ -56,6 +56,7 @@ export function configuration(raw: unknown): TaskTimeData {
     timeBlocksEnabled: d.timeBlocksEnabled === true,
     blockDensity: d.blockDensity === "compact" || d.blockDensity === "roomy" ? d.blockDensity : "standard",
     showPaintButton: d.showPaintButton !== false,
+    showBlockTags: d.showBlockTags !== false,
     showBlockLabels: d.showBlockLabels !== false,
     showBlockProgress: d.showBlockProgress !== false,
     blockSpacing: d.blockSpacing === 2 || d.blockSpacing === 6 ? d.blockSpacing : 4,

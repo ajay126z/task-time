@@ -472,6 +472,9 @@ it("keeps appearance independent of progress and retains colors when disabled", 
   expect(f.plugin.data.showPaintButton).toBe(true);
   await f.render("Show Paint and Quick add").change(false);
   expect(configuration(f.plugin.data).showPaintButton).toBe(false);
+  expect(f.plugin.data.showBlockTags).toBe(true);
+  await f.render("Show tags in block titles").change(false);
+  expect(configuration(f.plugin.data).showBlockTags).toBe(false);
   await f.render("Block density").change("roomy");
   await f.render("Block spacing").change("2");
   await f.render("Enable activity colors").change(true);

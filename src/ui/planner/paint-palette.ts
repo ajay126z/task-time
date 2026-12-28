@@ -33,10 +33,9 @@ export function paintPalette(root: HTMLElement, context: Pick<PlannerContext, "b
       brush.open = true;
       context.render();
     };
-    if (blocks) row.createSpan({ text: "Choose an activity to fill free blocks" });
-    else {
+    if (!blocks) {
       const list = row.createDiv({ cls: "tasktime-paint-choices" });
-      for (const choice of choices) {
+      for (const choice of choices.slice(0, 3)) {
         choiceButton(list, choice).onclick = () => {
           if (context.busy) return;
           Object.assign(brush, choice, { open: true });
@@ -48,14 +47,14 @@ export function paintPalette(root: HTMLElement, context: Pick<PlannerContext, "b
   }
   if (!blocks) root.addClass("tasktime-quick-add");
   const input = row.createEl("input", { cls: "tasktime-paint-name", attr: {
-    type: "text", placeholder: "Activity or title #tag", "aria-label": blocks ? "Activity to paint" : "Quick activity title",
+    type: "text", placeholder: "Title or #tag", "aria-label": blocks ? "Activity to paint" : "Quick activity title",
   } });
   input.value = brush.name;
   if (data.timedTaskFormat !== "mixed") brush.event = data.timedTaskFormat === "bullet";
   const type = row.createEl("select", { attr: { "aria-label": blocks ? "Paint as" : "Add as" } });
   type.createEl("option", { text: "Task", value: "task" });
   type.createEl("option", { text: "Event", value: "event" });
-  type.disabled = data.timedTaskFormat !== "mixed";
+  type.hidden = data.timedTaskFormat !== "mixed";
   const close = iconButton(row, "x", blocks ? "Stop painting" : "Stop quick add", () => {
     if (context.busy) return;
     brush.open = false;

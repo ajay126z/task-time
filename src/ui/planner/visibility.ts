@@ -39,6 +39,10 @@ export function renderVisibilityControls(parent: HTMLElement, context: Visibilit
     add("All-day tasks", "sun", !context.hideAllDay, () => { context.hideAllDay = !context.hideAllDay; });
   }
   if (hasTimeline) {
+    const blocks = (mode === "day" ? data.dayLayout : data.weekLayout) === "blocks";
+    add(blocks ? "Paint" : "Quick add", blocks ? "paintbrush" : "zap", data.showPaintButton, () => {
+      data.showPaintButton = !data.showPaintButton;
+    }).addClass("tasktime-quick-toggle");
     add("Tasks list", "list-checks", context.showTasks, () => { context.showTasks = !context.showTasks; });
   }
   const monthTimer = mode === "month" && data.timeBlockCalculationRanges.month === "calendar" && !!viewBlockDuration(data, mode);

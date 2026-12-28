@@ -8,7 +8,7 @@ it("opens the selected time in a dialog and clears the preview on close", () => 
   });
   view.focusCapture("2026-12-09", 600, 45);
   expect(view.captureSpan).toEqual({ start: 600, duration: 45 });
-  expect(openActivityModal).toHaveBeenCalledWith("2026-12-09", undefined, { start: 600, duration: 45 }, undefined, expect.any(Function));
+  expect(openActivityModal).toHaveBeenCalledWith("2026-12-09", undefined, { start: 600, duration: 45, fromSelection: true }, undefined, expect.any(Function));
   openActivityModal.mock.calls[0][4]();
   expect(view.captureSpan).toBeUndefined();
   expect(render).toHaveBeenCalledTimes(2);

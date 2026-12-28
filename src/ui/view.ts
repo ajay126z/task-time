@@ -509,7 +509,7 @@ export class TaskTimeView extends ItemView {
     if (changed) { this.half = null; this.centerTimeline = true; this.syncVisible(); }
     if (start !== undefined) this.half = start >= 720 ? 1 : 0;
     this.render();
-    if (start !== undefined) this.plugin.openActivityModal(date, undefined, { start, duration, plainBullet, name }, undefined, () => {
+    if (start !== undefined) this.plugin.openActivityModal(date, undefined, { start, duration, plainBullet, name, fromSelection: true }, undefined, () => {
       this.captureSpan = undefined; this.render();
     });
   }

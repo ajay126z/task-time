@@ -185,6 +185,13 @@ function tagTokens(title) {
   const visible = title.replace(/<!--.*?-->|\[\[.*?\]\]|\[[^\]]*\]\([^)]*\)|`[^`]*`/gu, (part) => " ".repeat(part.length));
   return [...visible.matchAll(/#[\p{L}\p{N}_/-]+/gu)].filter(({ index, 0: word }) => (!index || /\s/.test(title[index - 1])) && (index + word.length === title.length || /\s/.test(title[index + word.length])));
 }
+function compactBlockTitle(title) {
+  for (const match of tagTokens(title).reverse()) {
+    if (/^#\d+$/.test(match[0])) continue;
+    title = title.slice(0, match.index) + title.slice(match.index + match[0].length).trimStart();
+  }
+  return title.trim();
+}
 function replaceCategoryTags(line, replacements) {
   for (const match of tagTokens(line).reverse()) {
     const tag = replacements.get(match[0].toLowerCase());
@@ -547,8 +554,9 @@ function withPriority(title, choice, tags) {
   const suffix = (_b = clean.match(/(?:^|\s)(\^[\w-]+)$/)) == null ? void 0 : _b[1];
   return suffix ? [clean.slice(0, -suffix.length).trimEnd(), value, suffix].filter(Boolean).join(" ") : [clean, value].filter(Boolean).join(" ");
 }
-function displayTaskName(title, tags, event = false, colors) {
+function displayTaskName(title, tags, event = false, colors, showTags = true) {
   const name = event || !tags || tags === NO_PRIORITY_TAGS ? title : withoutPriority(title, tags) || title;
+  if (!showTags) return compactBlockTitle(name) || (event ? "Event" : "Task");
   return categoryDisplay(name, colors);
 }
 var NO_PRIORITY_TAGS = { high: "", medium: "", low: "" };
@@ -3405,6 +3413,7 @@ function configuration(raw) {
     timeBlocksEnabled: d.timeBlocksEnabled === true,
     blockDensity: d.blockDensity === "compact" || d.blockDensity === "roomy" ? d.blockDensity : "standard",
     showPaintButton: d.showPaintButton !== false,
+    showBlockTags: d.showBlockTags !== false,
     showBlockLabels: d.showBlockLabels !== false,
     showBlockProgress: d.showBlockProgress !== false,
     blockSpacing: d.blockSpacing === 2 || d.blockSpacing === 6 ? d.blockSpacing : 4,
@@ -3714,7 +3723,7 @@ function renderDurationFields(parent, format, start, duration, onChange) {
       refresh();
     });
   });
-  new import_obsidian10.Setting(fields3).setName("Duration (minutes)").addText((input) => {
+  new import_obsidian10.Setting(fields3).setName("Duration (min)").addText((input) => {
     minutes = input;
     input.inputEl.type = "number";
     input.inputEl.min = String(MIN_ACTIVITY);
@@ -4539,6 +4548,7 @@ var ActivityModal = class extends import_obsidian12.Modal {
     const start = (_i = (_h = existing == null ? void 0 : existing.start) != null ? _h : preset == null ? void 0 : preset.start) != null ? _i : 9 * 60;
     this.duration = String((_k = (_j = existing == null ? void 0 : existing.duration) != null ? _j : preset == null ? void 0 : preset.duration) != null ? _k : 30);
     this.selectedDate = date;
+    this.selectedTime = !existing && !!(preset == null ? void 0 : preset.fromSelection);
     this.start = toTime(start);
   }
   onOpen() {
@@ -4553,6 +4563,10 @@ var ActivityModal = class extends import_obsidian12.Modal {
     const heading = contentEl.createEl("h3");
     let submit;
     let typeSetting;
+    let typePicker;
+    let allDayToggle;
+    let scheduleSection;
+    let refreshSchedule;
     let completedSetting;
     let prioritySetting;
     let syncPriority;
@@ -4563,7 +4577,7 @@ var ActivityModal = class extends import_obsidian12.Modal {
       advanced.toggle(priority || repeatEnabled);
       advancedTitle.setText(priority && repeatEnabled ? "Priority and repeat" : priority ? "Priority" : "Repeat");
       prioritySetting == null ? void 0 : prioritySetting.settingEl.toggle(!event);
-      typeSetting == null ? void 0 : typeSetting.settingEl.toggle(!this.allDay);
+      typePicker == null ? void 0 : typePicker.setValue(event ? "event" : "task");
       typeSetting == null ? void 0 : typeSetting.setDesc(event && ((_a2 = this.existing) == null ? void 0 : _a2.done) ? "Saving as an event removes the completed checkbox." : "");
       if (typeSetting) completedSetting == null ? void 0 : completedSetting.settingEl.toggle(!event);
       const kind = event ? "event" : this.weekly ? "weekly task" : "task";
@@ -4596,45 +4610,24 @@ var ActivityModal = class extends import_obsidian12.Modal {
     const identity = contentEl.createDiv({ cls: "tasktime-editor-identity" });
     const canChooseType = this.existing ? !this.allDay : !this.weekly;
     if (canChooseType && this.plugin.data.timedTaskFormat === "mixed") {
-      typeSetting = new import_obsidian12.Setting(identity).setName("Type").addDropdown((dd) => dd.addOption("task", "Task (checkbox)").addOption("event", "Event (plain bullet)").setValue(this.event ? "event" : "task").onChange((value) => {
-        this.event = value === "event";
-        updateType();
-      }));
+      typeSetting = new import_obsidian12.Setting(identity).setName("Type").addDropdown((dd) => {
+        typePicker = dd;
+        dd.addOption("task", "Task (checkbox)").addOption("event", "Event (plain bullet)").onChange((value) => {
+          this.event = value === "event";
+          if (this.event && this.allDay) {
+            this.allDay = false;
+            allDayToggle == null ? void 0 : allDayToggle.setValue(false);
+            if (scheduleSection) scheduleSection.open = true;
+            refreshSchedule == null ? void 0 : refreshSchedule();
+          }
+          updateType();
+        });
+      });
     }
     if (!this.series && this.existing && (!this.existing.plainBullet || typeSetting)) {
       completedSetting = new import_obsidian12.Setting(identity).setName("Completed").addToggle((toggle) => toggle.setValue(this.done).onChange((done) => {
         this.done = done;
       }));
-    }
-    if (this.weekly) contentEl.createEl("p", { cls: "tasktime-hint", text: `Week of ${this.date} \xB7 ${this.plugin.data.weeklyTaskHeading}. Save to the weekly note; schedule on a day later.` });
-    if (!this.weekly) {
-      const schedule = contentEl.createDiv({ cls: "tasktime-editor-schedule" });
-      const dateRow = schedule.createDiv({ cls: "tasktime-editor-date" });
-      new import_obsidian12.Setting(dateRow).setName("Date").setDesc(this.series ? "First date of the new schedule. Earlier dates stay unchanged." : "").addText((t) => {
-        t.inputEl.type = "date";
-        t.setValue(this.selectedDate).onChange((value) => {
-          var _a2;
-          this.selectedDate = value;
-          (_a2 = this.repeats) == null ? void 0 : _a2.refresh();
-        });
-      });
-      const timing = schedule.createDiv({ cls: "tasktime-editor-timing" });
-      if (!this.existing) {
-        new import_obsidian12.Setting(dateRow).setName("All-day").addToggle((toggle) => toggle.setValue(this.allDay).onChange((value) => {
-          this.allDay = value;
-          timing.toggle(!value);
-          updateType();
-        }));
-      }
-      timing.toggle(!this.allDay);
-      if (!this.existing || !this.allDay) {
-        renderDurationFields(timing, this.plugin.data.clockFormat, this.start, this.duration, (start, duration) => {
-          var _a2;
-          (_a2 = this.clearError) == null ? void 0 : _a2.call(this);
-          this.start = start;
-          this.duration = duration;
-        });
-      }
     }
     const rules = enabledActivityColors(this.plugin.data);
     if (rules == null ? void 0 : rules.length) {
@@ -4645,10 +4638,56 @@ var ActivityModal = class extends import_obsidian12.Modal {
       });
       syncCategory(this.name);
     }
+    if (this.weekly) contentEl.createEl("p", { cls: "tasktime-hint", text: `Week of ${this.date} \xB7 ${this.plugin.data.weeklyTaskHeading}. Save to the weekly note; schedule on a day later.` });
+    if (!this.weekly) {
+      scheduleSection = contentEl.createEl("details", { cls: "tasktime-editor-section tasktime-editor-when" });
+      scheduleSection.open = !this.selectedTime;
+      const when = scheduleSection.createEl("summary");
+      const schedule = scheduleSection.createDiv({ cls: "tasktime-editor-schedule" });
+      const dateRow = schedule.createDiv({ cls: "tasktime-editor-date" });
+      new import_obsidian12.Setting(dateRow).setName("Date").setDesc(this.series ? "First date of the new schedule. Earlier dates stay unchanged." : "").addText((t) => {
+        t.inputEl.type = "date";
+        t.setValue(this.selectedDate).onChange((value) => {
+          var _a2;
+          this.selectedDate = value;
+          refreshSchedule == null ? void 0 : refreshSchedule();
+          (_a2 = this.repeats) == null ? void 0 : _a2.refresh();
+        });
+      });
+      const timing = schedule.createDiv({ cls: "tasktime-editor-timing" });
+      refreshSchedule = () => {
+        timing.toggle(!this.allDay);
+        const from = toMinutes(this.start), minutes = Number(this.duration);
+        const format = this.plugin.data.clockFormat;
+        const end = from + minutes === 1440 ? "midnight" : formatClock(from + minutes, format);
+        const range = this.allDay ? "All-day" : validActivityInput(this.selectedDate, from, minutes) ? formatClock(from, format) + "\u2013" + end + " \xB7 " + formatDuration(minutes) : "Check schedule";
+        when.setText("Schedule \xB7 " + (this.selectedDate || "Choose date") + " \xB7 " + range);
+      };
+      if (!this.existing) {
+        new import_obsidian12.Setting(dateRow).setName("All-day").addToggle((toggle) => {
+          allDayToggle = toggle;
+          toggle.setValue(this.allDay).onChange((value) => {
+            this.allDay = value;
+            refreshSchedule == null ? void 0 : refreshSchedule();
+            updateType();
+          });
+        });
+      }
+      refreshSchedule();
+      if (!this.existing || !this.allDay) {
+        renderDurationFields(timing, this.plugin.data.clockFormat, this.start, this.duration, (start, duration) => {
+          var _a2;
+          (_a2 = this.clearError) == null ? void 0 : _a2.call(this);
+          this.start = start;
+          this.duration = duration;
+          refreshSchedule == null ? void 0 : refreshSchedule();
+        });
+      }
+    }
     const repeatEnabled = !this.weekly && this.plugin.data.repeatsEnabled;
     const advanced = contentEl.createEl("details", { cls: "tasktime-editor-section tasktime-editor-advanced" });
     const advancedTitle = advanced.createEl("summary");
-    advanced.open = !!this.series || !!((_d = this.existing) == null ? void 0 : _d.repeat) || this.plugin.data.prioritiesEnabled && !this.event && !!priorityChoice(this.name, this.plugin.data.priorityTags);
+    advanced.open = !!this.series || !!((_d = this.existing) == null ? void 0 : _d.repeat) || !this.selectedTime && this.plugin.data.prioritiesEnabled && !this.event && !!priorityChoice(this.name, this.plugin.data.priorityTags);
     if (this.plugin.data.prioritiesEnabled) {
       const { priorityTags: tags, priorityFormat } = this.plugin.data;
       prioritySetting = new import_obsidian12.Setting(advanced).setName("Priority").addDropdown((dd) => {
@@ -4723,6 +4762,7 @@ var ActivityModal = class extends import_obsidian12.Modal {
       var _a2, _b2;
       (_a2 = this.clearError) == null ? void 0 : _a2.call(this);
       if (field2 === "advanced") advanced.open = true;
+      if (scheduleSection && (field2 === "date" || field2 === "timing")) scheduleSection.open = true;
       const target = field2 === "save" ? contentEl : (_b2 = contentEl.querySelector(".tasktime-editor-" + field2)) != null ? _b2 : contentEl;
       if (target !== contentEl) {
         invalid = target;
@@ -5008,7 +5048,7 @@ var fields2 = {
   Day: ["showDayTimeline", "ringHours", "clockTickInterval", "clockLabelInterval"],
   Week: ["weekDaysShown", "mobileWeekDaysShown", "enableWeekHorizontal"],
   Month: ["continuousMonthAgenda", "showMonthWeeks"],
-  Blocks: ["blockDensity", "blockShape", "blockSpacing", "showBlockLabels", "showBlockProgress"],
+  Blocks: ["blockDensity", "blockShape", "blockSpacing", "showBlockLabels", "showBlockTags", "showBlockProgress"],
   "Day hours": ["dayHoursEnabled", "hideOutsideHours", "startHour", "startMinute", "endHour", "endMinute"],
   "Time blocks": [
     "timeBlocksEnabled",
@@ -6582,7 +6622,8 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
         });
         positionInTile(button, cell, a);
         appearance.track(button, a);
-        run(button, index, entries.length === 1, continuation, key, (a.plainBullet ? "\u25C6 " : a.done ? "\u2713 " : "\u25A1 ") + name);
+        const title = o.showBlockTags === false ? displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors, false) : name;
+        run(button, index, entries.length === 1, continuation, key, (a.plainBullet ? "\u25C6 " : a.done ? "\u2713 " : "\u25A1 ") + title);
         markRepeat(button, a);
         bindTaskTooltip(button, a, range(a) + " \xB7 " + formatDuration(a.duration), o.priorityTags, o.activityColors);
         if (paint) button.disabled = true;
@@ -6704,7 +6745,7 @@ function drawTimeline(parent, o) {
       bar.setAttribute("aria-label", `Event \xB7 ${a.name} \xB7 ${range(a.start, a.duration)}`);
     }
     bar.setAttribute("tabindex", "0");
-    renderTaskTitle(bar.createSpan({ cls: "tasktime-bar-name" }), displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors), o.onLink);
+    renderTaskTitle(bar.createSpan({ cls: "tasktime-bar-name" }), displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors, o.showBlockTags), o.onLink);
     bindTaskTooltip(bar, a, range(a.start, a.duration), o.priorityTags, o.activityColors);
     bar.classList.toggle("is-past", taskIsPast(a, !!o.pastDay, o.nowMin));
     markRepeat(bar, a);
@@ -6962,6 +7003,7 @@ function drawWeek(root, o) {
         pastDay: day < o.todayKey,
         quickAdd: o.quickAdd,
         trackActivity,
+        showBlockTags: o.showBlockTags,
         activityColors: o.activityColors,
         priorityTags: o.priorityTags,
         onMenu: o.onMenu ? (point, task) => o.onMenu(point, day, task) : void 0,
@@ -7150,7 +7192,7 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
       if (a.plainBullet) block.classList.add("is-event");
       renderTaskTitle(
         block.createDiv({ cls: "tasktime-week-block-name" }),
-        displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors),
+        displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors, o.showBlockTags),
         o.onLink ? (target, newLeaf) => o.onLink(day, target, newLeaf) : void 0
       );
       block.createDiv({
@@ -7477,7 +7519,7 @@ var AppearancePreviews = class {
     if (draft) rules.unshift(draft);
     const plan = ["Plan", "Call", "Walk"].map((name, i) => ({
       id: String(i),
-      name: name + (rules[i] ? " " + rules[i].tag : ""),
+      name: name + (rules[i] ? " " + rules[i].tag : i === 0 ? " #work" : ""),
       start: [540, 580, 620][i],
       duration: 30,
       plainBullet: i === 1
@@ -7497,6 +7539,7 @@ var AppearancePreviews = class {
       blockShape: d.blockShape,
       blockSpacing: d.blockSpacing,
       blockDensity: d.blockDensity,
+      showBlockTags: d.showBlockTags,
       showBlockLabels: d.showBlockLabels,
       showBlockProgress: d.showBlockProgress,
       activityColors: rules,
@@ -7749,6 +7792,13 @@ function blockSettings(plugin, row, preview) {
   row("Block spacing", "Set the gap between tiles.", (setting) => {
     setting.addDropdown((dd) => dd.addOption("2", "Small").addOption("4", "Medium").addOption("6", "Large").setValue(String(d.blockSpacing)).onChange(async (value) => {
       d.blockSpacing = value === "2" ? 2 : value === "6" ? 6 : 4;
+      preview();
+      await plugin.persist();
+    }));
+  });
+  row("Show tags in block titles", "Include tags and category names on Day and Week timelines and Blocks. Hiding them keeps colors, tooltips and Markdown unchanged.", (setting) => {
+    setting.addToggle((toggle) => toggle.setValue(d.showBlockTags).onChange(async (value) => {
+      d.showBlockTags = value;
       preview();
       await plugin.persist();
     }));
@@ -8210,7 +8260,7 @@ var TaskTimeSettingTab = class extends import_obsidian18.PluginSettingTab {
     });
     page(general, "Appearance", () => d.gridInterval + " min", "View controls, grid spacing and contrast");
     group("Toolbar");
-    row("Desktop view options", "Automatic uses the dropdown in panes up to 400 px wide and individual buttons in wider panes. Mobile always uses the dropdown.", (setting) => {
+    row("Desktop view options", "Automatic uses the dropdown in panes up to 480 px wide and individual buttons in wider panes. Mobile always uses the dropdown.", (setting) => {
       setting.addDropdown((dd) => dd.addOption("auto", "Automatic").addOption("buttons", "Individual buttons").addOption("menu", "Dropdown menu").setValue(d.desktopViewOptions).onChange(async (value) => {
         d.desktopViewOptions = value === "buttons" || value === "menu" ? value : "auto";
         await this.plugin.persist();
@@ -8598,10 +8648,9 @@ function paintPalette(root, context, entries, blocks = false) {
       brush.open = true;
       context.render();
     };
-    if (blocks) row.createSpan({ text: "Choose an activity to fill free blocks" });
-    else {
+    if (!blocks) {
       const list3 = row.createDiv({ cls: "tasktime-paint-choices" });
-      for (const choice of choices) {
+      for (const choice of choices.slice(0, 3)) {
         choiceButton(list3, choice).onclick = () => {
           if (context.busy) return;
           Object.assign(brush, choice, { open: true });
@@ -8614,7 +8663,7 @@ function paintPalette(root, context, entries, blocks = false) {
   if (!blocks) root.addClass("tasktime-quick-add");
   const input = row.createEl("input", { cls: "tasktime-paint-name", attr: {
     type: "text",
-    placeholder: "Activity or title #tag",
+    placeholder: "Title or #tag",
     "aria-label": blocks ? "Activity to paint" : "Quick activity title"
   } });
   input.value = brush.name;
@@ -8622,7 +8671,7 @@ function paintPalette(root, context, entries, blocks = false) {
   const type = row.createEl("select", { attr: { "aria-label": blocks ? "Paint as" : "Add as" } });
   type.createEl("option", { text: "Task", value: "task" });
   type.createEl("option", { text: "Event", value: "event" });
-  type.disabled = data.timedTaskFormat !== "mixed";
+  type.hidden = data.timedTaskFormat !== "mixed";
   const close = iconButton(row, "x", blocks ? "Stop painting" : "Stop quick add", () => {
     if (context.busy) return;
     brush.open = false;
@@ -9134,6 +9183,7 @@ var PlannerCalendarBindings = class {
       blockShape: this.context.plugin.data.blockShape,
       blockDensity: this.context.plugin.data.blockDensity,
       blockSpacing: this.context.plugin.data.blockSpacing,
+      showBlockTags: plugin.data.showBlockTags,
       showBlockLabels: this.context.plugin.data.showBlockLabels,
       showBlockProgress: this.context.plugin.data.showBlockProgress,
       showActivityLegend: this.context.plugin.data.showActivityLegend,
@@ -9227,6 +9277,7 @@ var PlannerCalendarBindings = class {
   drawTimeline(root, plan, nowMin) {
     var _a, _b;
     const scroll = drawTimeline(root, {
+      showBlockTags: this.context.plugin.data.showBlockTags,
       gridInterval: this.context.plugin.data.gridInterval,
       onMenu: (point, task) => this.context.plugin.showTaskMenu(point, this.context.date, task),
       onToAllDay: (id, to) => this.context.plugin.moveTimedToAllDay(this.context.date, id, to),
@@ -9695,6 +9746,10 @@ function renderVisibilityControls(parent, context, hasTimeline) {
     });
   }
   if (hasTimeline) {
+    const blocks = (mode === "day" ? data.dayLayout : data.weekLayout) === "blocks";
+    add(blocks ? "Paint" : "Quick add", blocks ? "paintbrush" : "zap", data.showPaintButton, () => {
+      data.showPaintButton = !data.showPaintButton;
+    }).addClass("tasktime-quick-toggle");
     add("Tasks list", "list-checks", context.showTasks, () => {
       context.showTasks = !context.showTasks;
     });
@@ -10533,7 +10588,7 @@ var TaskTimeView = class extends import_obsidian28.ItemView {
     }
     if (start !== void 0) this.half = start >= 720 ? 1 : 0;
     this.render();
-    if (start !== void 0) this.plugin.openActivityModal(date, void 0, { start, duration, plainBullet, name }, void 0, () => {
+    if (start !== void 0) this.plugin.openActivityModal(date, void 0, { start, duration, plainBullet, name, fromSelection: true }, void 0, () => {
       this.captureSpan = void 0;
       this.render();
     });

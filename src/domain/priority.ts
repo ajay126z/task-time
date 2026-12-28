@@ -1,4 +1,4 @@
-import { categoryDisplay } from "./activity-colors";
+import { categoryDisplay, compactBlockTitle } from "./activity-colors";
 import type { ActivityColor, TaskPriority, TaskTimeData } from "../core/types";
 export const DEFAULT_PRIORITY_TAGS = { high: "#priority/high", medium: "#priority/medium", low: "#priority/low" };
 
@@ -56,8 +56,9 @@ export function withPriority(title: string, choice: string, tags: Tags): string 
     : [clean, value].filter(Boolean).join(" ");
 }
 
-export function displayTaskName(title: string, tags?: Tags, event = false, colors?: ActivityColor[]): string {
+export function displayTaskName(title: string, tags?: Tags, event = false, colors?: ActivityColor[], showTags = true): string {
   const name = event || !tags || tags === NO_PRIORITY_TAGS ? title : withoutPriority(title, tags) || title;
+  if (!showTags) return compactBlockTitle(name) || (event ? "Event" : "Task");
   return categoryDisplay(name, colors);
 }
 
