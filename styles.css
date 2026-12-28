@@ -1618,18 +1618,41 @@
 .tasktime-sheet-actions .setting-item-control button { min-height: 44px; padding-inline: 12px; flex: 1 0 auto; }
 .tasktime-sheet-actions .setting-item-control button.mod-cta { flex-grow: 2; }
 
-.is-mobile .tasktime-toolbar .tasktime-views .tasktime-layout-picker { min-height: 40px; }
+/* Keep the two mobile toolbar groups aligned as calendar content scrolls. */
+.is-mobile .tasktime-view > :is(.tasktime-toolbar, .tasktime-minimal-nav) {
+  position: sticky; top: 0; z-index: 20; background: var(--background-primary);
+}
+.is-mobile .tasktime-toolbar button { touch-action: manipulation; margin: 0; }
+.is-mobile .tasktime-toolbar .tasktime-views .tasktime-layout-picker {
+  height: 40px; min-height: 40px; --icon-size: 18px;
+}
+.is-mobile .tasktime-toolbar .tasktime-actions { flex-wrap: nowrap; }
 .is-mobile .tasktime-toolbar .tasktime-actions.tasktime-no-note .tasktime-add { margin-inline-start: 40px; }
-@container (max-width: 435px) {
-  .is-mobile .tasktime-toolbar .tasktime-actions.tasktime-no-note .tasktime-add { margin-inline-start: 38px; }
+@container (max-width: 555px) {
+  .is-mobile .tasktime-toolbar {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center; column-gap: 2px;
+  }
+  .is-mobile .tasktime-toolbar .tasktime-tools-row { grid-column: 1 / -1; }
+  .is-mobile .tasktime-toolbar .tasktime-mode-switch { flex: 0 1 auto; min-width: 0; }
+  .is-mobile .tasktime-toolbar .tasktime-views .tasktime-mode-switch button {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-inline: 4px;
+  }
+  .is-mobile .tasktime-toolbar .tasktime-views .tasktime-layout-picker { width: 40px; flex-basis: 40px; }
 }
 @container (max-width: 365px) {
   .is-mobile .tasktime-toolbar .tasktime-actions.tasktime-no-note .tasktime-add { margin-inline-start: 34px; }
+  .is-mobile .tasktime-toolbar .tasktime-views .tasktime-mode-switch button { padding-inline: 3px; }
+}
+@container (max-width: 300px) {
+  .is-mobile .tasktime-toolbar .tasktime-views .tasktime-layout-picker { width: 34px; flex-basis: 34px; }
+  .is-mobile .tasktime-toolbar .tasktime-layout-chevron { display: none; }
+  .is-mobile .tasktime-toolbar .tasktime-views .tasktime-mode-switch button { padding-inline: 2px; }
 }
 /* Finger targets are scoped to mobile. Keep the date and zoom controls on one row. */
 .is-mobile .tasktime-view .tasktime-actions button.tasktime-icon-button,
 .is-mobile .tasktime-view .tasktime-date-nav button.tasktime-icon-button {
-  width: 38px; flex: 0 0 38px; height: 42px; --icon-size: 18px;
+  width: 40px; flex: 0 0 40px; height: 40px; --icon-size: 18px;
 }
 .is-mobile .tasktime-view .tasktime-mode-switch button,
 .is-mobile .tasktime-view .tasktime-date-nav .tasktime-today,
@@ -1661,9 +1684,6 @@
   .is-mobile .tasktime-view .tasktime-date-nav button.tasktime-icon-button { flex-basis: 34px; width: 34px; }
   .is-mobile .tasktime-view .tasktime-zoom-controls button { min-width: 32px; }
 }
-@container (max-width: 400px) {
-  .is-mobile .tasktime-view.tasktime-nav-folded .tasktime-zoom-controls button:not(:nth-child(2)) { display: none; }
-}
 @container (max-width: 340px) {
   .is-mobile .tasktime-view .tasktime-zoom-controls button:not(:nth-child(2)) { display: none; }
 }
@@ -1671,10 +1691,6 @@
 .is-mobile .tasktime-view .tasktime-week-body,
 .is-mobile .tasktime-view .tasktime-tl-scroll { touch-action: none; -webkit-touch-callout: none; }
 .is-mobile .tasktime-date-nav { touch-action: pan-y; }
-.is-mobile .tasktime-view .tasktime-nav button.tasktime-nav-restore { display: none; }
-.is-mobile .tasktime-view.tasktime-nav-folded :is(.tasktime-actions, .tasktime-views) { display: none; }
-.is-mobile .tasktime-view.tasktime-nav-folded button.tasktime-nav-restore { display: inline-flex; min-height: 38px; }
-.is-mobile .tasktime-view.tasktime-nav-folded .tasktime-zoom-controls { margin-inline-start: auto; }
 .is-mobile .tasktime-view .tasktime-touch-ready { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
 .is-mobile .tasktime-all-day-drag-preview { max-width: calc(100vw - 16px); }
 .is-mobile .modal.tasktime-fullscreen {

@@ -266,7 +266,7 @@ Focus follows your local time, regardless of the date you’re browsing. It show
 ### Planning on mobile
 
 - Swipe left or right on the date bar to go forward or back by the same step as the arrows. This works in Day, Week and Month. You can also swipe across a vertical or Blocks grid when it fits the pane width. Horizontal timelines keep sideways scrolling.
-- Swipe up to scroll later in a vertical or Blocks grid. The top row folds away. Scroll back or tap the down chevron beside the date to show it again.
+- Swipe up or down to scroll the schedule. The toolbar stays visible. Tap the layout icon to switch layouts or the eye to open **View options**. Both menus use Obsidian’s native interface when available. On mobile, **Undo last schedule change** appears in View options after a scheduling change.
 - Tap a task or event to edit it in a bottom sheet. Scroll the form to see details and subtasks. The action buttons stay below the form. Tap **Cancel** to discard the draft.
 - Hold a time slot or entry until the preview appears, then drag to select, move or resize. An immediate swipe scrolls or changes dates. Pinch to zoom and cancel a pending drag. On narrow screens the zoom controls can collapse to the percentage button. Tap it to reset zoom.
 - While dragging, pause near the edge of a scrollable timeline or Blocks grid to reveal more time. Move toward the center to stop scrolling. An unavailable destination shows a warning. Release there to cancel, or move back to a valid slot.
@@ -446,7 +446,7 @@ Untimed tasks stay untimed and get a `(copy)` suffix. The menu for an untimed We
 
 Both methods preserve the entry type, title, tags, note links, nested checklists and bullets. Copied checkboxes start unchecked. TaskTime omits trailing Obsidian block IDs from the copy. Text metadata such as Tasks due dates stays unchanged. Duplicating a planned repeat makes a separate one-off entry and leaves the occurrence available. **Create copy** on a planned repeat instead saves that occurrence and records it in the rules note.
 
-**Undo.** Choose **Undo** in the brief confirmation after a scheduling change, select the curved arrow in the toolbar or run **TaskTime: Undo last schedule change**. TaskTime remembers a single scheduling change in memory, including an addition, copy, move or resize. Undo restores the entire saved change, including any other fields edited at the same time. A later task edit can replace or clear that record. Restarting or reloading TaskTime clears it. Deletions and series management are outside this command.
+**Undo.** Choose **Undo** in the brief confirmation after a scheduling change, select the curved arrow on desktop or **View options → Undo last schedule change** on mobile or run **TaskTime: Undo last schedule change**. TaskTime remembers a single scheduling change in memory, including an addition, copy, move or resize. Undo restores the entire saved change, including any other fields edited at the same time. A later task edit can replace or clear that record. Restarting or reloading TaskTime clears it. Deletions and series management are outside this command.
 
 TaskTime checks the affected notes before restoring them. If a note changed, review it manually. Undo keeps any newly created note and its original template. No undo history is written to plugin settings.
 

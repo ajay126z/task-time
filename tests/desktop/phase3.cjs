@@ -119,12 +119,14 @@ module.exports = class DesktopQA extends Plugin {
         phone.refresh();
         for (const width of [320, 360, 390]) {
           root.style.maxWidth = width + "px";
-          for (const folded of [true, false]) {
-            root.classList.toggle("tasktime-nav-folded", folded);
-            for (const row of root.querySelectorAll(".tasktime-actions, .tasktime-tools-row")) {
-              assert.ok(row.scrollWidth <= row.clientWidth + 1 && row.offsetHeight < 60,
-                width + "px " + row.className + " folded=" + folded + " height=" + row.offsetHeight);
-            }
+          const layoutButton = root.querySelector("button.tasktime-layout-picker");
+          const optionsButton = root.querySelector(".tasktime-visibility-menu");
+          const center = el => el.getBoundingClientRect().top + el.offsetHeight / 2;
+          assert.ok(layoutButton.offsetHeight >= 40 && optionsButton.offsetHeight >= 40);
+          assert.ok(Math.abs(center(layoutButton) - center(optionsButton)) < 1, "Aligned controls at " + width);
+          for (const row of root.querySelectorAll(".tasktime-views, .tasktime-actions, .tasktime-tools-row")) {
+            assert.ok(row.scrollWidth <= row.clientWidth + 1 && row.offsetHeight < 60,
+              width + "px " + row.className + " height=" + row.offsetHeight);
           }
         }
         for (const layout of ["day-vertical", "week-blocks", "month", "day-vertical"]) {

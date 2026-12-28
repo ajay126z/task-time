@@ -467,7 +467,6 @@ export class TaskTimeView extends ItemView {
   }
 
   private selectDate(date: string) {
-    this.contentEl.classList.toggle("tasktime-nav-folded", false);
     this.monthListJump = true;
     const sameMonth = this.mode === "month" && date.slice(0, 7) === this.date.slice(0, 7);
     this.captureSpan = undefined;

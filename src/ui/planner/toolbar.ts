@@ -1,6 +1,7 @@
 import { renderVisibilityControls } from "./visibility";
-import { iconButton, plannerTooltip } from "./icon-button";
+import { iconButton, plannerTooltip, showPlannerMenu } from "./icon-button";
 import { DAY_DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM } from "../calendar/zoom";
+import { mobileUI } from "../mobile";
 import { setIcon } from "obsidian";
 import { weekStart } from "../../domain/weekly";
 import { renderPeriodNav } from "./period-nav";
@@ -8,6 +9,7 @@ import type { PlannerContext } from "./context";
 type ToolbarContext = Pick<PlannerContext, "minimalBlocks" | "screen" | "displayedDays" | "mode" | "monthListJump" | "captureSpan" | "centerTimeline" | "syncVisible" | "render" | "hideAllDay" | "plugin" | "showTasks" | "date" | "weekScroll" | "focusNow" | "zoom" | "setZoom" | "selectDate">;
 
 const layouts = {
+  minimal: { name: "Minimal Blocks", icon: "minimize-2" },
   blocks: { name: "Blocks", icon: "layout-grid" },
   circle: { name: "Clock", icon: "clock" },
   vertical: { name: "Vertical", icon: "columns-3" },
@@ -31,12 +33,13 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
   const selectedDate = days.includes(context.date) ? context.date : days[0];
   const views = toolbar.createDiv({ cls: "tasktime-nav tasktime-views", attr: { role: "group", "aria-label": "View and layout" } });
   renderViewSwitch(context, views);
-  if (context.mode !== "month") renderLayout(context, views);
+  const mobile = mobileUI(root.ownerDocument);
+  if (context.mode !== "month") renderLayout(context, views, mobile);
 
   const actions = toolbar.createDiv({ cls: "tasktime-nav tasktime-actions", attr: { role: "group", "aria-label": "View options and tasks" } });
   const hasTimeline = context.mode === "day" || (context.mode === "week" && context.plugin.data.weekLayout !== "list");
-  if (context.plugin.canUndoSchedule) iconButton(actions, "undo-2", "Undo last schedule change", () => void context.plugin.undoSchedule());
-  renderVisibilityControls(actions, context, hasTimeline);
+  if (!mobile && context.plugin.canUndoSchedule) iconButton(actions, "undo-2", "Undo last schedule change", () => void context.plugin.undoSchedule());
+  renderVisibilityControls(actions, context, hasTimeline, mobile);
   if (context.mode !== "week") {
     iconButton(actions, "file-text", "Open selected Daily Note", () => void context.plugin.openDailyNote(context.date));
   } else if (context.plugin.data.weeklyTasksEnabled) {
@@ -45,8 +48,6 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
   iconButton(actions, "plus", "Add task", () => context.plugin.openTaskFromList(context.mode === "week" ? selectedDate : context.date)).addClass("tasktime-add");
 
   const tools = toolbar.createDiv({ cls: "tasktime-nav tasktime-tools-row", attr: { role: "group", "aria-label": "Date and zoom" } });
-  if (context.screen) iconButton(tools, "chevron-down", "Show planner toolbar",
-    () => root.removeClass("tasktime-nav-folded")).addClass("tasktime-nav-restore");
   renderPeriodNav(context, tools, selectedDate, isToday);
   if (hasTimeline) renderZoom(context, tools);
 }
@@ -97,37 +98,59 @@ function renderViewSwitch(context: ToolbarContext, views: HTMLElement) {
   }
 }
 
-function renderLayout(context: ToolbarContext, views: HTMLElement) {
+function renderLayout(context: ToolbarContext, views: HTMLElement, mobile: boolean) {
   views.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
-  const picker = views.createDiv({ cls: "tasktime-layout-picker" });
+  const picker = mobile
+    ? views.createEl("button", { cls: "tasktime-layout-picker", attr: { type: "button", "data-tt-nav": "layout", "aria-haspopup": "menu", "aria-expanded": "false" } })
+    : views.createDiv({ cls: "tasktime-layout-picker" });
   const symbol = picker.createSpan({ cls: "tasktime-layout-icon", attr: { "aria-hidden": "true" } });
   const label = picker.createSpan({ cls: "tasktime-layout-name", attr: { "aria-hidden": "true" } });
   setIcon(picker.createSpan({ cls: "tasktime-layout-chevron", attr: { "aria-hidden": "true" } }), "chevron-down");
-  const layout = picker.createEl("select", { attr: { "aria-label": "Schedule layout", "data-tt-nav": "layout" } });
   const data = context.plugin.data;
-  const options: (keyof typeof layouts)[] = context.mode === "day" ? ["circle", "vertical", "blocks"]
+  const day = context.mode === "day";
+  const options: (keyof typeof layouts)[] = day ? ["circle", "vertical", "blocks"]
     : data.enableWeekHorizontal ? ["vertical", "horizontal", "blocks", "list"] : ["vertical", "blocks", "list"];
-  for (const value of options) layout.createEl("option", { value, text: layouts[value].name });
-  layout.createEl("option", { value: "minimal", text: "Minimal Blocks" });
-  const selected = context.mode === "day" ? data.dayLayout
+  options.push("minimal");
+  let selected = day ? data.dayLayout
     : data.weekLayout === "horizontal" && !data.enableWeekHorizontal ? "vertical" : data.weekLayout;
-  layout.value = selected;
   const display = (key: keyof typeof layouts) => {
     setIcon(symbol, layouts[key].icon);
     label.textContent = layouts[key].name;
-    plannerTooltip(picker, "Schedule layout · " + layouts[key].name);
+    const title = "Schedule layout · " + layouts[key].name;
+    if (mobile) picker.setAttribute("aria-label", title);
+    else plannerTooltip(picker, title);
   };
   display(selected);
-  layout.onchange = () => {
-    if (layout.value === "minimal") {
+  const choose = (key: keyof typeof layouts) => {
+    if (key === "minimal") {
       context.minimalBlocks = true;
       context.render();
       return;
     }
-    display(layout.value as keyof typeof layouts);
-    if (context.mode === "day") context.plugin.data.dayLayout = layout.value as typeof data.dayLayout;
-    else context.plugin.data.weekLayout = layout.value as typeof data.weekLayout;
+    if (day) {
+      if (key === "horizontal" || key === "list" || key === data.dayLayout) return;
+      data.dayLayout = key;
+    } else {
+      if (key === "circle" || key === data.weekLayout) return;
+      data.weekLayout = key;
+    }
+    selected = key;
+    display(key);
     context.weekScroll = null; context.centerTimeline = true;
     void context.plugin.persist();
   };
+  if (mobile) {
+    // One activation path for touch, keyboard and assistive technology.
+    picker.onclick = () => showPlannerMenu(picker, menu => {
+      for (const key of options) {
+        menu.addItem(item => item.setTitle(layouts[key].name).setIcon(layouts[key].icon)
+          .setChecked(key === selected).onClick(() => choose(key)));
+      }
+    });
+    return;
+  }
+  const layout = picker.createEl("select", { attr: { "aria-label": "Schedule layout", "data-tt-nav": "layout" } });
+  for (const value of options) layout.createEl("option", { value, text: layouts[value].name });
+  layout.value = selected;
+  layout.onchange = () => choose(layout.value as keyof typeof layouts);
 }

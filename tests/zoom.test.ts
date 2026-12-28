@@ -13,7 +13,7 @@ class Pointer extends Event {
   }
 }
 class Surface extends EventTarget {
-  ownerDocument = Object.assign(new EventTarget(), { defaultView: new EventTarget() });
+  ownerDocument = Object.assign(new EventTarget(), { defaultView: Object.assign(new EventTarget(), { setTimeout, clearTimeout, PointerEvent: Pointer }) });
   scrollLeft = 300; scrollTop = 200;
   closest(selector: string) { return selector.includes(".tasktime-tl-scroll") ? this : null; }
   setPointerCapture(_id: number) {}
@@ -76,7 +76,7 @@ describe("mobile navigation", () => {
     if (mode !== "pan") expect(hold?.finish()).toBe(mode === "hold");
     expect(cancel).toHaveBeenCalledTimes(mode === "pan" ? 1 : 0);
     expect(f.root.scrollTop).toBe(mode === "pan" ? 280 : 200);
-    expect(toggle).toHaveBeenCalledTimes(mode === "pan" ? 1 : 0);
+    expect(toggle).not.toHaveBeenCalled();
     expect(remove).toHaveBeenCalledTimes(mode === "hold" ? 1 : 0);
     f.dispose();
   });

@@ -1,7 +1,6 @@
-import { Menu } from "obsidian";
 import { viewBlockDuration } from "../../core/config";
 import type { PlannerContext } from "./context";
-import { iconButton } from "./icon-button";
+import { iconButton, showPlannerMenu } from "./icon-button";
 
 type VisibilityContext = Pick<PlannerContext, "screen" | "mode" | "plugin" | "centerTimeline" | "render" | "hideAllDay" | "showTasks">;
 
@@ -13,7 +12,7 @@ interface Option {
 }
 
 /** Menu items and wide-pane shortcuts share the same state and actions. */
-export function renderVisibilityControls(parent: HTMLElement, context: VisibilityContext, hasTimeline: boolean) {
+export function renderVisibilityControls(parent: HTMLElement, context: VisibilityContext, hasTimeline: boolean, mobile: boolean) {
   const { mode, plugin } = context;
   const data = plugin.data;
   parent.setAttribute("data-view-options", data.desktopViewOptions);
@@ -26,6 +25,7 @@ export function renderVisibilityControls(parent: HTMLElement, context: Visibilit
     };
     options.push({ title, icon, checked, toggle });
     const label = title === "Weekly Tasks" ? title : title.toLowerCase();
+    if (mobile) return;
     const button = iconButton(parent, icon, tooltip ?? `${checked ? "Hide" : "Show"} ${label}`, toggle);
     button.addClass("tasktime-visibility-shortcut");
     if (!tooltip) button.setAttribute("aria-expanded", String(checked));
@@ -42,7 +42,7 @@ export function renderVisibilityControls(parent: HTMLElement, context: Visibilit
     const blocks = (mode === "day" ? data.dayLayout : data.weekLayout) === "blocks";
     add(blocks ? "Paint" : "Quick add", blocks ? "paintbrush" : "zap", data.showPaintButton, () => {
       data.showPaintButton = !data.showPaintButton;
-    }).addClass("tasktime-quick-toggle");
+    })?.addClass("tasktime-quick-toggle");
     add("Tasks list", "list-checks", context.showTasks, () => { context.showTasks = !context.showTasks; });
   }
   const monthTimer = mode === "month" && data.timeBlockCalculationRanges.month === "calendar" && !!viewBlockDuration(data, mode);
@@ -55,30 +55,29 @@ export function renderVisibilityControls(parent: HTMLElement, context: Visibilit
       data.hideOutsideHours = !data.hideOutsideHours;
       context.centerTimeline = true;
     }, tooltip);
-    hours.addClass("tasktime-hours-toggle");
-    hours.setAttribute("aria-label", title);
-    hours.setAttribute("aria-pressed", String(data.hideOutsideHours));
+    hours?.addClass("tasktime-hours-toggle");
+    hours?.setAttribute("aria-label", title);
+    hours?.setAttribute("aria-pressed", String(data.hideOutsideHours));
   }
   if (data.timeBlocksEnabled && data.blockDurations[mode]) {
     add("Time blocks", "blocks", !data.hideTimeBlocks[mode], () => {
       data.hideTimeBlocks[mode] = !data.hideTimeBlocks[mode];
-    }).addClass("tasktime-blocks-toggle");
+    })?.addClass("tasktime-blocks-toggle");
   }
-  if (!options.length && !context.screen) return;
-  const trigger = iconButton(parent, "eye", "View options", () => {
-    const menu = new Menu();
+  if (!mobile && !options.length && !context.screen) return;
+  const trigger = iconButton(parent, "eye", "View options", () => showPlannerMenu(trigger, menu => {
     for (const option of options) {
       menu.addItem(item => item.setTitle(option.title).setIcon(option.icon).setChecked(option.checked).onClick(option.toggle));
+    }
+    if (mobile && options.length) menu.addSeparator();
+    if (mobile && plugin.canUndoSchedule) {
+      menu.addItem(item => item.setTitle("Undo last schedule change").setIcon("undo-2").onClick(() => void plugin.undoSchedule()));
     }
     menu.addItem(item => item.setTitle("Open focus mode").setIcon("focus").onClick(() => plugin.openFocus()));
     const screen = context.screen;
     if (screen) menu.addItem(item => item.setTitle(screen.active ? "Exit full screen" : "Full screen")
       .setIcon(screen.active ? "minimize-2" : "maximize-2").onClick(() => screen.toggle()));
-    const bounds = trigger.getBoundingClientRect();
-    trigger.setAttribute("aria-expanded", "true");
-    menu.onHide(() => trigger.setAttribute("aria-expanded", "false"));
-    menu.showAtPosition({ x: bounds.left, y: bounds.bottom, width: bounds.width, overlap: true }, trigger.ownerDocument);
-  });
+  }));
   trigger.addClass("tasktime-visibility-menu");
   trigger.setAttribute("aria-haspopup", "menu");
   trigger.setAttribute("aria-expanded", "false");

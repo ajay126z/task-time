@@ -1,6 +1,7 @@
 import * as taskDrag from "../src/ui/calendar/all-day-drag";
 import { afterEach, expect, it, vi } from "vitest";
 const menuItems = vi.hoisted(() => [] as { title: string; checked: boolean; click: () => void }[]);
+const menu = vi.hoisted(() => ({ show: vi.fn(), dismiss: () => {} }));
 const platform = vi.hoisted(() => ({ isMobile: false }));
 vi.mock("obsidian", () => ({
   Platform: platform,
@@ -16,8 +17,9 @@ vi.mock("obsidian", () => ({
       });
       menuItems.push(entry);
     }
-    onHide() {}
-    showAtPosition() {}
+    addSeparator() {}
+    onHide(callback: () => void) { menu.dismiss = callback; }
+    showAtPosition(...args: unknown[]) { menu.show(...args); }
   },
   ItemView: class {}, Modal: class {}, Notice: vi.fn(), setIcon: vi.fn(), setTooltip: vi.fn(),
   moment: (value: Date) => ({ format: () => value.toISOString().slice(0, 10) }),
@@ -104,6 +106,62 @@ it.each(["day", "week"] as const)("temporarily shows Minimal Blocks in %s withou
   expect(data.dayLayout).toBe("circle");
   expect(data.weekLayout).toBe("horizontal");
   expect(plugin.persist).not.toHaveBeenCalled();
+});
+
+it.each(["day", "week"] as const)("opens the mobile %s layout menu once and allows reopening after dismissal", mode => {
+  vi.stubGlobal("document", { activeElement: null });
+  const data = configuration({ dayLayout: "vertical", weekLayout: "vertical", enableWeekHorizontal: false });
+  const plugin = { data, getPlan: () => [], getAllDay: () => [], persist: vi.fn() };
+  const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+  Object.assign(root.ownerDocument, { body: { classList: { contains: (name: string) => name === "is-mobile" } } });
+  Object.assign(view, { mode, contentEl: root, date: "2026-12-09" });
+  view.refresh();
+  const button = root.querySelector(".tasktime-layout-picker")!;
+  expect(button.tag).toBe("button");
+  expect(button.all().some(n => n.tag === "select")).toBe(false);
+  button.onclick!();
+  expect(menu.show).toHaveBeenCalledOnce();
+  expect(button.attrs["aria-expanded"]).toBe("true");
+  button.onclick!();
+  expect(menu.show).toHaveBeenCalledOnce();
+  expect(menuItems.filter(item => item.checked).map(item => item.title)).toEqual(["Vertical"]);
+  expect(menuItems.map(item => item.title)).not.toContain("Horizontal");
+  menu.dismiss();
+  expect(button.attrs["aria-expanded"]).toBe("false");
+  button.onclick!();
+  expect(menu.show).toHaveBeenCalledTimes(2);
+  const blocks = menuItems.find(item => item.title === "Blocks")!;
+  blocks.click();
+  blocks.click();
+  expect(plugin.persist).toHaveBeenCalledOnce();
+  expect(mode === "day" ? data.dayLayout : data.weekLayout).toBe("blocks");
+  menu.dismiss();
+  button.onclick!();
+  expect(menuItems.find(item => item.title === "Blocks")!.checked).toBe(true);
+  menuItems.find(item => item.title === "Minimal Blocks")!.click();
+  expect(root.querySelector(".tasktime-minimal-nav")).toBeTruthy();
+  expect(plugin.persist).toHaveBeenCalledOnce();
+});
+
+it("keeps mobile Undo in the single View options menu without shifting toolbar buttons", () => {
+  vi.stubGlobal("document", { activeElement: null });
+  const data = configuration({ dayLayout: "vertical" });
+  const plugin = { data, getPlan: () => [], getAllDay: () => [], canUndoSchedule: true, undoSchedule: vi.fn() };
+  const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+  Object.assign(root.ownerDocument, { body: { classList: { contains: (name: string) => name === "is-mobile" } } });
+  Object.assign(view, { contentEl: root, date: "2026-12-09" });
+  view.refresh();
+  expect(root.querySelector(".tasktime-visibility-shortcut")).toBeNull();
+  expect(root.all().some(n => n.attrs["aria-label"] === "Undo last schedule change")).toBe(false);
+  const options = root.querySelector(".tasktime-visibility-menu")!;
+  options.onclick!();
+  options.onclick!();
+  expect(menu.show).toHaveBeenCalledOnce();
+  expect(menu.show).toHaveBeenCalledWith(expect.anything(), options.ownerDocument);
+  menuItems.find(item => item.title === "Undo last schedule change")!.click();
+  expect(plugin.undoSchedule).toHaveBeenCalledOnce();
+  menu.dismiss();
+  expect(options.attrs["aria-expanded"]).toBe("false");
 });
 
 it("renders each calendar layout without legacy inbox controls", () => {

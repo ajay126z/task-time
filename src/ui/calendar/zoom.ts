@@ -38,6 +38,7 @@ export interface ZoomPoint { x: number; y: number }
 export function bindPlannerZoom(root: HTMLElement, getZoom: () => number,
   change: (zoom: number, point: ZoomPoint) => void): () => void {
   const doc = root.ownerDocument;
+  const win = doc.defaultView ?? window;
   const touches = new Map<number, ZoomPoint>();
   let pinchDistance = 0, pinchZoom = 1;
   let suppressClick = false;
@@ -55,7 +56,7 @@ export function bindPlannerZoom(root: HTMLElement, getZoom: () => number,
   const down = (event: PointerEvent) => {
     if (event.pointerType !== "touch" || !surface(event.target)) return;
     if (touches.size >= 2) { event.preventDefault(); event.stopPropagation(); return; }
-    if (!touches.size) { suppressClick = false; window.clearTimeout(resetTimer); }
+    if (!touches.size) { suppressClick = false; win.clearTimeout(resetTimer); }
     touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (touches.size === 1) {
       const target = event.target as Element;
@@ -70,9 +71,9 @@ export function bindPlannerZoom(root: HTMLElement, getZoom: () => number,
     // Cancel any one-finger task drag before the gesture becomes a zoom.
     const ids = [...touches.keys()];
     const saved = [...touches.entries()];
-    for (const pointerId of ids) doc.dispatchEvent(new PointerEvent("pointercancel", { pointerId }));
+    for (const pointerId of ids) doc.dispatchEvent(new win.PointerEvent("pointercancel", { pointerId }));
     touches.clear(); for (const [id, point] of saved) touches.set(id, point);
-    pan = null; suppressClick = true; window.clearTimeout(resetTimer);
+    pan = null; suppressClick = true; win.clearTimeout(resetTimer);
     pinchDistance = Math.max(1, distance()); pinchZoom = getZoom();
     for (const id of ids) { try { root.setPointerCapture(id); } catch { /* pointer may have ended */ } }
   };
@@ -100,13 +101,11 @@ export function bindPlannerZoom(root: HTMLElement, getZoom: () => number,
       const step = periodSwipe(dx, dy, event.timeStamp - pan.time);
       if (step && host.matches(".tasktime-week-body") && host.scrollWidth <= host.clientWidth + 1) {
         root.querySelector<HTMLButtonElement>(step > 0 ? ".tasktime-next-period" : ".tasktime-previous-period")?.click();
-      } else if (Math.abs(dy) > 50 && Math.abs(dy) > Math.abs(dx) && host.matches(".tasktime-week-body, .tasktime-week-horizontal")) {
-        if (dy > 0 || host.scrollTop > pan.top) root.classList.toggle("tasktime-nav-folded", dy < 0);
       }
     }
     try { root.releasePointerCapture(event.pointerId); } catch { /* optional */ }
     if (touches.size < 2) { pinchDistance = 0; pan = null; }
-    if (!touches.size) resetTimer = window.setTimeout(() => { suppressClick = false; }, 300);
+    if (!touches.size) resetTimer = win.setTimeout(() => { suppressClick = false; }, 300);
   };
   const click = (event: MouseEvent) => {
     if (suppressClick && surface(event.target)) { event.preventDefault(); event.stopImmediatePropagation(); }
@@ -120,11 +119,11 @@ export function bindPlannerZoom(root: HTMLElement, getZoom: () => number,
   root.addEventListener("click", click, true);
   doc.addEventListener("pointermove", move, { passive: false, capture: true });
   doc.addEventListener("pointerup", up, true); doc.addEventListener("pointercancel", up, true);
-  doc.defaultView?.addEventListener("blur", blur);
+  win.addEventListener("blur", blur);
   return () => {
-    window.clearTimeout(resetTimer); blur();
+    win.clearTimeout(resetTimer); blur();
     root.removeEventListener("wheel", wheel, { capture: true }); root.removeEventListener("pointerdown", down, { capture: true }); root.removeEventListener("click", click, { capture: true });
     doc.removeEventListener("pointermove", move, { capture: true }); doc.removeEventListener("pointerup", up, { capture: true }); doc.removeEventListener("pointercancel", up, { capture: true });
-    doc.defaultView?.removeEventListener("blur", blur);
+    win.removeEventListener("blur", blur);
   };
 }
