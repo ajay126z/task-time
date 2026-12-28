@@ -5,7 +5,7 @@ import { setIcon } from "obsidian";
 import { weekStart } from "../../domain/weekly";
 import { renderPeriodNav } from "./period-nav";
 import type { PlannerContext } from "./context";
-type ToolbarContext = Pick<PlannerContext, "screen" | "displayedDays" | "mode" | "monthListJump" | "captureSpan" | "centerTimeline" | "syncVisible" | "render" | "hideAllDay" | "plugin" | "showTasks" | "date" | "weekScroll" | "focusNow" | "zoom" | "setZoom" | "selectDate">;
+type ToolbarContext = Pick<PlannerContext, "minimalBlocks" | "screen" | "displayedDays" | "mode" | "monthListJump" | "captureSpan" | "centerTimeline" | "syncVisible" | "render" | "hideAllDay" | "plugin" | "showTasks" | "date" | "weekScroll" | "focusNow" | "zoom" | "setZoom" | "selectDate">;
 
 const layouts = {
   blocks: { name: "Blocks", icon: "layout-grid" },
@@ -16,6 +16,16 @@ const layouts = {
 };
 
 export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement, isToday: boolean) {
+  if (context.minimalBlocks) {
+    const bar = root.createDiv({ cls: "tasktime-minimal-nav" });
+    renderPeriodNav(context, bar, context.date, isToday, true);
+    const exit = iconButton(bar, "maximize-2", "Exit Minimal Blocks", () => {
+      context.minimalBlocks = false;
+      context.render();
+    });
+    exit.setAttribute("data-tt-nav", "layout");
+    return;
+  }
   const toolbar = root.createDiv({ cls: "tasktime-toolbar" });
   const days = context.mode === "week" ? context.displayedDays : [context.date];
   const selectedDate = days.includes(context.date) ? context.date : days[0];
@@ -98,6 +108,7 @@ function renderLayout(context: ToolbarContext, views: HTMLElement) {
   const options: (keyof typeof layouts)[] = context.mode === "day" ? ["circle", "vertical", "blocks"]
     : data.enableWeekHorizontal ? ["vertical", "horizontal", "blocks", "list"] : ["vertical", "blocks", "list"];
   for (const value of options) layout.createEl("option", { value, text: layouts[value].name });
+  layout.createEl("option", { value: "minimal", text: "Minimal Blocks" });
   const selected = context.mode === "day" ? data.dayLayout
     : data.weekLayout === "horizontal" && !data.enableWeekHorizontal ? "vertical" : data.weekLayout;
   layout.value = selected;
@@ -108,6 +119,11 @@ function renderLayout(context: ToolbarContext, views: HTMLElement) {
   };
   display(selected);
   layout.onchange = () => {
+    if (layout.value === "minimal") {
+      context.minimalBlocks = true;
+      context.render();
+      return;
+    }
     display(layout.value as keyof typeof layouts);
     if (context.mode === "day") context.plugin.data.dayLayout = layout.value as typeof data.dayLayout;
     else context.plugin.data.weekLayout = layout.value as typeof data.weekLayout;

@@ -11,6 +11,7 @@ export interface PlannerContext {
   date: string;
   readonly displayedDays: string[];
   zoom: number;
+  minimalBlocks: boolean;
   showTasks: boolean;
   hideAllDay: boolean;
   weeklyTasksCollapsed: boolean;

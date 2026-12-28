@@ -64,7 +64,7 @@ export function blockAppearance(wrap: HTMLElement, o: WeekViewOptions, from: num
         const hasIcon = mode !== "text" && addCategoryIcon(label, category?.icon);
         if (mode === "icon") label.addClass("is-icon-only");
         const status = indicator(activity, o);
-        if (!hasIcon && (mode !== "icon" || !status)) label.setAttribute("data-initials", blockInitials(activity.name));
+        if (!o.minimalBlocks && !hasIcon && (mode !== "icon" || !status)) label.setAttribute("data-initials", blockInitials(activity.name));
         if (status) {
           // Keep the badge in the first tile even when its title spans a whole run.
           if (mode === "icon" && hasIcon) {

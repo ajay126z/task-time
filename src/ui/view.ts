@@ -88,6 +88,7 @@ export class TaskTimeView extends ItemView {
   private renderedToday = "";
   private renderedDate = "";
   private renderedLayout = "";
+  private minimalBlocks = false;
   private clockRatio = 60;
   private weekRatio = 60;
   private monthRatio = 70;
@@ -116,6 +117,7 @@ export class TaskTimeView extends ItemView {
     const view = this;
     return {
       screen: view.screen,
+      get minimalBlocks() { return view.minimalBlocks; }, set minimalBlocks(value) { view.minimalBlocks = value; },
       get plugin() { return view.plugin; },
       get displayedDays() { return view.displayedDays; },
       get priorityTags() { return view.priorityTags; },
@@ -266,8 +268,8 @@ export class TaskTimeView extends ItemView {
     if (oldScroll && !this.centerTimeline) this.tlScroll = oldScroll.scrollLeft;
     if (this.mode === "week" && oldScroll) { this.horizontalWeekScroll = oldScroll.scrollLeft; this.horizontalWeekTop = oldScroll.scrollTop; }
     const oldWeek = root.querySelector(".tasktime-week-body");
-    const layout = this.mode === "day" ? this.plugin.data.dayLayout : this.plugin.data.weekLayout;
-    const layoutKey = this.mode + "/" + layout;
+    const layout = this.minimalBlocks ? "blocks" : this.mode === "day" ? this.plugin.data.dayLayout : this.plugin.data.weekLayout;
+    const layoutKey = this.mode + "/" + (this.minimalBlocks ? "minimal" : layout);
     if (this.renderedLayout !== layoutKey) this.brush.open = false;
     this.renderedLayout = layoutKey;
     if (oldWeek && !this.focusNow) {
@@ -297,9 +299,15 @@ export class TaskTimeView extends ItemView {
     if (this.mode !== "week" || weekStep(this.plugin.data) === 7) this.weekPageStart = undefined;
     this.drawNav(root, this.date === today);
     const mode = this.mode;
-    drawBlockSummary(root, mode, this.date, today, nowMin, this.plugin.data, day => this.plugin.getPlan(day),
+    if (!this.minimalBlocks) drawBlockSummary(root, mode, this.date, today, nowMin, this.plugin.data, day => this.plugin.getPlan(day),
       mode === "week" ? this.displayedDays : [this.date], this.blockDetails[mode], open => { this.blockDetails[mode] = open; this.render(); });
     if (navFocus) root.querySelector<HTMLElement>('[data-tt-nav="' + navFocus + '"]')?.focus({ preventScroll: true });
+    if (this.minimalBlocks) {
+      const split = root.createDiv({ cls: "tasktime-split tasktime-minimal-blocks" });
+      const pane = split.createDiv({ cls: "tasktime-clock-pane tasktime-fill-pane tasktime-calendar-expanded tasktime-vertical-pane" });
+      this.renderWeek(pane, nowMin, today, mode === "day");
+      return;
+    }
 
     if (this.mode === "month") {
       const continuous = this.plugin.data.continuousMonthAgenda;
@@ -501,6 +509,7 @@ export class TaskTimeView extends ItemView {
       return;
     }
     if (target === "today") { this.selectDate(dateKey(new Date())); return; }
+    this.minimalBlocks = false;
     const previousDay = this.plugin.data.dayLayout, previousWeek = this.plugin.data.weekLayout;
     if (target.startsWith("day-")) {
       this.mode = "day";
@@ -520,6 +529,7 @@ export class TaskTimeView extends ItemView {
 
   /** Explicitly opening the clock returns to today and the current time. */
   showToday() {
+    this.minimalBlocks = false;
     this.mode = "day"; this.centerTimeline = true;
     this.focusCapture(dateKey(new Date()));
   }
@@ -528,7 +538,7 @@ export class TaskTimeView extends ItemView {
     if (this.busy || this.mode === "month") return;
     const next = clampZoom(value);
     if (Math.abs(next - this.zoom) < 0.001) return;
-    let layout = this.mode === "week" ? this.plugin.data.weekLayout : this.plugin.data.dayLayout;
+    let layout = this.minimalBlocks ? "blocks" : this.mode === "week" ? this.plugin.data.weekLayout : this.plugin.data.dayLayout;
     if (layout === "circle" && point) {
       const timeline = this.contentEl.querySelector<HTMLElement>(".tasktime-tl-scroll");
       const r = timeline?.getBoundingClientRect();

@@ -307,6 +307,8 @@ Choose **None** under **Block labels** to hide names and symbols. You can still 
 
 ### Blocks layout
 
+Choose **Minimal Blocks** from the Day or Week layout selector for a compact grid with time labels and category icons. Each interval stays separate even when connected blocks are enabled. Week keeps its day headers. Use the arrows to browse, tap the date to return to today, or use the expand icon to restore the full planner. This mode is temporary and applies only to the current pane. Your saved layout, task lists and other display preferences stay intact. Tap or drag on free blocks to plan time and select an activity to see its details.
+
 Choose **Blocks** in the Day or Week layout selector, or run **TaskTime: Open Day: Blocks** or **TaskTime: Open Week: Blocks** from the command palette.
 
 **Blocks** is a calendar layout for scheduling. **Time blocks** is the optional progress strip above the calendar. You can use either one on its own. To change tile duration, enable **Settings → TaskTime → Time blocks → Enable time blocks**, then choose **Day blocks** or **Week blocks**. Hide the strip through **View options** to keep your preferred tile size without showing the counts.

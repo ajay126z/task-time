@@ -80,6 +80,32 @@ class Node {
   contains(node: Node) { return this.all().includes(node); }
 }
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
+it.each(["day", "week"] as const)("temporarily shows Minimal Blocks in %s without changing saved layouts", mode => {
+  vi.stubGlobal("document", { activeElement: null });
+  const data = configuration({ dayLayout: "circle", weekLayout: "horizontal", enableWeekHorizontal: true,
+    timeBlocksEnabled: true, weekDaysShown: 3, showActivityLegend: true });
+  const plugin = { data, getAllDay: () => [], getPlan: () => [], persist: vi.fn() };
+  const view = new TaskTimeView({} as never, plugin as never);
+  const root = new Node();
+  Object.assign(view, { mode, contentEl: root, date: "2026-12-09" });
+  view.refresh();
+  const layout = root.querySelector(".tasktime-layout-picker")!.children.find(n => n.tag === "select")!;
+  layout.value = "minimal";
+  layout.onchange!();
+  expect(root.children.map(n => n.className)).toEqual(["tasktime-minimal-nav", "tasktime-split tasktime-minimal-blocks"]);
+  const options = vi.mocked(drawWeek).mock.calls.at(-1)![1];
+  expect(options).toMatchObject({ layout: "vertical", showActivityLegend: false, hideAllDay: true,
+    blockLabelMode: "icon", connectBlocks: false, showDayHeaders: mode === "week" });
+  expect(options.blockSize).toBeGreaterThan(0);
+  expect(options.days).toHaveLength(mode === "day" ? 1 : 3);
+  expect(root.querySelector(".tasktime-today")!.textContent.length).toBeGreaterThan(4);
+  root.all().find(n => n.attrs["aria-label"] === "Exit Minimal Blocks")!.onclick!();
+  expect(root.querySelector(".tasktime-toolbar")).toBeTruthy();
+  expect(data.dayLayout).toBe("circle");
+  expect(data.weekLayout).toBe("horizontal");
+  expect(plugin.persist).not.toHaveBeenCalled();
+});
+
 it("renders each calendar layout without legacy inbox controls", () => {
   vi.stubGlobal("document", { activeElement: null });
   const data = configuration(null);
@@ -96,7 +122,7 @@ it("renders each calendar layout without legacy inbox controls", () => {
       : vi.mocked(drawWeek).mock.calls[0][1];
     expect(rendered.hours).toBeUndefined();
     if (layout === "vertical") expect(vi.mocked(drawWeek).mock.calls[0][1].days).toEqual(["2026-12-09"]);
-    expect(root.all().find(node => node.attrs["aria-label"] === "Schedule layout")!.children.map(node => node.value)).toEqual(["circle", "vertical", "blocks"]);
+    expect(root.all().find(node => node.attrs["aria-label"] === "Schedule layout")!.children.map(node => node.value)).toEqual(["circle", "vertical", "blocks", "minimal"]);
     expect(root.all().some((node) => /Save to inbox/.test(node.textContent + Object.values(node.attrs).join(" ")))).toBe(false);
   }
   Object.assign(view, { mode: "week" }); data.weekStartsOn = 3;
@@ -675,7 +701,7 @@ it("removes the Week note shortcut and disabled horizontal layout while keeping 
   const view = new TaskTimeView({} as never, plugin as never), root = new Node();
   Object.assign(view, { contentEl: root, date: "2026-12-09", mode: "week" }); view.refresh();
   expect(root.all().some(n => n.attrs["aria-label"] === "Open selected Daily Note")).toBe(false);
-  expect(root.all().filter(n => n.tag === "option").map(n => n.value)).toEqual(["vertical", "blocks", "list"]);
+  expect(root.all().filter(n => n.tag === "option").map(n => n.value)).toEqual(["vertical", "blocks", "list", "minimal"]);
   expect(vi.mocked(drawWeek).mock.calls.at(-1)![1].layout).toBe("vertical");
   expect(configuration(null).showDayTimeline).toBe(true);
   expect(configuration(null).enableWeekHorizontal).toBe(true);

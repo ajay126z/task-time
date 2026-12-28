@@ -6534,7 +6534,7 @@ function blockAppearance(wrap, o, from, to) {
         const hasIcon = mode !== "text" && addCategoryIcon(label, category == null ? void 0 : category.icon);
         if (mode === "icon") label.addClass("is-icon-only");
         const status = indicator(activity, o);
-        if (!hasIcon && (mode !== "icon" || !status)) label.setAttribute("data-initials", blockInitials(activity.name));
+        if (!o.minimalBlocks && !hasIcon && (mode !== "icon" || !status)) label.setAttribute("data-initials", blockInitials(activity.name));
         if (status) {
           if (mode === "icon" && hasIcon) {
             label.addClass("has-status-badge");
@@ -9664,7 +9664,7 @@ var PlannerCalendarBindings = class {
   createEntry(day, start, duration) {
     var _a;
     const { brush, plugin, contentEl } = this.context;
-    if (!plugin.data.showPaintButton) {
+    if (this.context.minimalBlocks || !plugin.data.showPaintButton) {
       const rules = enabledActivityColors(plugin.data);
       if (rules == null ? void 0 : rules.length) {
         return pickCategory(
@@ -9691,11 +9691,12 @@ var PlannerCalendarBindings = class {
     const days = singleDay ? [this.context.date] : this.context.displayedDays;
     const plans = {};
     for (const day of days) plans[day] = this.context.plugin.getPlan(day);
-    const { brush, plugin } = this.context;
-    const blocks = (singleDay ? plugin.data.dayLayout : plugin.data.weekLayout) === "blocks";
-    paintPalette(root, this.context, Object.values(plans).flat(), blocks);
+    const { brush, plugin, minimalBlocks } = this.context;
+    const blocks = minimalBlocks || (singleDay ? plugin.data.dayLayout : plugin.data.weekLayout) === "blocks";
+    const hideAllDay = minimalBlocks || this.context.hideAllDay;
+    if (!minimalBlocks) paintPalette(root, this.context, Object.values(plans).flat(), blocks);
     drawWeek(root, {
-      weeklyTarget: !singleDay && plugin.data.weeklyTasksEnabled && !plugin.data.hideWeeklyNoteTasks ? weeklyKey(weekStart(days[0], plugin.data.weekStartsOn)) : void 0,
+      weeklyTarget: !minimalBlocks && !singleDay && plugin.data.weeklyTasksEnabled && !plugin.data.hideWeeklyNoteTasks ? weeklyKey(weekStart(days[0], plugin.data.weekStartsOn)) : void 0,
       paint: blocks && brush.open ? { save: (day, start, duration) => this.createEntry(day, start, duration) } : void 0,
       quickAdd: !blocks && brush.open,
       showDayHeaders: !singleDay,
@@ -9704,20 +9705,21 @@ var PlannerCalendarBindings = class {
       gridInterval: this.context.plugin.data.gridInterval,
       zoom: this.context.zoom,
       selection: this.context.captureSpan ? { date: this.context.date, ...this.context.captureSpan } : void 0,
-      layout: !singleDay && this.context.plugin.data.enableWeekHorizontal && this.context.plugin.data.weekLayout === "horizontal" ? "horizontal" : "vertical",
+      layout: !minimalBlocks && !singleDay && this.context.plugin.data.enableWeekHorizontal && this.context.plugin.data.weekLayout === "horizontal" ? "horizontal" : "vertical",
       blockShape: this.context.plugin.data.blockShape,
       blockDensity: this.context.plugin.data.blockDensity,
       blockSpacing: this.context.plugin.data.blockSpacing,
       showBlockTags: plugin.data.showBlockTags,
-      blockLabelMode: plugin.data.blockLabelMode,
+      minimalBlocks,
+      blockLabelMode: minimalBlocks ? plugin.data.blockLabelMode === "none" ? "none" : "icon" : plugin.data.blockLabelMode,
       blockTaskStatus: plugin.data.blockTaskStatus,
       showBlockEventDiamond: plugin.data.showBlockEventDiamond,
-      connectBlocks: plugin.data.connectBlocks,
+      connectBlocks: !minimalBlocks && plugin.data.connectBlocks,
       softenCompletedBlocks: plugin.data.softenCompletedBlocks,
       showBlockProgress: this.context.plugin.data.showBlockProgress,
-      showActivityLegend: this.context.plugin.data.showActivityLegend,
-      blockHighlight: this.context.blockHighlight,
-      blockSize: singleDay ? this.context.plugin.data.dayLayout === "blocks" ? this.context.plugin.data.blockDurations.day || 10 : void 0 : this.context.plugin.data.weekLayout === "blocks" ? this.context.plugin.data.blockDurations.week || 60 : void 0,
+      showActivityLegend: !minimalBlocks && plugin.data.showActivityLegend,
+      blockHighlight: minimalBlocks ? void 0 : this.context.blockHighlight,
+      blockSize: !blocks ? void 0 : singleDay ? plugin.data.blockDurations.day || 10 : plugin.data.blockDurations.week || 60,
       onLink: (day, target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, day),
       days,
       plans,
@@ -9727,10 +9729,10 @@ var PlannerCalendarBindings = class {
       clockFormat: this.context.plugin.data.clockFormat,
       todayKey: today,
       nowMin,
-      hideAllDay: this.context.hideAllDay,
+      hideAllDay,
       childDisclosure: (day, id) => this.context.childDisclosure(day, id),
       expandedAllDay: this.context.expandedAllDay,
-      renderAllDay: this.context.hideAllDay ? void 0 : this.context.drawAllDay,
+      renderAllDay: hideAllDay ? void 0 : this.context.drawAllDay,
       onToAllDay: (from, id, to) => this.context.plugin.moveTimedToAllDay(from, id, to),
       onAllDayDrop: (from, id, day, span) => this.context.plugin.moveAllDay(from, id, day, span.start, span.duration),
       onMenu: (point, day, task) => this.context.plugin.showTaskMenu(point, day, task),
@@ -10209,7 +10211,7 @@ function movePeriod(context, step) {
   const anchor = mode === "week" && count < 7 ? context.displayedDays[0] : date;
   context.selectDate(mode === "month" ? shiftMonth(date, step) : addDays(anchor, step * count));
 }
-function renderPeriodNav(context, tools, date, isToday) {
+function renderPeriodNav(context, tools, date, isToday, minimal = false) {
   const nav = tools.createDiv({ cls: "tasktime-date-nav", attr: { role: "group", "aria-label": "Date navigation" } });
   const { mode } = context;
   const count = mode === "week" ? weekStep(context.plugin.data) : 1;
@@ -10228,7 +10230,7 @@ function renderPeriodNav(context, tools, date, isToday) {
   const current = mode === "week" ? context.displayedDays.includes(today) : mode === "month" ? date.slice(0, 7) === today.slice(0, 7) : isToday;
   if (current) center.setAttribute("aria-current", "date");
   center.onclick = () => {
-    if (mode === "day" && context.plugin.data.dayLayout !== "circle") {
+    if (mode === "day" && (minimal || context.plugin.data.dayLayout !== "circle")) {
       context.focusNow = true;
       context.weekScroll = null;
     }
@@ -10239,13 +10241,20 @@ function renderPeriodNav(context, tools, date, isToday) {
   next.addClass("tasktime-next-period");
   next.setAttribute("data-tt-nav", "next");
   nav.onkeydown = (event) => {
-    if (event.target === picker || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.target !== center && event.target !== next && event.target !== previous || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (!["ArrowLeft", "ArrowRight", "Home"].includes(event.key)) return;
     event.preventDefault();
     event.stopPropagation();
     if (event.key === "Home") center.click();
     else move(event.key === "ArrowLeft" ? -1 : 1);
   };
+  if (minimal) {
+    const days = context.displayedDays;
+    const short = new Intl.DateTimeFormat(void 0, { day: "numeric", month: "short" });
+    center.textContent = mode === "week" && days.length > 1 ? short.format(parseKey(days[0])) + " \u2013 " + short.format(parseKey(days[days.length - 1])) : weekdayFormat.format(parseKey(anchor)) + ", " + short.format(parseKey(anchor));
+    center.setAttribute("aria-label", center.textContent + " \xB7 " + label);
+    return;
+  }
   nav.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
   const jump = nav.createDiv({ cls: "tasktime-jump" });
   (0, import_obsidian27.setIcon)(jump.createSpan({ cls: "tasktime-date-symbol", attr: { "aria-hidden": "true" } }), "calendar-days");
@@ -10344,6 +10353,16 @@ var layouts = {
   list: { name: "Tasks list", icon: "list" }
 };
 function renderPlannerToolbar(context, root, isToday) {
+  if (context.minimalBlocks) {
+    const bar = root.createDiv({ cls: "tasktime-minimal-nav" });
+    renderPeriodNav(context, bar, context.date, isToday, true);
+    const exit = iconButton(bar, "maximize-2", "Exit Minimal Blocks", () => {
+      context.minimalBlocks = false;
+      context.render();
+    });
+    exit.setAttribute("data-tt-nav", "layout");
+    return;
+  }
   const toolbar = root.createDiv({ cls: "tasktime-toolbar" });
   const days = context.mode === "week" ? context.displayedDays : [context.date];
   const selectedDate = days.includes(context.date) ? context.date : days[0];
@@ -10424,6 +10443,7 @@ function renderLayout(context, views) {
   const data = context.plugin.data;
   const options = context.mode === "day" ? ["circle", "vertical", "blocks"] : data.enableWeekHorizontal ? ["vertical", "horizontal", "blocks", "list"] : ["vertical", "blocks", "list"];
   for (const value of options) layout.createEl("option", { value, text: layouts[value].name });
+  layout.createEl("option", { value: "minimal", text: "Minimal Blocks" });
   const selected2 = context.mode === "day" ? data.dayLayout : data.weekLayout === "horizontal" && !data.enableWeekHorizontal ? "vertical" : data.weekLayout;
   layout.value = selected2;
   const display = (key) => {
@@ -10433,6 +10453,11 @@ function renderLayout(context, views) {
   };
   display(selected2);
   layout.onchange = () => {
+    if (layout.value === "minimal") {
+      context.minimalBlocks = true;
+      context.render();
+      return;
+    }
     display(layout.value);
     if (context.mode === "day") context.plugin.data.dayLayout = layout.value;
     else context.plugin.data.weekLayout = layout.value;
@@ -10474,6 +10499,7 @@ var TaskTimeView = class extends import_obsidian30.ItemView {
     this.renderedToday = "";
     this.renderedDate = "";
     this.renderedLayout = "";
+    this.minimalBlocks = false;
     this.clockRatio = 60;
     this.weekRatio = 60;
     this.monthRatio = 70;
@@ -10529,6 +10555,12 @@ var TaskTimeView = class extends import_obsidian30.ItemView {
     const view = this;
     return {
       screen: view.screen,
+      get minimalBlocks() {
+        return view.minimalBlocks;
+      },
+      set minimalBlocks(value) {
+        view.minimalBlocks = value;
+      },
       get plugin() {
         return view.plugin;
       },
@@ -10824,8 +10856,8 @@ var TaskTimeView = class extends import_obsidian30.ItemView {
       this.horizontalWeekTop = oldScroll.scrollTop;
     }
     const oldWeek = root.querySelector(".tasktime-week-body");
-    const layout = this.mode === "day" ? this.plugin.data.dayLayout : this.plugin.data.weekLayout;
-    const layoutKey = this.mode + "/" + layout;
+    const layout = this.minimalBlocks ? "blocks" : this.mode === "day" ? this.plugin.data.dayLayout : this.plugin.data.weekLayout;
+    const layoutKey = this.mode + "/" + (this.minimalBlocks ? "minimal" : layout);
     if (this.renderedLayout !== layoutKey) this.brush.open = false;
     this.renderedLayout = layoutKey;
     if (oldWeek && !this.focusNow) {
@@ -10852,7 +10884,7 @@ var TaskTimeView = class extends import_obsidian30.ItemView {
     if (this.mode !== "week" || weekStep(this.plugin.data) === 7) this.weekPageStart = void 0;
     this.drawNav(root, this.date === today);
     const mode = this.mode;
-    drawBlockSummary(
+    if (!this.minimalBlocks) drawBlockSummary(
       root,
       mode,
       this.date,
@@ -10868,6 +10900,12 @@ var TaskTimeView = class extends import_obsidian30.ItemView {
       }
     );
     if (navFocus) (_g = root.querySelector('[data-tt-nav="' + navFocus + '"]')) == null ? void 0 : _g.focus({ preventScroll: true });
+    if (this.minimalBlocks) {
+      const split2 = root.createDiv({ cls: "tasktime-split tasktime-minimal-blocks" });
+      const pane = split2.createDiv({ cls: "tasktime-clock-pane tasktime-fill-pane tasktime-calendar-expanded tasktime-vertical-pane" });
+      this.renderWeek(pane, nowMin, today, mode === "day");
+      return;
+    }
     if (this.mode === "month") {
       const continuous = this.plugin.data.continuousMonthAgenda;
       if (this.renderedMonthContinuous !== continuous) this.monthListJump = true;
@@ -11091,6 +11129,7 @@ var TaskTimeView = class extends import_obsidian30.ItemView {
       this.selectDate(dateKey(/* @__PURE__ */ new Date()));
       return;
     }
+    this.minimalBlocks = false;
     const previousDay = this.plugin.data.dayLayout, previousWeek = this.plugin.data.weekLayout;
     if (target.startsWith("day-")) {
       this.mode = "day";
@@ -11113,6 +11152,7 @@ var TaskTimeView = class extends import_obsidian30.ItemView {
   }
   /** Explicitly opening the clock returns to today and the current time. */
   showToday() {
+    this.minimalBlocks = false;
     this.mode = "day";
     this.centerTimeline = true;
     this.focusCapture(dateKey(/* @__PURE__ */ new Date()));
@@ -11122,7 +11162,7 @@ var TaskTimeView = class extends import_obsidian30.ItemView {
     if (this.busy || this.mode === "month") return;
     const next = clampZoom(value);
     if (Math.abs(next - this.zoom) < 1e-3) return;
-    let layout = this.mode === "week" ? this.plugin.data.weekLayout : this.plugin.data.dayLayout;
+    let layout = this.minimalBlocks ? "blocks" : this.mode === "week" ? this.plugin.data.weekLayout : this.plugin.data.dayLayout;
     if (layout === "circle" && point) {
       const timeline = this.contentEl.querySelector(".tasktime-tl-scroll");
       const r = timeline == null ? void 0 : timeline.getBoundingClientRect();

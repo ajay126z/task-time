@@ -31,7 +31,7 @@ export function movePeriod(context: NavContext, step: number) {
   context.selectDate(mode === "month" ? shiftMonth(date, step) : addDays(anchor, step * count));
 }
 
-export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: string, isToday: boolean) {
+export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: string, isToday: boolean, minimal = false) {
   const nav = tools.createDiv({ cls: "tasktime-date-nav", attr: { role: "group", "aria-label": "Date navigation" } });
   const { mode } = context;
   const count = mode === "week" ? weekStep(context.plugin.data) : 1;
@@ -51,7 +51,7 @@ export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: s
     : mode === "month" ? date.slice(0, 7) === today.slice(0, 7) : isToday;
   if (current) center.setAttribute("aria-current", "date");
   center.onclick = () => {
-    if (mode === "day" && context.plugin.data.dayLayout !== "circle") {
+    if (mode === "day" && (minimal || context.plugin.data.dayLayout !== "circle")) {
       context.focusNow = true;
       context.weekScroll = null;
     }
@@ -62,13 +62,22 @@ export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: s
   next.addClass("tasktime-next-period");
   next.setAttribute("data-tt-nav", "next");
   nav.onkeydown = event => {
-    if (event.target === picker || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.target !== center && event.target !== next && event.target !== previous || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (!["ArrowLeft", "ArrowRight", "Home"].includes(event.key)) return;
     event.preventDefault();
     event.stopPropagation();
     if (event.key === "Home") center.click();
     else move(event.key === "ArrowLeft" ? -1 : 1);
   };
+  if (minimal) {
+    const days = context.displayedDays;
+    const short = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+    center.textContent = mode === "week" && days.length > 1
+      ? short.format(parseKey(days[0])) + " – " + short.format(parseKey(days[days.length - 1]))
+      : weekdayFormat.format(parseKey(anchor)) + ", " + short.format(parseKey(anchor));
+    center.setAttribute("aria-label", center.textContent + " · " + label);
+    return;
+  }
   nav.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
   const jump = nav.createDiv({ cls: "tasktime-jump" });
   setIcon(jump.createSpan({ cls: "tasktime-date-symbol", attr: { "aria-hidden": "true" } }), "calendar-days");

@@ -2070,3 +2070,18 @@
 .tasktime-focus-next strong { grid-column: 1 / -1; }
 .tasktime-focus .tasktime-focus-type { letter-spacing: .04em; text-transform: none; color: var(--text-muted); }
 .tasktime-focus .tasktime-focus-caption { font-size: var(--tt-caption); }
+
+/* Minimal Blocks keeps navigation centered independently of the exit control. */
+.tasktime-minimal-nav {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  flex: 0 0 auto;
+}
+.tasktime-minimal-nav .tasktime-date-nav { grid-column: 2; gap: 3px; }
+.tasktime-view .tasktime-minimal-nav > button { justify-self: end; }
+.tasktime-view .tasktime-minimal-nav button.tasktime-today { background: transparent; }
+.tasktime-view .tasktime-minimal-nav button.tasktime-today:hover { background: var(--background-modifier-hover); }
+.tasktime-minimal-nav button[aria-current="date"] { color: var(--text-accent); }
+.tasktime-minimal-blocks .tasktime-week { border: 0; }
+.is-mobile .tasktime-view .tasktime-minimal-nav > button { width: 40px; height: 40px; }

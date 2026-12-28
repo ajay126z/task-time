@@ -9,14 +9,14 @@ import { drawDial } from "../calendar/dial";
 import { drawTimeline } from "../calendar/timeline";
 import { WEEK_HOUR_PX, drawWeek } from "../calendar/week";
 import type { PlannerContext } from "./context";
-type CalendarContext = Pick<PlannerContext, "brush" | "clockActivities" | "blockHighlight" | "displayedDays" | "date" | "plugin" | "zoom" | "captureSpan" | "priorityTags" | "hideAllDay" | "expandedAllDay" | "childDisclosure" | "drawAllDay" | "previewCapture" | "focusCapture" | "mode" | "selectDate" | "busy" | "dirty" | "render" | "horizontalWeekScroll" | "horizontalWeekTop" | "focusNow" | "weekScroll" | "half" | "contentEl" | "dialScroll" | "dayTimelineObserver" | "centerTimeline" | "tlScroll" | "positionTimeline">;
+type CalendarContext = Pick<PlannerContext, "minimalBlocks" | "brush" | "clockActivities" | "blockHighlight" | "displayedDays" | "date" | "plugin" | "zoom" | "captureSpan" | "priorityTags" | "hideAllDay" | "expandedAllDay" | "childDisclosure" | "drawAllDay" | "previewCapture" | "focusCapture" | "mode" | "selectDate" | "busy" | "dirty" | "render" | "horizontalWeekScroll" | "horizontalWeekTop" | "focusNow" | "weekScroll" | "half" | "contentEl" | "dialScroll" | "dayTimelineObserver" | "centerTimeline" | "tlScroll" | "positionTimeline">;
 
 /** Adapts view state and plugin actions to the calendar renderers and restores scroll. */
 export class PlannerCalendarBindings {
   constructor(private context: CalendarContext) { }
   private createEntry(day: string, start: number, duration: number) {
     const { brush, plugin, contentEl } = this.context;
-    if (!plugin.data.showPaintButton) {
+    if (this.context.minimalBlocks || !plugin.data.showPaintButton) {
       const rules = enabledActivityColors(plugin.data);
       if (rules?.length) {
         return pickCategory(plugin, rules, day, start, duration,
@@ -39,11 +39,12 @@ export class PlannerCalendarBindings {
     const plans: Record<string, Activity[]> = {};
     for (const day of days) plans[day] = this.context.plugin.getPlan(day);
 
-    const { brush, plugin } = this.context;
-    const blocks = (singleDay ? plugin.data.dayLayout : plugin.data.weekLayout) === "blocks";
-    paintPalette(root, this.context, Object.values(plans).flat(), blocks);
+    const { brush, plugin, minimalBlocks } = this.context;
+    const blocks = minimalBlocks || (singleDay ? plugin.data.dayLayout : plugin.data.weekLayout) === "blocks";
+    const hideAllDay = minimalBlocks || this.context.hideAllDay;
+    if (!minimalBlocks) paintPalette(root, this.context, Object.values(plans).flat(), blocks);
     drawWeek(root, {
-      weeklyTarget: !singleDay && plugin.data.weeklyTasksEnabled && !plugin.data.hideWeeklyNoteTasks
+      weeklyTarget: !minimalBlocks && !singleDay && plugin.data.weeklyTasksEnabled && !plugin.data.hideWeeklyNoteTasks
         ? weeklyKey(weekStart(days[0], plugin.data.weekStartsOn)) : undefined,
       paint: blocks && brush.open ? { save: (day, start, duration) => this.createEntry(day, start, duration) } : undefined,
       quickAdd: !blocks && brush.open,
@@ -53,22 +54,21 @@ export class PlannerCalendarBindings {
       gridInterval: this.context.plugin.data.gridInterval,
       zoom: this.context.zoom,
       selection: this.context.captureSpan ? { date: this.context.date, ...this.context.captureSpan } : undefined,
-      layout: !singleDay && this.context.plugin.data.enableWeekHorizontal && this.context.plugin.data.weekLayout === "horizontal" ? "horizontal" : "vertical",
+      layout: !minimalBlocks && !singleDay && this.context.plugin.data.enableWeekHorizontal && this.context.plugin.data.weekLayout === "horizontal" ? "horizontal" : "vertical",
       blockShape: this.context.plugin.data.blockShape,
       blockDensity: this.context.plugin.data.blockDensity,
       blockSpacing: this.context.plugin.data.blockSpacing,
       showBlockTags: plugin.data.showBlockTags,
-      blockLabelMode: plugin.data.blockLabelMode,
+      minimalBlocks,
+      blockLabelMode: minimalBlocks ? (plugin.data.blockLabelMode === "none" ? "none" : "icon") : plugin.data.blockLabelMode,
       blockTaskStatus: plugin.data.blockTaskStatus,
       showBlockEventDiamond: plugin.data.showBlockEventDiamond,
-      connectBlocks: plugin.data.connectBlocks,
+      connectBlocks: !minimalBlocks && plugin.data.connectBlocks,
       softenCompletedBlocks: plugin.data.softenCompletedBlocks,
       showBlockProgress: this.context.plugin.data.showBlockProgress,
-      showActivityLegend: this.context.plugin.data.showActivityLegend,
-      blockHighlight: this.context.blockHighlight,
-      blockSize: singleDay
-        ? this.context.plugin.data.dayLayout === "blocks" ? this.context.plugin.data.blockDurations.day || 10 : undefined
-        : this.context.plugin.data.weekLayout === "blocks" ? this.context.plugin.data.blockDurations.week || 60 : undefined,
+      showActivityLegend: !minimalBlocks && plugin.data.showActivityLegend,
+      blockHighlight: minimalBlocks ? undefined : this.context.blockHighlight,
+      blockSize: !blocks ? undefined : singleDay ? plugin.data.blockDurations.day || 10 : plugin.data.blockDurations.week || 60,
       onLink: (day, target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, day),
       days,
       plans,
@@ -78,10 +78,10 @@ export class PlannerCalendarBindings {
       clockFormat: this.context.plugin.data.clockFormat,
       todayKey: today,
       nowMin,
-      hideAllDay: this.context.hideAllDay,
+      hideAllDay,
       childDisclosure: (day, id) => this.context.childDisclosure(day, id),
       expandedAllDay: this.context.expandedAllDay,
-      renderAllDay: this.context.hideAllDay ? undefined : this.context.drawAllDay,
+      renderAllDay: hideAllDay ? undefined : this.context.drawAllDay,
       onToAllDay: (from, id, to) => this.context.plugin.moveTimedToAllDay(from, id, to),
       onAllDayDrop: (from, id, day, span) => this.context.plugin.moveAllDay(from, id, day, span.start, span.duration),
       onMenu: (point, day, task) => this.context.plugin.showTaskMenu(point, day, task),
