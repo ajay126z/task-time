@@ -6,6 +6,7 @@ export function confirmDailyNoteCreation(app: App, date: string, journal?: strin
     class CreateDailyNoteModal extends Modal {
       private approved = false;
       onOpen() {
+        this.contentEl.addClass("tasktime-dialog");
         this.contentEl.createEl("h3", { text: `Create ${kind} note?` });
         this.contentEl.createEl("p", { text: journal
           ? `There is no ${kind} note for ${date} in “${journal}”. Create it before saving this task?`

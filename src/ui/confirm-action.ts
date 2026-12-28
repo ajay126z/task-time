@@ -6,6 +6,7 @@ export function confirmAction(app: App, title: string, message: string, action =
     class TaskTimeConfirmation extends Modal {
       private approved = false;
       onOpen() {
+        this.contentEl.addClass("tasktime-dialog");
         this.contentEl.createEl("h3", { text: title });
         this.contentEl.createEl("p", { text: message });
         if (paths?.length) {

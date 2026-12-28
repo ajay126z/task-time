@@ -4,6 +4,15 @@
 
 TaskTime provides a compact calendar over tasks that remain readable and editable in ordinary notes. Views are alternate presentations of the same note content. The plugin avoids a second task database and advanced project-management state.
 
+## Visual foundation
+
+TaskTime follows the active Obsidian theme. The opening rules in `styles.css` define local spacing, type, surface, border, shadow and interaction values. The planner, settings rows, dialogs, previews and floating elements each establish their own scope so these values also work in separate windows.
+
+- Use 4, 8, 12 and 16 px spacing for controls and panels. Calendar coordinates, dense labels, touch targets and user-selected block spacing follow the layout that owns them.
+- Use the theme’s heading, body and caption sizes. Time labels use tabular digits. Native Obsidian controls keep their platform behavior.
+- Use theme radii and muted surfaces for groups, with accent colors for current selections and focus. User-defined category colors remain independent of these styles.
+- Keep keyboard focus visible within scrollable controls. Short color and shadow transitions apply only when the operating system allows motion. Dragging, resizing and calendar placement stay immediate.
+
 ## Managing repeats
 
 A template provides future previews. **Create copy** turns a preview into an ordinary entry and records the original date in the template. Once copied, tasks and events use the standard editor and menu. The manager shows generated dates without offering to locate or modify an independent copy.

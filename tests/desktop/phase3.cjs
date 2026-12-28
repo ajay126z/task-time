@@ -189,6 +189,35 @@ module.exports = class DesktopQA extends Plugin {
       }
       assert.deepEqual(files(), ["Rules.md"]);
       pass("Day, Week and Month browsing creates no notes");
+      report("Checking shared presentation in light and dark themes");
+      const originalTheme = body.classList.contains("theme-dark") ? "theme-dark" : "theme-light";
+      const themeNames = ["theme-light", "theme-dark"];
+      const surfaces = new Set();
+      try {
+        for (const theme of themeNames) {
+          body.classList.remove(...themeNames);
+          body.classList.add(theme);
+          const editor = view.contentEl;
+          const active = editor.querySelector('.tasktime-mode-switch [aria-pressed="true"]');
+          const inactive = editor.querySelector('.tasktime-mode-switch [aria-pressed="false"]');
+          await wait(200);
+          assert.equal(getComputedStyle(body).getPropertyValue("--tt-feedback"), "");
+          assert.ok(getComputedStyle(editor).getPropertyValue("--tt-feedback"));
+          assert.notEqual(getComputedStyle(active).backgroundColor, getComputedStyle(inactive).backgroundColor);
+          surfaces.add(getComputedStyle(active).backgroundColor);
+          for (const bar of editor.querySelectorAll(".tasktime-actions, .tasktime-tools-row")) {
+            assert.ok(bar.clientWidth > 0 && bar.scrollWidth <= bar.clientWidth + 1, theme);
+          }
+          if (matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+            assert.ok(!/all|width|height|transform/.test(getComputedStyle(active).transitionProperty));
+          }
+        }
+        assert.equal(surfaces.size, 2);
+      } finally {
+        body.classList.remove(...themeNames);
+        body.classList.add(originalTheme);
+      }
+      pass("Theme-responsive controls, isolated styles and stable toolbar geometry");
       report("Checking block appearance and activity highlights");
       const originalPlan = t.getPlan;
       const savedAppearance = { activityColorsEnabled: t.data.activityColorsEnabled, blockSpacing: t.data.blockSpacing,

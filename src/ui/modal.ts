@@ -51,6 +51,7 @@ export class ActivityModal extends Modal {
   }
 
   onOpen() {
+    this.contentEl.addClass("tasktime-dialog");
     const { contentEl } = this;
     const mobile = mobileUI(contentEl.ownerDocument);
     this.releaseSheet?.();

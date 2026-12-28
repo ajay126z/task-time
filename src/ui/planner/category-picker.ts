@@ -10,6 +10,7 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
   start: number, duration: number, openEditor: (event: boolean, title: string) => void) {
   const picker = new Modal(plugin.app);
   const root = picker.contentEl;
+  root.addClass("tasktime-dialog");
   picker.setTitle("Choose a category");
   const clock = (minute: number) => formatClock(minute, plugin.data.clockFormat);
   root.createEl("p", { text: [day, clock(start) + "–" + clock(start + duration), formatDuration(duration)].join(" · ") });

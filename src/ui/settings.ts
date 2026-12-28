@@ -38,7 +38,10 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       sections.push(current);
     };
     const row = (name: string, desc: string, render: (setting: Setting) => void) => {
-      current.items!.push({ name, desc, render });
+      current.items!.push({ name, desc, render: setting => {
+        setting.settingEl.addClass("tasktime-setting");
+        render(setting);
+      } });
     };
     const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
     const bounds = configuredHours(d);

@@ -20,6 +20,7 @@ export class RepeatRuleModal extends Modal {
   }
 
   onOpen() {
+    this.contentEl.addClass("tasktime-dialog");
     const root = this.contentEl;
     root.createEl("h3", { text: "Create repeat rule" });
     root.createEl("p", { cls: "tasktime-hint", text: "Append to " + this.path + ". No Daily Notes will be created." });

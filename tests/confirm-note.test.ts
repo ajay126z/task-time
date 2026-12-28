@@ -3,7 +3,7 @@ import type { App } from "obsidian";
 const ui = vi.hoisted(() => ({ buttons: [] as { label: string; click?: () => void }[], messages: [] as string[], close: () => {} }));
 vi.mock("obsidian", () => ({
   Modal: class {
-    contentEl = { createEl: (_tag: string, options: { text: string }) => ui.messages.push(options.text), empty: () => {} };
+    contentEl = { addClass() {}, createEl: (_tag: string, options: { text: string }) => ui.messages.push(options.text), empty: () => {} };
     open() { ui.close = () => this.close(); this.onOpen(); }
     close() { this.onClose(); }
     onOpen() {}

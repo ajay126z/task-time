@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const ui = vi.hoisted(() => ({ names: [] as string[] }));
 vi.mock("obsidian", () => {
   class Element {
-    style = {}; toggle() {} empty() {} createEl() { return new Element(); } createDiv() { return new Element(); } addEventListener() {}
+    style = {}; addClass() {} toggle() {} empty() {} createEl() { return new Element(); } createDiv() { return new Element(); } addEventListener() {}
   }
   class Control {
     inputEl = { focus() {} }; setPlaceholder() { return this; } setValue() { return this; }

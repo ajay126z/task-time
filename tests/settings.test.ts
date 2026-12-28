@@ -35,7 +35,7 @@ function fixture(saved: unknown = null, app = {}) {
       onChange(callback: typeof change) { change = callback; return this; }, onClick(callback: typeof click) { click = callback; return this; },
     };
     const build = (fn: (c: typeof control) => void) => { fn(control); return setting; };
-    const setting = { settingEl: { isConnected: true }, setDesc: vi.fn(), addTextArea: build, addDropdown: build, addToggle: build, addText: build, addSlider: build, addButton: build };
+    const setting = { settingEl: { isConnected: true, addClass: vi.fn() }, setDesc: vi.fn(), addTextArea: build, addDropdown: build, addToggle: build, addText: build, addSlider: build, addButton: build };
     items.find(def => def.name === name)!.render!(setting as unknown as Setting, {} as never);
     return { change: (value: unknown) => change(value), click: () => click(), setting };
   };
@@ -259,7 +259,7 @@ it("selects weekend days in week order and saves them independently of shading",
   expect(f.plugin.data.weekendDays).toEqual([0, 6]);
   const buttons = new Map<string, { click: () => void; attrs: Record<string, string> }>();
   const setting = {
-    controlEl: { addClass: vi.fn() },
+    settingEl: { addClass: vi.fn() }, controlEl: { addClass: vi.fn() },
     addButton(build: (button: unknown) => void) {
       const attrs: Record<string, string> = {};
       build({

@@ -1353,6 +1353,7 @@ function confirmAction(app, title, message, action = "Delete", paths) {
         this.approved = false;
       }
       onOpen() {
+        this.contentEl.addClass("tasktime-dialog");
         this.contentEl.createEl("h3", { text: title });
         this.contentEl.createEl("p", { text: message });
         if (paths == null ? void 0 : paths.length) {
@@ -2447,6 +2448,7 @@ function confirmDailyNoteCreation(app, date, journal, kind = "daily") {
         this.approved = false;
       }
       onOpen() {
+        this.contentEl.addClass("tasktime-dialog");
         this.contentEl.createEl("h3", { text: `Create ${kind} note?` });
         this.contentEl.createEl("p", { text: journal ? `There is no ${kind} note for ${date} in \u201C${journal}\u201D. Create it before saving this task?` : `There is no ${kind} note for ${date}. Create it before saving this task?` });
         new import_obsidian7.Setting(this.contentEl).addButton((button) => button.setButtonText("Cancel").onClick(() => this.close())).addButton((button) => button.setButtonText("Create note and continue").setCta().onClick(() => {
@@ -4389,6 +4391,7 @@ var ActivityModal = class extends import_obsidian10.Modal {
   }
   onOpen() {
     var _a, _b, _c, _d;
+    this.contentEl.addClass("tasktime-dialog");
     const { contentEl } = this;
     const mobile = mobileUI(contentEl.ownerDocument);
     (_a = this.releaseSheet) == null ? void 0 : _a.call(this);
@@ -4672,6 +4675,7 @@ var RepeatRuleModal = class extends import_obsidian11.Modal {
     this.saveRule = saveRule;
   }
   onOpen() {
+    this.contentEl.addClass("tasktime-dialog");
     const root = this.contentEl;
     root.createEl("h3", { text: "Create repeat rule" });
     root.createEl("p", { cls: "tasktime-hint", text: "Append to " + this.path + ". No Daily Notes will be created." });
@@ -7624,7 +7628,10 @@ var TaskTimeSettingTab = class extends import_obsidian15.PluginSettingTab {
       sections.push(current);
     };
     const row = (name, desc, render) => {
-      current.items.push({ name, desc, render });
+      current.items.push({ name, desc, render: (setting) => {
+        setting.settingEl.addClass("tasktime-setting");
+        render(setting);
+      } });
     };
     const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
     const bounds = configuredHours(d);
@@ -8497,6 +8504,7 @@ var import_obsidian20 = require("obsidian");
 function pickCategory(plugin, rules, day, start, duration, openEditor) {
   const picker = new import_obsidian20.Modal(plugin.app);
   const root = picker.contentEl;
+  root.addClass("tasktime-dialog");
   picker.setTitle("Choose a category");
   const clock = (minute) => formatClock(minute, plugin.data.clockFormat);
   root.createEl("p", { text: [day, clock(start) + "\u2013" + clock(start + duration), formatDuration(duration)].join(" \xB7 ") });
