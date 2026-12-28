@@ -1,4 +1,5 @@
 import type { Activity } from "../../core/types";
+import { addCategoryIcon } from "../category-icon";
 import { activityLegend } from "./activity-legend";
 import type { WeekViewOptions } from "./week";
 
@@ -9,13 +10,14 @@ export function blockAppearance(wrap: HTMLElement, o: WeekViewOptions, from: num
     const rule = trackActivity(button, activity);
     if (rule) button.style.setProperty("--tt-tint", rule.color);
     if (activity?.done && !activity.plainBullet) button.addClass("is-block-done");
+    return rule;
   }
 
   // Span a label across adjacent single-entry rectangles, leaving each button independent.
   function run(across: number, single: boolean) {
     let label: HTMLElement | undefined, previous: HTMLElement | undefined;
     let last = -2, key = "", length = 1;
-    return (button: HTMLElement, index: number, alone: boolean, continuation: boolean, identity: string, text: string) => {
+    return (button: HTMLElement, index: number, alone: boolean, continuation: boolean, identity: string, text: string, icon?: string) => {
       const rectangle = !o.blockShape || o.blockShape === "rectangle";
       const adjacent = continuation && alone && last + 1 === index && identity === key && (!single || index % across !== 0);
       if (adjacent && previous && rectangle) {
@@ -23,8 +25,14 @@ export function blockAppearance(wrap: HTMLElement, o: WeekViewOptions, from: num
         button.classList.add("joins-previous");
       }
       previous = alone && rectangle ? button : undefined;
-      if (!continuation && o.showBlockLabels !== false) {
-        label = button.createSpan({ cls: "tasktime-block-label", text });
+      const mode = o.blockLabelMode ?? "text";
+      if (!continuation && mode !== "none") {
+        label = button.createSpan({ cls: "tasktime-block-label", text: mode === "icon" ? "" : text });
+        const hasIcon = mode !== "text" && addCategoryIcon(label, icon);
+        if (mode === "icon") {
+          label.addClass("is-icon-only");
+          if (!hasIcon) label.setText(text.charAt(0));
+        }
         length = 1;
       } else if (label && adjacent) {
         label.style.setProperty("--tt-run", String(++length));

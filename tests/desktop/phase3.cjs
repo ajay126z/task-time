@@ -47,10 +47,10 @@ module.exports = class DesktopQA extends Plugin {
       pass("Minute-level day hours survive restart");
       assert.equal(t.data.activityColorsEnabled, false);
       assert.ok(t.data.activityColors.some(r => r.tag === "#task/office" && r.aliases.includes("#task/work")));
-      assert.ok(t.data.activityColors.some(r => r.tag === "#design" && r.color === "#ab1234" && r.name === "Visual design"));
+      assert.ok(t.data.activityColors.some(r => r.tag === "#design" && r.color === "#ab1234" && r.name === "Visual design" && r.icon?.endsWith("star")));
       pass("Disabled activity colors retain saved rules after restart");
-      assert.deepEqual([t.data.clockTickInterval, t.data.clockLabelInterval, t.data.showBlockLabels, t.data.showBlockProgress],
-        [15, 3, false, false]);
+      assert.deepEqual([t.data.clockTickInterval, t.data.clockLabelInterval, t.data.blockLabelMode, t.data.showBlockProgress],
+        [15, 3, "both", false]);
       pass("Appearance preferences survive restart");
       assert.equal(t.data.generateFutureRepeats, true);
       assert.equal((await read(folder + "/2037-02-03.md")).match(/Future event/g).length, 1);
@@ -1364,11 +1364,13 @@ module.exports = class DesktopQA extends Plugin {
       const sampleGrid = () => preview(settingRow("Category preview") ? "Category" : "Block").querySelector(".tasktime-shape-circle");
       assert.equal(sampleGrid().style.getPropertyValue("--tt-gap"), "6px");
       assert.ok(sampleGrid().querySelector(".tasktime-block-label"));
-      for (const name of ["Show block labels", "Show block progress"]) settingRow(name).querySelector(".checkbox-container").click();
+      selectValue(settingRow("Block labels").querySelector("select"), "none");
+      settingRow("Show block progress").querySelector(".checkbox-container").click();
       assert.ok(!sampleGrid().querySelector(".tasktime-block-label"));
       assert.ok(!sampleGrid().querySelector(".is-elapsed"));
       assert.ok(sampleGrid().querySelector(".is-current"));
       assert.ok(sampleGrid().querySelector(".tasktime-block-task").getAttribute("aria-label").includes("Plan"));
+      selectValue(settingRow("Block labels").querySelector("select"), "both");
       app.setting.close();
       await openAppearance("Week");
       await until(() => settingRow("Week preview"));
@@ -1418,6 +1420,19 @@ module.exports = class DesktopQA extends Plugin {
       categoryButton("Add category").click();
       const newColor = categoryRows().at(-1);
       typeName(newColor, "Design work");
+      const pickIcon = async label => {
+        newColor.querySelector(".tasktime-icon-toggle").click();
+        const option = () => [...settingsRoot.querySelectorAll(".tasktime-icon-option")].find(el => el.textContent.trim() === label);
+        await until(option);
+        option().click();
+        await until(() => !option());
+      };
+      await pickIcon("star");
+      assert.ok(sampleGrid().querySelector(".tasktime-block-label .tasktime-category-icon"));
+      await pickIcon("No icon");
+      assert.ok(!sampleGrid().querySelector(".tasktime-block-label .tasktime-category-icon"));
+      await pickIcon("star");
+      pass("Category icon picker, removal and unsaved tile preview");
       const tag = categoryTag(newColor);
       assert.equal(tag.value, "#task/design-work");
       tag.value = "#design";

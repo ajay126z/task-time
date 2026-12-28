@@ -1,4 +1,5 @@
 import type { Setting } from "obsidian";
+import { normalizeBlockLabelMode } from "../core/config";
 import { categorySettings } from "./category-settings";
 import type { ActivityColor } from "../core/types";
 import type TaskTimePlugin from "../main";
@@ -30,12 +31,14 @@ export function blockSettings(plugin: TaskTimePlugin, row: Row, preview: () => v
       await plugin.persist();
     }));
   });
-  row("Show block labels", "Show activity names or symbols on tiles. Tooltips and accessible names stay available.", setting => {
-    setting.addToggle(toggle => toggle.setValue(d.showBlockLabels).onChange(async value => {
-      d.showBlockLabels = value;
-      preview();
-      await plugin.persist();
-    }));
+  row("Block labels", "Choose what appears on Day and Week tiles. Pick icons in Categories. Icon only uses task and event symbols when no icon is set.", setting => {
+    setting.addDropdown(dd => dd.addOption("icon", "Icon only").addOption("text", "Text only")
+      .addOption("both", "Icon and text").addOption("none", "None")
+      .setValue(d.blockLabelMode).onChange(async value => {
+        d.blockLabelMode = normalizeBlockLabelMode(value);
+        preview();
+        await plugin.persist();
+      }));
   });
   row("Show block progress", "Fill tiles as time passes. The current tile keeps its outline either way.", setting => {
     setting.addToggle(toggle => toggle.setValue(d.showBlockProgress).onChange(async value => {

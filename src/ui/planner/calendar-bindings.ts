@@ -58,7 +58,7 @@ export class PlannerCalendarBindings {
       blockDensity: this.context.plugin.data.blockDensity,
       blockSpacing: this.context.plugin.data.blockSpacing,
       showBlockTags: plugin.data.showBlockTags,
-      showBlockLabels: this.context.plugin.data.showBlockLabels,
+      blockLabelMode: this.context.plugin.data.blockLabelMode,
       showBlockProgress: this.context.plugin.data.showBlockProgress,
       showActivityLegend: this.context.plugin.data.showActivityLegend,
       blockHighlight: this.context.blockHighlight,

@@ -22,7 +22,8 @@ export function activityColors(raw: unknown): ActivityColor[] {
     seen.add(tag.toLowerCase());
     const aliases: unknown[] = "aliases" in item && Array.isArray(item.aliases) ? item.aliases : [];
     const name = "name" in item && typeof item.name === "string" ? item.name.trim() : "";
-    result.push({ tag, color, ...(name && !/[\r\n]/.test(name) ? { name } : {}), aliases: aliases.filter((a): a is string => typeof a === "string" && validActivityTag(a)) });
+    const icon = "icon" in item && typeof item.icon === "string" && /^[\w:.-]{1,128}$/.test(item.icon) ? item.icon : "";
+    result.push({ tag, color, ...(icon && { icon }), ...(name && !/[\r\n]/.test(name) ? { name } : {}), aliases: aliases.filter((a): a is string => typeof a === "string" && validActivityTag(a)) });
   }
   // Explicit tags take precedence when an old name is reused by another category.
   for (const rule of result) {
@@ -57,14 +58,14 @@ export function normalizeActivityTag(input: string) {
 export function categoryBatch(rows: (ActivityColor & { original?: ActivityColor })[]) {
   const seen = new Set<string>();
   const rules: ActivityColor[] = [];
-  for (const { original, name, tag: input, color } of rows) {
+  for (const { original, name, tag: input, color, icon } of rows) {
     const tag = normalizeActivityTag(input);
     if (!tag && !original && !name?.trim()) continue;
     if (name && /[\r\n]/.test(name)) return { error: "Enter a single line for the category name." };
     if (!validActivityTag(tag)) return { error: "Enter a single tag such as #task/work in each category." };
     if (seen.has(tag.toLowerCase())) return { error: "Duplicate category tag " + tag };
     seen.add(tag.toLowerCase());
-    rules.push({ tag, name, color, aliases: original ? [original.tag, ...original.aliases ?? []] : [] });
+    rules.push({ tag, name, color, icon, aliases: original ? [original.tag, ...original.aliases ?? []] : [] });
   }
   return { rules: activityColors(rules) };
 }

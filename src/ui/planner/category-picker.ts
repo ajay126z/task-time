@@ -1,3 +1,4 @@
+import { addCategoryIcon } from "../category-icon";
 import { Modal, Setting } from "obsidian";
 import type { ActivityColor } from "../../core/types";
 import { categoryLabel, withCategory } from "../../domain/activity-colors";
@@ -32,6 +33,7 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
     const { tag, color } = rule;
     const defaultName = categoryTitle(rule);
     const button = list.createEl("button", { text: categoryLabel(rule), attr: { title: tag } });
+    addCategoryIcon(button, rule.icon);
     button.style.setProperty("--tt-tint", color);
     button.onclick = () => {
       picker.close();

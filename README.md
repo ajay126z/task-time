@@ -47,6 +47,7 @@ Open **TaskTime: Open weekly planner in main pane** for a full tab. The ribbon o
 | See how much time is free | Enable [Time blocks](docs/USER_GUIDE.md#time-blocks). Count working hours while keeping the whole day visible. |
 | Color activities by project | In [Categories](docs/USER_GUIDE.md#activity-colors), give a tag like `#task/work` a name and color. Select it in the legend to highlight matching entries. |
 | Schedule recurring meetings | Enable [Repeating activities](docs/USER_GUIDE.md#repeating-tasks-and-events) and choose a rules note. Preview future dates before creating copies. |
+| Show [category icons](docs/USER_GUIDE.md#category-icons) | Choose an icon beside the category color, then select **Icon only** or **Icon and text** under **Blocks → Block labels**. |
 | See what’s next | Run **TaskTime: Open focus mode** for a countdown and the next activity. |
 | Adjust a schedule | Drag a task or its edge to move or resize it. Hold Option or Alt while dragging to copy. [Undo](docs/USER_GUIDE.md#duplicate-and-undo) can reverse the last eligible change in this session. |
 

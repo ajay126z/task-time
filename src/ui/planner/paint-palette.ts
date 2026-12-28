@@ -2,6 +2,7 @@ import type { Activity } from "../../core/types";
 import { activityColor, categoryDisplay } from "../../domain/activity-colors";
 import { paintChoices, type Brush } from "../../domain/block-paint";
 import type { PlannerContext } from "./context";
+import { addCategoryIcon } from "../category-icon";
 import { iconButton } from "./icon-button";
 
 /** The brush belongs to this pane. Only a finished stroke enters the task service. */
@@ -21,8 +22,11 @@ export function paintPalette(root: HTMLElement, context: Pick<PlannerContext, "b
     const label = categoryDisplay(choice.name, rules);
     const button = list.createEl("button", { text: (choice.event ? "◆ " : "□ ") + label,
       attr: { title: choice.name, "aria-label": (choice.event ? "Event · " : "Task · ") + label } });
-    const color = activityColor(choice.name, rules)?.color;
-    if (color) button.style.setProperty("--tt-tint", color);
+    const rule = activityColor(choice.name, rules);
+    if (rule) {
+      addCategoryIcon(button, rule.icon);
+      button.style.setProperty("--tt-tint", rule.color);
+    }
     return button;
   }
   const row = panel.createDiv({ cls: "tasktime-paint-row" });

@@ -2,7 +2,7 @@ import type { ChildItem } from "../notes/children";
 export type TimedTaskFormat = "checkbox" | "bullet";
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 export type BlockRange = "calendar" | "day-hours" | "full-day";
-export interface ActivityColor { name?: string; tag: string; color: string; aliases?: string[] }
+export interface ActivityColor { name?: string; icon?: string; tag: string; color: string; aliases?: string[] }
 export type BlockDuration = 10 | 15 | 30 | 60;
 export type GridInterval = 10 | 15 | 30 | 60;
 export type TaskPriority = "low" | "medium" | "high";
@@ -31,7 +31,7 @@ export interface TaskTimeData {
   blockSpacing: 2 | 4 | 6;
   showPaintButton: boolean;
   showBlockTags: boolean;
-  showBlockLabels: boolean;
+  blockLabelMode: "icon" | "text" | "both" | "none";
   showBlockProgress: boolean;
   activityColorsEnabled: boolean;
   updateCategoryNotes: boolean;

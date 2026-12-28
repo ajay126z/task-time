@@ -1,3 +1,4 @@
+import { addCategoryIcon } from "../category-icon";
 import type { Activity, ActivityColor } from "../../core/types";
 import { activitySummary, categoryLabel } from "../../domain/activity-colors";
 import { formatDuration } from "../../domain/plan";
@@ -24,6 +25,7 @@ export function activityLegend(root: HTMLElement, days: string[], plans: Record<
       const minutes = summary.totals.get(tag);
       if (!minutes) continue;
       const chip = legend.createEl("button", { text: categoryLabel(rule), attr: { title: tag } });
+      addCategoryIcon(chip, rule.icon);
       chip.createSpan({ cls: "tasktime-legend-time", text: " · " + formatDuration(minutes) });
       chip.style.setProperty("--tt-tint", color);
       chip.setAttribute("aria-pressed", String(selection.tag === tag));

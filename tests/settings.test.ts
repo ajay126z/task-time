@@ -490,15 +490,15 @@ it("keeps appearance independent of progress and retains colors when disabled", 
 
 it("keeps appearance defaults and saves independent clock and block preferences", async () => {
   const f = fixture({ clockTickInterval: 0, clockLabelInterval: 8, showBlockLabels: "no", showBlockProgress: null });
-  expect(f.plugin.data).toMatchObject({ clockTickInterval: 10, clockLabelInterval: 1, showBlockLabels: true, showBlockProgress: true });
+  expect(f.plugin.data).toMatchObject({ clockTickInterval: 10, clockLabelInterval: 1, blockLabelMode: "text", showBlockProgress: true });
   expect(f.definitions().map(item => item.name)).toEqual(expect.arrayContaining(["Clock preview", "Grid preview", "Block preview"]));
   await f.render("Clock ticks").change("15");
   await f.render("Clock numbers").change("0");
-  await f.render("Show block labels").change(false);
+  await f.render("Block labels").change("none");
   await f.render("Show block progress").change(false);
   expect(configuration(f.plugin.data)).toMatchObject({
     clockTickInterval: 15, clockLabelInterval: 0, gridInterval: 30, blockDurations: { day: 10, week: 60 },
-    showBlockLabels: false, showBlockProgress: false, timeBlocksEnabled: false,
+    blockLabelMode: "none", showBlockProgress: false, timeBlocksEnabled: false,
   });
   expect(f.plugin.persist).toHaveBeenCalledTimes(4);
 });
@@ -549,4 +549,14 @@ it("persists planner tooltips and notifications independently and resets them wi
   vi.mocked(confirmAction).mockResolvedValueOnce(true);
   await f.render("Reset Appearance").click();
   expect(f.plugin.data).toMatchObject({ showPlannerTooltips: true, showNotifications: true });
+});
+
+it("upgrades hidden block labels and saves all four display options", async () => {
+  const f = fixture({ showBlockLabels: false });
+  expect(f.plugin.data.blockLabelMode).toBe("none");
+  for (const mode of ["icon", "text", "both", "none"]) {
+    await f.render("Block labels").change(mode);
+    expect(configuration(f.plugin.data).blockLabelMode).toBe(mode);
+  }
+  expect(configuration({ blockLabelMode: "unknown" }).blockLabelMode).toBe("text");
 });

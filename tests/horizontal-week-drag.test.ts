@@ -1,7 +1,7 @@
 import { cancelTaskDrags } from "../src/ui/calendar/drag-lifecycle";
 import { bindAllDaySource, bindAllDayTarget } from "../src/ui/calendar/all-day-drag";
 import { describe, expect, it, vi } from "vitest";
-vi.mock("obsidian", () => ({ Modal: class {}, setIcon: vi.fn(), moment: () => ({ format: () => "Dec" }) }));
+vi.mock("obsidian", () => ({ Modal: class {}, setIcon: vi.fn(), getIcon: (id: string) => id === "star" ? new Node(new Doc()) : null, moment: () => ({ format: () => "Dec" }) }));
 vi.mock("../src/ui/task-links", () => ({ renderTaskTitle: vi.fn() }));
 import { drawTimeline } from "../src/ui/calendar/timeline";
 import { drawWeek } from "../src/ui/calendar/week";
@@ -40,6 +40,7 @@ class Node extends Events {
   }
   addClass(...names: string[]) { this.className = [...new Set([...this.className.split(" "), ...names])].join(" "); }
   removeClass(...names: string[]) { this.className = this.className.split(" ").filter((name) => !names.includes(name)).join(" "); }
+  prepend(child: Node) { this.children.unshift(child); child.parentElement = this; }
   appendChild(child: Node) {
     if (child.parentElement) child.parentElement.children = child.parentElement.children.filter((node) => node !== child);
     child.parentElement = this; this.children.push(child); return child;
@@ -564,8 +565,27 @@ describe("Blocks calendar", () => {
     };
     return { root, col, onNew, onOpen, drag, doc, onAllDayDrop, onBusy, onMove, onCopy };
   }
+  it.each([false, true])("shows one category icon per run and retains accessible text (week %s)", weekly => {
+    const activityColors = [{ tag: "#project", color: "#abcdef", icon: "star", aliases: ["#old"] }];
+    for (const blockLabelMode of ["icon", "both", "text", "none"]) {
+      const { col } = grid(weekly, [{ ...source, start: 515, duration: 120, name: "Review #old" }],
+        { activityColors, blockLabelMode, showBlockTags: false, showActivityLegend: false });
+      const labels = col.querySelectorAll(".tasktime-block-label");
+      expect(labels).toHaveLength(blockLabelMode === "none" ? 0 : 1);
+      expect(col.querySelectorAll(".tasktime-category-icon")).toHaveLength(["icon", "both"].includes(blockLabelMode) ? 1 : 0);
+      expect(labels[0]?.textContent ?? "").toBe(["text", "both"].includes(blockLabelMode) ? "□ Review" : "");
+      expect(col.children[0].children[0].attrs["aria-label"]).toContain("Review");
+    }
+  });
+
+  it.each([false, true])("uses a status symbol for an unavailable icon (event %s)", plainBullet => {
+    const { col } = grid(false, [{ ...source, name: "Review #work", plainBullet }],
+      { activityColors: [{ tag: "#work", color: "#abcdef", icon: "missing" }], blockLabelMode: "icon" });
+    expect(col.querySelector(".tasktime-block-label")?.textContent).toBe(plainBullet ? "◆" : "□");
+  });
+
   it.each([false, true])("keeps current time, accessible names and editing with hidden labels and fills (week %s)", weekly => {
-    const f = grid(weekly, [{ ...source, start: 515, duration: 30 }], { showBlockLabels: false, showBlockProgress: false });
+    const f = grid(weekly, [{ ...source, start: 515, duration: 30 }], { blockLabelMode: "none", showBlockProgress: false });
     const tile = f.col.children[0], button = tile.children[0];
     expect(tile.classList.contains("is-current")).toBe(true);
     expect(tile.style["--tt-progress"]).toBeUndefined();

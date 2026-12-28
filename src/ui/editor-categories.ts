@@ -1,3 +1,4 @@
+import { addCategoryIcon } from "./category-icon";
 import { Setting } from "obsidian";
 import type { ActivityColor } from "../core/types";
 import { activityColor, categoryLabel } from "../domain/activity-colors";
@@ -27,6 +28,7 @@ export function renderCategories(host: HTMLElement, rules: ActivityColor[], shor
   const list = host.createDiv({ cls: "tasktime-category-shortcuts", attr: { role: "group", "aria-label": "Quick categories" } });
   const buttons = shortcuts.map(rule => {
     const button = list.createEl("button", { text: categoryLabel(rule), attr: { type: "button", title: rule.tag } });
+    addCategoryIcon(button, rule.icon);
     button.style.setProperty("--tt-tint", rule.color);
     button.onclick = () => choose(button.getAttribute("aria-pressed") === "true" ? "" : rule.tag);
     return { button, rule };

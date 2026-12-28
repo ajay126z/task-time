@@ -299,11 +299,11 @@ Open **Settings → TaskTime** and choose a page below. The examples use sample 
 | **Calendar preferences** and **Week** | Check the week start and shading, then compare desktop and mobile day counts. |
 | **Day hours** | Check the selected range and its duration before saving. |
 | **Categories** | Preview a draft category color on the sample schedule before saving. |
-| **Blocks** | Preview two hours of sample 10-minute tiles. Try different shapes, densities and spacing. **Show block labels** and **Show block progress** both start on. |
+| **Blocks** | Preview two hours of sample 10-minute tiles. Try different shapes, densities and spacing. **Block labels** starts at **Text only**. **Show block progress** starts on. |
 
 In **Settings → TaskTime → Blocks**, turn off **Show tags in block titles** to hide tags and category names on Day and Week timeline bars and block tiles. Colors, tooltips and Markdown stay intact. Titles containing only tags show **Task** or **Event**. This setting starts on.
 
-Turn off **Show block labels** to hide names and symbols. You can still focus or hover over tiles for details and select them to edit. Turn off **Show block progress** to remove elapsed fills while keeping the current tile outlined. These controls apply to Day and Week Blocks even if you hide the progress summary. They leave task durations, drag snapping, scheduling and the elapsed percentage in the time strip unchanged.
+Choose **None** under **Block labels** to hide names and symbols. You can still focus or hover over tiles for details and select them to edit. Turn off **Show block progress** to remove elapsed fills while keeping the current tile outlined. These controls apply to Day and Week Blocks even if you hide the progress summary. They leave task durations, drag snapping, scheduling and the elapsed percentage in the time strip unchanged.
 
 ### Blocks layout
 
@@ -324,6 +324,21 @@ Day groups each hour into a row. At 10 minutes per block, a full day has 144 blo
 - In normal mode, a short entry reserves its whole tile for selection. Shared tiles show separate buttons. The colored portion shows the occupied time from left to right in Day and top to bottom in Week. Use **Paint** for a free gap inside a tile. A final block shorter than ten minutes cannot start a draft.
 
 Choosing **Off** for a period uses the layout default of 10 minutes in Day or 60 minutes in Week. The grid follows visible calendar hours and dates even when the summary counts a different range.
+
+#### Category icons
+
+1. In **Settings → TaskTime → Categories**, turn on **Enable activity colors** and select the icon button beside a category’s color.
+2. Search by name, such as `briefcase`, `coffee` or `heart`. Choose **No icon** to clear a selection. Choose **Save all** when you finish editing the list.
+3. In **Settings → TaskTime → Blocks → Block labels**, choose how Day and Week tiles appear.
+
+| Choice | First tile of each activity |
+| --- | --- |
+| Icon only | Category icon, with a task, completion or event symbol as a fallback |
+| Text only | The existing title and status symbol, without a category icon |
+| Icon and text | Category icon alongside the usual label |
+| None | Color only, with the full accessible name retained |
+
+On very small square or circular tiles, the icon or status symbol takes precedence over the title. The icon also appears in the activity legend and category shortcuts. Changing icons leaves note text untouched. If you previously turned off block labels, **None** stays selected.
 
 #### Activity colors
 

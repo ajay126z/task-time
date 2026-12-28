@@ -8,6 +8,9 @@ import { DEFAULT_PRIORITY_TAGS } from "../domain/priority";
 export const DATA_VERSION = 9;
 export const DEFAULT_GRID_INTERVAL = 30;
 export const BLOCK_DURATIONS = [10, 15, 30, 60] as const;
+export function normalizeBlockLabelMode(value: unknown): TaskTimeData["blockLabelMode"] {
+  return value === "icon" || value === "both" || value === "none" ? value : "text";
+}
 export function normalizeBlockRange(value: unknown): BlockRange {
   return value === "day-hours" || value === "full-day" ? value : "calendar";
 }
@@ -39,7 +42,7 @@ export function viewBlockDuration(data: TaskTimeData, mode: keyof TaskTimeData["
 
 /** Explicit allowlist: task data must never pass through saveData. */
 export function configuration(raw: unknown): TaskTimeData {
-  const d = (raw && typeof raw === "object" ? raw : {}) as Partial<TaskTimeData> & { blockDuration?: unknown; timeBlocksFollowTimer?: unknown; timeBlockCalculationRange?: unknown };
+  const d = (raw && typeof raw === "object" ? raw : {}) as Partial<TaskTimeData> & { showBlockLabels?: unknown; blockDuration?: unknown; timeBlocksFollowTimer?: unknown; timeBlockCalculationRange?: unknown };
   // Keep the former shared range (or unchecked timer toggle) for views without a saved choice.
   const sharedRange = d.timeBlockCalculationRange === undefined && d.timeBlocksFollowTimer === false
     ? "full-day" : normalizeBlockRange(d.timeBlockCalculationRange);
@@ -59,7 +62,8 @@ export function configuration(raw: unknown): TaskTimeData {
     blockDensity: d.blockDensity === "compact" || d.blockDensity === "roomy" ? d.blockDensity : "standard",
     showPaintButton: d.showPaintButton !== false,
     showBlockTags: d.showBlockTags !== false,
-    showBlockLabels: d.showBlockLabels !== false,
+    blockLabelMode: d.blockLabelMode === undefined && d.showBlockLabels === false
+      ? "none" : normalizeBlockLabelMode(d.blockLabelMode),
     showBlockProgress: d.showBlockProgress !== false,
     blockSpacing: d.blockSpacing === 2 || d.blockSpacing === 6 ? d.blockSpacing : 4,
     activityColorsEnabled: d.activityColorsEnabled === true,

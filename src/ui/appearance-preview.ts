@@ -117,7 +117,7 @@ export class AppearancePreviews {
       hours: { startHour: 9, endHour: 11, hideOutsideHours: true },
       blockShape: d.blockShape, blockSpacing: d.blockSpacing, blockDensity: d.blockDensity,
       showBlockTags: d.showBlockTags,
-      showBlockLabels: d.showBlockLabels, showBlockProgress: d.showBlockProgress,
+      blockLabelMode: d.blockLabelMode, showBlockProgress: d.showBlockProgress,
       activityColors: rules, showActivityLegend: d.showActivityLegend,
     });
   }

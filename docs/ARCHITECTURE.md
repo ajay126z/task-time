@@ -107,7 +107,7 @@ flowchart TD
 
 `src/ui/appearance-preview.ts` renders examples when Obsidian mounts a searchable setting. Each settings tab reuses sample elements on conditional updates and releases its references when the tab closes. The clock and blocks examples call `drawDial` and `drawWeek` with inert sample schedules. The grid examples share the planner’s light and dark contrast variables. Color drafts stay local to the editor until validated and saved. Previews never read the vault.
 
-`clockTickInterval`, `clockLabelInterval`, `showBlockLabels` and `showBlockProgress` pass through the configuration allowlist. Calendar bindings forward these options to Day and Week renderers. The time strip and snapping logic use independent inputs.
+`clockTickInterval`, `clockLabelInterval`, `blockLabelMode` and `showBlockProgress` pass through the configuration allowlist. Calendar bindings forward these options to Day and Week renderers. The time strip and snapping logic use independent inputs. Legacy `showBlockLabels: false` maps to `none`. Categories store an optional Obsidian icon ID in configuration. The picker reads registered icons on demand. Day and Week resolve the icon only on the first tile of a run, using the same category match as the tint. Icon changes alone never trigger a note rewrite.
 
 ## View composition and state ownership
 
