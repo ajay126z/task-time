@@ -1,3 +1,5 @@
+import { mobileUI } from "../mobile";
+import { barGrip, selectedTouch, selectTouch } from "./touch-selection";
 import type { Activity } from "../../core/types";
 import { visibleHours } from "../../domain/hours";
 import { endpointDate } from "../../domain/weekly";
@@ -5,7 +7,7 @@ import { addDays, findOverlap, formatDuration, MIN_ACTIVITY, type Span } from ".
 import { edgeScroll } from "./edge-scroll";
 import { timedAllDayHover } from "./all-day-drag";
 import { trackTaskDrag } from "./drag-lifecycle";
-import { HOLD_MS, positionTouchPreview, registerTimeTouch } from "./touch-hold";
+import { HOLD_MS, positionTouchPreview, registerTimeTouch, styleTouchPreview, touchDay } from "./touch-hold";
 import { bindTimelineTask } from "./timed-touch";
 import type { WeekViewOptions } from "./week";
 
@@ -28,6 +30,8 @@ export function blockDestination(mode: Mode, task: Span, source: Target, target:
 export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal: boolean, range: (span: Span) => string) {
   const { from, to } = visibleHours(o.hours);
   const tiles = new Map<Element, Tile>();
+  type Part = { button: HTMLElement; start?: (e: PointerEvent) => void; end?: (e: PointerEvent) => void };
+  const groups = new Map<Activity, Part[]>();
   const columns = new Map<string, Tile[]>();
   function register(element: HTMLElement, day: string, span: Span) {
     const tile = { element, day, start: span.start, duration: span.duration };
@@ -53,13 +57,21 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
       button.classList.toggle("is-resizing", modeAt(event) !== "move");
     });
     button.onclick = event => { if (!event.detail) o.onOpen(day, task); };
-    button.addEventListener("pointerdown", down => {
+    const parts = groups.get(task) ?? [];
+    groups.set(task, parts);
+    const part: Part = { button };
+    parts.push(part);
+    if (begins) part.start = event => beginGesture(event, "start");
+    if (ends) part.end = event => beginGesture(event, "end");
+    button.addEventListener("pointerdown", down => beginGesture(down));
+    function beginGesture(down: PointerEvent, forced?: Mode) {
       if (!gesture.begin(down) || down.button !== 0 || down.isPrimary === false) return;
       down.preventDefault();
       down.stopPropagation();
       const copying = !!down.altKey;
-      const mode = copying ? "move" : modeAt(down);
-      const action = copying ? "Copy" : mode === "move" ? "Move" : "Resize";
+      const mobile = down.pointerType === "touch" && mobileUI(body.ownerDocument);
+      const mode = forced ?? (copying || mobile ? "move" : modeAt(down));
+      const action = copying ? "Copy" : mode === "move" ? "Move" : mode === "start" ? "Resize start" : "Resize end";
       const touch = down.pointerType === "touch";
       const doc = body.ownerDocument;
       const weeklyStart = o.weeklyTarget && endpointDate(o.weeklyTarget);
@@ -82,15 +94,23 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
         lastTile = undefined;
       };
       const showPreview = (event: PointerEvent, text: string, invalid = false) => {
-        popup ??= doc.body.createDiv({ cls: "tasktime-all-day-drag-preview" });
+        if (!popup) {
+          popup = doc.body.createDiv({ cls: "tasktime-all-day-drag-preview" });
+          if (mobile) styleTouchPreview(popup, button, task.name);
+        }
         popup.classList.toggle("is-invalid-preview", invalid);
         if (popup.textContent !== text) popup.textContent = text;
         if (touch) return positionTouchPreview(popup, event);
         popup.style.left = Math.max(4, Math.min(event.clientX + 12, (win?.innerWidth ?? 0) - popup.offsetWidth - 6)) + "px";
         popup.style.top = Math.max(4, event.clientY - 16 - popup.offsetHeight) + "px";
       };
+      // A grip sits on a corner. Hit-test from the center of the grabbed
+      // cell so dragging straight down stays in the same Week column.
+      const rect = forced && button.getBoundingClientRect();
+      const dx = rect ? rect.left + rect.width / 2 - down.clientX : 0;
+      const dy = rect ? rect.top + rect.height / 2 - down.clientY : 0;
       const paint = (event: PointerEvent): Target | undefined => {
-        const element = doc.elementFromPoint(event.clientX, event.clientY);
+        const element = doc.elementFromPoint(event.clientX + dx, event.clientY + dy);
         if (allDay.update(event, element)) {
           clear();
           if (allDay.destination === o.weeklyTarget) showPreview(event, "Move to Weekly Tasks");
@@ -98,7 +118,12 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
           return;
         }
         const hit = element?.closest(".tasktime-block-tile");
-        const tile = hit && tiles.get(hit);
+        let tile = hit && tiles.get(hit);
+        if (mobile && tile && lastTile && tile !== lastTile) {
+          const r = lastTile.element.getBoundingClientRect();
+          const x = event.clientX + dx, y = event.clientY + dy;
+          if (x >= r.left - 3 && x <= r.right + 3 && y >= r.top - 3 && y <= r.bottom + 3) tile = lastTile;
+        }
         if (!tile) { clear(); showPreview(event, action + " · Outside the grid", true); return; }
         const result = blockDestination(mode, task, source, tile, first);
         const error = !result ? "Resize on the original day"
@@ -114,24 +139,35 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
             t.start + t.duration > result.start).map(t => t.element) : [tile.element];
           for (const el of painted) el.addClass(valid ? "is-block-preview" : "is-block-invalid");
         }
-        showPreview(event, [action, error, result?.day, result && result.duration > 0 ? range(result) : "",
+        showPreview(event, [action, error, mobile ? touchDay(result?.day) : result?.day, result && result.duration > 0 ? range(result) : "",
           result && result.duration > 0 ? formatDuration(result.duration) : ""].filter(Boolean).join(" · "), !valid);
         return valid ? result : undefined;
       };
+      let clearSelection: (() => void) | undefined;
       const begin = () => {
         active = true;
         if (!touch) o.onBusy(true);
         try { button.setPointerCapture(id); } catch { /* Document listeners also track uncaptured pointers. */ }
         body.addClass("is-block-dragging");
         paint(down);
+        if (mobile && !direct) {
+          const first = parts[0], last = parts[parts.length - 1];
+          clearSelection = selectTouch(parts.map(p => p.button),
+            first.start && barGrip(first.button, horizontal, false, first.start),
+            last.end && barGrip(last.button, horizontal, true, last.end));
+        }
       };
-      const timer = touch ? window.setTimeout(begin, HOLD_MS) : undefined;
+      const direct = selectedTouch(down);
+      const timer = touch && !direct ? window.setTimeout(begin, HOLD_MS) : undefined;
+      if (direct) begin();
       const move = (event: PointerEvent) => {
         if (event.pointerId !== id) return;
         if (!moved && Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) < 6) return;
         if (touch && !active) { cancel(); return; }
         event.preventDefault();
         if (!active) begin();
+        if (!moved) clearSelection?.();
+        if (!moved && mobile) for (const p of parts) p.button.classList.add("tasktime-touch-origin");
         moved = true;
         paint(event);
         pan.update(event);
@@ -154,10 +190,12 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
         clear();
         popup?.remove();
         body.classList.remove("is-block-dragging");
+        if (mobile && moved) for (const p of parts) p.button.classList.remove("tasktime-touch-origin");
+        if (!up) clearSelection?.();
         const converted = allDay.finish(!!up && moved);
         if (active || touch) o.onBusy(false);
         if (converted) return;
-        if (up && !active && !gesture.held(down, up)) o.onOpen(day, task);
+        if (up && (!active || (direct && !forced && !moved)) && !gesture.held(down, up)) o.onOpen(day, task);
         if (result && (result.day !== day || result.start !== task.start || result.duration !== task.duration)) {
           if (copying) o.onCopy?.(day, task.id, result.day, result.start);
           else o.onMove(day, task.id, result.day, result.start, result.duration);
@@ -174,7 +212,7 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
       doc.addEventListener("pointercancel", interrupted, true);
       doc.addEventListener("keydown", key, true);
       win?.addEventListener("blur", cancel);
-    });
+    }
   }
   return { register, bind };
 }

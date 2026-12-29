@@ -11,6 +11,88 @@ async function until(test) {
   throw Error("Timed out waiting for " + test);
 }
 
+// Exercise real layout geometry and pointer handlers with a read-only schedule.
+async function checkTouchEdits(t, view, day, report) {
+  const root = view.contentEl, doc = root.ownerDocument;
+  const original = { moveActivity: t.moveActivity, moveActivityToDay: t.moveActivityToDay, getPlan: t.getPlan };
+  const data = { ...t.data }, moves = [];
+  const center = el => {
+    const r = el.getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  };
+  const point = (el, type, [x, y]) => el.dispatchEvent(new PointerEvent("pointer" + type,
+    { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 42, isPrimary: true, clientX: x, clientY: y }));
+  try {
+    t.moveActivity = t.moveActivityToDay = (...args) => moves.push(args);
+    t.getPlan = date => date === day ? [{ id: "sample", name: "Design", start: 480, duration: 60 }] : [];
+    Object.assign(t.data, { enableWeekHorizontal: true, showDayTimeline: true, ringHours: 12,
+      blockDurations: { ...data.blockDurations, day: 10, week: 60 }, showWeekTasks: false, showDayTasks: false });
+    for (const layout of ["day-blocks","week-blocks","day-vertical","week-vertical","day-timeline","week-horizontal","day-clock"]) {
+      report("Touch selection and resize · " + layout);
+      view.showPlanner(layout);
+      view.selectDate(day);
+      view.refresh();
+      await wait(280);
+      const blocks = layout.endsWith("blocks"), clock = layout === "day-clock", vertical = layout.endsWith("vertical");
+      const selector = blocks ? ".tasktime-block-task" : clock ? ".tasktime-seg:not(.is-empty)" : vertical ? ".tasktime-week-block" : ".tasktime-bar";
+      let target = root.querySelector(selector);
+      assert.ok(target, layout);
+      target.scrollIntoView({block:"center", inline:"center", behavior:"instant"});
+      await wait(180);
+      const source = center(target);
+      point(target, "down", source);
+      await wait(420);
+      assert.ok(doc.querySelector(".tasktime-touch-detail"), layout + " preview");
+      assert.equal(doc.querySelectorAll(".tasktime-resize-grip").length, 2, layout + " handles during hold");
+      point(doc, "move", [-100, -100]);
+      assert.ok(doc.querySelector(".is-invalid-preview"), layout + " invalid destination");
+      doc.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "touch", pointerId: 43 }));
+      assert.equal(doc.querySelector(".tasktime-touch-detail, .is-invalid-preview, .tasktime-touch-footprint"), null, layout + " second finger");
+      point(doc, "cancel", source);
+      assert.equal(doc.querySelector(".tasktime-resize-grip, .tasktime-touch-detail"), null, layout + " cancelled");
+      assert.equal(moves.length, 0);
+      target = root.querySelector(selector);
+      point(target, "down", center(target));
+      await wait(420);
+      point(doc, "up", center(target));
+      const grips = doc.querySelectorAll(".tasktime-resize-grip");
+      assert.equal(grips.length, 2, layout + " grips");
+      assert.equal(moves.length, 0);
+      const grip = grips[1], start = center(grip), dest = start.slice();
+      if (clock) {
+        const r = target.ownerSVGElement.getBoundingClientRect();
+        dest[0] = r.left + r.width * .10;
+        dest[1] = r.top + r.height * .27;
+      } else if (blocks) {
+        const tile = target.closest(".tasktime-block-tile");
+        if (layout === "week-blocks") dest[1] += center(tile.nextElementSibling)[1] - center(tile)[1];
+        else {
+          const next = tile.parentElement.children[54];
+          const last = tile.parentElement.children[53];
+          dest[0] += center(next)[0] - center(last)[0];
+          dest[1] += center(next)[1] - center(last)[1];
+        }
+      } else dest[vertical ? 1 : 0] += 24;
+      point(grip, "down", start);
+      point(doc, "move", dest);
+      assert.equal(doc.querySelectorAll(".tasktime-resize-grip").length, 0);
+      assert.ok(doc.querySelector(".tasktime-touch-detail"), layout + " immediate resize");
+      point(doc, "up", dest);
+      assert.equal(moves.length, 1, layout + " resize");
+      const args = moves.pop();
+      assert.equal(args.at(-2), 480, layout + " preserves start");
+      assert.ok(args.at(-1) > 60, layout + " extends duration");
+      assert.equal(doc.querySelector(".tasktime-touch-detail, .tasktime-touch-footprint"), null);
+    }
+  } finally {
+    Object.assign(t, original);
+    Object.assign(t.data, data);
+    view.showPlanner("day-vertical");
+    view.selectDate(day);
+    view.refresh();
+  }
+}
+
 module.exports = class DesktopQA extends Plugin {
   onload() {
     if (this.app.vault.adapter.getBasePath() !== fixture.vault) return;
@@ -114,6 +196,8 @@ module.exports = class DesktopQA extends Plugin {
         phone.refresh();
         const touch = (el, type, x, y) => el.dispatchEvent(new PointerEvent("pointer" + type,
           { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 42, isPrimary: true, clientX: x, clientY: y }));
+        await checkTouchEdits(t, phone, day(1), report);
+        pass("Hold to select and direct resize on seven mobile layouts");
         const wasEnabled = t.data.timeBlocksEnabled;
         t.data.timeBlocksEnabled = true;
         body.addClass("has-native-chrome");

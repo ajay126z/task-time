@@ -64,7 +64,7 @@ describe("mobile navigation", () => {
     const f = fixture(), remove = vi.fn(), toggle = vi.fn();
     const doc = f.root.ownerDocument;
     Object.assign(doc, { body: { classList: { contains: () => true },
-      createDiv: () => ({ ownerDocument: doc, style: {}, offsetWidth: 120, offsetHeight: 36, remove }) } });
+      createDiv: () => ({ ownerDocument: doc, classList: { toggle: vi.fn() }, style: {}, offsetWidth: 120, offsetHeight: 36, remove }) } });
     Object.assign(f.root, { classList: { add: vi.fn(), remove: vi.fn(), toggle }, matches: () => true });
     const down = f.touch("pointerdown", 1, 80);
     const cancel = vi.fn((): void => { hold?.finish(); });

@@ -4,6 +4,8 @@ import type { Activity, ActivityColor, GridInterval, TaskPriority } from "../../
 import { applyActivityTint, tintActivity } from "../activity-tint";
 import { mobileUI } from "../mobile";
 import { edgeScroll } from "./edge-scroll";
+import { barGrip, selectTouch, touchOrigin } from "./touch-selection";
+import { touchSnap } from "./touch-snap";
 import { armTimedTouch, positionTouchPreview } from "./touch-hold";
 import { bindRangeSelection } from "./range-selection";
 import { axisLabel, horizontalTicks } from "./axis";
@@ -27,6 +29,7 @@ import {
 export const PX_PER_MIN = 1; // TaskTime draws the day 1440px wide
 
 export interface TimelineDayTarget {
+  error?: string;
   date: string;
   track: HTMLElement;
   start: number;
@@ -49,7 +52,7 @@ export interface TimelineOptions {
   selection?: { start: number; duration: number };
   dayDrag?: {
     date: string;
-    targetAt(x: number, y: number, activity: Activity, grab: number, copy?: boolean): TimelineDayTarget | null;
+    targetAt(x: number, y: number, activity: Activity, grab: number, copy?: boolean, touchTarget?: ReturnType<typeof touchSnap>): TimelineDayTarget | null;
     onMove(id: string, date: string, start: number, duration: number): void;
   };
   onLink?: OpenTaskLink;
@@ -180,7 +183,8 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
       h.style.width = `${hw}px`;
     }
 
-    bar.addEventListener("pointerdown", (e: PointerEvent) => {
+    bar.addEventListener("pointerdown", e => beginGesture(e));
+    const beginGesture = (e: PointerEvent, edge?: DragMode) => {
       if (!gesture.begin(e)) return;
       e.preventDefault();
       e.stopPropagation();
@@ -188,10 +192,13 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
       const target = e.target as HTMLElement;
       const copying = !!e.altKey;
       let copyPreview: HTMLElement | undefined;
-      const mode: DragMode = copying ? "move" : target.classList.contains("l") ? "left" : target.classList.contains("r") ? "right" : "move";
+      const mobile = e.pointerType === "touch" && mobileUI(bar.ownerDocument);
+      const mode: DragMode = edge ?? (copying || mobile ? "move" : target.classList.contains("l") ? "left" : target.classList.contains("r") ? "right" : "move");
       const orig = { start: a.start, duration: a.duration };
       const bounds = neighbours(interactionPlan, a.id);
       const initialMinute = minuteAt(e);
+      const snapTouch = touchSnap(mode, orig, from, to, pxPerMin >= 1.5 ? 5 : 10);
+      let origin: HTMLElement | undefined;
       const startX = e.clientX;
       const startY = e.clientY;
       const grab = minuteAt(e) - orig.start;
@@ -219,7 +226,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
         if (!moved && hold?.waiting(ev)) return;
         if (!moved && Math.abs(ev.clientX - startX) < 3
           && ((!o.dayDrag && !o.onToAllDay) || mode !== "move" || Math.abs(ev.clientY - startY) < 3)) return;
-        if (!moved) { moved = true; if (!touch) o.onBusy(true); bar.addClass("is-dragging"); }
+        if (!moved) { moved = true; if (!touch) o.onBusy(true); if (mobile) origin = touchOrigin(bar); bar.addClass("is-dragging"); }
         pan.update(ev);
         if (allDay.update(ev)) {
           invalidTip?.remove(); invalidTip = undefined;
@@ -233,6 +240,13 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
         if (!o.dayDrag && scroll.clientHeight && (ev.clientX < viewport.left || ev.clientX > viewport.right ||
           ev.clientY < viewport.top || ev.clientY > viewport.bottom)) {
           unavailable(ev); return;
+        }
+        if (mobile && o.dayDrag && mode !== "move") {
+          const week = scroll.closest(".tasktime-week-horizontal")?.getBoundingClientRect();
+          if (ev.clientY < viewport.top || ev.clientY > viewport.bottom ||
+              (week && (ev.clientX < week.left || ev.clientX > week.right || ev.clientY < week.top || ev.clientY > week.bottom))) {
+            unavailable(ev, "Resize on the original day"); return;
+          }
         }
         valid = true;
         if (copying) {
@@ -251,7 +265,15 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
           if (valid) place(copyPreview, start, orig.duration);
           if (tip.parentElement !== host) host.appendChild(tip);
         } else if (mode === "move" && o.dayDrag) {
-          const destination = o.dayDrag.targetAt(ev.clientX, ev.clientY, a, grab);
+          const destination = o.dayDrag.targetAt(ev.clientX, ev.clientY, a, grab, false, mobile ? snapTouch : undefined);
+          if (destination?.error) {
+            if (destination.error === "Time occupied") {
+              if (bar.parentElement !== destination.track) destination.track.appendChild(bar);
+              place(bar, destination.start, orig.duration);
+            }
+            unavailable(ev, destination.error);
+            return;
+          }
           valid = destination !== null;
           bar.classList.toggle("is-invalid-drop", !valid);
           if (!destination) { unavailable(ev); return; }
@@ -260,6 +282,15 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
           if (bar.parentElement !== destination.track) destination.track.appendChild(bar);
           if (tip.parentElement !== destination.track) destination.track.appendChild(tip);
           highlight(destination.track);
+        } else if (mobile) {
+          const anchor = mode === "right" ? orig.start + orig.duration : orig.start;
+          const result = snapTouch(anchor + dMin, o.plan, a.id);
+          if (result.error) {
+            if (result.error === "Time occupied") place(bar, result.span.start, result.span.duration);
+            unavailable(ev, result.error);
+            return;
+          }
+          cur = result.span;
         } else {
           cur = mode === "move"
             ? { start: moveTarget(interactionPlan, a.id, orig, dMin), duration: orig.duration }
@@ -277,7 +308,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
 
       const pan = edgeScroll(scroll, onMove);
       let invalidTip: HTMLElement | undefined;
-      const unavailable = (event: PointerEvent) => {
+      const unavailable = (event: PointerEvent, reason?: string) => {
         valid = false;
         hold?.hide();
         highlight(null);
@@ -286,7 +317,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
         copyPreview?.classList.add("tasktime-display-none");
         if (!doc.body) return;
         invalidTip ??= doc.body.createDiv({ cls: "tasktime-all-day-drag-preview is-invalid-preview" });
-        invalidTip.textContent = copying ? "Copy unavailable · Choose free time" : "Unavailable · Choose a day with free time";
+        invalidTip.textContent = reason ?? (copying ? "Copy unavailable · Choose free time" : "Outside the calendar");
         positionTouchPreview(invalidTip, event);
       };
       const finish = (commit: boolean, held = false) => {
@@ -294,7 +325,8 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
         invalidTip?.remove();
         if (finished) return;
         finished = true;
-        if (hold?.finish()) held = true;
+        origin?.remove();
+        if (hold?.finish(commit)) held = true;
         untrack();
         doc.removeEventListener("pointermove", onMove, true);
         doc.removeEventListener("pointerup", onUp, true);
@@ -334,14 +366,16 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
       const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.preventDefault(); finish(false); } };
       // Reparenting across rows can release pointer capture. Document listeners
       // keep the gesture alive and ignore other fingers/pointers.
-      const hold = armTimedTouch(bar, e, mode === "move" ? "Move" : mode === "left" ? "Resize start" : "Resize end", orig, fmt, () => finish(false));
+      const hold = armTimedTouch(bar, e, mode === "move" ? "Move" : mode === "left" ? "Resize start" : "Resize end", orig, fmt, () => finish(false), bar, a.name,
+        () => selectTouch([bar], orig.start >= from ? barGrip(bar, true, false, ev => beginGesture(ev, "left")) : undefined,
+            orig.start + orig.duration <= to ? barGrip(bar, true, true, ev => beginGesture(ev, "right")) : undefined));
       const untrack = trackTaskDrag(track, () => finish(false));
       doc.addEventListener("pointermove", onMove, true);
       doc.addEventListener("pointerup", onUp, true);
       doc.addEventListener("pointercancel", onCancel, true);
       doc.addEventListener("keydown", onKey, true);
       doc.defaultView?.addEventListener("blur", onBlur);
-    });
+    };
   }
 
   let draft: HTMLElement | undefined;

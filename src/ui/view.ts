@@ -1,3 +1,4 @@
+import { clearTouchSelection } from "./calendar/touch-selection";
 import { plannerTooltip, showPlannerMenu } from "./planner/icon-button";
 import { activityLegend, type TrackActivity } from "./calendar/activity-legend";
 import { paintPalette } from "./planner/paint-palette";
@@ -323,6 +324,7 @@ export class TaskTimeView extends ItemView {
     // Sync and minute ticks rebuild the toolbar. Keep keyboard navigation in this pane.
     const active = root.ownerDocument.activeElement;
     const navFocus = active && root.contains(active) ? active.getAttribute("data-tt-nav") : null;
+    clearTouchSelection(root);
     root.empty();
     root.style.setProperty("--tasktime-grid-light", String(this.plugin.data.gridLightVisibility / 100));
     root.style.setProperty("--tasktime-grid-dark", String(this.plugin.data.gridDarkVisibility / 100));

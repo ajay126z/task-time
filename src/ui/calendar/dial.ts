@@ -1,5 +1,8 @@
 import type { Activity, ActivityColor, Slot, TaskPriority, TaskTimeData } from "../../core/types";
 import { applyActivityTint, tintActivity } from "../activity-tint";
+import { mobileUI } from "../mobile";
+import { selectTouch } from "./touch-selection";
+import { touchSnap } from "./touch-snap";
 import { armTimedTouch } from "./touch-hold";
 import { bindRangeSelection } from "./range-selection";
 import { TOUCH_HOLD_MS } from "./timed-touch";
@@ -66,6 +69,7 @@ export interface DialOptions {
 }
 
 interface DragState {
+  mobile?: boolean;
   copying: boolean;
   valid: boolean;
   id: string;
@@ -381,6 +385,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
       if (original.done) path.classList.add("is-done");
       else if (o.nowMin !== null && o.nowMin >= original.start && o.nowMin < original.start + original.duration) path.classList.add("is-current");
       if (active) path.classList.add("is-dragging");
+      if (active && !active.valid) path.classList.add("is-invalid-drop");
 
 
       markRepeat(path, original);
@@ -405,7 +410,8 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
       path.addEventListener("touchstart", event => {
         if (event.cancelable) event.preventDefault();
       }, { passive: false });
-      path.addEventListener("pointerdown", (e: PointerEvent) => {
+      path.addEventListener("pointerdown", e => beginGesture(e));
+      const beginGesture = (e: PointerEvent, edge?: DragMode) => {
         if (drag || e.isPrimary === false) return;
         if (e.pointerType === "mouse" && (e.button !== 0 || e.ctrlKey)) return;
         e.preventDefault();
@@ -414,10 +420,14 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
         const touch = e.pointerType === "touch";
         touchMenuAttempted = false;
         const downLocal = minuteAt(e);
-        const mode = e.altKey ? "move" : visibleEdgeMode(
+        const mobile = touch && mobileUI(el.ownerDocument);
+        const mode = edge ?? (e.altKey || mobile ? "move" : visibleEdgeMode(
           downLocal, original.start, original.start + original.duration, base, grab, cycle,
-        );
+        ));
+        const snapTouch = touchSnap(mode, original, from, to, 5);
+        const startHalf = half;
         const state: DragState = {
+          mobile,
           copying: !!e.altKey, valid: true,
           id: original.id,
           mode,
@@ -469,6 +479,19 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
             state.valid = radius >= R_IN && radius <= R_OUT && start >= from && start + state.orig.duration <= to
               && !findOverlap(o.plan, start, state.orig.duration);
             state.cur = { start, duration: state.orig.duration };
+          } else if (mobile) {
+            const rect = el.getBoundingClientRect();
+            const radius = Math.hypot(ev.clientX - rect.left - rect.width / 2, ev.clientY - rect.top - rect.height / 2) * SIZE / rect.width;
+            const anchor = mode === "right" ? original.start + original.duration : original.start;
+            const result = snapTouch(anchor + d, o.plan, original.id);
+            const error = radius < R_IN - 28 || radius > R_OUT + 28 ? "Outside the clock" : result.error;
+            state.valid = !error;
+            if (error) {
+              hold?.show(ev, state.cur, undefined, error);
+              if (firstMove || wasValid) paint();
+              return;
+            }
+            state.cur = result.span;
           } else state.cur = state.mode === "move"
             ? { start: moveTarget(interactionPlan, state.id, state.orig, d), duration: state.orig.duration }
             : applyDrag(state.mode, state.orig, d, state.bounds);
@@ -494,7 +517,8 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
         };
 
         const finish = (commit: boolean, held = false) => {
-          if (hold?.finish()) held = true;
+          const selecting = commit && !drag?.moved && hold?.select();
+          if (hold?.finish(commit)) held = true;
           untrack();
           doc.removeEventListener("pointermove", onPointerMove, true);
           doc.removeEventListener("pointerup", onUp, true);
@@ -506,7 +530,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
           drag = null;
 
           if (!state.moved) {
-            paint();
+            if (!selecting) paint();
             if (touch) o.onBusy(false);
             if (commit && !held) o.onOpen(original);
             return;
@@ -520,7 +544,8 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
             if (commit && changed && state.valid) o.onCopy?.(state.id, state.cur.start);
             return;
           }
-          if (!commit || !changed) {
+          if (!commit || !changed || !state.valid) {
+            if (half !== startHalf) { half = startHalf; o.onHalf(half); }
             paint();
             o.onBusy(false);
             return;
@@ -540,14 +565,24 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
         };
 
         const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); finish(false); } };
-        const hold = armTimedTouch(el, e, mode === "move" ? "Move" : mode === "left" ? "Resize start" : "Resize end", state.orig, fmt, () => finish(false));
+        const selectArc = () => {
+          const rect = el.getBoundingClientRect();
+          const grip = (minute: number, side: DragMode) => {
+            if (minute < startBound || minute > endBound) return;
+            const [x, y] = pt(side === "left" ? R_IN : R_OUT, minute - base, cycle);
+            return { x: rect.left + x * rect.width / SIZE, y: rect.top + y * rect.height / SIZE,
+              begin: (event: PointerEvent) => beginGesture(event, side) };
+          };
+          return selectTouch([path], grip(original.start, "left"), grip(original.start + original.duration, "right"));
+        };
+        const hold = armTimedTouch(el, e, mode === "move" ? "Move" : mode === "left" ? "Resize start" : "Resize end", state.orig, fmt, () => finish(false), path, original.name, selectArc);
         const untrack = trackTaskDrag(host, () => finish(false));
         doc.addEventListener("keydown", onKey, true);
         doc.addEventListener("pointermove", onPointerMove, true);
         doc.addEventListener("pointerup", onUp, true);
         doc.addEventListener("pointercancel", onCancel, true);
         doc.defaultView?.addEventListener("blur", onCancel);
-      });
+      };
     }
 
 
@@ -556,6 +591,11 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
       svg(el, "path", { d: band(span.start - base, span.duration, cycle), class: "tasktime-hours-arc", "aria-hidden": "true" });
     }
 
+    if (drag?.mobile && drag.moved && !drag.copying) {
+      const start = Math.max(startBound, drag.orig.start), end = Math.min(endBound, drag.orig.start + drag.orig.duration);
+      if (end > start) svg(el, "path", { d: band(start - base, end - start, cycle),
+        class: "tasktime-touch-arc-origin", "aria-hidden": "true" });
+    }
     const highlighted = drag?.copying && drag.valid ? drag.cur : draft ?? o.selection;
     if (highlighted) {
       const start = Math.max(base, from, highlighted.start);

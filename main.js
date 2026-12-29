@@ -4187,13 +4187,133 @@ function edgeScroll(host, replay, followPointer = false) {
   };
 }
 
+// src/ui/calendar/drag-lifecycle.ts
+var gestures = /* @__PURE__ */ new Set();
+function trackTaskDrag(host, cancel) {
+  const gesture = { host, cancel };
+  gestures.add(gesture);
+  return () => gestures.delete(gesture);
+}
+function cancelTaskDrags(root) {
+  for (const gesture of [...gestures]) {
+    if (root.contains(gesture.host)) {
+      gestures.delete(gesture);
+      gesture.cancel();
+    }
+  }
+}
+
+// src/ui/calendar/touch-selection.ts
+var selections = /* @__PURE__ */ new WeakMap();
+var direct = /* @__PURE__ */ new WeakMap();
+function selectedTouch(event) {
+  return direct.get(event);
+}
+function clearTouchSelection(root) {
+  const selected2 = selections.get(root.ownerDocument);
+  if (selected2 && root.contains(selected2.host)) selected2.clear();
+}
+function selectTouch(parts, start, end) {
+  var _a;
+  const host = parts[0];
+  if (!(host == null ? void 0 : host.isConnected)) return;
+  const doc = host.ownerDocument, win = doc.defaultView;
+  if (!win) return;
+  (_a = selections.get(doc)) == null ? void 0 : _a.clear();
+  const handles = [];
+  function clear() {
+    var _a2;
+    if (((_a2 = selections.get(doc)) == null ? void 0 : _a2.clear) !== clear) return;
+    selections.delete(doc);
+    untrack();
+    for (const node of handles) node.remove();
+    for (const part of parts) part.classList.remove("tasktime-touch-selected");
+    doc.removeEventListener("pointerdown", outside, true);
+    doc.removeEventListener("scroll", clear, true);
+    doc.removeEventListener("keydown", key, true);
+    win == null ? void 0 : win.removeEventListener("blur", clear);
+    win == null ? void 0 : win.removeEventListener("resize", clear);
+  }
+  function outside(event) {
+    if (handles.includes(event.target)) return;
+    if (event.pointerType === "touch" && parts.some((part) => part.contains(event.target))) direct.set(event, "body");
+    clear();
+  }
+  function key(event) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      clear();
+    }
+  }
+  const untrack = trackTaskDrag(host, clear);
+  selections.set(doc, { host, clear });
+  for (const part of parts) part.classList.add("tasktime-touch-selected");
+  const close = start && end && Math.max(Math.abs(start.x - end.x), Math.abs(start.y - end.y)) < 54;
+  for (const [index, grip] of [start, end].entries()) {
+    if (!grip) continue;
+    const handle = doc.body.createDiv({ cls: "tasktime-resize-grip", attr: { "aria-hidden": "true" } });
+    handles.push(handle);
+    const shift = close && start && end ? (index ? 1 : -1) * (end.x >= start.x ? 1 : -1) * (56 - Math.abs(end.x - start.x)) / 2 : 0;
+    const center = close && start && end ? (start.x + end.x) / 2 : 0;
+    const correction = close ? Math.max(49, Math.min(win.innerWidth - 49, center)) - center : 0;
+    handle.setCssProps({ "--tt-x": grip.x + shift + correction + "px", "--tt-y": grip.y + "px" });
+    handle.oncontextmenu = (event) => event.preventDefault();
+    handle.onpointerdown = (event) => {
+      if (!event.isPrimary || event.button !== 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      clear();
+      direct.set(event, "grip");
+      grip.begin(event);
+    };
+  }
+  doc.addEventListener("pointerdown", outside, true);
+  doc.addEventListener("scroll", clear, true);
+  doc.addEventListener("keydown", key, true);
+  win.addEventListener("blur", clear);
+  win.addEventListener("resize", clear);
+  return clear;
+}
+function barGrip(el, horizontal, end, begin) {
+  var _a, _b;
+  const rect = el.getBoundingClientRect();
+  const x = end ? rect.right : rect.left, y = end ? rect.bottom : rect.top;
+  const week = el.closest(".tasktime-week-horizontal");
+  const heading = week == null ? void 0 : week.querySelector(".tasktime-week-horizontal-heading");
+  const fixed = (_a = heading == null ? void 0 : heading.querySelector(".tasktime-week-horizontal-allday")) != null ? _a : heading == null ? void 0 : heading.querySelector(".tasktime-week-horizontal-label");
+  if (heading && fixed && (x < fixed.getBoundingClientRect().right || y < heading.getBoundingClientRect().bottom)) return;
+  const viewport = (_b = week != null ? week : el.closest(".tasktime-week-body, .tasktime-tl-scroll")) == null ? void 0 : _b.getBoundingClientRect();
+  if (viewport && (rect.right <= viewport.left || rect.left >= viewport.right || rect.bottom <= viewport.top || rect.top >= viewport.bottom || (horizontal ? x < viewport.left || x > viewport.right : y < viewport.top || y > viewport.bottom))) return;
+  return { x, y, begin };
+}
+function touchOrigin(el) {
+  const parent = el.offsetParent;
+  if (!parent) return;
+  const marker = parent.createDiv({ cls: "tasktime-touch-footprint" });
+  marker.setCssProps({
+    "--tt-left": el.offsetLeft + "px",
+    "--tt-top": el.offsetTop + "px",
+    "--tt-width": el.offsetWidth + "px",
+    "--tt-height": el.offsetHeight + "px"
+  });
+  const tint = el.style.getPropertyValue("--tt-tint");
+  if (tint) marker.style.setProperty("--tt-tint", tint);
+  return marker;
+}
+
 // src/ui/calendar/touch-hold.ts
 var HOLD_MS = 350;
 var touches = /* @__PURE__ */ new WeakMap();
 function registerTimeTouch(doc, id, ready, cancel) {
   const touch = { id, ready, cancel };
   touches.set(doc, touch);
+  const interrupt = (event) => {
+    if (event.pointerType === "touch" && event.pointerId !== id) cancel();
+  };
+  doc.addEventListener("pointerdown", interrupt, { capture: true });
   return () => {
+    doc.removeEventListener("pointerdown", interrupt, { capture: true });
     if (touches.get(doc) === touch) touches.delete(doc);
   };
 }
@@ -4213,14 +4333,29 @@ function positionTouchPreview(el, event) {
   el.style.left = Math.max(6, Math.min(event.clientX - el.offsetWidth / 2, width - el.offsetWidth - 6)) + "px";
   el.style.top = Math.max(6, Math.min(y >= 6 ? y : event.clientY + 48, height - el.offsetHeight - 6)) + "px";
 }
-function touchPreview(doc, action, fmt) {
+var weekday = new Intl.DateTimeFormat(void 0, { weekday: "short", month: "short", day: "numeric" });
+function touchDay(date) {
+  return date ? weekday.format(parseKey(date)) : "";
+}
+function styleTouchPreview(tip, source, title) {
+  var _a, _b;
+  tip.classList.add("tasktime-touch-detail");
+  tip.setAttribute("data-task", title);
+  const tint = (_b = (_a = source.ownerDocument.defaultView) == null ? void 0 : _a.getComputedStyle) == null ? void 0 : _b.call(_a, source).getPropertyValue("--tt-tint");
+  if (tint) tip.style.setProperty("--tt-tint", tint);
+}
+function touchPreview(doc, action, fmt, source, title) {
   let tip;
   return {
-    show(event, span, date) {
-      tip != null ? tip : tip = doc.body.createDiv({ cls: "tasktime-all-day-drag-preview tasktime-touch-preview" });
-      const label = [
+    show(event, span, date, error) {
+      if (!tip) {
+        tip = doc.body.createDiv({ cls: "tasktime-all-day-drag-preview tasktime-touch-preview" });
+        if (source && title) styleTouchPreview(tip, source, title);
+      }
+      tip.classList.toggle("is-invalid-preview", !!error);
+      const label = error != null ? error : [
         action,
-        date,
+        touchDay(date),
         formatClock(span.start, fmt) + "\u2013" + formatClock(span.start + span.duration, fmt),
         formatDuration(span.duration)
       ].filter(Boolean).join(" \xB7 ");
@@ -4233,30 +4368,38 @@ function touchPreview(doc, action, fmt) {
     }
   };
 }
-function armTimedTouch(host, down, action, span, fmt, cancel) {
+function armTimedTouch(host, down, action, span, fmt, cancel, source, title, onSelect) {
   const doc = host.ownerDocument;
   if (down.pointerType !== "touch" || !mobileUI(doc)) return;
-  const preview = touchPreview(doc, action, fmt);
+  const preview = touchPreview(doc, action, fmt, source, title);
   let ready = false, travelled = false;
-  const timer = window.setTimeout(() => {
+  let clear;
+  const begin = () => {
     ready = true;
     host.classList.add("tasktime-touch-ready");
     preview.show(down, span);
-  }, HOLD_MS);
+    if (!direct2) clear = onSelect == null ? void 0 : onSelect();
+  };
+  const direct2 = selectedTouch(down);
+  const timer = direct2 ? void 0 : window.setTimeout(begin, HOLD_MS);
+  if (direct2) begin();
   const release = registerTimeTouch(doc, down.pointerId, () => ready, cancel);
   return {
     waiting(event) {
       if (Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) < 6) return true;
+      clear == null ? void 0 : clear();
       travelled = true;
       return !ready;
     },
     ...preview,
-    finish() {
-      window.clearTimeout(timer);
+    select: () => ready && !direct2 && !travelled,
+    finish(commit = false) {
+      if (!commit) clear == null ? void 0 : clear();
+      if (timer !== void 0) window.clearTimeout(timer);
       release();
       preview.hide();
       host.classList.remove("tasktime-touch-ready");
-      return ready || travelled;
+      return travelled || ready && direct2 !== "body";
     }
   };
 }
@@ -5390,20 +5533,39 @@ function resetGroup(plugin, section, update) {
   }] };
 }
 
-// src/ui/calendar/drag-lifecycle.ts
-var gestures = /* @__PURE__ */ new Set();
-function trackTaskDrag(host, cancel) {
-  const gesture = { host, cancel };
-  gestures.add(gesture);
-  return () => gestures.delete(gesture);
-}
-function cancelTaskDrags(root) {
-  for (const gesture of [...gestures]) {
-    if (root.contains(gesture.host)) {
-      gestures.delete(gesture);
-      gesture.cancel();
+// src/ui/calendar/touch-snap.ts
+function touchSnap(mode, orig, from, to, step) {
+  const end = orig.start + orig.duration;
+  const anchor = mode === "right" ? end : orig.start;
+  let last = anchor;
+  let page;
+  return (minute, plan, ignore, date) => {
+    const offset = mode === "move" ? orig.duration : 0;
+    let next = Math.round(minute / step) * step;
+    let distance = step * 0.45;
+    function near(value) {
+      const d = Math.abs(value - minute);
+      if (d <= distance) {
+        next = value;
+        distance = d;
+      }
     }
-  }
+    near(from);
+    near(to - offset);
+    for (const item of plan) {
+      if (item.id === ignore) continue;
+      if (mode !== "left") near(item.start - offset);
+      if (mode !== "right") near(item.start + item.duration);
+    }
+    near(anchor);
+    if (date === page && Math.abs(minute - last) < step * 0.6 && distance === step * 0.45) next = last;
+    last = next;
+    page = date;
+    const start = mode === "right" ? orig.start : next;
+    const duration = mode === "move" ? orig.duration : (mode === "left" ? end : next) - start;
+    const error = duration < Math.min(orig.duration, MIN_ACTIVITY) ? "Minimum duration is 10 minutes" : start < from || start + duration > to ? "Outside visible hours" : findOverlap(plan, start, duration, ignore) ? "Time occupied" : void 0;
+    return { span: { start, duration }, error };
+  };
 }
 
 // src/ui/calendar/range-selection.ts
@@ -6204,6 +6366,7 @@ function drawDial(parent, o) {
       if (original.done) path.classList.add("is-done");
       else if (o.nowMin !== null && o.nowMin >= original.start && o.nowMin < original.start + original.duration) path.classList.add("is-current");
       if (active2) path.classList.add("is-dragging");
+      if (active2 && !active2.valid) path.classList.add("is-invalid-drop");
       markRepeat(path, original);
       path.addEventListener("keydown", (e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -6225,7 +6388,8 @@ function drawDial(parent, o) {
       path.addEventListener("touchstart", (event) => {
         if (event.cancelable) event.preventDefault();
       }, { passive: false });
-      path.addEventListener("pointerdown", (e) => {
+      path.addEventListener("pointerdown", (e) => beginGesture(e));
+      const beginGesture = (e, edge) => {
         var _a3;
         if (drag || e.isPrimary === false) return;
         if (e.pointerType === "mouse" && (e.button !== 0 || e.ctrlKey)) return;
@@ -6234,7 +6398,8 @@ function drawDial(parent, o) {
         const touch = e.pointerType === "touch";
         touchMenuAttempted = false;
         const downLocal = minuteAt(e);
-        const mode = e.altKey ? "move" : visibleEdgeMode(
+        const mobile = touch && mobileUI(el.ownerDocument);
+        const mode = edge != null ? edge : e.altKey || mobile ? "move" : visibleEdgeMode(
           downLocal,
           original.start,
           original.start + original.duration,
@@ -6242,7 +6407,10 @@ function drawDial(parent, o) {
           grab,
           cycle2
         );
+        const snapTouch = touchSnap(mode, original, from, to, 5);
+        const startHalf = half;
         const state = {
+          mobile,
           copying: !!e.altKey,
           valid: true,
           id: original.id,
@@ -6290,6 +6458,19 @@ function drawDial(parent, o) {
             const radius = Math.hypot(ev.clientX - r.left - r.width / 2, ev.clientY - r.top - r.height / 2) * SIZE / r.width;
             state.valid = radius >= R_IN && radius <= R_OUT && start2 >= from && start2 + state.orig.duration <= to && !findOverlap(o.plan, start2, state.orig.duration);
             state.cur = { start: start2, duration: state.orig.duration };
+          } else if (mobile) {
+            const rect = el.getBoundingClientRect();
+            const radius = Math.hypot(ev.clientX - rect.left - rect.width / 2, ev.clientY - rect.top - rect.height / 2) * SIZE / rect.width;
+            const anchor = mode === "right" ? original.start + original.duration : original.start;
+            const result = snapTouch(anchor + d, o.plan, original.id);
+            const error = radius < R_IN - 28 || radius > R_OUT + 28 ? "Outside the clock" : result.error;
+            state.valid = !error;
+            if (error) {
+              hold == null ? void 0 : hold.show(ev, state.cur, void 0, error);
+              if (firstMove || wasValid) paint();
+              return;
+            }
+            state.cur = result.span;
           } else state.cur = state.mode === "move" ? { start: moveTarget(interactionPlan, state.id, state.orig, d), duration: state.orig.duration } : applyDrag(state.mode, state.orig, d, state.bounds);
           hold == null ? void 0 : hold.show(ev, state.cur);
           const focus = state.mode === "move" ? state.abs : state.mode === "left" ? state.cur.start : state.cur.start + state.cur.duration;
@@ -6302,7 +6483,8 @@ function drawDial(parent, o) {
         };
         const finish = (commit, held = false) => {
           var _a4, _b3;
-          if (hold == null ? void 0 : hold.finish()) held = true;
+          const selecting = commit && !(drag == null ? void 0 : drag.moved) && (hold == null ? void 0 : hold.select());
+          if (hold == null ? void 0 : hold.finish(commit)) held = true;
           untrack();
           doc.removeEventListener("pointermove", onPointerMove, true);
           doc.removeEventListener("pointerup", onUp, true);
@@ -6313,7 +6495,7 @@ function drawDial(parent, o) {
           if (!state2) return;
           drag = null;
           if (!state2.moved) {
-            paint();
+            if (!selecting) paint();
             if (touch) o.onBusy(false);
             if (commit && !held) o.onOpen(original);
             return;
@@ -6330,7 +6512,11 @@ function drawDial(parent, o) {
             if (commit && changed && state2.valid) (_b3 = o.onCopy) == null ? void 0 : _b3.call(o, state2.id, state2.cur.start);
             return;
           }
-          if (!commit || !changed) {
+          if (!commit || !changed || !state2.valid) {
+            if (half !== startHalf) {
+              half = startHalf;
+              o.onHalf(half);
+            }
             paint();
             o.onBusy(false);
             return;
@@ -6353,17 +6539,38 @@ function drawDial(parent, o) {
             finish(false);
           }
         };
-        const hold = armTimedTouch(el, e, mode === "move" ? "Move" : mode === "left" ? "Resize start" : "Resize end", state.orig, fmt, () => finish(false));
+        const selectArc = () => {
+          const rect = el.getBoundingClientRect();
+          const grip = (minute, side) => {
+            if (minute < startBound || minute > endBound) return;
+            const [x, y] = pt(side === "left" ? R_IN : R_OUT, minute - base, cycle2);
+            return {
+              x: rect.left + x * rect.width / SIZE,
+              y: rect.top + y * rect.height / SIZE,
+              begin: (event) => beginGesture(event, side)
+            };
+          };
+          return selectTouch([path], grip(original.start, "left"), grip(original.start + original.duration, "right"));
+        };
+        const hold = armTimedTouch(el, e, mode === "move" ? "Move" : mode === "left" ? "Resize start" : "Resize end", state.orig, fmt, () => finish(false), path, original.name, selectArc);
         const untrack = trackTaskDrag(host, () => finish(false));
         doc.addEventListener("keydown", onKey, true);
         doc.addEventListener("pointermove", onPointerMove, true);
         doc.addEventListener("pointerup", onUp, true);
         doc.addEventListener("pointercancel", onCancel, true);
         (_a3 = doc.defaultView) == null ? void 0 : _a3.addEventListener("blur", onCancel);
-      });
+      };
     }
     for (const span of outsideHours(o.hours, Math.max(base, from), Math.min(base + cycle2, to))) {
       svg(el, "path", { d: band(span.start - base, span.duration, cycle2), class: "tasktime-hours-arc", "aria-hidden": "true" });
+    }
+    if ((drag == null ? void 0 : drag.mobile) && drag.moved && !drag.copying) {
+      const start = Math.max(startBound, drag.orig.start), end = Math.min(endBound, drag.orig.start + drag.orig.duration);
+      if (end > start) svg(el, "path", {
+        d: band(start - base, end - start, cycle2),
+        class: "tasktime-touch-arc-origin",
+        "aria-hidden": "true"
+      });
     }
     const highlighted = (drag == null ? void 0 : drag.copying) && drag.valid ? drag.cur : draft != null ? draft : o.selection;
     if (highlighted) {
@@ -6646,6 +6853,7 @@ function blockDestination(mode, task, source, target, first) {
 function blockGestures(body, o, horizontal, range) {
   const { from, to } = visibleHours(o.hours);
   const tiles = /* @__PURE__ */ new Map();
+  const groups = /* @__PURE__ */ new Map();
   const columns = /* @__PURE__ */ new Map();
   function register(element, day, span) {
     const tile = { element, day, start: span.start, duration: span.duration };
@@ -6654,12 +6862,13 @@ function blockGestures(body, o, horizontal, range) {
     columns.get(day).push(tile);
   }
   function bind(button, day, cell, task) {
+    var _a;
     const source = { day, start: cell.start, duration: cell.duration };
     const begins = task.start >= cell.start;
     const ends = task.start + task.duration <= cell.start + cell.duration;
     const gesture = bindTimelineTask(button, (point) => {
-      var _a;
-      return (_a = o.onMenu) == null ? void 0 : _a.call(o, point, day, task);
+      var _a2;
+      return (_a2 = o.onMenu) == null ? void 0 : _a2.call(o, point, day, task);
     });
     const modeAt = (event) => {
       const rect = button.getBoundingClientRect();
@@ -6675,13 +6884,21 @@ function blockGestures(body, o, horizontal, range) {
     button.onclick = (event) => {
       if (!event.detail) o.onOpen(day, task);
     };
-    button.addEventListener("pointerdown", (down) => {
+    const parts = (_a = groups.get(task)) != null ? _a : [];
+    groups.set(task, parts);
+    const part = { button };
+    parts.push(part);
+    if (begins) part.start = (event) => beginGesture(event, "start");
+    if (ends) part.end = (event) => beginGesture(event, "end");
+    button.addEventListener("pointerdown", (down) => beginGesture(down));
+    function beginGesture(down, forced) {
       if (!gesture.begin(down) || down.button !== 0 || down.isPrimary === false) return;
       down.preventDefault();
       down.stopPropagation();
       const copying = !!down.altKey;
-      const mode = copying ? "move" : modeAt(down);
-      const action = copying ? "Copy" : mode === "move" ? "Move" : "Resize";
+      const mobile = down.pointerType === "touch" && mobileUI(body.ownerDocument);
+      const mode = forced != null ? forced : copying || mobile ? "move" : modeAt(down);
+      const action = copying ? "Copy" : mode === "move" ? "Move" : mode === "start" ? "Resize start" : "Resize end";
       const touch = down.pointerType === "touch";
       const doc = body.ownerDocument;
       const weeklyStart = o.weeklyTarget && endpointDate(o.weeklyTarget);
@@ -6701,17 +6918,23 @@ function blockGestures(body, o, horizontal, range) {
         lastTile = void 0;
       };
       const showPreview = (event, text, invalid = false) => {
-        var _a;
-        popup != null ? popup : popup = doc.body.createDiv({ cls: "tasktime-all-day-drag-preview" });
+        var _a2;
+        if (!popup) {
+          popup = doc.body.createDiv({ cls: "tasktime-all-day-drag-preview" });
+          if (mobile) styleTouchPreview(popup, button, task.name);
+        }
         popup.classList.toggle("is-invalid-preview", invalid);
         if (popup.textContent !== text) popup.textContent = text;
         if (touch) return positionTouchPreview(popup, event);
-        popup.style.left = Math.max(4, Math.min(event.clientX + 12, ((_a = win == null ? void 0 : win.innerWidth) != null ? _a : 0) - popup.offsetWidth - 6)) + "px";
+        popup.style.left = Math.max(4, Math.min(event.clientX + 12, ((_a2 = win == null ? void 0 : win.innerWidth) != null ? _a2 : 0) - popup.offsetWidth - 6)) + "px";
         popup.style.top = Math.max(4, event.clientY - 16 - popup.offsetHeight) + "px";
       };
+      const rect = forced && button.getBoundingClientRect();
+      const dx = rect ? rect.left + rect.width / 2 - down.clientX : 0;
+      const dy = rect ? rect.top + rect.height / 2 - down.clientY : 0;
       const paint = (event) => {
-        var _a;
-        const element = doc.elementFromPoint(event.clientX, event.clientY);
+        var _a2;
+        const element = doc.elementFromPoint(event.clientX + dx, event.clientY + dy);
         if (allDay.update(event, element)) {
           clear();
           if (allDay.destination === o.weeklyTarget) showPreview(event, "Move to Weekly Tasks");
@@ -6719,14 +6942,19 @@ function blockGestures(body, o, horizontal, range) {
           return;
         }
         const hit = element == null ? void 0 : element.closest(".tasktime-block-tile");
-        const tile = hit && tiles.get(hit);
+        let tile = hit && tiles.get(hit);
+        if (mobile && tile && lastTile && tile !== lastTile) {
+          const r = lastTile.element.getBoundingClientRect();
+          const x = event.clientX + dx, y = event.clientY + dy;
+          if (x >= r.left - 3 && x <= r.right + 3 && y >= r.top - 3 && y <= r.bottom + 3) tile = lastTile;
+        }
         if (!tile) {
           clear();
           showPreview(event, action + " \xB7 Outside the grid", true);
           return;
         }
         const result = blockDestination(mode, task, source, tile, first);
-        const error = !result ? "Resize on the original day" : result.duration < MIN_ACTIVITY ? "Minimum duration is 10 minutes" : result.start < from || result.start + result.duration > to ? "Outside visible hours" : findOverlap((_a = o.plans[result.day]) != null ? _a : [], result.start, result.duration, !copying && day === result.day ? task.id : void 0) ? "Time occupied" : void 0;
+        const error = !result ? "Resize on the original day" : result.duration < MIN_ACTIVITY ? "Minimum duration is 10 minutes" : result.start < from || result.start + result.duration > to ? "Outside visible hours" : findOverlap((_a2 = o.plans[result.day]) != null ? _a2 : [], result.start, result.duration, !copying && day === result.day ? task.id : void 0) ? "Time occupied" : void 0;
         const valid = result && !error;
         if (lastTile !== tile) {
           clear();
@@ -6737,12 +6965,13 @@ function blockGestures(body, o, horizontal, range) {
         showPreview(event, [
           action,
           error,
-          result == null ? void 0 : result.day,
+          mobile ? touchDay(result == null ? void 0 : result.day) : result == null ? void 0 : result.day,
           result && result.duration > 0 ? range(result) : "",
           result && result.duration > 0 ? formatDuration(result.duration) : ""
         ].filter(Boolean).join(" \xB7 "), !valid);
         return valid ? result : void 0;
       };
+      let clearSelection;
       const begin = () => {
         active2 = true;
         if (!touch) o.onBusy(true);
@@ -6752,8 +6981,18 @@ function blockGestures(body, o, horizontal, range) {
         }
         body.addClass("is-block-dragging");
         paint(down);
+        if (mobile && !direct2) {
+          const first2 = parts[0], last = parts[parts.length - 1];
+          clearSelection = selectTouch(
+            parts.map((p) => p.button),
+            first2.start && barGrip(first2.button, horizontal, false, first2.start),
+            last.end && barGrip(last.button, horizontal, true, last.end)
+          );
+        }
       };
-      const timer = touch ? window.setTimeout(begin, HOLD_MS) : void 0;
+      const direct2 = selectedTouch(down);
+      const timer = touch && !direct2 ? window.setTimeout(begin, HOLD_MS) : void 0;
+      if (direct2) begin();
       const move = (event) => {
         if (event.pointerId !== id) return;
         if (!moved && Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) < 6) return;
@@ -6763,13 +7002,15 @@ function blockGestures(body, o, horizontal, range) {
         }
         event.preventDefault();
         if (!active2) begin();
+        if (!moved) clearSelection == null ? void 0 : clearSelection();
+        if (!moved && mobile) for (const p of parts) p.button.classList.add("tasktime-touch-origin");
         moved = true;
         paint(event);
         pan.update(event);
       };
       const pan = edgeScroll(body, move);
       const finish = (up) => {
-        var _a, _b;
+        var _a2, _b;
         if (finished) return;
         finished = true;
         const result = up && moved ? paint(up) : void 0;
@@ -6782,14 +7023,16 @@ function blockGestures(body, o, horizontal, range) {
         doc.removeEventListener("pointercancel", interrupted, true);
         doc.removeEventListener("keydown", key, true);
         win == null ? void 0 : win.removeEventListener("blur", cancel);
-        if ((_a = button.hasPointerCapture) == null ? void 0 : _a.call(button, id)) button.releasePointerCapture(id);
+        if ((_a2 = button.hasPointerCapture) == null ? void 0 : _a2.call(button, id)) button.releasePointerCapture(id);
         clear();
         popup == null ? void 0 : popup.remove();
         body.classList.remove("is-block-dragging");
+        if (mobile && moved) for (const p of parts) p.button.classList.remove("tasktime-touch-origin");
+        if (!up) clearSelection == null ? void 0 : clearSelection();
         const converted = allDay.finish(!!up && moved);
         if (active2 || touch) o.onBusy(false);
         if (converted) return;
-        if (up && !active2 && !gesture.held(down, up)) o.onOpen(day, task);
+        if (up && (!active2 || direct2 && !forced && !moved) && !gesture.held(down, up)) o.onOpen(day, task);
         if (result && (result.day !== day || result.start !== task.start || result.duration !== task.duration)) {
           if (copying) (_b = o.onCopy) == null ? void 0 : _b.call(o, day, task.id, result.day, result.start);
           else o.onMove(day, task.id, result.day, result.start, result.duration);
@@ -6815,7 +7058,7 @@ function blockGestures(body, o, horizontal, range) {
       doc.addEventListener("pointercancel", interrupted, true);
       doc.addEventListener("keydown", key, true);
       win == null ? void 0 : win.addEventListener("blur", cancel);
-    });
+    }
   }
   return { register, bind };
 }
@@ -7140,7 +7383,8 @@ function drawTimeline(parent, o) {
       const h = bar.createDiv({ cls: `tasktime-bar-h ${side}` });
       h.style.width = `${hw}px`;
     }
-    bar.addEventListener("pointerdown", (e) => {
+    bar.addEventListener("pointerdown", (e) => beginGesture(e));
+    const beginGesture = (e, edge) => {
       var _a2, _b2;
       if (!gesture.begin(e)) return;
       e.preventDefault();
@@ -7148,10 +7392,13 @@ function drawTimeline(parent, o) {
       const target = e.target;
       const copying = !!e.altKey;
       let copyPreview;
-      const mode = copying ? "move" : target.classList.contains("l") ? "left" : target.classList.contains("r") ? "right" : "move";
+      const mobile = e.pointerType === "touch" && mobileUI(bar.ownerDocument);
+      const mode = edge != null ? edge : copying || mobile ? "move" : target.classList.contains("l") ? "left" : target.classList.contains("r") ? "right" : "move";
       const orig = { start: a.start, duration: a.duration };
       const bounds = neighbours(interactionPlan, a.id);
       const initialMinute = minuteAt(e);
+      const snapTouch = touchSnap(mode, orig, from, to, pxPerMin >= 1.5 ? 5 : 10);
+      let origin;
       const startX = e.clientX;
       const startY = e.clientY;
       const grab = minuteAt(e) - orig.start;
@@ -7177,13 +7424,14 @@ function drawTimeline(parent, o) {
       } catch (e2) {
       }
       const onMove = (ev) => {
-        var _a3, _b3, _c2;
+        var _a3, _b3, _c2, _d2;
         if (ev.pointerId !== pointerId) return;
         if (!moved && (hold == null ? void 0 : hold.waiting(ev))) return;
         if (!moved && Math.abs(ev.clientX - startX) < 3 && (!o.dayDrag && !o.onToAllDay || mode !== "move" || Math.abs(ev.clientY - startY) < 3)) return;
         if (!moved) {
           moved = true;
           if (!touch) o.onBusy(true);
+          if (mobile) origin = touchOrigin(bar);
           bar.addClass("is-dragging");
         }
         pan.update(ev);
@@ -7201,22 +7449,37 @@ function drawTimeline(parent, o) {
           unavailable(ev);
           return;
         }
+        if (mobile && o.dayDrag && mode !== "move") {
+          const week = (_a3 = scroll.closest(".tasktime-week-horizontal")) == null ? void 0 : _a3.getBoundingClientRect();
+          if (ev.clientY < viewport.top || ev.clientY > viewport.bottom || week && (ev.clientX < week.left || ev.clientX > week.right || ev.clientY < week.top || ev.clientY > week.bottom)) {
+            unavailable(ev, "Resize on the original day");
+            return;
+          }
+        }
         valid = true;
         if (copying) {
-          const destination = (_a3 = o.dayDrag) == null ? void 0 : _a3.targetAt(ev.clientX, ev.clientY, a, grab, true);
-          const start = (_b3 = destination == null ? void 0 : destination.start) != null ? _b3 : snap(minuteAt(ev) - grab);
+          const destination = (_b3 = o.dayDrag) == null ? void 0 : _b3.targetAt(ev.clientX, ev.clientY, a, grab, true);
+          const start = (_c2 = destination == null ? void 0 : destination.start) != null ? _c2 : snap(minuteAt(ev) - grab);
           const rect = track.getBoundingClientRect();
           valid = o.dayDrag ? !!destination : ev.clientX >= rect.left && ev.clientX <= rect.right && ev.clientY >= rect.top && ev.clientY <= rect.bottom && start >= from && start + orig.duration <= to && !findOverlap(o.plan, start, orig.duration);
           targetDay = destination == null ? void 0 : destination.date;
           cur = { start, duration: orig.duration };
-          const host = (_c2 = destination == null ? void 0 : destination.track) != null ? _c2 : track;
+          const host = (_d2 = destination == null ? void 0 : destination.track) != null ? _d2 : track;
           copyPreview != null ? copyPreview : copyPreview = host.createDiv({ cls: "tasktime-selection tasktime-selection-horizontal" });
           if (copyPreview.parentElement !== host) host.appendChild(copyPreview);
           copyPreview.classList.toggle("tasktime-display-none", !valid);
           if (valid) place(copyPreview, start, orig.duration);
           if (tip.parentElement !== host) host.appendChild(tip);
         } else if (mode === "move" && o.dayDrag) {
-          const destination = o.dayDrag.targetAt(ev.clientX, ev.clientY, a, grab);
+          const destination = o.dayDrag.targetAt(ev.clientX, ev.clientY, a, grab, false, mobile ? snapTouch : void 0);
+          if (destination == null ? void 0 : destination.error) {
+            if (destination.error === "Time occupied") {
+              if (bar.parentElement !== destination.track) destination.track.appendChild(bar);
+              place(bar, destination.start, orig.duration);
+            }
+            unavailable(ev, destination.error);
+            return;
+          }
           valid = destination !== null;
           bar.classList.toggle("is-invalid-drop", !valid);
           if (!destination) {
@@ -7228,6 +7491,15 @@ function drawTimeline(parent, o) {
           if (bar.parentElement !== destination.track) destination.track.appendChild(bar);
           if (tip.parentElement !== destination.track) destination.track.appendChild(tip);
           highlight(destination.track);
+        } else if (mobile) {
+          const anchor = mode === "right" ? orig.start + orig.duration : orig.start;
+          const result = snapTouch(anchor + dMin, o.plan, a.id);
+          if (result.error) {
+            if (result.error === "Time occupied") place(bar, result.span.start, result.span.duration);
+            unavailable(ev, result.error);
+            return;
+          }
+          cur = result.span;
         } else {
           cur = mode === "move" ? { start: moveTarget(interactionPlan, a.id, orig, dMin), duration: orig.duration } : applyDrag(mode, orig, dMin, bounds);
         }
@@ -7249,7 +7521,7 @@ function drawTimeline(parent, o) {
       };
       const pan = edgeScroll(scroll, onMove);
       let invalidTip;
-      const unavailable = (event) => {
+      const unavailable = (event, reason) => {
         valid = false;
         hold == null ? void 0 : hold.hide();
         highlight(null);
@@ -7258,7 +7530,7 @@ function drawTimeline(parent, o) {
         copyPreview == null ? void 0 : copyPreview.classList.add("tasktime-display-none");
         if (!doc.body) return;
         invalidTip != null ? invalidTip : invalidTip = doc.body.createDiv({ cls: "tasktime-all-day-drag-preview is-invalid-preview" });
-        invalidTip.textContent = copying ? "Copy unavailable \xB7 Choose free time" : "Unavailable \xB7 Choose a day with free time";
+        invalidTip.textContent = reason != null ? reason : copying ? "Copy unavailable \xB7 Choose free time" : "Outside the calendar";
         positionTouchPreview(invalidTip, event);
       };
       const finish = (commit, held = false) => {
@@ -7267,7 +7539,8 @@ function drawTimeline(parent, o) {
         invalidTip == null ? void 0 : invalidTip.remove();
         if (finished) return;
         finished = true;
-        if (hold == null ? void 0 : hold.finish()) held = true;
+        origin == null ? void 0 : origin.remove();
+        if (hold == null ? void 0 : hold.finish(commit)) held = true;
         untrack();
         doc.removeEventListener("pointermove", onMove, true);
         doc.removeEventListener("pointerup", onUp, true);
@@ -7318,14 +7591,28 @@ function drawTimeline(parent, o) {
           finish(false);
         }
       };
-      const hold = armTimedTouch(bar, e, mode === "move" ? "Move" : mode === "left" ? "Resize start" : "Resize end", orig, fmt, () => finish(false));
+      const hold = armTimedTouch(
+        bar,
+        e,
+        mode === "move" ? "Move" : mode === "left" ? "Resize start" : "Resize end",
+        orig,
+        fmt,
+        () => finish(false),
+        bar,
+        a.name,
+        () => selectTouch(
+          [bar],
+          orig.start >= from ? barGrip(bar, true, false, (ev) => beginGesture(ev, "left")) : void 0,
+          orig.start + orig.duration <= to ? barGrip(bar, true, true, (ev) => beginGesture(ev, "right")) : void 0
+        )
+      );
       const untrack = trackTaskDrag(track, () => finish(false));
       doc.addEventListener("pointermove", onMove, true);
       doc.addEventListener("pointerup", onUp, true);
       doc.addEventListener("pointercancel", onCancel, true);
       doc.addEventListener("keydown", onKey, true);
       (_b2 = doc.defaultView) == null ? void 0 : _b2.addEventListener("blur", onBlur);
-    });
+    };
   }
   let draft;
   const suppressClick = bindRangeSelection(track, {
@@ -7428,7 +7715,7 @@ function drawWeek(root, o) {
         selection: ((_d = o.selection) == null ? void 0 : _d.date) === day ? o.selection : void 0,
         dayDrag: {
           date: day,
-          targetAt: (x, y, activity, grab, copy) => {
+          targetAt: (x, y, activity, grab, copy, touchTarget) => {
             var _a2;
             if (wrap2.clientWidth) {
               const viewport = wrap2.getBoundingClientRect();
@@ -7439,6 +7726,10 @@ function drawWeek(root, o) {
               if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) continue;
               const plan = (_a2 = o.plans[date]) != null ? _a2 : [];
               const minute = from + (x - target.track.getBoundingClientRect().left) / pxPerMin - grab;
+              if (touchTarget) {
+                const result = touchTarget(minute, plan, date === day ? activity.id : void 0, date);
+                return { date, track: target.track, start: result.span.start, error: result.error };
+              }
               const start = copy ? snap(minute) : nearestFreeStart(hourBoundedPlan(plan, o.hours), snap(minute), activity.duration, date === day ? activity.id : void 0);
               if (copy && (start === null || start < from || start + activity.duration > to || findOverlap(plan, start, activity.duration))) return null;
               return start === null ? null : { date, track: target.track, start };
@@ -7650,7 +7941,8 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
       block.addEventListener("pointerleave", () => {
         if (!block.classList.contains("is-dragging")) block.classList.remove("tasktime-cursor-move", "tasktime-cursor-resize");
       });
-      block.addEventListener("pointerdown", (e) => {
+      block.addEventListener("pointerdown", (e) => beginGesture(e));
+      const beginGesture = (e, edge) => {
         var _a2, _b2, _c2;
         if (!gesture.begin(e)) return;
         e.preventDefault();
@@ -7658,12 +7950,16 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
         const rect = block.getBoundingClientRect();
         const relY = e.clientY - rect.top;
         const copying = !!e.altKey;
-        const mode = copying || ((_b2 = (_a2 = e.target) == null ? void 0 : _a2.closest) == null ? void 0 : _b2.call(_a2, ".tasktime-block-grip")) ? "move" : edgeModeAt(block, e.clientY);
+        const mobile = e.pointerType === "touch" && mobileUI(block.ownerDocument);
+        const mode = edge != null ? edge : copying || mobile || ((_b2 = (_a2 = e.target) == null ? void 0 : _a2.closest) == null ? void 0 : _b2.call(_a2, ".tasktime-block-grip")) ? "move" : edgeModeAt(block, e.clientY);
         const grab = relY / hourPx * 60;
         const downX = e.clientX;
         const downY = e.clientY;
         const orig = { start: a.start, duration: a.duration };
         const bounds = neighbours(interactionPlan, a.id);
+        const snapTouch = touchSnap(mode === "top" ? "left" : mode === "bottom" ? "right" : "move", orig, from, to, hourPx >= 90 ? 5 : 10);
+        const downMinute = minuteAt(e.clientY);
+        let origin;
         const doc = block.ownerDocument;
         const allDay = timedAllDayHover(doc, !copying && mode === "move" && o.onToAllDay ? (to2) => o.onToAllDay(day, a.id, to2) : void 0);
         const pointerId = e.pointerId;
@@ -7681,13 +7977,14 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
         } catch (e2) {
         }
         const onPointerMove = (ev) => {
-          var _a3, _b3, _c3, _d2;
+          var _a3, _b3, _c3, _d2, _e2;
           if (ev.pointerId !== pointerId) return;
           if (!moved && (hold == null ? void 0 : hold.waiting(ev))) return;
           if (!moved) {
             if (Math.abs(ev.clientX - downX) < 3 && Math.abs(ev.clientY - downY) < 3) return;
             moved = true;
             if (!touch) o.onBusy(true);
+            if (mobile) origin = touchOrigin(block);
             block.classList.add("is-dragging");
           }
           pan.update(ev);
@@ -7717,10 +8014,21 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
             ghost != null ? ghost : ghost = col.createDiv({ cls: "tasktime-selection tasktime-selection-vertical" });
             ghost.classList.toggle("tasktime-display-none", !!invalid);
             if (!invalid) placeBlock(ghost, target, start, orig.duration);
+          } else if (mobile) {
+            const next = mode === "move" ? dayAt(ev.clientX) : day;
+            const anchor = mode === "bottom" ? orig.start + orig.duration : orig.start;
+            const result = snapTouch(anchor + minute - downMinute, (_b3 = o.plans[next]) != null ? _b3 : [], next === day ? a.id : void 0, next);
+            if (result.error) {
+              if (result.error === "Time occupied") placeBlock(block, next, result.span.start, result.span.duration);
+              unavailable(ev, result.error);
+              return;
+            }
+            target = next;
+            cur = result.span;
           } else if (mode === "move") {
             const next = dayAt(ev.clientX);
             const start = nearestFreeStart(
-              hourBoundedPlan((_b3 = o.plans[next]) != null ? _b3 : [], o.hours),
+              hourBoundedPlan((_c3 = o.plans[next]) != null ? _c3 : [], o.hours),
               snap(minute - grab),
               orig.duration,
               next === day ? a.id : void 0
@@ -7749,7 +8057,7 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
               formatClock(cur.start, fmt) + "\u2013" + formatClock(cur.start + cur.duration, fmt),
               formatDuration(cur.duration)
             ].join(" \xB7 ");
-            tip.style.left = Math.max(4, Math.min(ev.clientX + 10, ((_d2 = (_c3 = doc.defaultView) == null ? void 0 : _c3.innerWidth) != null ? _d2 : 0) - tip.offsetWidth - 6)) + "px";
+            tip.style.left = Math.max(4, Math.min(ev.clientX + 10, ((_e2 = (_d2 = doc.defaultView) == null ? void 0 : _d2.innerWidth) != null ? _e2 : 0) - tip.offsetWidth - 6)) + "px";
             tip.style.top = Math.max(4, ev.clientY - tip.offsetHeight - (touch ? 65 : 12)) + "px";
           }
           if (copying) return;
@@ -7775,7 +8083,8 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
           var _a3, _b3;
           pan.stop();
           block.classList.remove("is-invalid-drop");
-          if (hold == null ? void 0 : hold.finish()) held = true;
+          origin == null ? void 0 : origin.remove();
+          if (hold == null ? void 0 : hold.finish(commit)) held = true;
           untrack();
           ghost == null ? void 0 : ghost.remove();
           tip == null ? void 0 : tip.remove();
@@ -7826,14 +8135,28 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
             finish(false);
           }
         };
-        const hold = armTimedTouch(block, e, mode === "move" ? "Move" : mode === "top" ? "Resize start" : "Resize end", orig, fmt, () => finish(false));
+        const hold = armTimedTouch(
+          block,
+          e,
+          mode === "move" ? "Move" : mode === "top" ? "Resize start" : "Resize end",
+          orig,
+          fmt,
+          () => finish(false),
+          block,
+          a.name,
+          () => selectTouch(
+            [block],
+            orig.start >= from ? barGrip(block, false, false, (ev) => beginGesture(ev, "top")) : void 0,
+            orig.start + orig.duration <= to ? barGrip(block, false, true, (ev) => beginGesture(ev, "bottom")) : void 0
+          )
+        );
         const untrack = trackTaskDrag(col, () => finish(false));
         doc.addEventListener("keydown", onKey, true);
         doc.addEventListener("pointermove", onPointerMove, true);
         doc.addEventListener("pointerup", onUp, true);
         doc.addEventListener("pointercancel", onCancel, true);
         (_c2 = doc.defaultView) == null ? void 0 : _c2.addEventListener("blur", onCancel);
-      });
+      };
     }
     let draft;
     const suppressClick = bindRangeSelection(col, {
@@ -9493,12 +9816,12 @@ function drawMonth(root, options) {
   const grid = root.createDiv({ cls: "tasktime-month-grid", attr: { "aria-label": "Month calendar" } });
   if (options.showWeeks === false) grid.addClass("without-week-numbers");
   else grid.createDiv({ cls: "tasktime-month-weekday", text: "Wk" });
-  const weekday = new Intl.DateTimeFormat(void 0, { weekday: "short" });
+  const weekday2 = new Intl.DateTimeFormat(void 0, { weekday: "short" });
   const now = /* @__PURE__ */ new Date();
   const nowMin = now.getHours() * 60 + now.getMinutes();
   for (const day of days.slice(0, 7)) grid.createDiv({
     cls: "tasktime-month-weekday",
-    text: weekday.format(parseKey(day))
+    text: weekday2.format(parseKey(day))
   });
   for (const [index, day] of days.entries()) {
     if (options.showWeeks !== false && index % 7 === 0) {
@@ -11057,6 +11380,7 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
     this.clockActivities = void 0;
     const active2 = root.ownerDocument.activeElement;
     const navFocus = active2 && root.contains(active2) ? active2.getAttribute("data-tt-nav") : null;
+    clearTouchSelection(root);
     root.empty();
     root.style.setProperty("--tasktime-grid-light", String(this.plugin.data.gridLightVisibility / 100));
     root.style.setProperty("--tasktime-grid-dark", String(this.plugin.data.gridDarkVisibility / 100));

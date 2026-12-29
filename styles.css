@@ -2130,3 +2130,42 @@
 .tasktime-minimal-nav button[aria-current="date"] { color: var(--text-accent); }
 .tasktime-minimal-blocks .tasktime-week { border: 0; }
 .is-mobile .tasktime-view .tasktime-minimal-nav > button { width: 40px; height: 40px; }
+
+/* A held activity exposes touch handles independently of its clipped content. */
+.tasktime-resize-grip {
+  position: fixed; z-index: 10002; width: 42px; height: 42px;
+  left: clamp(0px, calc(var(--tt-x) - 21px), calc(100vw - 42px));
+  top: clamp(0px, calc(var(--tt-y) - 21px), calc(100dvh - 42px));
+  display: grid; place-items: center; touch-action: none;
+  user-select: none; -webkit-touch-callout: none; cursor: grab;
+}
+.tasktime-resize-grip::before {
+  content: ""; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--interactive-accent); border: 2px solid var(--background-primary);
+  box-shadow: 0 1px 4px rgba(0,0,0,.35); pointer-events: none;
+}
+.tasktime-view .tasktime-touch-selected {
+  outline: 2px solid var(--interactive-accent); outline-offset: -2px; opacity: 1;
+}
+.tasktime-view .tasktime-seg.tasktime-touch-selected { outline: none; stroke: var(--interactive-accent); stroke-width: 2; }
+.tasktime-touch-footprint {
+  left: var(--tt-left); top: var(--tt-top); width: var(--tt-width); height: var(--tt-height);
+  position: absolute; border-radius: var(--radius-s); pointer-events: none;
+  background: color-mix(in srgb, var(--tt-tint, var(--interactive-accent)) 14%, transparent);
+  border: 1px dashed var(--tt-tint, var(--interactive-accent));
+}
+.tasktime-touch-arc-origin {
+  pointer-events: none; fill: var(--interactive-accent); fill-opacity: .12;
+  stroke: var(--interactive-accent); stroke-dasharray: 2 2;
+}
+.tasktime-view .tasktime-seg.is-invalid-drop { stroke: var(--text-error); stroke-width: 2; stroke-dasharray: 3 2; }
+.tasktime-view .tasktime-block-tile button.tasktime-touch-origin { opacity: .44; }
+.tasktime-all-day-drag-preview.tasktime-touch-detail {
+  max-width: min(340px, calc(100vw - 16px)); white-space: normal;
+  border-inline-start: 4px solid var(--tt-tint, var(--interactive-accent)); font-variant-numeric: tabular-nums;
+}
+.tasktime-touch-detail::before {
+  content: attr(data-task); display: block; font-weight: 600; margin-bottom: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tasktime-touch-detail.is-invalid-preview { border-inline-start-color: var(--text-error); }

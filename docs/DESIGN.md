@@ -127,7 +127,9 @@ flowchart TD
 
 The containing Daily Note determines a task's scheduled day. Adding a time writes a normal time range; moving to all-day removes the range while keeping tags and nested content. Moving to the weekly shelf removes the daily time. Cross-note moves prompt before creating a missing note.
 
-On Clock task arcs and timed blocks in Day and Week, a quick tap opens the editor. A long press can lead into a move or resize, and a stationary hold does nothing on release. Mouse right-click and keyboard shortcuts still open the task menu. Touch users can access the same actions from the task list.
+Mobile Clock, timelines and Blocks share a 350 ms hold. An earlier swipe stays with the pan handler. Holding exposes the visible endpoints, moving immediately after the hold translates the activity, and lifting without movement leaves the handles available. The handles live in the owning document so clipped activities and narrow columns can still have 42 px touch targets. Scrolling, redrawing, changing focus or pressing Escape clears the selection. A second contact cancels any pending edit, including one started on an overlay handle. Mouse right-click and keyboard shortcuts still open the task menu.
+
+The Clock snaps edits to five minutes. Timelines use ten minutes below 90 pixels per hour and five minutes at higher density. A small movement buffer limits jitter around a step. Original endpoints, visible limits and neighboring entries provide additional snap points. Blocks keep their configured tile size. Invalid drops explain the conflict and leave Markdown unchanged.
 
 Day/Week calendar drags stay within the selected week. Month cells and date headings in task lists accept cross-week moves. Dropping a timed entry onto All-day removes its time. An event becomes an unchecked task. A Weekly Note accepts saved daily entries from its own week. A nested vertical task has a dedicated move grip so its checklist can scroll without starting a task drag. Drop previews follow the pointer and clear on cancellation, invalid targets or release. Hidden all-day sections are not drop targets until shown again.
 

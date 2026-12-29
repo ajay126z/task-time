@@ -3,6 +3,8 @@ import { applyLane, calendarLanes } from "./lanes";
 import { activityLegend } from "./activity-legend";
 import { applyActivityTint } from "../activity-tint";
 import { mobileUI } from "../mobile";
+import { barGrip, selectTouch, touchOrigin } from "./touch-selection";
+import { touchSnap } from "./touch-snap";
 import { armTimedTouch, positionTouchPreview } from "./touch-hold";
 import { bindRangeSelection } from "./range-selection";
 import { axisLabel, clockTicks, horizontalTicks } from "./axis";
@@ -139,7 +141,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
         hours: o.hours, zoom, selection: o.selection?.date === day ? o.selection : undefined,
         dayDrag: {
           date: day,
-          targetAt: (x, y, activity, grab, copy) => {
+          targetAt: (x, y, activity, grab, copy, touchTarget) => {
             if (wrap.clientWidth) {
               const viewport = wrap.getBoundingClientRect();
               if (x < viewport.left + fixedWidth || x > viewport.right || y < heading.getBoundingClientRect().bottom || y > viewport.bottom) return null;
@@ -149,6 +151,10 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
               if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) continue;
               const plan = o.plans[date] ?? [];
               const minute = from + (x - target.track.getBoundingClientRect().left) / pxPerMin - grab;
+              if (touchTarget) {
+                const result = touchTarget(minute, plan, date === day ? activity.id : undefined, date);
+                return { date, track: target.track, start: result.span.start, error: result.error };
+              }
               const start = copy ? snap(minute) : nearestFreeStart(hourBoundedPlan(plan, o.hours), snap(minute), activity.duration, date === day ? activity.id : undefined);
               if (copy && (start === null || start < from || start + activity.duration > to || findOverlap(plan, start, activity.duration))) return null;
               return start === null ? null : { date, track: target.track, start };
@@ -352,7 +358,8 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
         if (!block.classList.contains("is-dragging")) block.classList.remove("tasktime-cursor-move", "tasktime-cursor-resize");
       });
 
-      block.addEventListener("pointerdown", (e: PointerEvent) => {
+      block.addEventListener("pointerdown", e => beginGesture(e));
+      const beginGesture = (e: PointerEvent, edge?: "top" | "bottom") => {
         if (!gesture.begin(e)) return;
         e.preventDefault();
         e.stopPropagation();
@@ -360,12 +367,16 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
         const rect = block.getBoundingClientRect();
         const relY = e.clientY - rect.top;
         const copying = !!e.altKey;
-        const mode = (copying || (e.target as HTMLElement)?.closest?.(".tasktime-block-grip")) ? "move" : edgeModeAt(block, e.clientY);
+        const mobile = e.pointerType === "touch" && mobileUI(block.ownerDocument);
+        const mode = edge ?? ((copying || mobile || (e.target as HTMLElement)?.closest?.(".tasktime-block-grip")) ? "move" : edgeModeAt(block, e.clientY));
         const grab = (relY / hourPx) * 60;
         const downX = e.clientX;
         const downY = e.clientY;
         const orig: Span = { start: a.start, duration: a.duration };
         const bounds = neighbours(interactionPlan, a.id);
+        const snapTouch = touchSnap(mode === "top" ? "left" : mode === "bottom" ? "right" : "move", orig, from, to, hourPx >= 90 ? 5 : 10);
+        const downMinute = minuteAt(e.clientY);
+        let origin: HTMLElement | undefined;
         const doc = block.ownerDocument;
         const allDay = timedAllDayHover(doc, !copying && mode === "move" && o.onToAllDay ? (to) => o.onToAllDay!(day, a.id, to) : undefined);
         const pointerId = e.pointerId;
@@ -394,6 +405,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
             if (Math.abs(ev.clientX - downX) < 3 && Math.abs(ev.clientY - downY) < 3) return;
             moved = true;
             if (!touch) o.onBusy(true);
+            if (mobile) origin = touchOrigin(block);
             block.classList.add("is-dragging");
           }
 
@@ -420,6 +432,17 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
             ghost ??= col.createDiv({ cls: "tasktime-selection tasktime-selection-vertical" });
             ghost.classList.toggle("tasktime-display-none", !!invalid);
             if (!invalid) placeBlock(ghost, target, start, orig.duration);
+          } else if (mobile) {
+            const next = mode === "move" ? dayAt(ev.clientX) : day;
+            const anchor = mode === "bottom" ? orig.start + orig.duration : orig.start;
+            const result = snapTouch(anchor + minute - downMinute, o.plans[next] ?? [], next === day ? a.id : undefined, next);
+            if (result.error) {
+              if (result.error === "Time occupied") placeBlock(block, next, result.span.start, result.span.duration);
+              unavailable(ev, result.error);
+              return;
+            }
+            target = next;
+            cur = result.span;
           } else if (mode === "move") {
             const next = dayAt(ev.clientX);
             const start = nearestFreeStart(
@@ -470,7 +493,8 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
         const finish = (commit: boolean, held = false) => {
           pan.stop();
           block.classList.remove("is-invalid-drop");
-          if (hold?.finish()) held = true;
+          origin?.remove();
+          if (hold?.finish(commit)) held = true;
           untrack();
           ghost?.remove();
           tip?.remove();
@@ -516,14 +540,16 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
         };
 
         const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); finish(false); } };
-        const hold = armTimedTouch(block, e, mode === "move" ? "Move" : mode === "top" ? "Resize start" : "Resize end", orig, fmt, () => finish(false));
+        const hold = armTimedTouch(block, e, mode === "move" ? "Move" : mode === "top" ? "Resize start" : "Resize end", orig, fmt, () => finish(false), block, a.name,
+          () => selectTouch([block], orig.start >= from ? barGrip(block, false, false, ev => beginGesture(ev, "top")) : undefined,
+              orig.start + orig.duration <= to ? barGrip(block, false, true, ev => beginGesture(ev, "bottom")) : undefined));
         const untrack = trackTaskDrag(col, () => finish(false));
         doc.addEventListener("keydown", onKey, true);
         doc.addEventListener("pointermove", onPointerMove, true);
         doc.addEventListener("pointerup", onUp, true);
         doc.addEventListener("pointercancel", onCancel, true);
         doc.defaultView?.addEventListener("blur", onCancel);
-      });
+      };
     }
 
     let draft: HTMLElement | undefined;
