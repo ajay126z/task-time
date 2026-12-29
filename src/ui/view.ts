@@ -60,6 +60,7 @@ export class TaskTimeView extends ItemView {
   private renderedMonthContinuous: boolean | undefined;
   private showCircleTimeline = true;
   private expandedAllDay?: string;
+  private collapsedListDays = new Set<string>();
   private collapsedSchedules = new Set<string>();
   private collapsedAllDay = new Set<string>();
   private get hideAllDay() {
@@ -145,6 +146,7 @@ export class TaskTimeView extends ItemView {
       get hideAllDay() { return view.hideAllDay; }, set hideAllDay(value) { view.hideAllDay = value; },
       get weeklyTasksCollapsed() { return view.weeklyTasksCollapsed; }, set weeklyTasksCollapsed(value) { view.weeklyTasksCollapsed = value; },
       get expandedAllDay() { return view.expandedAllDay; }, set expandedAllDay(value) { view.expandedAllDay = value; },
+      get collapsedListDays() { return view.collapsedListDays; },
       get collapsedSchedules() { return view.collapsedSchedules; },
       get collapsedAllDay() { return view.collapsedAllDay; },
       get busy() { return view.busy; }, set busy(value) { view.busy = value; },

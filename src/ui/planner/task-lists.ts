@@ -16,7 +16,7 @@ import { drawChildItems } from "../children-view";
 import { bindEntryKeys, bindTaskContext } from "../task-actions";
 import { renderTaskTitle } from "../task-links";
 import type { PlannerContext } from "./context";
-type TaskListContext = Pick<PlannerContext, "displayedDays" | "plugin" | "date" | "mode" | "selectDate" | "hideAllDay" | "collapsedSchedules" | "collapsedAllDay" | "expandedAllDay" | "contentEl" | "render" | "busy" | "dirty" | "priorityTags" | "childDisclosure" | "weeklyTasksCollapsed">;
+type TaskListContext = Pick<PlannerContext, "displayedDays" | "plugin" | "date" | "mode" | "selectDate" | "hideAllDay" | "collapsedListDays" | "collapsedSchedules" | "collapsedAllDay" | "expandedAllDay" | "contentEl" | "render" | "busy" | "dirty" | "priorityTags" | "childDisclosure" | "weeklyTasksCollapsed">;
 
 /** Daily, weekly-note, and grouped task presentation; mutations stay in the plugin API. */
 export class PlannerTaskLists {
@@ -181,19 +181,53 @@ export class PlannerTaskLists {
     }
   }
 
-  drawWeekList(root: HTMLElement, nowMin: number, today: string) {
+  drawWeekList(root: HTMLElement, nowMin: number, today: string, panelHeader?: HTMLElement) {
     const section = root.createDiv({ cls: "tasktime-week-task-list" });
-    if (this.context.mode !== "cycle") section.createEl("h3", { text: `Week ${weekNumber(this.context.displayedDays[0], this.context.plugin.data.weekStartsOn).week} tasks` });
-    for (const day of this.context.displayedDays) {
-      const group = section.createDiv({ cls: "tasktime-week-task-day" });
-      if (this.context.plugin.data.shadeWeekends && isWeekend(day, this.context.plugin.data.weekendDays)) group.addClass("tasktime-weekend");
-      this.drawTaskListHeader(group, day, moment(parseKey(day)).format("ddd, D MMM"));
-      this.bindDayListTarget(group, day);
-      this.drawAllDay(group, day);
-      const plan = this.context.plugin.getPlan(day);
-      if (plan.length) this.drawList(group, plan, day === today ? nowMin : null, day);
-      else group.createDiv({ cls: "tasktime-hint", text: "No schedule · Use + or drop a task here" });
+    const { displayedDays, collapsedListDays, plugin } = this.context;
+    const header = panelHeader ?? section.createDiv({ cls: "tasktime-week-list-heading" });
+    if (!panelHeader) header.createEl("h3", { text: `Week ${weekNumber(displayedDays[0], plugin.data.weekStartsOn).week} tasks` });
+    const rows: { day: string; button: HTMLElement; body: HTMLElement }[] = [];
+    const allFolded = () => displayedDays.every(day => collapsedListDays.has(day));
+    const toggleAll = displayedDays.length > 1 ? iconButton(header, "chevrons-down-up", "Collapse all days", () => {
+      const expand = allFolded();
+      for (const day of displayedDays) {
+        if (expand) collapsedListDays.delete(day);
+        else collapsedListDays.add(day);
+      }
+      update();
+    }, false) : undefined;
+    function update() {
+      if (toggleAll) {
+        const expand = allFolded();
+        const label = expand ? "Expand all days" : "Collapse all days";
+        toggleAll.setAttribute("aria-label", label);
+        toggleAll.title = label;
+        setIcon(toggleAll, expand ? "chevrons-up-down" : "chevrons-down-up");
+      }
+      for (const { day, button, body } of rows) {
+        body.hidden = collapsedListDays.has(day);
+        button.setAttribute("aria-expanded", String(!body.hidden));
+      }
     }
+    for (const day of displayedDays) {
+      const group = section.createDiv({ cls: "tasktime-week-task-day" });
+      if (plugin.data.shadeWeekends && isWeekend(day, plugin.data.weekendDays)) group.addClass("tasktime-weekend");
+      const heading = this.drawTaskListHeader(group, day, moment(parseKey(day)).format("ddd, D MMM"), true);
+      const button = heading.querySelector<HTMLElement>(".tasktime-list-day-toggle")!;
+      if (day === today) button.setAttribute("aria-current", "date");
+      const body = group.createDiv({ cls: "tasktime-list-day-body" });
+      rows.push({ day, button, body });
+      button.onclick = () => {
+        if (!collapsedListDays.delete(day)) collapsedListDays.add(day);
+        update();
+      };
+      this.bindDayListTarget(group, day);
+      this.drawAllDay(body, day);
+      const plan = plugin.getPlan(day);
+      if (plan.length) this.drawList(body, plan, day === today ? nowMin : null, day);
+      else body.createDiv({ cls: "tasktime-hint", text: "No schedule · Use + or drop a task here" });
+    }
+    update();
   }
 
   bindDayListTarget(group: HTMLElement, day: string) {
@@ -212,9 +246,14 @@ export class PlannerTaskLists {
     };
   }
 
-  drawTaskListHeader(root: HTMLElement, date: string, title: string) {
+  drawTaskListHeader(root: HTMLElement, date: string, title: string, collapsible = false) {
     const header = root.createDiv({ cls: "tasktime-task-list-header" });
-    header.createEl("h4", { text: title });
+    const heading = header.createEl("h4");
+    if (collapsible) {
+      const button = heading.createEl("button", { cls: "tasktime-list-day-toggle", attr: { type: "button" } });
+      setIcon(button.createSpan({ attr: { "aria-hidden": "true" } }), "chevron-down");
+      button.createSpan({ text: title });
+    } else heading.textContent = title;
     const tasks = [...this.context.plugin.getPlan(date), ...(this.context.hideAllDay ? [] : this.context.plugin.getAllDay(date))];
     const { done, total } = completionCounts(tasks);
     if (total || !tasks.length) header.createSpan({ cls: "tasktime-task-count", text: `${done}/${total} done` });
@@ -223,6 +262,7 @@ export class PlannerTaskLists {
       this.context.selectDate(date);
     });
     iconButton(header, "plus", `Add task for ${date}`, () => this.context.plugin.openTaskFromList(date)).addClass("tasktime-task-list-add");
+    return heading;
   }
 
   drawList(root: HTMLElement, plan: ReturnType<TaskTimePlugin["getPlan"]>, nowMin: number | null, date = this.context.date) {

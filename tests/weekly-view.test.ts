@@ -2215,3 +2215,39 @@ it("remembers the Cycle layout and preserves the selected day when switching via
   expect(plugin.persist).toHaveBeenCalledTimes(2);
   expect(plugin.syncDays).toHaveBeenCalledOnce();
 });
+
+it("uses the shared date controls in Cycle and keeps the period menu separate", () => {
+  const { root, data, view } = cycleFixture();
+  expect(root.querySelector(".tasktime-today")!.textContent).toBe("12w");
+  expect(root.querySelector(".tasktime-date-label")!.textContent).toBe("2026-12-09");
+  const picker = root.querySelector(".tasktime-date-picker")!;
+  picker.value = "2027-04-03";
+  picker.onchange!();
+  expect(root.querySelector(".tasktime-all-day")).toBeTruthy();
+  data.cyclePeriod = "quarter";
+  view.refresh();
+  expect(root.querySelector(".tasktime-today")!.textContent).toBe("Q2");
+  root.querySelector(".tasktime-next-period")!.onclick!();
+  expect(root.querySelector(".tasktime-date-label")!.textContent).toBe("2027-07-01");
+  expect(root.querySelector(".tasktime-cycle-period")).toBeTruthy();
+  root.querySelector(".tasktime-today")!.onclick!();
+  expect(root.querySelector(".tasktime-today")!.attrs["aria-current"]).toBe("date");
+});
+
+it.each(["week", "cycle"])("folds day lists individually and together in %s without changing notes", mode => {
+  const { root, weeks, view, plugin } = cycleFixture();
+  if (mode === "week") view.showPlanner("week-list");
+  else weeks()[0].onclick!();
+  const toggles = () => root.querySelectorAll(".tasktime-list-day-toggle");
+  const all = (label: string) => root.all().find(n => n.attrs["aria-label"] === label)!;
+  expect(toggles()).toHaveLength(7);
+  all("Collapse all days").onclick!();
+  expect(toggles().every(b => b.attrs["aria-expanded"] === "false")).toBe(true);
+  toggles()[6].onclick!();
+  view.refresh();
+  expect(toggles().filter(b => b.attrs["aria-expanded"] === "true")).toEqual([toggles()[6]]);
+  all("Collapse all days").onclick!();
+  all("Expand all days").onclick!();
+  expect(toggles().every(b => b.attrs["aria-expanded"] === "true")).toBe(true);
+  expect(plugin.syncDay).not.toHaveBeenCalled();
+});

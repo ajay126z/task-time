@@ -17,6 +17,7 @@ export interface PlannerContext {
   hideAllDay: boolean;
   weeklyTasksCollapsed: boolean;
   expandedAllDay?: string;
+  readonly collapsedListDays: Set<string>;
   readonly collapsedSchedules: Set<string>;
   readonly collapsedAllDay: Set<string>;
   busy: boolean;

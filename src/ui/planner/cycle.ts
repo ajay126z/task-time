@@ -31,9 +31,8 @@ export function drawCycle(root: HTMLElement, context: PlannerContext, period: Re
   if (!colors && display.metric === "categories") display.metric = "workload";
   const panel = root.createDiv({ cls: "tasktime-cycle-overview" });
   const head = panel.createDiv({ cls: "tasktime-cycle-head" });
-  const year = period.start.slice(0, 4) === period.end.slice(0, 4) ? period.end.slice(0, 4)
-    : period.start.slice(0, 4) + "–" + period.end.slice(0, 4);
-  head.createEl("strong", { text: year + " · " + period.days.length + " days" });
+  const range = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
+  head.createEl("strong", { text: range.formatRange(parseKey(period.start), parseKey(period.end)) });
   const calendar = data.cycleLayout === "calendar";
   if (!calendar) {
     const metric = head.createEl("select", { attr: { "aria-label": "Cycle visualization" } });

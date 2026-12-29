@@ -551,8 +551,8 @@ Turn on **Settings → TaskTime → Cycle → Enable Cycle view**. Cycle is off 
 
 - **Custom weeks** lets you set **Cycle length** from 1 to 52 whole weeks. The default is 12 weeks. For example, 6 weeks shows 42 dates, and the arrows move by six weeks. Switching to calendar quarters preserves your chosen length and start date. On first use, the anchor is the beginning of the current week. Set **Cycle start date** to a date in your preferred first week. TaskTime aligns it with your configured week start. Periods extend forward and backward from that week and stay anchored as time passes.
 - **Calendar quarter** shows January–March, April–June, July–September or October–December. Blank cells before and after the quarter are outside the period. Only dates in the quarter count.
-- Open the period menu between the arrows to choose 2, 4, 6, 8, 12, 13, 26 or 52 weeks, **Custom…** for any length from 1 to 52 weeks, or **Calendar quarter**. **Set cycle start date…** switches to weeks and anchors the first week to your chosen date.
-- Use the arrows to move one period at a time. Select the date range to jump to a date or **Today** to show today's plan. On mobile you can swipe the navigation bar. With a navigation button focused, use Left or Right to change periods and Home to return to today.
+- Open **Period** beside the date picker to choose 2, 4, 6, 8, 12, 13, 26 or 52 weeks, **Custom…** for any length from 1 to 52 weeks, or **Calendar quarter**. **Set cycle start date…** switches to weeks and anchors the first week to your chosen date.
+- Use the arrows to move one period at a time. The center button shows the cycle length (such as **12w**) or calendar quarter (such as **Q1**). Press it to show today's plan. Use the **YYYY-MM-DD** picker to jump to a date. The overview shows the full date range. On mobile you can swipe the navigation bar. With a navigation button focused, use Left or Right to change periods and Home to return to today.
 - Week labels count rows within the period by default. Enable **Calendar week numbers** to use calendar numbering instead.
 
 ### Choose a Cycle layout
@@ -567,6 +567,8 @@ In both layouts, an orange dot means at least one open task. A green square mean
 ### Plan from Calendar or Grid
 
 The details panel starts with a cycle overview of scheduled and available time, category allocation when enabled, and daily task completion. Select a week label to see that week's tasks grouped by date. Select a date to see its timed and all-day entries. The arrow in the panel opens the selection in Week or Day. Double-clicking a date also opens Day.
+
+To reach the weekend quickly, select a week, choose **Collapse all days** in the details header, then open Saturday or Sunday. **Expand all days** restores the full week when all days are closed.
 
 Use the arrow keys to move between dates and Enter to select. Select the same item again, use the panel's **Clear selection** button or press Escape in the grid or panel to return to the overview.
 
@@ -642,6 +644,8 @@ Cards follow the active Obsidian theme, show checklist completion counts, and di
 This interface takes inspiration from [Day Planner Enhanced](https://github.com/jagaldol/obsidian-day-planner-enhanced), especially readable nested schedules and direct task actions, while retaining TaskTime's Daily Note storage and Day/Week layouts.
 
 ## Add tasks from the task list
+
+In Week task lists and Cycle week details, select a date heading to fold or unfold that day's all-day and scheduled entries together. The heading keeps its task count and **+** button and still accepts drops. TaskTime remembers folded dates while the planner pane is open.
 
 Use **+** (Add task) in the Day task list or beside any day heading in the Week task list, including empty days. The form opens on that date and defaults to **All-day**. Turn off All-day to choose a start time and duration. Tasks are saved directly to that day's Daily Note; missing notes still require confirmation. Canceling the missing-note prompt or a failed save keeps the form open without creating a task.
 

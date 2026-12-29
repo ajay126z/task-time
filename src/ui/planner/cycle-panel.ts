@@ -75,7 +75,7 @@ export function drawCyclePanel(root: HTMLElement, context: PlannerContext, perio
   const weekly = data.weeklyTasksEnabled && !data.hideWeeklyNoteTasks;
   if (selection === "week") {
     if (weekly) lists.drawWeeklyNoteTasks(root);
-    lists.drawWeekList(root, now, today);
+    lists.drawWeekList(root, now, today, header);
   } else {
     lists.drawTaskListHeader(root, date, "Tasks");
     lists.drawAllDay(root, date);

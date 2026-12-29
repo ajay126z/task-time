@@ -1,5 +1,5 @@
-import { renderCycleNav } from "./cycle-nav";
-import { shiftCycle } from "../../domain/cycle";
+import { renderCyclePeriodMenu } from "./cycle-nav";
+import { cyclePeriod, shiftCycle } from "../../domain/cycle";
 import { bindDateSwipe } from "./mobile-navigation";
 import { mobileUI } from "../mobile";
 import { weekStep } from "./week-display";
@@ -14,11 +14,11 @@ type NavContext = Pick<PlannerContext, "displayedDays" | "date" | "mode" | "plug
 const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: "short" });
 const monthFormat = new Intl.DateTimeFormat(undefined, { month: "short" });
 
-export function updatePeriodNav(root: HTMLElement, date: string, mode: NavContext["mode"], first: number) {
+export function updatePeriodNav(root: HTMLElement, date: string, mode: NavContext["mode"], first: number, cycleLabel?: string) {
   const value = parseKey(date);
   const center = root.querySelector<HTMLElement>(".tasktime-today");
-  if (center) center.textContent = mode === "day" ? weekdayFormat.format(value)
-    : mode === "week" ? `W${String(weekNumber(date, first).week).padStart(2, "0")}` : monthFormat.format(value);
+  if (center) center.textContent = cycleLabel ?? (mode === "day" ? weekdayFormat.format(value)
+    : mode === "week" ? `W${String(weekNumber(date, first).week).padStart(2, "0")}` : monthFormat.format(value));
   const label = root.querySelector<HTMLElement>(".tasktime-date-label");
   if (label) label.textContent = date;
   const picker = root.querySelector<HTMLInputElement>(".tasktime-date-picker");
@@ -35,9 +35,9 @@ export function movePeriod(context: NavContext, step: number) {
 }
 
 export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: string, isToday: boolean, minimal = false) {
-  if (context.mode === "cycle") return renderCycleNav(context, tools);
   const nav = tools.createDiv({ cls: "tasktime-date-nav", attr: { role: "group", "aria-label": "Date navigation" } });
   const { mode } = context;
+  const cycle = mode === "cycle" ? cyclePeriod(date, context.plugin.data) : undefined;
   const count = mode === "week" ? weekStep(context.plugin.data) : 1;
   const shortWeek = mode === "week" && count < 7;
   const anchor = shortWeek ? context.displayedDays[0] : date;
@@ -51,7 +51,7 @@ export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: s
   const center = nav.createEl("button", { cls: "tasktime-today", attr: { "aria-label": label } });
   center.setAttribute("data-tt-nav", "today");
   const today = dateKey(new Date());
-  const current = mode === "week" ? context.displayedDays.includes(today)
+  const current = cycle ? cycle.days.includes(today) : mode === "week" ? context.displayedDays.includes(today)
     : mode === "month" ? date.slice(0, 7) === today.slice(0, 7) : isToday;
   if (current) center.setAttribute("aria-current", "date");
   center.onclick = () => {
@@ -59,7 +59,8 @@ export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: s
       context.focusNow = true;
       context.weekScroll = null;
     }
-    context.selectDate(dateKey(new Date()));
+    if (cycle) context.selectDate(dateKey(new Date()), "day");
+    else context.selectDate(dateKey(new Date()));
   };
   plannerTooltip(center, label);
   const next = iconButton(nav, "chevron-right", `Next ${period}`, () => move(1));
@@ -89,7 +90,15 @@ export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: s
   plannerTooltip(jump, "Jump to date");
   const picker = jump.createEl("input", { cls: "tasktime-date-picker", attr: { type: "date", "aria-label": "Jump to date" } });
   picker.onchange = () => {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(picker.value) && dateKey(parseKey(picker.value)) === picker.value) context.selectDate(picker.value);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(picker.value) && dateKey(parseKey(picker.value)) === picker.value) {
+      if (cycle) context.selectDate(picker.value, "day");
+      else context.selectDate(picker.value);
+    }
   };
-  updatePeriodNav(nav, anchor, mode, context.plugin.data.weekStartsOn);
+  updatePeriodNav(nav, anchor, mode, context.plugin.data.weekStartsOn, cycle?.label);
+  if (cycle) {
+    nav.addClass("tasktime-cycle-nav");
+    center.setAttribute("aria-label", cycle.label + " · Return to today");
+    renderCyclePeriodMenu(context, tools);
+  }
 }
