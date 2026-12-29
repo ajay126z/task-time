@@ -6,7 +6,7 @@ import { confirmAction } from "./confirm-action";
 
 // Only controls owned by each page. Keep toolbar visibility and layout choices intact.
 const fields = {
-  "Notes and storage": ["noteHeading", "dailyHeadingLevel", "dailyHeadingSeparator", "timedTaskFormat",
+  "Notes and storage": ["noteHeading", "dailyHeadingLevel", "dailyHeadingSeparator", "timedTaskFormat", "defaultEntryType",
     "weeklyTasksEnabled", "weeklyTaskHeading", "weeklyHeadingLevel", "weeklyHeadingSeparator"],
   "Calendar preferences": ["weekStartsOn", "weekendDays", "shadeWeekends", "clockFormat"],
   Appearance: ["focusFullScreen", "showPlannerTooltips", "showNotifications", "desktopViewOptions", "gridInterval", "gridLightVisibility", "gridDarkVisibility"],

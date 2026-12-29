@@ -1,3 +1,4 @@
+import { newEntryType } from "../../core/config";
 import { addCategoryIcon } from "../category-icon";
 import { Modal, Setting } from "obsidian";
 import type { ActivityColor } from "../../core/types";
@@ -17,10 +18,10 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
   picker.setTitle("Choose a category");
   const clock = (minute: number) => formatClock(minute, plugin.data.clockFormat);
   root.createEl("p", { text: [day, clock(start) + "–" + clock(start + duration), formatDuration(duration)].join(" · ") });
-  let event = plugin.data.timedTaskFormat === "bullet";
+  let event = newEntryType(plugin.data) === "event";
   if (plugin.data.timedTaskFormat === "mixed") {
     new Setting(root).setName("Add as").addDropdown(dd => dd.addOption("task", "Task").addOption("event", "Event")
-      .setValue("task").onChange(value => { event = value === "event"; }));
+      .setValue(plugin.data.defaultEntryType).onChange(value => { event = value === "event"; }));
   }
   let title = "";
   new Setting(root).setName("Title (optional)").addText(field => {

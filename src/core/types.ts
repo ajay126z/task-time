@@ -101,6 +101,7 @@ export interface TaskTimeData {
   clockLabelInterval: 0 | 1 | 3;
   clockFormat: "24h" | "12h";
   timedTaskFormat: TimedTaskFormat | "mixed";
+  defaultEntryType: "task" | "event";
   noteHeading: string;
   dailyHeadingLevel: HeadingLevel;
   dailyHeadingSeparator: boolean;

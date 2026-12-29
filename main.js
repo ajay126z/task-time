@@ -1718,7 +1718,7 @@ function duplicatePreset(task, start, siblings = []) {
     start,
     duration: task.allDay ? 30 : task.duration,
     allDay: !!task.allDay,
-    plainBullet: task.plainBullet,
+    plainBullet: !!task.plainBullet,
     nested: lines.map((line, i) => fenced.has(i) ? line : stripId(line).replace(/^(\s*(?:[-*+]|\d+[.)])\s+\[)[xX]\]/, "$1 ]")).join("\n")
   };
 }
@@ -3659,6 +3659,10 @@ function viewBlockDuration(data, mode) {
   if (!data.timeBlocksEnabled || data.hideTimeBlocks[mode]) return void 0;
   return data.blockDurations[mode] || void 0;
 }
+function newEntryType(data) {
+  if (data.timedTaskFormat === "mixed") return data.defaultEntryType;
+  return data.timedTaskFormat === "bullet" ? "event" : "task";
+}
 function configuration(raw) {
   var _a, _b, _c, _d, _e, _f;
   const d = raw && typeof raw === "object" ? raw : {};
@@ -3763,6 +3767,7 @@ function configuration(raw) {
     clockTickInterval: normalizeBlockDuration(d.clockTickInterval),
     clockLabelInterval: d.clockLabelInterval === 0 || d.clockLabelInterval === 3 ? d.clockLabelInterval : 1,
     ringHours: d.ringHours === 24 ? 24 : 12,
+    defaultEntryType: d.defaultEntryType === "event" ? "event" : "task",
     timedTaskFormat: d.timedTaskFormat === "checkbox" || d.timedTaskFormat === "bullet" ? d.timedTaskFormat : "mixed",
     clockFormat: d.clockFormat === "12h" ? "12h" : "24h",
     dailyHeadingLevel: normalizeHeadingLevel(d.dailyHeadingLevel),
@@ -5029,7 +5034,7 @@ var ActivityModal = class extends import_obsidian14.Modal {
     this.name = (_e = (_d = existing == null ? void 0 : existing.name) != null ? _d : preset == null ? void 0 : preset.name) != null ? _e : "";
     this.allDay = existing ? !!existing.allDay : (_f = preset == null ? void 0 : preset.allDay) != null ? _f : false;
     this.done = !!(existing == null ? void 0 : existing.done);
-    this.event = existing ? !!existing.plainBullet : !weekly && ((_g = preset == null ? void 0 : preset.plainBullet) != null ? _g : plugin.data.timedTaskFormat === "bullet");
+    this.event = existing ? !!existing.plainBullet : !weekly && ((_g = preset == null ? void 0 : preset.plainBullet) != null ? _g : newEntryType(plugin.data) === "event");
     const start = (_i = (_h = existing == null ? void 0 : existing.start) != null ? _h : preset == null ? void 0 : preset.start) != null ? _i : 9 * 60;
     this.duration = String((_k = (_j = existing == null ? void 0 : existing.duration) != null ? _j : preset == null ? void 0 : preset.duration) != null ? _k : 30);
     this.selectedDate = date;
@@ -5531,6 +5536,7 @@ var fields2 = {
     "dailyHeadingLevel",
     "dailyHeadingSeparator",
     "timedTaskFormat",
+    "defaultEntryType",
     "weeklyTasksEnabled",
     "weeklyTaskHeading",
     "weeklyHeadingLevel",
@@ -8422,7 +8428,7 @@ var AppearancePreviews = class {
       const heading = key === "daily" ? d.noteHeading : d.weeklyTaskHeading;
       const prefix = (key === "daily" ? d.dailyHeadingSeparator : d.weeklyHeadingSeparator) ? "---\n" : "";
       const level = key === "daily" ? d.dailyHeadingLevel : d.weeklyHeadingLevel;
-      const entry = key === "weekly" ? "- [ ] Review plans" : (d.timedTaskFormat === "bullet" ? "- " : "- [ ] ") + formatClock(540, d.clockFormat) + " - " + formatClock(570, d.clockFormat) + " Review plans";
+      const entry = key === "weekly" ? "- [ ] Review plans" : (newEntryType(d) === "event" ? "- " : "- [ ] ") + formatClock(540, d.clockFormat) + " - " + formatClock(570, d.clockFormat) + " Review plans";
       host.createEl("pre", { text: prefix + "#".repeat(level) + " " + heading + "\n" + entry });
       return;
     }
@@ -9252,9 +9258,18 @@ var TaskTimeSettingTab = class extends import_obsidian21.PluginSettingTab {
       setting.addDropdown((dd) => dd.addOption("mixed", "Mixed (tasks and events)").addOption("checkbox", "Checkbox (- [ ])").addOption("bullet", "Plain bullet (-)").setValue(d.timedTaskFormat).onChange(async (value) => {
         d.timedTaskFormat = value === "checkbox" || value === "bullet" ? value : "mixed";
         previews.paint("daily");
-        await reload();
+        await rebuild();
       }));
     });
+    if (d.timedTaskFormat === "mixed") {
+      row("Default entry type", "Choose how new entries start. You can change the type in the dialog. Events always have a time.", (setting) => {
+        setting.addDropdown((dd) => dd.addOption("task", "Task").addOption("event", "Event").setValue(d.defaultEntryType).onChange(async (value) => {
+          d.defaultEntryType = value === "event" ? "event" : "task";
+          previews.paint("daily");
+          await this.plugin.persist();
+        }));
+      });
+    }
     group("Weekly Tasks");
     row("Enable Weekly Tasks", "Read a weekly note's task list in Week view and move tasks between weekly and daily notes.", (setting) => {
       setting.addToggle((toggle) => toggle.setValue(d.weeklyTasksEnabled).onChange(async (value) => {
@@ -10328,9 +10343,9 @@ function pickCategory(plugin, rules, day, start, duration, openEditor, clearPrev
   picker.setTitle("Choose a category");
   const clock = (minute) => formatClock(minute, plugin.data.clockFormat);
   root.createEl("p", { text: [day, clock(start) + "\u2013" + clock(start + duration), formatDuration(duration)].join(" \xB7 ") });
-  let event = plugin.data.timedTaskFormat === "bullet";
+  let event = newEntryType(plugin.data) === "event";
   if (plugin.data.timedTaskFormat === "mixed") {
-    new import_obsidian25.Setting(root).setName("Add as").addDropdown((dd) => dd.addOption("task", "Task").addOption("event", "Event").setValue("task").onChange((value) => {
+    new import_obsidian25.Setting(root).setName("Add as").addDropdown((dd) => dd.addOption("task", "Task").addOption("event", "Event").setValue(plugin.data.defaultEntryType).onChange((value) => {
       event = value === "event";
     }));
   }
@@ -12524,7 +12539,12 @@ var TaskTimePlugin = class extends import_obsidian30.Plugin {
   }
   openTaskFromList(date) {
     var _a;
-    new ActivityModal(this.app, this, date, void 0, { start: configuredHours((_a = activeDayHours(this.data)) != null ? _a : DEFAULT_HOURS).from, duration: 30, allDay: true }).open();
+    const timedEvent = this.data.timedTaskFormat === "mixed" && this.data.defaultEntryType === "event";
+    this.openActivityModal(date, void 0, {
+      start: configuredHours((_a = activeDayHours(this.data)) != null ? _a : DEFAULT_HOURS).from,
+      duration: 30,
+      allDay: !timedEvent
+    });
   }
   openActivityModal(date, activity, preset, onSaved, onClosed) {
     new ActivityModal(this.app, this, date, activity, preset, onSaved, onClosed).open();
@@ -12576,7 +12596,7 @@ var TaskTimePlugin = class extends import_obsidian30.Plugin {
         this.data.weekStartsOn,
         snapshot.path,
         (link, pattern, item, nested) => this.tasks.appendRepeatRule(snapshot, link, pattern, item, nested),
-        this.data.timedTaskFormat === "bullet" ? "event" : "task",
+        newEntryType(this.data),
         this.data.showNotifications
       ).open();
     } catch (error) {

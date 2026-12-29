@@ -1,3 +1,4 @@
+import { newEntryType } from "../core/config";
 import { legendKey } from "./activity-tint";
 import type { Setting } from "obsidian";
 import type { Activity, ActivityColor, TaskTimeData } from "../core/types";
@@ -65,7 +66,7 @@ export class AppearancePreviews {
       const prefix = (key === "daily" ? d.dailyHeadingSeparator : d.weeklyHeadingSeparator) ? "---\n" : "";
       const level = key === "daily" ? d.dailyHeadingLevel : d.weeklyHeadingLevel;
       const entry = key === "weekly" ? "- [ ] Review plans" :
-        (d.timedTaskFormat === "bullet" ? "- " : "- [ ] ") + formatClock(540, d.clockFormat) + " - " + formatClock(570, d.clockFormat) + " Review plans";
+        (newEntryType(d) === "event" ? "- " : "- [ ] ") + formatClock(540, d.clockFormat) + " - " + formatClock(570, d.clockFormat) + " Review plans";
       host.createEl("pre", { text: prefix + "#".repeat(level) + " " + heading + "\n" + entry });
       return;
     }

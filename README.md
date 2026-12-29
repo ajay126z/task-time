@@ -27,7 +27,7 @@ Plan your day, week and month from your Daily Notes. Drag a task onto the calend
 - [ ] Book train tickets
 ```
 
-**Draft proposal** is a task you can check off. **Team meeting** is an event that reserves time without adding to your task count. Untimed top-level checkboxes appear in **All-day** even under other headings. If you already have a schedule heading, set it in **Notes and storage**.
+**Draft proposal** is a task you can check off. **Team meeting** is an event that reserves time without adding to your task count. Untimed top-level checkboxes appear in **All-day** even under other headings. If you already have a schedule heading, set it in **Notes and storage**. In Mixed mode, use **Default entry type** on the same page to start new entries as tasks or events.
 
 Prefer to start on the calendar? Drag across free time from 09:00 to 11:00 and the editor opens with two hours selected. On a touchscreen, hold before dragging. TaskTime asks before creating a missing Daily Note for a manual move or addition.
 

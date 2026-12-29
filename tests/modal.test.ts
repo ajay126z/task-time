@@ -77,6 +77,26 @@ it.each([false, true])("edits nested Markdown in the %s weekly dialog and retain
   expect(form.nested).toBe("- [x] Changed\n- Bullet");
 });
 
+it("applies the Mixed default to fresh entries and preserves explicit types", async () => {
+  const { duplicatePreset } = await import("../src/domain/duplicate");
+  const data = configuration({ defaultEntryType: "event" });
+  const plugin = { data, getPlan: () => [], addActivity: vi.fn(async () => true) };
+  const task = { id: "1", start: 540, duration: 30, name: "Plan" };
+  const draft = (existing?: typeof task, preset?: typeof task | ReturnType<typeof duplicatePreset>) =>
+    new ActivityModal({} as never, plugin as never, "2026-12-09", existing, preset) as unknown as Form & { event: boolean };
+  const form = draft(undefined, task);
+  expect(form.event).toBe(true);
+  await form.save();
+  expect(plugin.addActivity).toHaveBeenCalledWith("2026-12-09", expect.objectContaining({ plainBullet: true }));
+  expect(draft(task).event).toBe(false);
+  expect(draft(undefined, duplicatePreset(task, 600)).event).toBe(false);
+  data.timedTaskFormat = "checkbox";
+  expect(draft().event).toBe(false);
+  data.defaultEntryType = "task";
+  data.timedTaskFormat = "bullet";
+  expect(draft().event).toBe(true);
+});
+
 it("uses the mixed dialog's event choice only for timed entries", async () => {
   const plugin = { data: configuration({ timedTaskFormat: "mixed" }), getPlan: () => [], addActivity: vi.fn(async () => false) };
   const form = new ActivityModal({} as never, plugin as never, "2026-12-09") as unknown as Form & { event: boolean };

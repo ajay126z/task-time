@@ -639,6 +639,13 @@ module.exports = class DesktopQA extends Plugin {
           return attempts > 2;
         };
         t.getPlan = () => [{ name: "Busy", start: 540, duration: 30, id: "busy" }];
+        t.data.defaultEntryType = "event";
+        t.openTaskFromList(day(1));
+        assert.equal(modal.contentEl.querySelector(".tasktime-editor-identity select").value, "event");
+        assert.ok(modal.contentEl.querySelector('input[type="time"]').isShown());
+        assert.ok(button("Add event"));
+        modal.close();
+        t.data.defaultEntryType = "task";
         t.openTaskFromList(day(1));
         const listDraft = modal.contentEl;
         const schedule = listDraft.querySelector(".tasktime-editor-when");
@@ -1422,6 +1429,14 @@ module.exports = class DesktopQA extends Plugin {
       view.refresh();
       const selectBlock = () => view.contentEl.querySelector(".tasktime-block-free").click();
       assert.ok(!view.contentEl.querySelector(".tasktime-paint"));
+      t.data.defaultEntryType = "event";
+      selectBlock();
+      assert.equal(modal.contentEl.querySelector("select").value, "event");
+      await click("Open full dialog");
+      await until(() => button("Add event"));
+      await click("Cancel");
+      t.data.defaultEntryType = "task";
+      pass("Mixed mode defaults apply to list, quick category and full dialogs");
       selectBlock();
       await click("Cancel");
       assert.equal(await read(target), saved);

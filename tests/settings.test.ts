@@ -350,6 +350,24 @@ it("defaults to Mixed and persists the timed task format without changing notes"
   expect(f.plugin.resetNoteCache).toHaveBeenCalledOnce();
 });
 
+it("only offers the saved default entry type in Mixed mode", async () => {
+  const f = fixture();
+  const visible = () => f.definitions().some(d => d.name === "Default entry type");
+  expect(f.plugin.data.defaultEntryType).toBe("task");
+  expect(configuration({ defaultEntryType: "unknown" }).defaultEntryType).toBe("task");
+  await f.render("Default entry type").change("event");
+  expect(f.plugin.persist).toHaveBeenCalledOnce();
+  expect(f.plugin.resetNoteCache).not.toHaveBeenCalled();
+  expect(configuration(f.plugin.data).defaultEntryType).toBe("event");
+  for (const format of ["checkbox", "bullet"]) {
+    await f.render("Timed task format").change(format);
+    expect(visible()).toBe(false);
+  }
+  await f.render("Timed task format").change("mixed");
+  expect(visible()).toBe(true);
+  expect(f.plugin.data.defaultEntryType).toBe("event");
+});
+
 it("remembers Mixed mode and refreshes the planner", async () => {
   const f = fixture();
   await f.render("Timed task format").change("mixed");

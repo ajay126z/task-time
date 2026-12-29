@@ -1,3 +1,4 @@
+import { newEntryType } from "../core/config";
 import { history, remainingPattern, type SeriesEdit } from "../notes/series";
 import { dayCodes } from "../domain/recurrence";
 import { RepeatEditor } from "./repeat-editor";
@@ -50,7 +51,7 @@ export class ActivityModal extends Modal {
     this.name = existing?.name ?? preset?.name ?? "";
     this.allDay = existing ? !!existing.allDay : preset?.allDay ?? false;
     this.done = !!existing?.done;
-    this.event = existing ? !!existing.plainBullet : !weekly && (preset?.plainBullet ?? plugin.data.timedTaskFormat === "bullet");
+    this.event = existing ? !!existing.plainBullet : !weekly && (preset?.plainBullet ?? newEntryType(plugin.data) === "event");
     const start = existing?.start ?? preset?.start ?? 9 * 60;
     this.duration = String(existing?.duration ?? preset?.duration ?? 30);
     this.selectedDate = date;

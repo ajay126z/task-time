@@ -47,7 +47,7 @@ The ribbon icon and **Open weekly planner in sidebar** return to today in Day vi
 
 Choose **Settings → TaskTime → Notes and storage → Timed task format**. **Checkbox** writes `- [ ] 09:00 - 10:00 Review`. **Plain bullet** writes `- 09:00 - 10:00 Review`. Both use your selected clock format.
 
-**Mixed** is the default unless you already chose a format. It shows tasks and events together. A teal diamond marks events on the clock, timelines, and lists. In a narrow Month calendar, the diamond marks dates that include events. Choose a time slot, then choose **Task (checkbox)** or **Event (plain bullet)** under **Type**. Task is the default. When adding with **+**, choosing **Event** switches off **All-day** and shows the time fields. Moves and resizes preserve the entry type. Scheduling a checkbox from All-day or Weekly Tasks keeps it as a task in Mixed mode.
+**Mixed** is the default unless you already chose a format. It shows tasks and events together. A teal diamond marks events on the clock, timelines, and lists. In a narrow Month calendar, the diamond marks dates that include events. Choose a time slot, then choose **Task (checkbox)** or **Event (plain bullet)** under **Type**. In **Settings → TaskTime → Notes and storage → Default entry type**, choose **Task** (initial default) or **Event** for new entries, the quick category picker and new repeat rules. This setting appears only in Mixed mode. Changing the type in a dialog applies to that entry alone. Editing and duplicating preserve the original type. Moves and resizes preserve the entry type. Scheduling a checkbox from All-day or Weekly Tasks keeps it as a task in Mixed mode.
 
 In Mixed mode, right-click a timed entry and choose **Convert to event** or **Convert to task**. You can also use **⋯** in the task list, or open the entry, change **Type**, and select **Save**. The menu asks for confirmation before converting a completed task. Changing only the type adds or removes the parent checkbox. The original time range, tags, links, and nested items stay intact. Saving a completed task as an event clears its completion status. An event becomes an unchecked task unless you turn on **Completed** before saving.
 
@@ -58,7 +58,7 @@ In Mixed mode, right-click a timed entry and choose **Convert to event** or **Co
 Enter **Name**, choose **Type** in Mixed mode and pick a **Category** if configured.
 
 - **Time selected on the Clock, a timeline or Blocks** — The selected time stays highlighted behind the category picker and full editor until you save or dismiss the dialog. Schedule starts collapsed. Its summary shows the date, time range and duration. Save directly or expand it to adjust the selection.
-- **Toolbar or daily task list +** — Schedule opens on the selected date with **All-day** on. Turn it off to start at the configured day start (09:00 by default) for 30 minutes. You can change both values.
+- **Toolbar or daily task list +** — Schedule opens on the selected date with **All-day** on unless you chose **Event** as the Mixed mode default. Events start at the configured day start (09:00 by default) for 30 minutes. You can change both values.
 - **Weekly Tasks +** — The task stays in the Weekly Note without a daily schedule.
 - **Editing or duplicating** — Schedule opens for review. If a date or time fails validation, Schedule reopens automatically.
 
@@ -136,7 +136,7 @@ Run **TaskTime: Create repeat rule** from the command palette. The dialog shows 
 4. Leave **Ends** at **Never** or choose a limit. Check **First occurrence** and **Last occurrence**, then use **+ Bullet** to add **Review agenda**.
 5. Choose **Create rule**. TaskTime adds a `tasktime-repeat` block to your selected Markdown note. The command itself writes only the template. Automatic generation or a manual action can create the first copy.
 
-The rule dialog starts with **Task (checkbox)** in Mixed and Checkbox modes and **Event (plain bullet)** in Plain bullet mode. Choose **All-day task** for an untimed checkbox. The dialog also supports daily and monthly schedules. Your timed entry format determines which events and tasks appear on the calendar.
+The rule dialog uses your **Default entry type** in Mixed mode, **Task (checkbox)** in Checkbox mode and **Event (plain bullet)** in Plain bullet mode. Choose **All-day task** for an untimed checkbox. The dialog also supports daily and monthly schedules. Your timed entry format determines which events and tasks appear on the calendar.
 
 ### Create a series
 

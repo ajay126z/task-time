@@ -16,7 +16,7 @@ import { parseRepeatRules } from "./notes/repeat-rules";
 import { FutureRepeats } from "./application/future-repeats";
 import { TaskService } from "./application/task-service";
 import { repeatNotePath } from "./core/repeat-path";
-import { configuration, legacyArchive } from "./core/config";
+import { configuration, legacyArchive, newEntryType } from "./core/config";
 import type { Activity, TaskTimeData } from "./core/types";
 import { endpointDate, isWeeklyKey, weekStart } from "./domain/weekly";
 import { dateOfNote, findDailyNote, invalidateDailyNotes } from "./integrations/daily";
@@ -305,7 +305,10 @@ export default class TaskTimePlugin extends Plugin {
   async moveActivity(date: string, id: string, start: number, duration: number): Promise<boolean> { return this.tasks.moveActivity(date, id, start, duration); }
   async moveActivityToDay(from: string, id: string, to: string, start: number, duration: number): Promise<boolean> { return this.tasks.moveActivityToDay(from, id, to, start, duration); }
   openTaskFromList(date: string) {
-    new ActivityModal(this.app, this, date, undefined, { start: configuredHours(activeDayHours(this.data) ?? DEFAULT_HOURS).from, duration: 30, allDay: true }).open();
+    const timedEvent = this.data.timedTaskFormat === "mixed" && this.data.defaultEntryType === "event";
+    this.openActivityModal(date, undefined, {
+      start: configuredHours(activeDayHours(this.data) ?? DEFAULT_HOURS).from, duration: 30, allDay: !timedEvent,
+    });
   }
   openActivityModal(date: string, activity?: Activity, preset?: ActivityPreset, onSaved?: () => void, onClosed?: () => void) {
     new ActivityModal(this.app, this, date, activity, preset, onSaved, onClosed).open();
@@ -344,7 +347,7 @@ export default class TaskTimePlugin extends Plugin {
       const snapshot = await this.tasks.seriesSnapshot();
       new RepeatRuleModal(this.app, this.data.weekStartsOn, snapshot.path,
         (link, pattern, item, nested) => this.tasks.appendRepeatRule(snapshot, link, pattern, item, nested),
-        this.data.timedTaskFormat === "bullet" ? "event" : "task", this.data.showNotifications).open();
+        newEntryType(this.data), this.data.showNotifications).open();
     } catch (error) { this.report(error); }
   }
 

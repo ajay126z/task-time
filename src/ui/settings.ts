@@ -116,9 +116,19 @@ export class TaskTimeSettingTab extends PluginSettingTab {
         .setValue(d.timedTaskFormat).onChange(async value => {
           d.timedTaskFormat = value === "checkbox" || value === "bullet" ? value : "mixed";
           previews.paint("daily");
-          await reload();
+          await rebuild();
         }));
     });
+    if (d.timedTaskFormat === "mixed") {
+      row("Default entry type", "Choose how new entries start. You can change the type in the dialog. Events always have a time.", setting => {
+        setting.addDropdown(dd => dd.addOption("task", "Task").addOption("event", "Event")
+          .setValue(d.defaultEntryType).onChange(async value => {
+            d.defaultEntryType = value === "event" ? "event" : "task";
+            previews.paint("daily");
+            await this.plugin.persist();
+          }));
+      });
+    }
 
     group("Weekly Tasks");
     row("Enable Weekly Tasks", "Read a weekly note's task list in Week view and move tasks between weekly and daily notes.", setting => {

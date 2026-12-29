@@ -28,7 +28,7 @@ export function duplicatePreset(task: Activity, start: number, siblings: Activit
   return {
     name,
     start, duration: task.allDay ? 30 : task.duration, allDay: !!task.allDay,
-    plainBullet: task.plainBullet,
+    plainBullet: !!task.plainBullet,
     nested: lines.map((line, i) => fenced.has(i) ? line :
       stripId(line).replace(/^(\s*(?:[-*+]|\d+[.)])\s+\[)[xX]\]/, "$1 ]")).join("\n"),
   };

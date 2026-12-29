@@ -43,6 +43,11 @@ export function viewBlockDuration(data: TaskTimeData, mode: keyof TaskTimeData["
   return data.blockDurations[mode] || undefined;
 }
 
+export function newEntryType(data: Pick<TaskTimeData, "timedTaskFormat" | "defaultEntryType">): "task" | "event" {
+  if (data.timedTaskFormat === "mixed") return data.defaultEntryType;
+  return data.timedTaskFormat === "bullet" ? "event" : "task";
+}
+
 /** Explicit allowlist: task data must never pass through saveData. */
 export function configuration(raw: unknown): TaskTimeData {
   const d = (raw && typeof raw === "object" ? raw : {}) as Partial<TaskTimeData> & { showBlockLabels?: unknown; blockDuration?: unknown; timeBlocksFollowTimer?: unknown; timeBlockCalculationRange?: unknown };
@@ -141,6 +146,7 @@ export function configuration(raw: unknown): TaskTimeData {
     clockTickInterval: normalizeBlockDuration(d.clockTickInterval),
     clockLabelInterval: d.clockLabelInterval === 0 || d.clockLabelInterval === 3 ? d.clockLabelInterval : 1,
     ringHours: d.ringHours === 24 ? 24 : 12,
+    defaultEntryType: d.defaultEntryType === "event" ? "event" : "task",
     timedTaskFormat: d.timedTaskFormat === "checkbox" || d.timedTaskFormat === "bullet" ? d.timedTaskFormat : "mixed",
     clockFormat: d.clockFormat === "12h" ? "12h" : "24h",
     dailyHeadingLevel: normalizeHeadingLevel(d.dailyHeadingLevel),
