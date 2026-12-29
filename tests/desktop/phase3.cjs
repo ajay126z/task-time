@@ -416,6 +416,23 @@ module.exports = class DesktopQA extends Plugin {
         t.data.timeBlocksEnabled = true;
         body.addClass("has-native-chrome");
         phone.refresh();
+        body.addClass("is-phone");
+        try {
+          root.style.setProperty("--navbar-height", "52px");
+          root.style.setProperty("--navbar-bottom-offset", "20px");
+          const inset = () => parseFloat(getComputedStyle(root).paddingBottom);
+          assert.ok(inset() >= 72, "Native main pane clears the bottom bar");
+          assert.equal(getComputedStyle(root.querySelector(".tasktime-toolbar")).position, "sticky");
+          body.addClass("is-hidden-nav");
+          assert.ok(inset() >= 72, "Native navigation changes never resize the planner");
+          body.removeClass("is-hidden-nav");
+          body.addClass("is-sidebar-web-view");
+          assert.ok(inset() < 72, "Sidebar has no native main-pane inset");
+        } finally {
+          body.removeClass("is-hidden-nav", "is-phone", "is-sidebar-web-view");
+          root.style.removeProperty("--navbar-height");
+          root.style.removeProperty("--navbar-bottom-offset");
+        }
         const fallback = ".tasktime-layout-picker, .tasktime-visibility-menu";
         assert.ok(phone.mobileLayoutAction);
         assert.equal(root.querySelectorAll(fallback).length, 0);
@@ -429,6 +446,12 @@ module.exports = class DesktopQA extends Plugin {
         assert.equal(root.querySelectorAll(fallback).length, 0);
         phone.screen.toggle();
         assert.equal(root.querySelectorAll(fallback).length, 2);
+        const fullSheet = root.closest(".tasktime-fullscreen");
+        assert.ok(fullSheet);
+        assert.ok(root.querySelector(".tasktime-toolbar .tasktime-exit-screen"));
+        assert.ok(!root.classList.contains("tasktime-mobile-main"));
+        assert.ok(!fullSheet.querySelector(".modal-header")?.offsetHeight);
+        assert.ok(!fullSheet.querySelector(".modal-close-button")?.offsetHeight);
         for (const width of [320, 360, 390]) {
           root.style.maxWidth = width + "px";
           const layoutButton = root.querySelector("button.tasktime-layout-picker");
@@ -441,8 +464,43 @@ module.exports = class DesktopQA extends Plugin {
               width + "px " + row.className + " height=" + row.offsetHeight);
           }
         }
-        phone.screen.toggle();
+        const present = Menu.prototype.showAtPosition;
+        const opened = [];
+        try {
+          Menu.prototype.showAtPosition = function (...args) {
+            opened.push(this);
+            this.setUseNativeMenu(false);
+            return present.apply(this, args);
+          };
+          for (let i = 0; i < 6; i++) {
+            if (i === 3) phone.refresh();
+            const button = root.querySelector(i % 2 ? ".tasktime-visibility-menu" : ".tasktime-layout-picker");
+            const finger = new Touch({ identifier: 2, target: button, clientX: 30, clientY: 30 });
+            touch(button, "down", 30, 30);
+            button.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [finger] }));
+            touch(button, "up", 30, 30);
+            assert.equal(opened.length, i);
+            button.dispatchEvent(new TouchEvent("touchend", { bubbles: true, cancelable: true, changedTouches: [finger] }));
+            assert.equal(opened.length, i + 1);
+            assert.equal(button.getAttribute("aria-expanded"), "true");
+            button.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+            assert.equal(button.getAttribute("aria-expanded"), "true");
+            touch(button, "down", 30, 30);
+            button.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [finger] }));
+            touch(button, "up", 30, 30);
+            button.dispatchEvent(new TouchEvent("touchend", { bubbles: true, cancelable: true, changedTouches: [finger] }));
+            button.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+            assert.equal(opened.length, i + 1);
+            assert.equal(button.getAttribute("aria-expanded"), "false");
+          }
+          pass("Full-screen Layout and View options toggle on successive taps across refreshes");
+        } finally {
+          Menu.prototype.showAtPosition = present;
+          opened.at(-1)?.hide();
+        }
+        root.querySelector(".tasktime-exit-screen").click();
         assert.equal(root.querySelectorAll(fallback).length, 0);
+        assert.ok(root.classList.contains("tasktime-mobile-main"));
         assert.equal(root.parentElement, parent);
         pass("Mobile header, sidebar and full-screen toolbar fallback");
         checkMobileBlockLegend(t, phone, day(1));

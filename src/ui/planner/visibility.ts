@@ -116,7 +116,7 @@ export function renderVisibilityControls(parent: HTMLElement, context: Visibilit
   const options = mobile ? undefined : visibilityOptions(context, parent);
   if (!mobile && !options?.length && !context.screen) return;
   const populate = (menu: Menu) => populateViewOptions(menu, context, mobile, options);
-  const trigger = iconButton(parent, "eye", "View options", () => showPlannerMenu(trigger, populate));
+  const trigger = iconButton(parent, "eye", "View options", () => showPlannerMenu(trigger, populate), !mobile);
   if (mobile) trigger.onclick = mobileMenuTrigger(trigger, context.contentEl, populate);
   trigger.addClass("tasktime-visibility-menu");
   trigger.setAttribute("aria-haspopup", "menu");

@@ -202,15 +202,21 @@ export class TaskTimeView extends ItemView {
     this.disposed = false;
     this.contentEl.addClass("tasktime-view");
     if (mobileUI(this.contentEl.ownerDocument)) {
+      const inMain = () => !this.screen?.active && this.leaf.getRoot() === this.app.workspace.rootSplit;
       const updateHeader = () => {
+        this.contentEl.toggleClass("tasktime-mobile-main", inMain());
         if (!this.disposed && this.headerInUse !== this.hasMobileHeader()) this.render();
       };
-      this.screen = mobileScreen(this.app, this.contentEl, updateHeader);
+      this.screen = mobileScreen(this.app, this.contentEl, () => {
+        this.contentEl.toggleClass("tasktime-mobile-main", inMain());
+        if (!this.disposed) this.render();
+      });
       this.register(() => this.screen?.close());
       const action = this.addAction("layout-grid", "Schedule layout", event => openLayout(event));
       const openLayout = mobileMenuTrigger(action, this.contentEl, menu => populateHeaderLayouts(menu, this.renderContext));
       this.mobileLayoutAction = action;
       this.registerEvent(this.app.workspace.on("layout-change", updateHeader));
+      this.contentEl.toggleClass("tasktime-mobile-main", inMain());
       const headerObserver = new ResizeObserver(updateHeader);
       headerObserver.observe(action);
       this.register(() => headerObserver.disconnect());

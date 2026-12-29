@@ -18,8 +18,14 @@ const layouts = {
 };
 
 export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement, isToday: boolean, useHeader = false) {
+  const screen = context.screen;
+  const exitScreen = (parent: HTMLElement) => {
+    if (screen?.active) iconButton(parent, "minimize-2", "Exit full screen", () => screen.toggle(), false)
+      .addClass("tasktime-exit-screen");
+  };
   if (context.minimalBlocks) {
     const bar = root.createDiv({ cls: "tasktime-minimal-nav" });
+    exitScreen(bar);
     renderPeriodNav(context, bar, context.date, isToday, true);
     const exit = iconButton(bar, "maximize-2", "Exit Minimal Blocks", () => {
       context.minimalBlocks = false;
@@ -41,6 +47,7 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
     const actions = toolbar.createDiv({ cls: "tasktime-nav tasktime-actions", attr: { role: "group", "aria-label": "View options and tasks" } });
     if (!mobile && context.plugin.canUndoSchedule) iconButton(actions, "undo-2", "Undo last schedule change", () => void context.plugin.undoSchedule());
     renderVisibilityControls(actions, context, mobile);
+    exitScreen(actions);
     if (!mobile) {
       if (context.mode !== "week") {
         iconButton(actions, "file-text", "Open selected Daily Note", () => void context.plugin.openDailyNote(context.date));

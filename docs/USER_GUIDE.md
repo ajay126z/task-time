@@ -283,6 +283,8 @@ The toolbar stays visible as you scroll. In the main pane, tap the grid in Obsid
 | Expand the planner | **Full screen**. Tap **Exit full screen** to return. |
 | Open a sidebar planner in a tab | **Open in main pane** in the sidebar’s eye menu. |
 
+On phones with **Native interface**, TaskTime reserves space below the planner for Obsidian’s navigation bar. For more room, choose **Full screen** from the menu. Tap **Layout** or the eye (**View options**) once to open its menu and again to close it. Tap the inward arrows to exit full screen. In Minimal Blocks, the exit button sits to the left of the date.
+
 The mobile editor keeps **Add task**, **Add event** or **Save** first in a single bottom row. **Cancel** comes next, followed by **Delete** or **Skip** when available.
 
 Category chips start hidden on mobile, including after an update. Your category icons and colors still appear on activities. **Show categories** and **Settings → TaskTime → Categories → Show activity legend** control the same mobile preference. Desktop keeps its own choice. In Day and Week Blocks with the native interface enabled, the chips stay above the grid while you scroll.

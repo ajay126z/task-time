@@ -1,5 +1,4 @@
 import { Modal, type App } from "obsidian";
-import { iconButton } from "./icon-button";
 import { periodSwipe } from "../mobile";
 
 export function bindDateSwipe(nav: HTMLElement, move: (step: number) => void) {
@@ -38,10 +37,9 @@ export function mobileScreen(app: App, root: HTMLElement, onChange: () => void) 
     const sheet = new Modal(app);
     sheet.onOpen = () => {
       sheet.modalEl.addClass("tasktime-fullscreen");
-      sheet.setTitle("TaskTime");
+      sheet.modalEl.setAttribute("aria-label", "TaskTime");
       sheet.contentEl.appendChild(root);
       onChange();
-      iconButton(sheet.titleEl, "minimize-2", "Exit full screen", () => sheet.close());
     };
     sheet.onClose = () => {
       parent.insertBefore(root, sibling?.parentNode === parent ? sibling : null);

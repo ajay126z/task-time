@@ -9707,11 +9707,11 @@ function plannerTooltip(element, text) {
   var _a;
   if (!((_a = element.closest) == null ? void 0 : _a.call(element, ".tasktime-no-tooltips"))) (0, import_obsidian22.setTooltip)(element, text);
 }
-function iconButton(nav, icon, label, onClick) {
+function iconButton(nav, icon, label, onClick, tooltip = true) {
   const b = nav.createEl("button", { cls: "clickable-icon tasktime-icon-button", attr: { type: "button", "aria-label": label } });
   (0, import_obsidian22.setIcon)(b, icon);
   b.onclick = onClick;
-  plannerTooltip(b, label);
+  if (tooltip) plannerTooltip(b, label);
   return b;
 }
 function oncePerOpening(action) {
@@ -9724,13 +9724,79 @@ function oncePerOpening(action) {
 }
 var active2 = /* @__PURE__ */ new WeakMap();
 var dismissed = /* @__PURE__ */ new WeakMap();
+function bindMenuTap(trigger, begin, toggle) {
+  let press;
+  let handled = false;
+  const cancel = () => {
+    press = void 0;
+  };
+  const moved = (point) => !press || Math.hypot(point.clientX - press.x, point.clientY - press.y) > 12;
+  const finish = (event) => {
+    cancel();
+    if (event.cancelable) event.preventDefault();
+    toggle();
+  };
+  trigger.addEventListener("pointerdown", (event) => {
+    begin();
+    handled = event.pointerType === "touch";
+    cancel();
+    if (!handled || !event.isPrimary) return;
+    if (event.cancelable) event.preventDefault();
+    press = { id: event.pointerId, x: event.clientX, y: event.clientY, touch: false };
+  });
+  trigger.addEventListener("pointermove", (event) => {
+    if (press && !press.touch && moved(event)) cancel();
+  });
+  trigger.addEventListener("pointercancel", cancel);
+  trigger.addEventListener("pointerup", (event) => {
+    if (!press || press.touch || event.pointerId !== press.id) return;
+    if (moved(event)) cancel();
+    else finish(event);
+  });
+  trigger.addEventListener("touchstart", (event) => {
+    if (!press) begin();
+    handled = true;
+    if (event.touches.length !== 1) return cancel();
+    const finger = event.touches[0];
+    press = { id: finger.identifier, x: finger.clientX, y: finger.clientY, touch: true };
+  }, { passive: true });
+  trigger.addEventListener("touchmove", (event) => {
+    if (event.touches.length !== 1 || moved(event.touches[0])) cancel();
+  }, { passive: true });
+  trigger.addEventListener("touchcancel", cancel);
+  trigger.addEventListener("touchend", (event) => {
+    const finger = event.changedTouches[0];
+    if (!(press == null ? void 0 : press.touch) || event.touches.length || !finger || press.id !== finger.identifier || moved(finger)) return cancel();
+    finish(event);
+  }, { passive: false });
+  return () => handled;
+}
+function menuButton(trigger) {
+  return trigger.classList.contains("tasktime-visibility-menu") ? "options" : "layout";
+}
 function mobileMenuTrigger(trigger, pane, populate) {
-  trigger.addEventListener("pointerdown", () => dismissed.delete(pane));
-  return (event) => {
-    if (active2.has(pane)) return;
-    const lastHide = dismissed.get(pane);
-    if (lastHide !== void 0 && (event == null ? void 0 : event.detail) > 0 && Date.now() - lastHide < 350) return;
+  let pressed;
+  const begin = () => {
+    pressed = active2.get(pane);
+    dismissed.delete(pane);
+  };
+  const toggle = () => {
+    const current = active2.get(pane);
+    const previous = current != null ? current : pressed;
+    pressed = void 0;
+    current == null ? void 0 : current.close();
+    if ((previous == null ? void 0 : previous.button) === menuButton(trigger)) return;
     showPlannerMenu(trigger, populate, pane);
+  };
+  const tapped = pane.contains(trigger) ? bindMenuTap(trigger, begin, toggle) : void 0;
+  if (!tapped) trigger.addEventListener("pointerdown", begin);
+  return (event) => {
+    if ((event == null ? void 0 : event.detail) > 0) {
+      if (tapped == null ? void 0 : tapped()) return;
+      const lastHide = dismissed.get(pane);
+      if (!pressed && (active2.has(pane) || lastHide !== void 0 && Date.now() - lastHide < 350)) return;
+    }
+    toggle();
   };
 }
 function showPlannerMenu(trigger, populate, pane) {
@@ -9739,12 +9805,18 @@ function showPlannerMenu(trigger, populate, pane) {
   populate(menu);
   const bounds = trigger.getBoundingClientRect();
   trigger.setAttribute("aria-expanded", "true");
-  if (pane) active2.set(pane, menu);
   const release = oncePerOpening(() => {
     trigger.setAttribute("aria-expanded", "false");
     if (pane) {
       active2.delete(pane);
       dismissed.set(pane, Date.now());
+    }
+  });
+  if (pane) active2.set(pane, {
+    button: menuButton(trigger),
+    close() {
+      release();
+      menu.hide();
     }
   });
   menu.onHide(release);
@@ -9911,10 +9983,9 @@ function mobileScreen(app, root, onChange) {
     const sheet = new import_obsidian23.Modal(app);
     sheet.onOpen = () => {
       sheet.modalEl.addClass("tasktime-fullscreen");
-      sheet.setTitle("TaskTime");
+      sheet.modalEl.setAttribute("aria-label", "TaskTime");
       sheet.contentEl.appendChild(root);
       onChange();
-      iconButton(sheet.titleEl, "minimize-2", "Exit full screen", () => sheet.close());
     };
     sheet.onClose = () => {
       parent.insertBefore(root, (sibling == null ? void 0 : sibling.parentNode) === parent ? sibling : null);
@@ -11021,7 +11092,7 @@ function renderVisibilityControls(parent, context, mobile) {
   const options = mobile ? void 0 : visibilityOptions(context, parent);
   if (!mobile && !(options == null ? void 0 : options.length) && !context.screen) return;
   const populate = (menu) => populateViewOptions(menu, context, mobile, options);
-  const trigger = iconButton(parent, "eye", "View options", () => showPlannerMenu(trigger, populate));
+  const trigger = iconButton(parent, "eye", "View options", () => showPlannerMenu(trigger, populate), !mobile);
   if (mobile) trigger.onclick = mobileMenuTrigger(trigger, context.contentEl, populate);
   trigger.addClass("tasktime-visibility-menu");
   trigger.setAttribute("aria-haspopup", "menu");
@@ -11040,8 +11111,13 @@ var layouts = {
   list: { name: "Tasks list", icon: "list" }
 };
 function renderPlannerToolbar(context, root, isToday, useHeader = false) {
+  const screen = context.screen;
+  const exitScreen = (parent) => {
+    if (screen == null ? void 0 : screen.active) iconButton(parent, "minimize-2", "Exit full screen", () => screen.toggle(), false).addClass("tasktime-exit-screen");
+  };
   if (context.minimalBlocks) {
     const bar = root.createDiv({ cls: "tasktime-minimal-nav" });
+    exitScreen(bar);
     renderPeriodNav(context, bar, context.date, isToday, true);
     const exit = iconButton(bar, "maximize-2", "Exit Minimal Blocks", () => {
       context.minimalBlocks = false;
@@ -11062,6 +11138,7 @@ function renderPlannerToolbar(context, root, isToday, useHeader = false) {
     const actions = toolbar.createDiv({ cls: "tasktime-nav tasktime-actions", attr: { role: "group", "aria-label": "View options and tasks" } });
     if (!mobile && context.plugin.canUndoSchedule) iconButton(actions, "undo-2", "Undo last schedule change", () => void context.plugin.undoSchedule());
     renderVisibilityControls(actions, context, mobile);
+    exitScreen(actions);
     if (!mobile) {
       if (context.mode !== "week") {
         iconButton(actions, "file-text", "Open selected Daily Note", () => void context.plugin.openDailyNote(context.date));
@@ -11497,10 +11574,18 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
     this.disposed = false;
     this.contentEl.addClass("tasktime-view");
     if (mobileUI(this.contentEl.ownerDocument)) {
+      const inMain = () => {
+        var _a;
+        return !((_a = this.screen) == null ? void 0 : _a.active) && this.leaf.getRoot() === this.app.workspace.rootSplit;
+      };
       const updateHeader = () => {
+        this.contentEl.toggleClass("tasktime-mobile-main", inMain());
         if (!this.disposed && this.headerInUse !== this.hasMobileHeader()) this.render();
       };
-      this.screen = mobileScreen(this.app, this.contentEl, updateHeader);
+      this.screen = mobileScreen(this.app, this.contentEl, () => {
+        this.contentEl.toggleClass("tasktime-mobile-main", inMain());
+        if (!this.disposed) this.render();
+      });
       this.register(() => {
         var _a;
         return (_a = this.screen) == null ? void 0 : _a.close();
@@ -11509,6 +11594,7 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
       const openLayout = mobileMenuTrigger(action, this.contentEl, (menu) => populateHeaderLayouts(menu, this.renderContext));
       this.mobileLayoutAction = action;
       this.registerEvent(this.app.workspace.on("layout-change", updateHeader));
+      this.contentEl.toggleClass("tasktime-mobile-main", inMain());
       const headerObserver = new ResizeObserver(updateHeader);
       headerObserver.observe(action);
       this.register(() => headerObserver.disconnect());

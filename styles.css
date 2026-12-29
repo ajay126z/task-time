@@ -1627,6 +1627,12 @@
   white-space: normal; overflow-wrap: anywhere; line-height: 1.25;
 }
 
+/* The native phone bar overlays the main pane. Keep nested scrollers above it. */
+body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-native-bar) .tasktime-view.tasktime-mobile-main {
+  --tt-nav-space: calc(var(--navbar-height, var(--mobile-toolbar-height, 52px)) + var(--navbar-bottom-offset, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))));
+  padding-bottom: calc(var(--tt-space-2) + var(--tt-nav-space));
+}
+
 /* Keep the two mobile toolbar groups aligned as calendar content scrolls. */
 .is-mobile .tasktime-view > :is(.tasktime-toolbar, .tasktime-minimal-nav) {
   position: sticky; top: 0; z-index: 20; background: var(--background-primary);
@@ -1735,10 +1741,11 @@
 .is-mobile .modal.tasktime-fullscreen {
   position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none;
   margin: 0; border: 0; border-radius: 0; display: flex; flex-direction: column; overflow: hidden;
-  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  padding: var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) var(--safe-area-inset-right, env(safe-area-inset-right, 0px))
+    var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
 }
-.tasktime-fullscreen .modal-title { display: flex; align-items: center; gap: 8px; padding-inline: 12px; }
-.tasktime-fullscreen .modal-title button { width: 40px; height: 40px; }
+.is-mobile .modal.tasktime-fullscreen > :is(.modal-header, .modal-close-button, .modal-title) { display: none; }
+.tasktime-fullscreen .tasktime-minimal-nav > button.tasktime-exit-screen { justify-self: start; }
 .tasktime-fullscreen .modal-content { display: flex; min-height: 0; flex: 1; padding: 0; }
 .tasktime-fullscreen .modal-content > .tasktime-view { flex: 1; min-width: 0; height: 100%; }
 

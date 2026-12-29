@@ -5,7 +5,7 @@ import type { PlannerContext } from "../src/ui/planner/context";
 import * as taskDrag from "../src/ui/calendar/all-day-drag";
 import { afterEach, expect, it, vi } from "vitest";
 const menuItems = vi.hoisted(() => [] as { title: string; checked: boolean; click: () => void }[]);
-const menu = vi.hoisted(() => ({ show: vi.fn(), dismiss: () => {} }));
+const menu = vi.hoisted(() => ({ show: vi.fn(), hide: vi.fn(), dismiss: () => {} }));
 const platform = vi.hoisted(() => ({ isMobile: false }));
 vi.mock("obsidian", () => ({
   Platform: platform,
@@ -22,6 +22,7 @@ vi.mock("obsidian", () => ({
       menuItems.push(entry);
     }
     addSeparator() {}
+    hide() { menu.hide(); }
     onHide(callback: () => void) { menu.dismiss = callback; }
     showAtPosition(...args: unknown[]) { menu.show(...args); }
   },
@@ -147,6 +148,79 @@ it.each(["day", "week"] as const)("opens the mobile %s layout menu once and allo
   expect(plugin.persist).toHaveBeenCalledOnce();
 });
 
+it.each([".tasktime-layout-picker", ".tasktime-visibility-menu"])("toggles %s on successive taps even across refresh and native dismissal", selector => {
+  vi.stubGlobal("document", { activeElement: null });
+  const root = new Node();
+  Object.assign(root.ownerDocument, { body: { classList: { contains: (name: string) => name === "is-mobile" } } });
+  const plugin = { data: configuration({ dayLayout: "vertical" }), getPlan: () => [], getAllDay: () => [], persist: vi.fn() };
+  const view = new TaskTimeView({} as never, plugin as never);
+  Object.assign(view, { contentEl: root, date: "2026-12-09" });
+  view.refresh();
+  const tap = (duringPress?: () => void) => {
+    const button = root.querySelector(selector)!;
+    const pointer = { pointerId: 3, pointerType: "touch", isPrimary: true, clientX: 42, clientY: 20 };
+    button.listeners.get("pointerdown")!(pointer);
+    duringPress?.();
+    button.listeners.get("pointerup")!(pointer);
+    (button.onclick as (event: { detail: number }) => void)({ detail: 1 });
+    return button;
+  };
+  expect(tap().attrs["aria-expanded"]).toBe("true");
+  const lateHide = menu.dismiss;
+  view.refresh();
+  expect(tap().attrs["aria-expanded"]).toBe("false");
+  expect(menu.hide).toHaveBeenCalledOnce();
+  expect(menu.show).toHaveBeenCalledOnce();
+  const reopened = tap();
+  lateHide();
+  expect(reopened.attrs["aria-expanded"]).toBe("true");
+  expect(tap(menu.dismiss).attrs["aria-expanded"]).toBe("false");
+  expect(menu.show).toHaveBeenCalledTimes(2);
+  expect(tap().attrs["aria-expanded"]).toBe("true");
+  expect(tap().attrs["aria-expanded"]).toBe("false");
+  expect(menu.show).toHaveBeenCalledTimes(3);
+  expect(menu.hide).toHaveBeenCalledTimes(2);
+});
+
+it.each([true, false])("opens alternating mobile menus once per touch with delayed dismissal (full screen %s)", active => {
+  vi.stubGlobal("document", { activeElement: null });
+  const root = new Node();
+  Object.assign(root.ownerDocument, { body: { classList: { contains: (name: string) => name === "is-mobile" } } });
+  const plugin = { data: configuration({ dayLayout: "vertical" }), getPlan: () => [], getAllDay: () => [], persist: vi.fn() };
+  const view = new TaskTimeView({} as never, plugin as never);
+  Object.assign(view, { contentEl: root, date: "2026-12-09", screen: { active, toggle: vi.fn() } });
+  view.refresh();
+  const finger = { identifier: 7, clientX: 50, clientY: 14 };
+  const pointer = { ...finger, pointerId: 5, pointerType: "touch", isPrimary: true };
+  let previous = () => {};
+  for (let i = 0; i < 8; i++) {
+    if (i === 3) view.refresh();
+    const button = root.querySelector(i % 2 ? ".tasktime-visibility-menu" : ".tasktime-layout-picker")!;
+    const send = (type: string, event: object) => button.listeners.get(type)!(event);
+    send("pointerdown", pointer);
+    send("touchstart", { touches: [finger] });
+    send("pointerup", pointer);
+    expect(menu.show).toHaveBeenCalledTimes(i);
+    const preventDefault = vi.fn();
+    send("touchend", { touches: [], changedTouches: [finger], cancelable: true, preventDefault });
+    expect(preventDefault).toHaveBeenCalledOnce();
+    previous();
+    expect(button.attrs["aria-expanded"]).toBe("true");
+    previous = menu.dismiss;
+    if (i % 2) previous();
+    (button.onclick as (event: { detail: number }) => void)({ detail: 1 });
+    expect(menu.show).toHaveBeenCalledTimes(i + 1);
+  }
+  const eye = root.querySelector(".tasktime-visibility-menu")!;
+  eye.listeners.get("touchstart")!({ touches: [finger] });
+  eye.listeners.get("touchmove")!({ touches: [{ ...finger, clientX: 80 }] });
+  eye.listeners.get("touchend")!({ touches: [], changedTouches: [finger] });
+  expect(menu.show).toHaveBeenCalledTimes(8);
+  (eye.onclick as (event: { detail: number }) => void)({ detail: 0 });
+  expect(menu.show).toHaveBeenCalledTimes(9);
+  menu.dismiss();
+});
+
 it("keeps mobile Undo in the single View options menu without shifting toolbar buttons", () => {
   vi.stubGlobal("document", { activeElement: null });
   const data = configuration({ dayLayout: "vertical" });
@@ -208,6 +282,27 @@ it("keeps pane actions and switches between mobile header and local controls", (
   expect(menuItems).toHaveLength(1);
   screen.active = true;
   check(true);
+  const eye = root.querySelector(".tasktime-visibility-menu")!;
+  const touch = { pointerId: 1, isPrimary: true, pointerType: "touch", clientX: 40, clientY: 20 };
+  const tap = () => {
+    eye.listeners.get("pointerdown")!(touch);
+    eye.listeners.get("pointerup")!(touch);
+  };
+  menu.show.mockClear();
+  tap();
+  expect(menu.show).toHaveBeenCalledOnce();
+  menu.dismiss();
+  (eye.onclick as (e: { detail: number }) => void)({ detail: 1 });
+  expect(menu.show).toHaveBeenCalledOnce();
+  tap();
+  expect(menu.show).toHaveBeenCalledTimes(2);
+  menu.dismiss();
+  eye.listeners.get("pointerdown")!(touch);
+  eye.listeners.get("pointercancel")!(touch);
+  eye.listeners.get("pointerup")!(touch);
+  expect(menu.show).toHaveBeenCalledTimes(2);
+  root.querySelector(".tasktime-exit-screen")!.onclick!();
+  expect(screen.toggle).toHaveBeenCalledTimes(2);
   screen.active = false;
   location = workspace.leftSplit;
   check(true, true);
