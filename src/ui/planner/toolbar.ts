@@ -170,7 +170,7 @@ function layoutChoices(context: ToolbarContext, display?: (key: keyof typeof lay
   const day = context.mode === "day";
   const options: (keyof typeof layouts)[] = day ? ["circle", "vertical", "blocks"]
     : data.enableWeekHorizontal ? ["vertical", "horizontal", "blocks", "list"] : ["vertical", "blocks", "list"];
-  options.push("minimal");
+  if (data.enableMinimalBlocks) options.push("minimal");
   let selected: keyof typeof layouts = context.minimalBlocks ? "minimal" : day ? data.dayLayout
     : data.weekLayout === "horizontal" && !data.enableWeekHorizontal ? "vertical" : data.weekLayout;
   const choose = (key: keyof typeof layouts) => {

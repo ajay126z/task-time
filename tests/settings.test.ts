@@ -620,3 +620,14 @@ it("saves desktop panel placement and falls back to automatic on unknown setting
   }
   expect(f.plugin.persist).toHaveBeenCalledTimes(4);
 });
+
+it("keeps Minimal Blocks opt-in and persists the Blocks toggle", async () => {
+  const f = fixture();
+  expect(f.plugin.data.enableMinimalBlocks).toBe(false);
+  expect(configuration({ enableMinimalBlocks: "true" }).enableMinimalBlocks).toBe(false);
+  for (const enabled of [true, false]) {
+    await f.render("Enable Minimal Blocks").change(enabled);
+    expect(configuration(f.plugin.data).enableMinimalBlocks).toBe(enabled);
+  }
+  expect(f.plugin.persist).toHaveBeenCalledTimes(2);
+});

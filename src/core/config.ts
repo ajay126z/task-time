@@ -76,6 +76,7 @@ export function configuration(raw: unknown): TaskTimeData {
       ? "none" : normalizeBlockLabelMode(d.blockLabelMode),
     blockTaskStatus: normalizeBlockTaskStatus(d.blockTaskStatus),
     showBlockEventDiamond: d.showBlockEventDiamond === true,
+    enableMinimalBlocks: d.enableMinimalBlocks === true,
     connectBlocks: d.connectBlocks !== false,
     softenCompletedBlocks: d.softenCompletedBlocks !== false,
     showBlockProgress: d.showBlockProgress !== false,

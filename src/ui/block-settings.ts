@@ -9,6 +9,12 @@ type Row = (name: string, desc: string, render: (setting: Setting) => void) => v
 
 export function blockSettings(plugin: TaskTimePlugin, row: Row, preview: () => void) {
   const d = plugin.data;
+  row("Enable Minimal Blocks", "Show Minimal Blocks in the Day and Week layout menus. Turning this off restores the previous layout in any pane using Minimal Blocks.", setting => {
+    setting.addToggle(toggle => toggle.setValue(d.enableMinimalBlocks).onChange(async value => {
+      d.enableMinimalBlocks = value;
+      await plugin.persist();
+    }));
+  });
   row("Block density", "Adjust row height in the Day and Week Blocks layouts.", setting => {
     setting.addDropdown(dd => dd.addOption("compact", "Compact").addOption("standard", "Standard")
       .addOption("roomy", "Roomy").setValue(d.blockDensity).onChange(async value => {

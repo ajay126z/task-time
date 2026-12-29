@@ -3690,6 +3690,7 @@ function configuration(raw) {
     blockLabelMode: d.blockLabelMode === void 0 && d.showBlockLabels === false ? "none" : normalizeBlockLabelMode(d.blockLabelMode),
     blockTaskStatus: normalizeBlockTaskStatus(d.blockTaskStatus),
     showBlockEventDiamond: d.showBlockEventDiamond === true,
+    enableMinimalBlocks: d.enableMinimalBlocks === true,
     connectBlocks: d.connectBlocks !== false,
     softenCompletedBlocks: d.softenCompletedBlocks !== false,
     showBlockProgress: d.showBlockProgress !== false,
@@ -5583,7 +5584,7 @@ var fields2 = {
   Day: ["showDayTimeline", "ringHours", "clockTickInterval", "clockLabelInterval"],
   Week: ["weekDaysShown", "mobileWeekDaysShown", "enableWeekHorizontal"],
   Month: ["continuousMonthAgenda", "showMonthWeeks"],
-  Blocks: ["blockDensity", "blockShape", "blockSpacing", "connectBlocks", "blockLabelMode", "blockTaskStatus", "showBlockEventDiamond", "softenCompletedBlocks", "showBlockTags", "showBlockProgress"],
+  Blocks: ["enableMinimalBlocks", "blockDensity", "blockShape", "blockSpacing", "connectBlocks", "blockLabelMode", "blockTaskStatus", "showBlockEventDiamond", "softenCompletedBlocks", "showBlockTags", "showBlockProgress"],
   "Day hours": ["dayHoursEnabled", "hideOutsideHours", "startHour", "startMinute", "endHour", "endMinute"],
   "Time blocks": [
     "timeBlocksEnabled",
@@ -8860,6 +8861,12 @@ function categorySettings(plugin, row, save, preview) {
 // src/ui/block-settings.ts
 function blockSettings(plugin, row, preview) {
   const d = plugin.data;
+  row("Enable Minimal Blocks", "Show Minimal Blocks in the Day and Week layout menus. Turning this off restores the previous layout in any pane using Minimal Blocks.", (setting) => {
+    setting.addToggle((toggle) => toggle.setValue(d.enableMinimalBlocks).onChange(async (value) => {
+      d.enableMinimalBlocks = value;
+      await plugin.persist();
+    }));
+  });
   row("Block density", "Adjust row height in the Day and Week Blocks layouts.", (setting) => {
     setting.addDropdown((dd) => dd.addOption("compact", "Compact").addOption("standard", "Standard").addOption("roomy", "Roomy").setValue(d.blockDensity).onChange(async (value) => {
       d.blockDensity = value === "compact" || value === "roomy" ? value : "standard";
@@ -11391,7 +11398,7 @@ function layoutChoices(context, display) {
   const data = context.plugin.data;
   const day = context.mode === "day";
   const options = day ? ["circle", "vertical", "blocks"] : data.enableWeekHorizontal ? ["vertical", "horizontal", "blocks", "list"] : ["vertical", "blocks", "list"];
-  options.push("minimal");
+  if (data.enableMinimalBlocks) options.push("minimal");
   let selected2 = context.minimalBlocks ? "minimal" : day ? data.dayLayout : data.weekLayout === "horizontal" && !data.enableWeekHorizontal ? "vertical" : data.weekLayout;
   const choose = (key) => {
     if (key === selected2) return;
@@ -11869,6 +11876,7 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
   }
   renderPlanner() {
     var _a, _b, _c, _d, _e, _f, _g, _h;
+    if (!this.plugin.data.enableMinimalBlocks) this.minimalBlocks = false;
     this.updateMonth = void 0;
     (_a = this.dayTimelineObserver) == null ? void 0 : _a.disconnect();
     this.dayTimelineObserver = void 0;

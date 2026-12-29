@@ -322,6 +322,7 @@ export class TaskTimeView extends ItemView {
   }
 
   private renderPlanner() {
+    if (!this.plugin.data.enableMinimalBlocks) this.minimalBlocks = false;
     this.updateMonth = undefined;
     this.dayTimelineObserver?.disconnect();
     this.dayTimelineObserver = undefined;
