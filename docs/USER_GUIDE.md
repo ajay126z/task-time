@@ -4,7 +4,7 @@ A minimal daily, weekly, and monthly planner with timed and all-day tasks. Daily
 
 This standalone TaskTime plugin uses the `tasktime` plugin ID and `.obsidian/plugins/tasktime/` folder. Its default Daily Note heading is `TaskTime`; choose any existing heading in settings to read tasks from your current notes.
 
-**[New in 0.7.30](releases/0.7.30.md)** · [Mobile controls](#find-the-controls) · [Touch gestures](#move-resize-and-schedule) · [Blocks layout](#blocks-layout) · [Category icons](#category-icons) · [Task status](#task-status-indicators) · [Focus mode](#focus-mode)
+**[New in 0.7.31](releases/0.7.31.md)** · [Mobile controls](#find-the-controls) · [Touch gestures](#move-resize-and-schedule) · [Blocks layout](#blocks-layout) · [Category icons](#category-icons) · [Task status](#task-status-indicators) · [Focus mode](#focus-mode)
 
 [Time strip](#day-week-and-month-progress) · [Duplicate and undo](#duplicate-and-undo) · [Appearance previews](#appearance-previews) · [Drag to select a duration](#drag-to-select-a-duration) · [Choose your weekend](#weekend-days) · [Set exact day hours](#day-hours) · [Understand partial blocks](#partial-blocks)
 
@@ -47,18 +47,28 @@ The ribbon icon and **Open weekly planner in sidebar** return to today in Day vi
 
 Choose **Settings → TaskTime → Notes and storage → Timed task format**. **Checkbox** writes `- [ ] 09:00 - 10:00 Review`. **Plain bullet** writes `- 09:00 - 10:00 Review`. Both use your selected clock format.
 
-**Mixed** is the default unless you already chose a format. It shows tasks and events together. A teal diamond marks events on the clock, timelines, and lists. In a narrow Month calendar, the diamond marks dates that include events. Choose a time slot, then choose **Task (checkbox)** or **Event (plain bullet)** under **Type**. In **Settings → TaskTime → Notes and storage → Default entry type**, choose **Task** (initial default) or **Event** for new entries, the quick category picker and new repeat rules. This setting appears only in Mixed mode. Changing the type in a dialog applies to that entry alone. Editing and duplicating preserve the original type. Moves and resizes preserve the entry type. Scheduling a checkbox from All-day or Weekly Tasks keeps it as a task in Mixed mode.
+**Mixed** shows tasks and events together and is the default for new installations. A teal diamond marks events on the clock, timelines and lists. In a narrow Month calendar, the diamond marks dates that include events.
+
+**Checkbox** and **Plain bullet** each show only their own timed entries. Switching formats leaves your notes untouched. Hidden entries still block overlapping saves. All-day and untimed Weekly Tasks remain checkboxes. Uncheck a completed task before scheduling it as a plain bullet. Moving a plain bullet back to All-day or Weekly Tasks gives it an unchecked box.
+
+### Choose a default entry type
+
+1. Open **Settings → TaskTime → Notes and storage**.
+2. Set **Timed task format** to **Mixed**. Only this mode shows **Default entry type**.
+3. Choose **Task** for a checkbox you can complete or **Event** for a timed bullet without a completion status. The Daily Markdown preview shows the marker TaskTime will use.
+
+TaskTime starts with **Task** and remembers your choice across restarts. If you switch to a single format, the preference is ignored until you return to Mixed.
+
+The default applies to the entry dialog, quick category picker and new repeat rules. For example, if most entries are meetings, choose **Event**. To add a reminder, change **Type** to **Task** for that entry. The next entry still starts as an event. Editing, duplicating, moving or resizing an existing entry preserves its type in Mixed mode.
 
 In Mixed mode, right-click a timed entry and choose **Convert to event** or **Convert to task**. You can also use **⋯** in the task list, or open the entry, change **Type**, and select **Save**. The menu asks for confirmation before converting a completed task. Changing only the type adds or removes the parent checkbox. The original time range, tags, links, and nested items stay intact. Saving a completed task as an event clears its completion status. An event becomes an unchecked task unless you turn on **Completed** before saving.
-
-**Checkbox** and **Plain bullet** each show only their own timed entries. Switching modes leaves your notes untouched. To prevent double booking, existing time ranges in either format still block overlapping saves. All-day and untimed Weekly Tasks remain checkboxes. Uncheck a completed task before scheduling it as a plain bullet. Moving a plain bullet back to All-day or Weekly Tasks gives it an unchecked box so it remains visible there.
 
 ### What opens in the editor
 
 Enter **Name**, choose **Type** in Mixed mode and pick a **Category** if configured.
 
 - **Time selected on the Clock, a timeline or Blocks** — The selected time stays highlighted behind the category picker and full editor until you save or dismiss the dialog. Schedule starts collapsed. Its summary shows the date, time range and duration. Save directly or expand it to adjust the selection.
-- **Toolbar or daily task list +** — Schedule opens on the selected date with **All-day** on unless you chose **Event** as the Mixed mode default. Events start at the configured day start (09:00 by default) for 30 minutes. You can change both values.
+- **Toolbar or daily task list +** — With **Event** as your Mixed mode default, the dialog opens with a 30-minute event at the start of your day (09:00 by default). Otherwise it opens with **All-day** on. Expand **Schedule** to adjust the date and time.
 - **Weekly Tasks +** — The task stays in the Weekly Note without a daily schedule.
 - **Editing or duplicating** — Schedule opens for review. If a date or time fails validation, Schedule reopens automatically.
 
@@ -275,7 +285,7 @@ The toolbar stays visible as you scroll. In the main pane, tap the grid in Obsid
 
 | To… | Choose… |
 | --- | --- |
-| Create an entry without picking a time | **Add task**. Week uses the selected date if it is visible, otherwise the first displayed day. |
+| Create an entry without picking a time | **Add task**. This also opens a timed event if you chose Event as your Mixed mode default. Week uses the selected date if it is visible, otherwise the first displayed day. |
 | Read the source note | **Open daily note** in Day or Month. In Week, **Open weekly note** appears when Weekly Tasks is enabled. |
 | See the list below the calendar | **Tasks list** in a Day or Week calendar. Each view remembers its own choice. |
 | Bring back category chips | **Show categories** on the Clock, timelines or Blocks with activity colors enabled. |
@@ -283,7 +293,11 @@ The toolbar stays visible as you scroll. In the main pane, tap the grid in Obsid
 | Expand the planner | **Full screen**. Tap **Exit full screen** to return. |
 | Open a sidebar planner in a tab | **Open in main pane** in the sidebar’s eye menu. |
 
-On phones with **Native interface**, TaskTime reserves space below the planner for Obsidian’s navigation bar. For more room, choose **Full screen** from the menu. Tap **Layout** or the eye (**View options**) once to open its menu and again to close it. Tap the inward arrows to exit full screen. In Minimal Blocks, the exit button sits to the left of the date.
+On phones with **Native interface**, the main pane leaves a fixed gap for Obsidian’s bottom controls. The calendar stays the same height while you scroll, so you can reach the final block or task.
+
+In the sidebar and full screen, tap **Layout** or **View options** (eye) once to open the menu. Tap the same button to close it without making a selection, or tap the other button to switch menus.
+
+Full screen puts the inward arrows for **Exit full screen** beside the eye instead of using a separate title row. In Minimal Blocks, the inward arrows sit to the left of the date. The expand button on the right exits Minimal Blocks.
 
 The mobile editor keeps **Add task**, **Add event** or **Save** first in a single bottom row. **Cancel** comes next, followed by **Delete** or **Skip** when available.
 

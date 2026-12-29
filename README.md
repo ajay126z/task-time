@@ -2,17 +2,17 @@
 
 Plan your day, week and month from your Daily Notes. Drag a task onto the calendar to give it a time, resize it when plans change, or move it back to **All-day**. TaskTime updates the Markdown in your vault.
 
-[Install](#install-or-update) · [User guide](docs/USER_GUIDE.md) · [What’s new in 0.7.30](docs/releases/0.7.30.md) · [Latest release](https://github.com/ajay126z/task-time/releases/latest)
+[Install](#install-or-update) · [User guide](docs/USER_GUIDE.md) · [What’s new in 0.7.31](docs/releases/0.7.31.md) · [Latest release](https://github.com/ajay126z/task-time/releases/latest)
 
 ![A five-day workweek in TaskTime with a color legend and separate times for work, meetings, health, breaks and personal plans](docs/images/week-vertical.png)
 
 *Week view with Workweek, day hours and category colors enabled. Requires Obsidian 1.13.4 or later on desktop or mobile.*
 
-## New in 0.7.30
+## New in 0.7.31
 
-- **More room on mobile.** Open **•••** for **Add task**, note actions and view options. Category chips start hidden. Turn on **Show categories** to bring them back without changing your desktop layout.
-- **Easier touch editing.** Hold an activity’s center to move it or an edge to resize it. For a short entry, hold and lift to reveal the resize handles. [See mobile gestures](docs/USER_GUIDE.md#planning-on-mobile).
-- **A simpler grid.** Choose **Minimal Blocks** in Day or Week for a temporary view with time labels and tiles. In regular Blocks, matching rectangles connect and partial bookings show exactly how much time they occupy.
+- **Start with a task or an event.** In Mixed mode, choose [Default entry type](docs/USER_GUIDE.md#choose-a-default-entry-type) under **Settings → TaskTime → Notes and storage**. Task remains the default. You can switch types for a single entry.
+- **Keep the last row in reach.** On phones with Obsidian’s native interface, the main pane leaves space for the bottom navigation bar. Full screen moves the exit button into the toolbar to give the calendar more room.
+- **Close a menu with a second tap.** In the [mobile planner toolbar](docs/USER_GUIDE.md#find-the-controls), tap **Layout** or **View options** to open its menu. Tap the same button again to close it.
 
 ## Plan your first day
 
@@ -27,7 +27,7 @@ Plan your day, week and month from your Daily Notes. Drag a task onto the calend
 - [ ] Book train tickets
 ```
 
-**Draft proposal** is a task you can check off. **Team meeting** is an event that reserves time without adding to your task count. Untimed top-level checkboxes appear in **All-day** even under other headings. If you already have a schedule heading, set it in **Notes and storage**. In Mixed mode, use **Default entry type** on the same page to start new entries as tasks or events.
+**Draft proposal** is a task you can check off. **Team meeting** is an event that reserves time without adding to your task count. Untimed top-level checkboxes appear in **All-day** even under other headings. If you already have a schedule heading, set it in **Notes and storage**.
 
 Prefer to start on the calendar? Drag across free time from 09:00 to 11:00 and the editor opens with two hours selected. On a touchscreen, hold before dragging. TaskTime asks before creating a missing Daily Note for a manual move or addition.
 
