@@ -4,7 +4,7 @@ import { viewBlockDuration } from "../../core/config";
 import type { PlannerContext } from "./context";
 import { iconButton, mobileMenuTrigger, oncePerOpening, showPlannerMenu } from "./icon-button";
 
-type VisibilityContext = Pick<PlannerContext, "date" | "displayedDays" | "minimalBlocks" | "contentEl" | "screen" | "mode" | "plugin" | "centerTimeline" | "render" | "hideAllDay" | "showTasks">;
+type VisibilityContext = Pick<PlannerContext, "inSidebar" | "date" | "displayedDays" | "minimalBlocks" | "contentEl" | "screen" | "mode" | "plugin" | "centerTimeline" | "render" | "hideAllDay" | "showTasks">;
 
 interface Option {
   title: string;
@@ -106,7 +106,7 @@ export function populateViewOptions(menu: Menu, context: VisibilityContext, mobi
   const screen = context.screen;
   if (screen) menu.addItem(item => item.setTitle(screen.active ? "Exit full screen" : "Full screen")
     .setIcon(screen.active ? "minimize-2" : "maximize-2").onClick(select(() => screen.toggle())));
-  if (mobile && !screen?.active) {
+  if (mobile && context.inSidebar && !screen?.active) {
     menu.addItem(item => item.setTitle("Open in main pane").setIcon("panel-top").onClick(select(() => void plugin.openInMainPane())));
   }
 }

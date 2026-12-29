@@ -121,6 +121,7 @@ export class TaskTimeView extends ItemView {
     const view = this;
     return {
       screen: view.screen,
+      get inSidebar() { return view.inSidebar; },
       get minimalBlocks() { return view.minimalBlocks; }, set minimalBlocks(value) { view.minimalBlocks = value; },
       get plugin() { return view.plugin; },
       get displayedDays() { return view.displayedDays; },
@@ -169,6 +170,12 @@ export class TaskTimeView extends ItemView {
   getDisplayText() { return "TaskTime"; }
   getIcon() { return "clock"; }
 
+  private get inSidebar() {
+    if (this.contentEl.ownerDocument.body?.classList.contains("is-sidebar-web-view")) return true;
+    const root = this.leaf?.getRoot();
+    return !!root && (root === this.app.workspace.leftSplit || root === this.app.workspace.rightSplit);
+  }
+
   private hasMobileHeader() {
     const action = this.mobileLayoutAction;
     if (!action || this.screen?.active || this.leaf.getRoot() !== this.app.workspace.rootSplit) return false;
@@ -208,7 +215,16 @@ export class TaskTimeView extends ItemView {
       headerObserver.observe(action);
       this.register(() => headerObserver.disconnect());
     } else {
-      this.addAction("panel-top", "Open TaskTime in main pane", () => void this.plugin.openInMainPane());
+      let action: HTMLElement | undefined;
+      const updateMainPaneAction = () => {
+        const visible = this.inSidebar;
+        if (visible && !action) {
+          action = this.addAction("panel-top", "Open TaskTime in main pane", () => void this.plugin.openInMainPane());
+        }
+        action?.toggle(visible);
+      };
+      updateMainPaneAction();
+      this.registerEvent(this.app.workspace.on("layout-change", updateMainPaneAction));
     }
     this.register(() => { this.disposed = true; cancelTaskDrags(this.contentEl); cancelAllDayDrag(this.contentEl); });
     this.register(() => this.dayTimelineObserver?.disconnect());

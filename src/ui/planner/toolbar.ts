@@ -6,7 +6,7 @@ import { type Menu, setIcon } from "obsidian";
 import { weekStart } from "../../domain/weekly";
 import { renderPeriodNav } from "./period-nav";
 import type { PlannerContext } from "./context";
-type ToolbarContext = Pick<PlannerContext, "contentEl" | "minimalBlocks" | "screen" | "displayedDays" | "mode" | "monthListJump" | "captureSpan" | "centerTimeline" | "syncVisible" | "render" | "hideAllDay" | "plugin" | "showTasks" | "date" | "weekScroll" | "focusNow" | "zoom" | "setZoom" | "selectDate">;
+type ToolbarContext = Pick<PlannerContext, "inSidebar" | "contentEl" | "minimalBlocks" | "screen" | "displayedDays" | "mode" | "monthListJump" | "captureSpan" | "centerTimeline" | "syncVisible" | "render" | "hideAllDay" | "plugin" | "showTasks" | "date" | "weekScroll" | "focusNow" | "zoom" | "setZoom" | "selectDate">;
 
 const layouts = {
   minimal: { name: "Minimal Blocks", icon: "minimize-2" },

@@ -39,7 +39,7 @@ Changing a heading or provider changes where TaskTime reads and saves entries. I
 
 ## Open the planner
 
-Use the command palette: **TaskTime: Open weekly planner in main pane** opens a full workspace tab. The view header also has an **Open TaskTime in main pane** button. Repeating the command focuses the existing main-pane planner without resetting its selected date.
+Use the command palette: **TaskTime: Open weekly planner in main pane** opens a full workspace tab. In a sidebar, use **Open TaskTime in main pane** in the desktop header or **Open in main pane** in the mobile View options menu. These shortcuts disappear when the planner is already in the main pane. Repeating the command focuses the existing main-pane planner without resetting its selected date.
 
 The ribbon icon and **Open weekly planner in sidebar** return to today in Day view. The Day, Week and Month layout commands use the sidebar’s selected date. Both locations can stay open together and edit the same Daily Notes.
 
@@ -273,7 +273,7 @@ Focus follows your local time, regardless of the date you’re browsing. It show
 - Swipe up or down to scroll the schedule. The toolbar stays visible. In the main pane, tap the grid icon in Obsidian’s header to change the Day or Week layout. From Month, the grid offers Day and Week for your selected date.
 - Open **•••** in the header for **Add task** and **Open daily note**. In Week, **Add task** uses the selected date if visible, otherwise the first displayed day. **Open weekly note** appears when Weekly Tasks is enabled. After scheduling, **Undo last schedule change** appears here.
 - In the sidebar, in full screen or when the header is hidden, use the planner’s layout button and **View options** (eye). Both menus use Obsidian’s native interface when available. Choose **Open in main pane** from the sidebar’s eye menu to open a full tab.
-- With activity colors enabled, turn on **Show categories** in this menu to display category chips below the time strip on the Clock, timelines and Blocks. They start hidden on mobile. Hiding them keeps the colors and icons on activities. TaskTime remembers this choice separately from desktop.
+- With activity colors enabled, turn on **Show categories** in this menu to display category chips below the time strip on the Clock, timelines and Blocks. They start hidden on mobile. In Day and Week Blocks with the native interface enabled, the chips stay above the grid while you scroll. Hiding them keeps the colors and icons on activities. TaskTime remembers this choice separately from desktop.
 - In mobile lists, drag the grip on the left to move an activity. Tap the clock beside an All-day task to schedule it, or the calendar-plus icon beside a Weekly Task to choose a day. Timed entries show the time below the title.
 - Tap a task or event to edit it in a bottom sheet. Scroll the form to see details and subtasks. The action buttons stay below the form. Tap **Cancel** to discard the draft.
 - Hold an empty slot to select a time range. Hold the middle of an activity to **Move** it. Hold an edge until the preview says **Resize start** or **Resize end**, then drag without lifting. For short activities, lift after the hold and drag a round handle instead. Holding alone leaves your note unchanged.

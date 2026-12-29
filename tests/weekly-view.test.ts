@@ -176,12 +176,12 @@ it("keeps pane actions and switches between mobile header and local controls", (
   const classes = new Set(["is-mobile", "has-native-chrome"]);
   Object.assign(root.ownerDocument, { body: { classList: { contains: (name: string) => classes.has(name) } } });
   const screen = { active: false, toggle: vi.fn() };
-  const workspace = { rootSplit: {} };
+  const workspace = { rootSplit: {}, leftSplit: {}, rightSplit: {} };
   let location = workspace.rootSplit;
   let visible = false;
   Object.assign(view, { contentEl: root, date: "2026-12-09", app: { workspace }, leaf: { getRoot: () => location },
     mobileLayoutAction: { getClientRects: () => visible ? [{}] : [] }, screen });
-  const check = (inline: boolean) => {
+  const check = (inline: boolean, sidebar = false) => {
     view.refresh();
     expect(!!root.querySelector(".tasktime-layout-picker")).toBe(inline);
     expect(!!root.querySelector(".tasktime-visibility-menu")).toBe(inline);
@@ -192,12 +192,16 @@ it("keeps pane actions and switches between mobile header and local controls", (
     expect(menuItems.some(i => i.title === "Add task")).toBe(!inline);
     expect(menuItems.some(i => i.title === "Open daily note")).toBe(!inline);
     expect(menuItems.some(i => i.title === "Show categories")).toBe(false);
+    expect(menuItems.some(i => i.title === "Open in main pane")).toBe(false);
+    if (inline) {
+      root.querySelector(".tasktime-visibility-menu")!.onclick!();
+      expect(menuItems.some(i => i.title === "Open in main pane")).toBe(sidebar && !screen.active);
+      menu.dismiss();
+    }
   };
   check(false);
   menuItems.find(i => i.title === "Full screen")!.click();
   expect(screen.toggle).toHaveBeenCalledOnce();
-  menuItems.find(i => i.title === "Open in main pane")!.click();
-  expect(plugin.openInMainPane).toHaveBeenCalledOnce();
   menuItems.find(i => i.title === "All-day tasks")!.click();
   expect(plugin.persist).toHaveBeenCalledOnce();
   view.onPaneMenu(new Menu(), "tab-header");
@@ -205,11 +209,18 @@ it("keeps pane actions and switches between mobile header and local controls", (
   screen.active = true;
   check(true);
   screen.active = false;
-  location = {};
-  check(true);
+  location = workspace.leftSplit;
+  check(true, true);
+  menuItems.find(i => i.title === "Open in main pane")!.click();
+  expect(plugin.openInMainPane).toHaveBeenCalledOnce();
+  location = workspace.rightSplit;
+  check(true, true);
+  screen.active = true;
+  check(true, true);
+  screen.active = false;
   location = workspace.rootSplit;
   classes.add("is-sidebar-web-view");
-  check(true);
+  check(true, true);
   classes.delete("is-sidebar-web-view");
   classes.delete("has-native-chrome");
   check(true);
@@ -1837,7 +1848,7 @@ it.each(["day", "week", "month"] as const)("handles each mobile %s view option o
     openTaskFromList: vi.fn(), openDailyNote: vi.fn(), openWeeklyNote: vi.fn() };
   const screen = { active: false, toggle: vi.fn() };
   const render = vi.fn();
-  const context = { plugin, mode, date: "2026-12-09", displayedDays: ["2026-12-07", "2026-12-08"], showTasks: true, hideAllDay: false, screen, render } as unknown as PlannerContext;
+  const context = { plugin, mode, inSidebar: true, date: "2026-12-09", displayedDays: ["2026-12-07", "2026-12-08"], showTasks: true, hideAllDay: false, screen, render } as unknown as PlannerContext;
   const open = () => populateViewOptions(new Menu(), context, true);
   const commands = new Map([["Add task", plugin.openTaskFromList], ["Open daily note", plugin.openDailyNote],
     ["Open weekly note", plugin.openWeeklyNote], ["Undo last schedule change", plugin.undoSchedule], ["Open focus mode", plugin.openFocus],

@@ -11,6 +11,45 @@ async function until(test) {
   throw Error("Timed out waiting for " + test);
 }
 
+function checkMobileBlockLegend(t, view, day) {
+  const root = view.contentEl, body = root.ownerDocument.body;
+  const data = { ...t.data }, getPlan = t.getPlan, width = root.style.maxWidth;
+  const native = body.classList.contains("has-native-chrome");
+  try {
+    Object.assign(t.data, { activityColorsEnabled: true, showMobileActivityLegend: true,
+      activityColors: [{ tag: "#work", name: "Work", color: "#987abc" }],
+      showDayTasks: false, showWeekTasks: false });
+    t.getPlan = date => date === day ? [{ id: "work", name: "Meeting #work", start: 600, duration: 60 }] : [];
+    for (const layout of ["day-blocks", "week-blocks"]) {
+      view.showPlanner(layout);
+      view.selectDate(day);
+      view.refresh();
+      for (const size of [320, 355, 390]) {
+        root.style.maxWidth = size + "px";
+        const legend = root.querySelector(".tasktime-activity-legend");
+        const grid = root.querySelector(".tasktime-block-grid");
+        body.addClass("has-native-chrome");
+        const top = legend.getBoundingClientRect().top;
+        assert.ok(legend.offsetHeight > 0 && legend.getBoundingClientRect().bottom <= grid.getBoundingClientRect().top, layout);
+        grid.scrollTop = grid.scrollHeight;
+        assert.equal(legend.getBoundingClientRect().top, top);
+        const chip = legend.querySelector("button");
+        chip.click();
+        assert.equal(chip.getAttribute("aria-pressed"), "true");
+        chip.click();
+        body.removeClass("has-native-chrome");
+        assert.ok(legend.getBoundingClientRect().top >= grid.getBoundingClientRect().bottom, layout);
+      }
+    }
+  } finally {
+    body.classList.toggle("has-native-chrome", native);
+    root.style.maxWidth = width;
+    Object.assign(t.data, data);
+    t.getPlan = getPlan;
+    view.refresh();
+  }
+}
+
 function checkBlockShading(t, view, day) {
   const data = { ...t.data }, getPlan = t.getPlan;
   try {
@@ -406,6 +445,8 @@ module.exports = class DesktopQA extends Plugin {
         assert.equal(root.querySelectorAll(fallback).length, 0);
         assert.equal(root.parentElement, parent);
         pass("Mobile header, sidebar and full-screen toolbar fallback");
+        checkMobileBlockLegend(t, phone, day(1));
+        pass("Native mobile category chips stay above the Day and Week Blocks grid");
         for (const layout of ["day-vertical", "week-blocks", "month", "day-vertical"]) {
           phone.showPlanner(layout);
           phone.selectDate(day(1));

@@ -11005,7 +11005,7 @@ function populateViewOptions(menu, context, mobile, options = visibilityOptions(
   menu.addItem((item) => item.setTitle("Open focus mode").setIcon("focus").onClick(select(() => plugin.openFocus())));
   const screen = context.screen;
   if (screen) menu.addItem((item) => item.setTitle(screen.active ? "Exit full screen" : "Full screen").setIcon(screen.active ? "minimize-2" : "maximize-2").onClick(select(() => screen.toggle())));
-  if (mobile && !(screen == null ? void 0 : screen.active)) {
+  if (mobile && context.inSidebar && !(screen == null ? void 0 : screen.active)) {
     menu.addItem((item) => item.setTitle("Open in main pane").setIcon("panel-top").onClick(select(() => void plugin.openInMainPane())));
   }
 }
@@ -11275,6 +11275,9 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
     const view = this;
     return {
       screen: view.screen,
+      get inSidebar() {
+        return view.inSidebar;
+      },
       get minimalBlocks() {
         return view.minimalBlocks;
       },
@@ -11457,6 +11460,12 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
   getIcon() {
     return "clock";
   }
+  get inSidebar() {
+    var _a, _b;
+    if ((_a = this.contentEl.ownerDocument.body) == null ? void 0 : _a.classList.contains("is-sidebar-web-view")) return true;
+    const root = (_b = this.leaf) == null ? void 0 : _b.getRoot();
+    return !!root && (root === this.app.workspace.leftSplit || root === this.app.workspace.rightSplit);
+  }
   hasMobileHeader() {
     var _a;
     const action = this.mobileLayoutAction;
@@ -11497,7 +11506,16 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
       headerObserver.observe(action);
       this.register(() => headerObserver.disconnect());
     } else {
-      this.addAction("panel-top", "Open TaskTime in main pane", () => void this.plugin.openInMainPane());
+      let action;
+      const updateMainPaneAction = () => {
+        const visible = this.inSidebar;
+        if (visible && !action) {
+          action = this.addAction("panel-top", "Open TaskTime in main pane", () => void this.plugin.openInMainPane());
+        }
+        action == null ? void 0 : action.toggle(visible);
+      };
+      updateMainPaneAction();
+      this.registerEvent(this.app.workspace.on("layout-change", updateMainPaneAction));
     }
     this.register(() => {
       this.disposed = true;
