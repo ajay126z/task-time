@@ -7347,8 +7347,8 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
         }
         if (o.showBlockProgress !== false) tile.style.setProperty("--tt-progress", position);
       }
-      if (shaded.some((s) => start >= s.start && end <= s.start + s.duration)) tile.addClass("is-outside");
       if (!entries.length) {
+        if (shaded.some((s) => start >= s.start && end <= s.start + s.duration)) tile.addClass("is-outside");
         const short = duration < MIN_ACTIVITY;
         const label = day + " \xB7 " + range(cell) + (short ? " \xB7 Less than 10 minutes" : " \xB7 Add task or event");
         const button = tile.createEl("button", {

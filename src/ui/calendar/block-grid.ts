@@ -164,8 +164,8 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
         }
         if (o.showBlockProgress !== false) tile.style.setProperty("--tt-progress", position);
       }
-      if (shaded.some(s => start >= s.start && end <= s.start + s.duration)) tile.addClass("is-outside");
       if (!entries.length) {
+        if (shaded.some(s => start >= s.start && end <= s.start + s.duration)) tile.addClass("is-outside");
         const short = duration < MIN_ACTIVITY;
         const label = day + " · " + range(cell) + (short ? " · Less than 10 minutes" : " · Add task or event");
         const button = tile.createEl("button", { cls: "tasktime-block-free",

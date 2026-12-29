@@ -11,6 +11,37 @@ async function until(test) {
   throw Error("Timed out waiting for " + test);
 }
 
+function checkBlockShading(t, view, day) {
+  const data = { ...t.data }, getPlan = t.getPlan;
+  try {
+    Object.assign(t.data, { dayHoursEnabled: true, hideOutsideHours: false, startHour: 6, startMinute: 0,
+      endHour: 23, endMinute: 0, blockDurations: { ...data.blockDurations, day: 10, week: 60 } });
+    t.getPlan = date => date === day ? [
+      { id: "rest", name: "Rest", start: 295, duration: 115, plainBullet: true },
+      { id: "late", name: "Review", start: 1395, duration: 20 },
+    ] : [];
+    for (const layout of ["day-blocks", "week-blocks"]) {
+      view.showPlanner(layout);
+      view.selectDate(day);
+      view.refresh();
+      const column = view.contentEl.querySelector(".tasktime-block-event").closest(".tasktime-block-column");
+      const tiles = column.querySelectorAll(".tasktime-block-tile");
+      const perHour = layout === "day-blocks" ? 6 : 1;
+      assert.ok(tiles[0].classList.contains("is-outside"), layout + " empty before start");
+      assert.ok(!tiles[12 * perHour].classList.contains("is-outside"), layout + " empty inside hours");
+      assert.ok(column.querySelector(".tasktime-block-task.is-partial"), layout + " partial late task");
+      assert.ok(tiles[5 * perHour].classList.contains("is-occupied"));
+      assert.ok(tiles[6 * perHour].classList.contains("is-occupied"));
+      assert.equal(column.querySelector(".is-occupied.is-outside"), null, layout);
+      assert.equal(getComputedStyle(tiles[5 * perHour]).backgroundColor, getComputedStyle(tiles[6 * perHour]).backgroundColor, layout);
+    }
+  } finally {
+    Object.assign(t.data, data);
+    t.getPlan = getPlan;
+    view.refresh();
+  }
+}
+
 // Exercise real layout geometry and pointer handlers with a read-only schedule.
 async function checkTouchEdits(t, view, day, report) {
   const root = view.contentEl, doc = root.ownerDocument;
@@ -910,6 +941,8 @@ module.exports = class DesktopQA extends Plugin {
         pass("Calendar overlap lanes, aligned columns, sticky rulers and uniform rows");
       } finally { t.getPlan = originalPlan; Object.assign(t.data, savedAppearance); }
       pass("First-tile label placement, bounded expansion and activity legend across refresh");
+      checkBlockShading(t, view, day(1));
+      pass("Only empty Day and Week blocks receive outside-hours shading");
       report("Testing block gestures");
       const originalShape = t.data.blockShape;
       const originalMove = t.moveActivityToDay;
