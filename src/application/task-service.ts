@@ -41,7 +41,8 @@ export interface TaskServiceHost {
   getApp(): App;
   getData(): TaskTimeData;
   onChange(changed?: ReadonlySet<string>): void;
-  onCommit?(message: string, current?: () => boolean): void;
+  onCommit?(message: string, current: (() => boolean) | undefined, completed: boolean,
+    slot?: { date: string; start: number }): void;
 }
 
 /** Owns the in-memory projections and the single serialized read/write queue. */
@@ -577,7 +578,10 @@ export class TaskService {
             : !undo ? "" : !original ? (change?.plainBullet ? "Event added" : "Task added")
             : from !== to ? "Activity moved" : change?.allDay ? "Moved to all-day" : "Schedule updated";
           // Feedback is optional. A notification failure cannot roll back committed Markdown.
-          try { this.host.onCommit(message, undo ? () => this.lastSchedule === undo && this.canUndoSchedule : undefined); }
+          try {
+            this.host.onCommit(message, undo ? () => this.lastSchedule === undo && this.canUndoSchedule : undefined,
+              completion === true, undo && scheduling && change ? { date: to, start: change.start } : undefined);
+          }
           catch (error) { console.error("TaskTime feedback failed", error); }
         }
         return true;

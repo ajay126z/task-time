@@ -1,5 +1,5 @@
 import { mobileUI } from "../mobile";
-import { barGrip, selectedTouch, selectTouch } from "./touch-selection";
+import { barGrip, selectedTouch, selectTouch, touchEdge } from "./touch-selection";
 import type { Activity } from "../../core/types";
 import { visibleHours } from "../../domain/hours";
 import { endpointDate } from "../../domain/weekly";
@@ -70,7 +70,9 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
       down.stopPropagation();
       const copying = !!down.altKey;
       const mobile = down.pointerType === "touch" && mobileUI(body.ownerDocument);
-      const mode = forced ?? (copying || mobile ? "move" : modeAt(down));
+      const alongRow = horizontal && (!mobile || body.getAttribute("data-run-axis") !== "vertical");
+      const mode = forced ?? (copying ? "move" : mobile
+        ? touchEdge(down, button, alongRow, begins, ends) : modeAt(down));
       const action = copying ? "Copy" : mode === "move" ? "Move" : mode === "start" ? "Resize start" : "Resize end";
       const touch = down.pointerType === "touch";
       const doc = body.ownerDocument;
@@ -153,8 +155,8 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
         if (mobile && !direct) {
           const first = parts[0], last = parts[parts.length - 1];
           clearSelection = selectTouch(parts.map(p => p.button),
-            first.start && barGrip(first.button, horizontal, false, first.start),
-            last.end && barGrip(last.button, horizontal, true, last.end));
+            first.start && barGrip(first.button, alongRow, false, first.start),
+            last.end && barGrip(last.button, alongRow, true, last.end));
         }
       };
       const direct = selectedTouch(down);
@@ -172,7 +174,7 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
         paint(event);
         pan.update(event);
       };
-      const pan = edgeScroll(body, move, false, mode === "move" || horizontal ? "both" : "y");
+      const pan = edgeScroll(body, move, false, mode === "move" || alongRow ? "both" : "y");
       const finish = (up?: PointerEvent) => {
         if (finished) return;
         finished = true;

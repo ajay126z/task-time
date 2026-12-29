@@ -4,7 +4,7 @@ import type { Activity, ActivityColor, GridInterval, TaskPriority } from "../../
 import { applyActivityTint, tintActivity } from "../activity-tint";
 import { mobileUI } from "../mobile";
 import { edgeScroll } from "./edge-scroll";
-import { barGrip, selectTouch, touchOrigin } from "./touch-selection";
+import { barGrip, selectTouch, touchEdge, touchOrigin } from "./touch-selection";
 import { touchSnap } from "./touch-snap";
 import { armTimedTouch, positionTouchPreview } from "./touch-hold";
 import { bindRangeSelection } from "./range-selection";
@@ -35,6 +35,7 @@ export interface TimelineDayTarget {
   start: number;
 }
 export interface TimelineOptions {
+  date?: string;
   pixelsPerMinute?: number;
   hideTimeLabels?: boolean;
   pastDay?: boolean;
@@ -160,6 +161,8 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
     applyLane(bar, lanes.get(a));
     if (a.duration * pxPerMin < 56) bar.classList.add("is-compact");
     bar.dataset.id = a.id;
+    const day = o.dayDrag?.date ?? o.date;
+    if (day) bar.setAttribute("data-tt-slot", day + "/" + a.start);
     place(bar, a.start, a.duration);
     bar.classList.add("tasktime-task-background");
     bar.classList.add("tasktime-task-foreground");
@@ -193,7 +196,10 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
       const copying = !!e.altKey;
       let copyPreview: HTMLElement | undefined;
       const mobile = e.pointerType === "touch" && mobileUI(bar.ownerDocument);
-      const mode: DragMode = edge ?? (copying || mobile ? "move" : target.classList.contains("l") ? "left" : target.classList.contains("r") ? "right" : "move");
+      const contact = mobile ? touchEdge(e, bar, true, a.start >= from, a.start + a.duration <= to) : undefined;
+      const mode: DragMode = edge ?? (copying ? "move"
+        : contact ? (contact === "start" ? "left" : contact === "end" ? "right" : "move")
+        : target.classList.contains("l") ? "left" : target.classList.contains("r") ? "right" : "move");
       const orig = { start: a.start, duration: a.duration };
       const bounds = neighbours(interactionPlan, a.id);
       const initialMinute = minuteAt(e);

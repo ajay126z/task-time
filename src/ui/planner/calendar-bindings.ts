@@ -112,6 +112,7 @@ export class PlannerCalendarBindings {
 
   renderDial(root: HTMLElement, plan: Activity[], half: 0 | 1, nowMin: number | null) {
     drawDial(root, {
+      date: this.context.date,
       onMenu: (point, task) => this.context.plugin.showTaskMenu(point, this.context.date, task),
       onToAllDay: (id, to) => this.context.plugin.moveTimedToAllDay(this.context.date, id, to),
       onAllDayDrop: (from, id, span) => this.context.plugin.moveAllDay(from, id, this.context.date, span.start, span.duration),
@@ -151,6 +152,7 @@ export class PlannerCalendarBindings {
 
   drawTimeline(root: HTMLElement, plan: Activity[], nowMin: number | null) {
     const scroll = drawTimeline(root, {
+      date: this.context.date,
       showBlockTags: this.context.plugin.data.showBlockTags,
       gridInterval: this.context.plugin.data.gridInterval,
       onMenu: (point, task) => this.context.plugin.showTaskMenu(point, this.context.date, task),

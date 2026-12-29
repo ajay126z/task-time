@@ -40,6 +40,12 @@ describe("trackPointer", () => {
 });
 
 describe("visibleEdgeMode", () => {
+  it("keeps clipped Clock ends out of mobile resize hit testing", () => {
+    expect(visibleEdgeMode(485, 475, 540, 0, 15, 720, 480, 540)).toBe("move");
+    expect(visibleEdgeMode(535, 480, 545, 0, 15, 720, 480, 540)).toBe("move");
+    expect(visibleEdgeMode(485, 480, 540, 0, 15, 720, 480, 540)).toBe("left");
+    expect(visibleEdgeMode(535, 480, 540, 0, 15, 720, 480, 540)).toBe("right");
+  });
   it("resizes from the real edge that is visible on this half", () => {
     // 11:00–14:00: AM shows only the 11:00 edge, PM only the 14:00 edge.
     expect(visibleEdgeMode(660, 660, 840, 0)).toBe("left");

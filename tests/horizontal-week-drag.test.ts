@@ -26,6 +26,7 @@ class Node extends Events {
   textContent = "";
   onclick?: (event: any) => void;
   attrs: Record<string, string> = {};
+  getAttribute(key: string) { return this.attrs[key]; }
   setAttribute(key: string, value: string) { this.attrs[key] = value; }
   className = "";
   rect = { left: 0, right: 1440, top: 0, bottom: 44, width: 1440, height: 44 };
@@ -174,6 +175,26 @@ describe.each(["Day vertical", "Day horizontal", "Week vertical", "Week horizont
     else expect(f.onNew).toHaveBeenCalledExactlyOnceWith(weekly ? "2026-12-06" : "2026-12-05", 660, 120);
     expect(f.onBusy.mock.calls).toEqual([[true], [false]]);
     expect(f.onMove).not.toHaveBeenCalled();
+  });
+
+  it.each([0.05, 0.5, 0.95])("chooses the mobile gesture from the initial contact at %s", pos => {
+    vi.useFakeTimers();
+    vi.stubGlobal("window", globalThis);
+    try {
+      const f = setup();
+      f.root.addClass("is-mobile");
+      Object.assign(f.doc, { body: f.root, elementFromPoint: () => null });
+      if (horizontal) Object.assign(f.block.rect, { left: 540, right: 600, width: 60 });
+      else f.root.querySelector(".tasktime-week-cols")!.rect.bottom = 1056;
+      f.block.fire("pointerdown", f.event(0, pos));
+      vi.advanceTimersByTime(400);
+      const action = pos < 0.5 ? "Resize start" : pos > 0.5 ? "Resize end" : "Move";
+      expect(f.root.querySelector(".tasktime-touch-detail")?.textContent).toContain(action);
+      f.doc.fire("pointermove", f.event(500, pos + 0.5));
+      f.doc.fire("pointerup", f.event(600, pos + 0.5));
+      expect(f.onMove).toHaveBeenCalledOnce();
+      expect(f.onMove.mock.calls[0].slice(-2)).toEqual(pos < 0.5 ? [570, 30] : pos > 0.5 ? [540, 90] : [570, 60]);
+    } finally { vi.unstubAllGlobals(); vi.useRealTimers(); }
   });
 
   it.each(["move", "resize start", "resize end"])("allows a hold before %s", action => {
@@ -841,6 +862,22 @@ describe("Blocks calendar", () => {
     expect(w.onCopy).toHaveBeenCalledWith(day, source.id, "2026-12-06", 575);
     expect(w.onMove).not.toHaveBeenCalled();
   });
+  it.each([false, true])("resizes a mobile block from the final tile edge without lifting (week %s)", weekly => {
+    vi.useFakeTimers();
+    vi.stubGlobal("window", globalThis);
+    try {
+      const f = occupied(weekly);
+      f.root.addClass("is-mobile");
+      f.down(weekly ? 0 : 2, 39, "touch");
+      vi.advanceTimersByTime(400);
+      expect(f.root.querySelector(".tasktime-touch-detail")?.textContent).toContain("Resize end");
+      f.move(weekly ? 1 : 3);
+      f.up();
+      if (weekly) expect(f.onMove).not.toHaveBeenCalled(); // Another entry occupies the next hour.
+      else expect(f.onMove).toHaveBeenCalledWith(day, source.id, day, 530, 45);
+    } finally { vi.unstubAllGlobals(); vi.useRealTimers(); }
+  });
+
   it("moves from a continuation and preserves the grabbed offset across an hour", () => {
     const f = occupied();
     f.down(2, 20); f.move(5);

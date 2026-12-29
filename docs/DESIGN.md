@@ -127,7 +127,7 @@ flowchart TD
 
 The containing Daily Note determines a task's scheduled day. Adding a time writes a normal time range; moving to all-day removes the range while keeping tags and nested content. Moving to the weekly shelf removes the daily time. Cross-note moves prompt before creating a missing note.
 
-Mobile Clock, timelines and Blocks share a 350 ms hold. An earlier swipe stays with the pan handler. Holding exposes the visible endpoints, moving immediately after the hold translates the activity, and lifting without movement leaves the handles available. The handles live in the owning document so clipped activities and narrow columns can still have 42 px touch targets. Scrolling, redrawing, changing focus or pressing Escape clears the selection. A second contact cancels any pending edit, including one started on an overlay handle. Mouse right-click and keyboard shortcuts still open the task menu.
+Mobile Clock, timelines and Blocks share a 350 ms hold. An earlier swipe stays with the pan handler. The initial contact determines the gesture. Holding a visible endpoint resizes it and holding the middle moves the activity. Lifting without movement leaves the handles available. A clipped boundary cannot act as an endpoint. The handles live in the owning document so clipped activities and narrow columns can still have 48 px touch targets. Scrolling, redrawing, changing focus or pressing Escape clears the selection. A second contact cancels any pending edit, including one started on an overlay handle. Mouse right-click and keyboard shortcuts still open the task menu.
 
 The Clock snaps edits to five minutes. Timelines use ten minutes below 90 pixels per hour and five minutes at higher density. A small movement buffer limits jitter around a step. Original endpoints, visible limits and neighboring entries provide additional snap points. Blocks keep their configured tile size. Invalid drops explain the conflict and leave Markdown unchanged.
 
@@ -203,7 +203,9 @@ Calendar gestures share frame-based edge scrolling. Speed increases toward the e
 
 The editor is reachable from timeline entries and task rows with Enter or Space. Nested links and checklist controls keep their own actions. Blocks use arrow keys for spatial navigation and Home and End for date boundaries.
 
-Successful schedule writes offer one short-lived Undo action. The action checks the current transaction before restoring Markdown. A later edit invalidates the previous action. Successful completion changes receive a shorter status message.
+Successful schedule writes offer one short-lived Undo action. The action checks the current transaction before restoring Markdown. A later edit invalidates the previous action. Successful completion changes receive a shorter status message with a decorative checkmark. A saved timed change briefly highlights the matching date and start time after the view redraws. A cancelled or rejected change never triggers that confirmation. Reduced motion disables both animations.
+
+Holding an activity outlines its visible pieces and exposes a live status with move and resize instructions. The selection clears on movement, scrolling, cancellation or dismissal. Independent handles use 48 px hit areas without changing the time scale. The original entry remains authoritative until the schedule change succeeds.
 
 ## Blocks layout
 

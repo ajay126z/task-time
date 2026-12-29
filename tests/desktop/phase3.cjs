@@ -44,6 +44,9 @@ async function checkTouchEdits(t, view, day, report) {
       await wait(420);
       assert.ok(doc.querySelector(".tasktime-touch-detail"), layout + " preview");
       assert.equal(doc.querySelectorAll(".tasktime-resize-grip").length, 2, layout + " handles during hold");
+      assert.ok(root.querySelector(".tasktime-touch-selected"), layout + " selection outline");
+      assert.match(doc.querySelector(".tasktime-touch-status[role=status]").textContent, /Selected/);
+      assert.ok(doc.querySelector(".tasktime-resize-grip").getBoundingClientRect().width >= 48);
       point(doc, "move", [-100, -100]);
       assert.ok(doc.querySelector(".is-invalid-preview"), layout + " invalid destination");
       doc.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "touch", pointerId: 43 }));
@@ -51,7 +54,17 @@ async function checkTouchEdits(t, view, day, report) {
       point(doc, "cancel", source);
       assert.equal(doc.querySelector(".tasktime-resize-grip, .tasktime-touch-detail"), null, layout + " cancelled");
       assert.equal(moves.length, 0);
+      const artifacts = ".tasktime-touch-selected, .tasktime-touch-status, .is-invalid-drop, .tasktime-touch-origin, .is-block-invalid, .tasktime-resize-grip";
+      assert.equal(doc.querySelector(artifacts), null, layout + " cancellation cleanup");
       target = root.querySelector(selector);
+      point(target, "down", center(target));
+      await wait(420);
+      point(doc, "move", [-100, -100]);
+      point(doc, "up", [-100, -100]);
+      assert.equal(moves.length, 0, layout + " invalid release");
+      assert.equal(doc.querySelector(artifacts), null, layout + " invalid cleanup");
+      target = root.querySelector(selector);
+      assert.equal(target.getAttribute("data-tt-slot"), day + "/480", layout + " original restored");
       point(target, "down", center(target));
       await wait(420);
       point(doc, "up", center(target));
@@ -84,6 +97,52 @@ async function checkTouchEdits(t, view, day, report) {
       assert.ok(args.at(-1) > 60, layout + " extends duration");
       assert.equal(doc.querySelector(".tasktime-touch-detail, .tasktime-touch-footprint"), null);
 
+      // Start on the activity, without lifting to grab the floating handles.
+      for (const action of ["Resize start", "Resize end", "Move"]) {
+        report(action + " directly · " + layout);
+        view.refresh();
+        await wait(100);
+        const pieces = root.querySelectorAll(selector);
+        const first = action === "Resize start", last = action === "Resize end";
+        const part = last ? pieces[pieces.length - 1] : pieces[0];
+        part.scrollIntoView({block:"center", inline:"center", behavior:"instant"});
+        await wait(100);
+        const r = part.getBoundingClientRect();
+        let contact = center(part), release;
+        if (clock) {
+          const box = part.ownerSVGElement.getBoundingClientRect();
+          const at = minute => {
+            const angle = minute * Math.PI / 360;
+            return [box.left + box.width * (.5 + .414 * Math.sin(angle)),
+              box.top + box.height * (.5 - .414 * Math.cos(angle))];
+          };
+          const minute = first ? 485 : last ? 535 : 510;
+          contact = at(minute);
+          release = at(minute + (first ? -30 : 30));
+        } else {
+          const axis = vertical || layout === "week-blocks" ? 1 : 0;
+          if (first) contact[axis] = (axis ? r.top : r.left) + 2;
+          if (last) contact[axis] = (axis ? r.bottom : r.right) - 2;
+          if (blocks) {
+            const cell = part.closest(".tasktime-block-tile");
+            release = center(first ? cell.previousElementSibling : cell.nextElementSibling);
+          } else {
+            release = contact.slice();
+            release[axis] += first ? -24 : 24;
+          }
+        }
+        point(part, "down", contact);
+        await wait(420);
+        assert.ok(doc.querySelector(".tasktime-touch-detail")?.textContent.startsWith(action), layout + " " + action);
+        point(doc, "move", release);
+        point(doc, "up", release);
+        assert.equal(moves.length, 1, layout + " " + action + " commits once");
+        const [start, duration] = moves.pop().slice(-2);
+        if (first) assert.ok(start < 480 && start + duration === 540, layout + " keeps end");
+        else if (last) assert.ok(start === 480 && duration > 60, layout + " keeps start");
+        else assert.ok(start > 480 && duration === 60, layout + " keeps duration");
+      }
+
       report("Stationary edge scrolling · " + layout);
       view.zoom = 3;
       view.refresh();
@@ -103,7 +162,7 @@ async function checkTouchEdits(t, view, day, report) {
       point(target, "down", finger);
       await wait(420);
       point(doc, "move", edge);
-      await wait(160);
+      for (let i = 0; i < 30 && pane[axis] <= before; i++) await wait(50);
       assert.ok(pane[axis] > before, layout + " auto-scroll at stationary edge " + JSON.stringify({before, after: pane[axis], edge, bounds}));
       point(doc, "cancel", edge);
       const stopped = pane[axis];
@@ -973,6 +1032,10 @@ module.exports = class DesktopQA extends Plugin {
       assert.ok(await t.moveActivity(day(6), forNotice.id, 660, 50));
       const noticeUndo = [...view.contentEl.ownerDocument.querySelectorAll(".tasktime-feedback button")].at(-1);
       assert.equal(noticeUndo?.textContent, "Undo");
+      assert.ok(noticeUndo.closest("[role=status]").querySelector(".tasktime-feedback-check[aria-hidden=true]"));
+      if (!view.contentEl.ownerDocument.defaultView.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        await until(() => view.contentEl.querySelector('.tasktime-slot-saved[data-tt-slot="' + day(6) + '/660"]'));
+      }
       noticeUndo.click();
       await until(async () => (await read(target)) === saved && !t.canUndoSchedule);
       pass("Schedule feedback undoes the exact change");
@@ -1865,6 +1928,8 @@ module.exports = class DesktopQA extends Plugin {
         await until(async () => (await read(daily)).includes("- [x] 00:00"));
         assert.equal(await read(daily), sample.replace("- [ ] 00:00", "- [x] 00:00"));
         await until(() => modal.contentEl.querySelector("h2")?.textContent === "Free time");
+        await until(() => [...view.contentEl.ownerDocument.querySelectorAll(".tasktime-feedback")].some(node =>
+          node.textContent.includes("Task completed") && node.querySelector(".tasktime-feedback-check")));
         const storedPlan = t.getPlan;
         try {
           t.getPlan = date => date === today ? [] : [{ id: "tomorrow", name: "Check plan", start: 540, duration: 45 }];

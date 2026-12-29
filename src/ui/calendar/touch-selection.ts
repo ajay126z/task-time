@@ -7,6 +7,18 @@ const direct = new WeakMap<PointerEvent, "body" | "grip">();
 
 export function selectedTouch(event: PointerEvent) { return direct.get(event); }
 
+/** Resolve the original contact once. Keep the middle available for moving even on short entries. */
+export function touchEdge(event: PointerEvent, el: Element, horizontal: boolean, startVisible: boolean, endVisible: boolean) {
+  const rect = el.getBoundingClientRect();
+  const length = horizontal ? rect.width : rect.height;
+  const position = horizontal ? event.clientX - rect.left : event.clientY - rect.top;
+  const edge = Math.min(16, length * 0.28);
+  if (length <= 0) return "move";
+  if (startVisible && position <= edge) return "start";
+  if (endVisible && position >= length - edge) return "end";
+  return "move";
+}
+
 export function clearTouchSelection(root: HTMLElement) {
   const selected = selections.get(root.ownerDocument);
   if (selected && root.contains(selected.host)) selected.clear();
@@ -20,10 +32,14 @@ export function selectTouch(parts: Element[], start?: Grip, end?: Grip) {
   if (!win) return;
   selections.get(doc)?.clear();
   const handles: HTMLElement[] = [];
+  const status = doc.body.createDiv({ cls: "tasktime-touch-status", attr: { role: "status", "aria-atomic": "true" } });
+  status.textContent = [host.getAttribute("aria-label"), "Selected. Drag the center to move.",
+    start || end ? "Drag an edge or a handle to resize." : ""].filter(Boolean).join(" ");
   function clear() {
     if (selections.get(doc)?.clear !== clear) return;
     selections.delete(doc);
     untrack();
+    status.remove();
     for (const node of handles) node.remove();
     for (const part of parts) part.classList.remove("tasktime-touch-selected");
     doc.removeEventListener("pointerdown", outside, true);
@@ -43,15 +59,17 @@ export function selectTouch(parts: Element[], start?: Grip, end?: Grip) {
   const untrack = trackTaskDrag(host, clear);
   selections.set(doc, { host, clear });
   for (const part of parts) part.classList.add("tasktime-touch-selected");
-  const close = start && end && Math.max(Math.abs(start.x - end.x), Math.abs(start.y - end.y)) < 54;
+  const spacing = 60;
+  const margin = spacing / 2 + 24;
+  const close = start && end && Math.max(Math.abs(start.x - end.x), Math.abs(start.y - end.y)) < spacing;
   for (const [index, grip] of [start, end].entries()) {
     if (!grip) continue;
     const handle = doc.body.createDiv({ cls: "tasktime-resize-grip", attr: { "aria-hidden": "true" } });
     handles.push(handle);
     // Separate short arcs along their actual direction, even across twelve.
-    const shift = close && start && end ? (index ? 1 : -1) * (end.x >= start.x ? 1 : -1) * (56 - Math.abs(end.x - start.x)) / 2 : 0;
+    const shift = close && start && end ? (index ? 1 : -1) * (end.x >= start.x ? 1 : -1) * (spacing - Math.abs(end.x - start.x)) / 2 : 0;
     const center = close && start && end ? (start.x + end.x) / 2 : 0;
-    const correction = close ? Math.max(49, Math.min(win.innerWidth - 49, center)) - center : 0;
+    const correction = close ? Math.max(margin, Math.min(win.innerWidth - margin, center)) - center : 0;
     handle.setCssProps({ "--tt-x": grip.x + shift + correction + "px", "--tt-y": grip.y + "px" });
     handle.oncontextmenu = event => event.preventDefault();
     handle.onpointerdown = event => {

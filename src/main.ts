@@ -1,3 +1,4 @@
+import { confirmSlot } from "./ui/calendar/confirm-slot";
 import { GettingStarted } from "./ui/getting-started";
 import { FocusModal } from "./ui/focus-modal";
 import { activeAt } from "./domain/focus";
@@ -31,7 +32,14 @@ export default class TaskTimePlugin extends Plugin {
   data!: TaskTimeData;
   private tasks = new TaskService({
     getApp: () => this.app, getData: () => this.data, onChange: changed => this.refreshViews(changed),
-    onCommit: (message, current) => this.scheduleFeedback(message, current),
+    onCommit: (message, current, completed, slot) => {
+      this.scheduleFeedback(message, current, completed);
+      if (slot && current) {
+        for (const { view } of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
+          if (view instanceof TaskTimeView) confirmSlot(view.contentEl, slot, current);
+        }
+      }
+    },
   });
 
   private feedback?: Notice;
@@ -257,12 +265,15 @@ export default class TaskTimePlugin extends Plugin {
   scheduleAllDay(date: string, activity: Activity) {
     this.openActivityModal(date, { ...activity, allDay: false, start: 9 * 60, duration: 30 });
   }
-  private scheduleFeedback(message: string, current?: () => boolean) {
+  private scheduleFeedback(message: string, current?: () => boolean, completed = false) {
     this.feedback?.hide();
     this.feedback = undefined;
     if (!this.data.showNotifications || !message || this.stopped || typeof createFragment !== "function") return;
     const fragment = createFragment();
     const status = fragment.createSpan({ cls: "tasktime-feedback", attr: { role: "status" } });
+    if (completed || current) {
+      status.createSpan({ cls: "tasktime-feedback-check", text: "✓", attr: { "aria-hidden": "true" } });
+    }
     status.createSpan({ text: message });
     if (current) {
       const action = status.createEl("button", { text: "Undo", attr: { "aria-label": "Undo " + message.toLowerCase() } });

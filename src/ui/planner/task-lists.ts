@@ -229,6 +229,7 @@ export class PlannerTaskLists {
     for (const a of plan) {
       const active = nowMin !== null && nowMin >= a.start && nowMin < a.start + a.duration;
       const li = list.createEl("li", { cls: active ? "tasktime-item is-active" : "tasktime-item" });
+      li.setAttribute("data-tt-slot", date + "/" + a.start);
       const tint = tintActivity(li, a.name, this.colors);
       markRepeat(li, a);
       if (a.done) li.addClass("is-done");

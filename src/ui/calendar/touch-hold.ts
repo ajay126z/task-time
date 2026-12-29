@@ -81,7 +81,7 @@ export function armTimedTouch(host: Element, down: PointerEvent, action: string,
   let clear: (() => void) | undefined;
   const begin = () => {
     ready = true;
-    host.classList.add("tasktime-touch-ready");
+    if (!onSelect) host.classList.add("tasktime-touch-ready");
     preview.show(down, span);
     if (!direct) clear = onSelect?.();
   };

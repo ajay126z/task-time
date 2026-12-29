@@ -43,6 +43,7 @@ const EDGE_MIN = 15; // grab within this many minutes of an edge to resize
 const DRAG_MIN = 2;
 
 export interface DialOptions {
+  date?: string;
   pastDay?: boolean;
   trackActivity?: import("./activity-legend").TrackActivity;
   activityColors?: ActivityColor[];
@@ -158,11 +159,12 @@ export function edgeMode(at: number, left: number, right: number, threshold = ED
  */
 export function visibleEdgeMode(
   at: number, start: number, end: number, base: number, threshold = EDGE_MIN, cycle = HALF,
+  visibleStart = base, visibleEnd = base + cycle,
 ): DragMode {
   const left = start - base;
   const right = end - base;
-  const dLeft = left >= 0 && left <= cycle ? Math.abs(unwrapMinutes(left, at, cycle)) : Infinity;
-  const dRight = right >= 0 && right <= cycle ? Math.abs(unwrapMinutes(right, at, cycle)) : Infinity;
+  const dLeft = start >= visibleStart && start <= visibleEnd ? Math.abs(unwrapMinutes(left, at, cycle)) : Infinity;
+  const dRight = end >= visibleStart && end <= visibleEnd ? Math.abs(unwrapMinutes(right, at, cycle)) : Infinity;
   if (dLeft <= threshold && dLeft <= dRight) return "left";
   if (dRight <= threshold) return "right";
   return "move";
@@ -365,6 +367,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
 
       const original = o.plan.find((a) => a.id === slot.id);
       if (!original) continue;
+      if (o.date) path.setAttribute("data-tt-slot", o.date + "/" + original.start);
       const active = drag && !drag.copying && drag.id === slot.id ? drag : null;
       const shown = active ? active.cur : { start: original.start, duration: original.duration };
       const label = range(shown.start, shown.duration);
@@ -422,8 +425,11 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
         touchMenuAttempted = false;
         const downLocal = minuteAt(e);
         const mobile = touch && mobileUI(el.ownerDocument);
-        const mode = edge ?? (e.altKey || mobile ? "move" : visibleEdgeMode(
-          downLocal, original.start, original.start + original.duration, base, grab, cycle,
+        // The visible arc can be shorter than the task at noon or a day-hours boundary.
+        const end = original.start + original.duration;
+        const mode = edge ?? (e.altKey ? "move" : visibleEdgeMode(
+          downLocal, original.start, end, base, mobile ? Math.min(grab, slot.duration * 0.28) : grab, cycle,
+          mobile ? startBound : base, mobile ? endBound : base + cycle,
         ));
         const snapTouch = touchSnap(mode, original, from, to, 5);
         const startHalf = half;

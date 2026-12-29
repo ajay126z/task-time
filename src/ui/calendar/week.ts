@@ -3,7 +3,7 @@ import { applyLane, calendarLanes } from "./lanes";
 import { activityLegend } from "./activity-legend";
 import { applyActivityTint } from "../activity-tint";
 import { mobileUI } from "../mobile";
-import { barGrip, selectTouch, touchOrigin } from "./touch-selection";
+import { barGrip, selectTouch, touchEdge, touchOrigin } from "./touch-selection";
 import { touchSnap } from "./touch-snap";
 import { armTimedTouch, positionTouchPreview } from "./touch-hold";
 import { bindRangeSelection } from "./range-selection";
@@ -318,6 +318,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
     for (const a of plan) {
       if (a.start >= to || a.start + a.duration <= from) continue;
       const block = col.createDiv({ cls: "tasktime-week-block" });
+      block.setAttribute("data-tt-slot", day + "/" + a.start);
       applyLane(block, lanes.get(a));
       applyActivityTint(block, trackActivity?.(block, a));
       block.style.top = `${((a.start - from) / 60) * hourPx}px`;
@@ -368,7 +369,11 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
         const relY = e.clientY - rect.top;
         const copying = !!e.altKey;
         const mobile = e.pointerType === "touch" && mobileUI(block.ownerDocument);
-        const mode = edge ?? ((copying || mobile || (e.target as HTMLElement)?.closest?.(".tasktime-block-grip")) ? "move" : edgeModeAt(block, e.clientY));
+        const moveGrip = (e.target as HTMLElement)?.closest?.(".tasktime-block-grip");
+        const contact = mobile ? touchEdge(e, block, false, a.start >= from, a.start + a.duration <= to) : undefined;
+        const mode = edge ?? (copying || moveGrip ? "move"
+          : contact ? (contact === "start" ? "top" : contact === "end" ? "bottom" : "move")
+          : edgeModeAt(block, e.clientY));
         const grab = (relY / hourPx) * 60;
         const downX = e.clientX;
         const downY = e.clientY;
@@ -509,18 +514,14 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
             if (commit && !held) o.onOpen(day, a);
             return;
           }
-          if (allDay.finish(commit)) {
-            placeBlock(block, day, orig.start, orig.duration);
-            block.setAttribute("aria-label", titleFor(a, orig.start, orig.duration));
-            o.onBusy(false); return;
-          }
+          const converted = allDay.finish(commit);
           o.onBusy(false);
           if (copying) {
             if (commit && copyStart !== undefined) o.onCopy?.(day, a.id, target, copyStart);
             return;
           }
           const unchanged = target === day && cur.start === orig.start && cur.duration === orig.duration;
-          if (!commit || !valid || unchanged) {
+          if (converted || !commit || !valid || unchanged) {
             placeBlock(block, day, orig.start, orig.duration);
             block.setAttribute("aria-label", titleFor(a, orig.start, orig.duration));
             const time = block.querySelector<HTMLElement>(".tasktime-week-block-time");

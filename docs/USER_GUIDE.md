@@ -274,11 +274,13 @@ Focus follows your local time, regardless of the date you’re browsing. It show
 - Open **•••** in the header for TaskTime’s view options alongside Obsidian’s pane actions. After scheduling, **Undo last schedule change** appears here.
 - In the sidebar, in full screen or when the header is hidden, use the planner’s layout button and **View options** (eye). Both menus use Obsidian’s native interface when available. Choose **Open in main pane** from the sidebar’s eye menu to open a full tab.
 - Tap a task or event to edit it in a bottom sheet. Scroll the form to see details and subtasks. The action buttons stay below the form. Tap **Cancel** to discard the draft.
-- Hold an empty slot to select a time range. To move an activity, hold it until the preview appears, then drag. To resize, lift your finger after the hold and drag a round handle. Holding alone leaves your note unchanged.
+- Hold an empty slot to select a time range. Hold the middle of an activity to **Move** it. Hold an edge until the preview says **Resize start** or **Resize end**, then drag without lifting. For short activities, lift after the hold and drag a round handle instead. Holding alone leaves your note unchanged.
 - Swipe immediately to scroll or change dates. A second touch cancels the edit. Pinch the calendar to zoom. On narrow screens, tap the zoom percentage to reset it.
 - While dragging, pause near the edge of a scrollable timeline or Blocks grid to reveal more time. Move toward the center to stop scrolling. An unavailable destination shows a warning. Release there to cancel, or move back to a valid slot.
 - Flick to scroll through a long schedule. A quick swipe glides briefly after you lift your finger. Touch again to stop it, or pause before lifting for a precise stop.
 - While moving, resizing or selecting time, hold your finger just inside the visible edge of the calendar. The closer you get, the faster it scrolls. The preview keeps updating even when your finger stays still. Move back toward the center to stop scrolling before you release. This also works on a zoomed Clock.
+- A long press outlines the activity and shows its resize handles. If you release on an invalid destination, the activity returns to its original position. Cancel a drag with a second touch.
+- After a timed change saves, the new slot briefly lights up. Tap **Undo** in the confirmation to reverse the change. Completing a task or subtask shows a checkmark. You can silence these notices under **Appearance → Feedback**.
 - With reduced motion enabled on your device, swipes stop when you lift your finger, feedback appears without animation and edge scrolling slows down.
 - Choose **••• → Full screen** or **View options → Full screen** to expand the current planner. Tap **Exit full screen** to return to your pane.
 
@@ -401,7 +403,7 @@ Disabling activity colors keeps your rules. Editing or removing a rule leaves ta
 | Change the start | Drag the left edge of the first block. | Drag the top edge of the first block. |
 | Change the end | Drag the right edge of the last block. | Drag the bottom edge of the last block. |
 
-On mobile, tap to edit or swipe immediately to scroll. Hold an occupied block until the preview appears. Drag to move, or lift and drag the start or end handle to resize. Handles appear at visible endpoints, even when the activity spans several tiles. The preview shows the proposed date, time and duration. Drag near the top or bottom of the grid to scroll. Release on a valid destination to save.
+On mobile, tap to edit or swipe immediately to scroll. Hold the center of an occupied block to move it. To resize, hold the outer edge of the first or last tile until the resize preview appears, then drag to the desired tile. Use the left and right edges in Day rows, or the top and bottom edges in Week and single-column Day grids. You can also lift and drag a round handle. Handles appear at visible endpoints, even when the activity spans several tiles. The preview shows the proposed date, time and duration. Drag near the top or bottom of the grid to scroll. Release on a valid destination to save.
 
 Moves snap to the block grid and preserve the original duration. A resize stays on the same date and changes only the dragged endpoint. For example, on a 10-minute grid, dragging the end of a 09:00–09:30 task onto the 09:40 block extends it through 09:50.
 
@@ -530,7 +532,7 @@ Under **Settings → TaskTime → Day**, **Clock ring** controls the dial. **Cal
 
 By default, the center shows planned time and separate counts for tasks and events on the visible portion of the ring. A task crossing noon contributes only its visible minutes to each half. Overlapping minutes count once. The red marker shows the current time when it falls within the displayed ring. The **Now** and **Next** rows below summarize today's current slot and next unfinished task across the day.
 
-On mobile, tap an activity to edit it. Hold until the preview appears and drag to move. To change just the start or end, hold, lift and drag the corresponding round handle. Tap elsewhere or scroll to clear the handles. For more actions, show the task list and tap **⋯** on the task row.
+On mobile, tap an activity to edit it. Hold the middle and drag to move. To resize, hold the start or end of the arc or bar until the resize preview appears, then drag. You can also lift and drag the corresponding round handle. Tap elsewhere or scroll to clear the handles. For more actions, show the task list and tap **⋯** on the task row.
 
 Moving and resizing existing activities uses five-minute steps on the Clock. Day and Week timelines use ten-minute steps, switching to five minutes when an hour spans at least 90 pixels. Edges can also snap flush against another activity. Moving preserves the exact duration. If the preview says **Time occupied**, releasing cancels the edit.
 

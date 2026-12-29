@@ -1055,7 +1055,7 @@ it("expires old Undo notifications and reports only committed task completion", 
   expect(second()).toBe(true);
   await plugin.markBlockDone(sunday, plugin.getPlan(sunday)[0].id, true);
   expect(second()).toBe(false);
-  expect(feedback).toHaveBeenLastCalledWith("Task completed", undefined);
+  expect(feedback).toHaveBeenLastCalledWith("Task completed", undefined, true);
   await plugin.markBlockDone(sunday, "missing", false);
   expect(feedback).toHaveBeenCalledTimes(3);
 });

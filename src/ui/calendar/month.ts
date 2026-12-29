@@ -130,6 +130,7 @@ export function drawMonth(root: HTMLElement, options: {
       const preview = cell.createSpan({ cls: `tasktime-month-preview${task.done ? " is-done" : ""}${task.allDay ? " is-all-day" : ""}`,
         // Prevent the date button's native availability tooltip from covering this preview.
         attr: { title: "", "aria-label": `${task.plainBullet ? "Event · " : ""}${time} · ${name} — Drag to another date` } });
+      if (!task.allDay) preview.setAttribute("data-tt-slot", day + "/" + task.start);
       tintActivity(preview, task.name, options.activityColors);
       if (task.plainBullet) preview.addClass("is-event");
       if (!task.allDay) preview.createSpan({ cls: "tasktime-month-start", text: time });
