@@ -1,4 +1,4 @@
-import { plannerTooltip } from "./planner/icon-button";
+import { plannerTooltip, showPlannerMenu } from "./planner/icon-button";
 import { activityLegend, type TrackActivity } from "./calendar/activity-legend";
 import { paintPalette } from "./planner/paint-palette";
 import { enabledActivityColors } from "./activity-tint";
@@ -18,9 +18,10 @@ import { resizePlannerPanes } from "./planner/pane-resize";
 import { PlannerTaskLists } from "./planner/task-lists";
 import { updatePeriodNav } from "./planner/period-nav";
 import { movePeriod } from "./planner/period-nav";
-import { renderPlannerToolbar } from "./planner/toolbar";
+import { populateViewOptions } from "./planner/visibility";
+import { populateHeaderLayouts, renderPlannerToolbar } from "./planner/toolbar";
 
-import { ItemView, WorkspaceLeaf } from "obsidian";
+import { ItemView, type Menu, WorkspaceLeaf } from "obsidian";
 import type { Activity } from "../core/types";
 import { dateKey, formatClock, parseKey } from "../domain/plan";
 import type TaskTimePlugin from "../main";
@@ -38,6 +39,8 @@ export type PlannerTarget = "day-blocks" | "week-blocks" | "day-clock" | "day-ti
 
 export class TaskTimeView extends ItemView {
   private screen?: ReturnType<typeof mobileScreen>;
+  private mobileLayoutAction?: HTMLElement;
+  private headerInUse = false;
   private disposed = false;
   private dayZoom: number;
   private weekZoom: number;
@@ -165,13 +168,47 @@ export class TaskTimeView extends ItemView {
   getDisplayText() { return "TaskTime"; }
   getIcon() { return "clock"; }
 
+  private hasMobileHeader() {
+    const action = this.mobileLayoutAction;
+    if (!action || this.screen?.active || this.leaf.getRoot() !== this.app.workspace.rootSplit) return false;
+    const body = this.contentEl.ownerDocument.body;
+    if (body.classList.contains("is-sidebar-web-view")) return false;
+    // Native header actions can be visible outside the web view with zero DOM size.
+    return body.classList.contains("has-native-chrome") || action.getClientRects().length > 0;
+  }
+
+  override onPaneMenu(menu: Menu, source: string) {
+    super.onPaneMenu(menu, source);
+    if (source !== "more-options" || !this.hasMobileHeader()) return;
+    menu.addSeparator();
+    if (this.minimalBlocks) {
+      menu.addItem(item => item.setTitle("Exit Minimal Blocks").setIcon("maximize-2").onClick(() => {
+        this.minimalBlocks = false;
+        this.render();
+      }));
+    }
+    populateViewOptions(menu, this.renderContext, true);
+  }
+
   async onOpen() {
     this.disposed = false;
-    this.addAction("panel-top", "Open TaskTime in main pane", () => void this.plugin.openInMainPane());
     this.contentEl.addClass("tasktime-view");
     if (mobileUI(this.contentEl.ownerDocument)) {
-      this.screen = mobileScreen(this.app, this.contentEl);
+      const updateHeader = () => {
+        if (!this.disposed && this.headerInUse !== this.hasMobileHeader()) this.render();
+      };
+      this.screen = mobileScreen(this.app, this.contentEl, updateHeader);
       this.register(() => this.screen?.close());
+      const action = this.addAction("layout-grid", "Schedule layout", () => {
+        showPlannerMenu(action, menu => populateHeaderLayouts(menu, this.renderContext));
+      });
+      this.mobileLayoutAction = action;
+      this.registerEvent(this.app.workspace.on("layout-change", updateHeader));
+      const headerObserver = new ResizeObserver(updateHeader);
+      headerObserver.observe(action);
+      this.register(() => headerObserver.disconnect());
+    } else {
+      this.addAction("panel-top", "Open TaskTime in main pane", () => void this.plugin.openInMainPane());
     }
     this.register(() => { this.disposed = true; cancelTaskDrags(this.contentEl); cancelAllDayDrag(this.contentEl); });
     this.register(() => this.dayTimelineObserver?.disconnect());
@@ -496,7 +533,10 @@ export class TaskTimeView extends ItemView {
     else void this.plugin.syncDays(this.visibleDates());
   }
 
-  private drawNav(root: HTMLElement, isToday: boolean) { renderPlannerToolbar(this.renderContext, root, isToday); }
+  private drawNav(root: HTMLElement, isToday: boolean) {
+    this.headerInUse = this.hasMobileHeader();
+    renderPlannerToolbar(this.renderContext, root, isToday, this.headerInUse);
+  }
 
   /** Palette navigation preserves the selected date unless Today is requested. */
   showPlanner(target: PlannerTarget) {

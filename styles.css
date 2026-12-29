@@ -1722,6 +1722,21 @@
 .tasktime-focus-range, .tasktime-focus-caption, .tasktime-focus-next { color: var(--text-muted); font-size: var(--font-ui-small); }
 .tasktime-focus-time { margin-top: 24px; font-size: clamp(36px, 15vw, 68px); line-height: 1.1; font-weight: var(--tt-strong); letter-spacing: -.04em; }
 .tasktime-focus .modal-content { container-type: inline-size; }
+.modal.tasktime-focus.tasktime-focus-fullscreen {
+  position: fixed; inset: 0; box-sizing: border-box; margin: 0;
+  width: 100%; height: 100dvh; max-width: none; max-height: none;
+  border: 0; border-radius: 0; display: flex; flex-direction: column;
+  padding: calc(12px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))
+    calc(12px + var(--safe-area-inset-right, env(safe-area-inset-right, 0px)))
+    calc(12px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))
+    calc(12px + var(--safe-area-inset-left, env(safe-area-inset-left, 0px)));
+}
+.tasktime-focus-fullscreen .modal-content {
+  flex: 0 1 auto; width: min(100%, 540px); min-height: 0; max-height: none;
+  margin: auto; overflow-y: auto; box-sizing: border-box;
+}
+.tasktime-focus-fullscreen .tasktime-focus-ring { width: min(100%, 36dvh, 380px); }
+.tasktime-focus-fullscreen .tasktime-focus-stage h2 { font-size: clamp(1.4em, 5cqi, 2em); }
 .tasktime-focus-ring {
   position: relative; isolation: isolate; margin: 18px auto; width: min(100%, 31vh, 276px);
   aspect-ratio: 1; border-radius: 50%; display: flex; flex-direction: column; align-items: center;
@@ -1742,6 +1757,13 @@
 }
 .tasktime-focus-next { margin-block: 20px; padding: var(--tt-space-3); background: var(--tt-surface); border-radius: var(--radius-m); }
 .tasktime-focus-next strong { display: block; margin-top: 4px; color: var(--text-normal); font-size: var(--font-ui-medium); }
+.tasktime-focus button.tasktime-focus-awake {
+  color: var(--text-muted); font-size: var(--font-ui-small); margin-bottom: 8px;
+  background: transparent; box-shadow: none; min-height: 32px; white-space: normal;
+}
+.tasktime-focus button.tasktime-focus-awake[aria-pressed="true"] { color: var(--text-accent); }
+.tasktime-focus button.tasktime-focus-awake:enabled:hover { background: var(--background-modifier-hover); }
+.is-mobile .tasktime-focus button.tasktime-focus-awake { min-height: 44px; }
 .tasktime-focus-actions { display: flex; justify-content: center; gap: 10px; }
 .tasktime-focus-actions button { min-width: 35%; }
 .is-mobile .tasktime-focus-actions button { min-height: 44px; flex: 1; }

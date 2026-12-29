@@ -457,6 +457,56 @@ var GettingStarted = class extends import_obsidian.Modal {
   }
 };
 
+// src/ui/focus-wake-lock.ts
+function keepFocusAwake(doc, update) {
+  var _a;
+  const api = (_a = doc.defaultView) == null ? void 0 : _a.navigator.wakeLock;
+  let enabled = true;
+  let generation = 0;
+  let held;
+  function release(lock) {
+    void lock.release().catch(() => {
+    });
+  }
+  function sync() {
+    const request = ++generation;
+    if (held) {
+      const old = held;
+      held = void 0;
+      release(old);
+    }
+    if (!api) return update("unsupported");
+    if (!enabled || doc.hidden) return update("off");
+    update("pending");
+    void api.request("screen").then((lock) => {
+      if (generation !== request) return release(lock);
+      if (lock.released) return update("released");
+      held = lock;
+      lock.addEventListener("release", () => {
+        if (held !== lock) return;
+        held = void 0;
+        update("released");
+      }, { once: true });
+      update("awake");
+    }).catch(() => {
+      if (generation === request) update("released");
+    });
+  }
+  doc.addEventListener("visibilitychange", sync);
+  sync();
+  return {
+    setEnabled(value) {
+      enabled = value;
+      sync();
+    },
+    dispose() {
+      doc.removeEventListener("visibilitychange", sync);
+      enabled = false;
+      sync();
+    }
+  };
+}
+
 // src/domain/activity-colors.ts
 var examples = [
   { tag: "#task/work", color: "#4789e6" },
@@ -767,6 +817,7 @@ var FocusModal = class extends import_obsidian2.Modal {
     this.plugin = plugin;
     this.closed = closed;
     this.preferred = preferred;
+    this.screenState = "off";
     this.day = "";
     this.loading = false;
     this.saving = false;
@@ -775,14 +826,40 @@ var FocusModal = class extends import_obsidian2.Modal {
   }
   onOpen() {
     this.modalEl.addClass("tasktime-focus");
+    this.modalEl.classList.toggle("tasktime-focus-fullscreen", this.plugin.data.focusFullScreen);
     this.setTitle("Focus mode");
-    this.timer = window.setInterval(() => this.refresh(false), 1e3);
+    this.wake = keepFocusAwake(this.app.workspace.containerEl.ownerDocument, (state) => {
+      this.screenState = state;
+      this.updateScreenButton();
+    });
+    this.timer = this.contentEl.win.setInterval(() => this.refresh(false), 1e3);
     this.refresh();
   }
-  onClose() {
-    window.clearInterval(this.timer);
+  updateScreenButton() {
+    const button = this.screenButton;
+    if (!button) return;
+    const state = this.screenState;
+    button.disabled = state === "unsupported";
+    button.setAttribute("aria-pressed", String(state === "awake"));
+    button.setText({
+      unsupported: "Keep screen on unavailable",
+      released: "Screen may sleep \xB7 Retry",
+      off: "Keep screen on",
+      pending: "Keeping screen on\u2026 Cancel",
+      awake: "Screen stays on \xB7 Allow sleep"
+    }[state]);
+  }
+  stop() {
+    var _a;
+    this.contentEl.win.clearInterval(this.timer);
     this.timer = void 0;
     this.updateTime = void 0;
+    this.screenButton = void 0;
+    (_a = this.wake) == null ? void 0 : _a.dispose();
+    this.wake = void 0;
+  }
+  onClose() {
+    this.stop();
     this.contentEl.empty();
     this.closed();
   }
@@ -802,8 +879,7 @@ var FocusModal = class extends import_obsidian2.Modal {
       }, () => {
         this.loading = false;
         this.contentEl.setText("Could not load the schedule. Reopen Focus mode to retry.");
-        window.clearInterval(this.timer);
-        this.timer = void 0;
+        this.stop();
       });
       return;
     }
@@ -883,6 +959,12 @@ var FocusModal = class extends import_obsidian2.Modal {
       }
       upcoming.createDiv({ cls: "tasktime-focus-transition", text: info.join(" \xB7 ") });
     } else upcoming.setText("Nothing else scheduled through tomorrow");
+    this.screenButton = root.createEl("button", { cls: "tasktime-focus-awake", attr: { type: "button" } });
+    this.screenButton.onclick = () => {
+      var _a;
+      return (_a = this.wake) == null ? void 0 : _a.setEnabled(this.screenState !== "awake" && this.screenState !== "pending");
+    };
+    this.updateScreenButton();
     const actions = root.createDiv({ cls: "tasktime-focus-actions" });
     actions.createEl("button", { text: "Close" }).onclick = () => this.close();
     if (current && !current.plainBullet) {
@@ -3536,6 +3618,7 @@ function configuration(raw) {
   };
   return {
     schemaVersion: DATA_VERSION,
+    focusFullScreen: d.focusFullScreen === true,
     showPlannerTooltips: d.showPlannerTooltips !== false,
     showNotifications: d.showNotifications !== false,
     desktopViewOptions: d.desktopViewOptions === "buttons" || d.desktopViewOptions === "menu" ? d.desktopViewOptions : "auto",
@@ -5242,7 +5325,7 @@ var fields2 = {
     "weeklyHeadingSeparator"
   ],
   "Calendar preferences": ["weekStartsOn", "weekendDays", "shadeWeekends", "clockFormat"],
-  Appearance: ["showPlannerTooltips", "showNotifications", "desktopViewOptions", "gridInterval", "gridLightVisibility", "gridDarkVisibility"],
+  Appearance: ["focusFullScreen", "showPlannerTooltips", "showNotifications", "desktopViewOptions", "gridInterval", "gridLightVisibility", "gridDarkVisibility"],
   Day: ["showDayTimeline", "ringHours", "clockTickInterval", "clockLabelInterval"],
   Week: ["weekDaysShown", "mobileWeekDaysShown", "enableWeekHorizontal"],
   Month: ["continuousMonthAgenda", "showMonthWeeks"],
@@ -8757,6 +8840,13 @@ var TaskTimeSettingTab = class extends import_obsidian21.PluginSettingTab {
         await this.plugin.persist();
       }));
     });
+    group("Focus mode");
+    row("Open Focus mode in full screen", "Fill the Obsidian window when you open Focus mode. Turn off to use the compact dialog.", (setting) => {
+      setting.addToggle((toggle) => toggle.setValue(d.focusFullScreen).onChange(async (value) => {
+        d.focusFullScreen = value;
+        await this.plugin.persist();
+      }));
+    });
     group("Toolbar");
     row("Desktop view options", "Automatic uses the dropdown in panes up to 480 px wide and individual buttons in wider panes. Mobile always uses the dropdown.", (setting) => {
       setting.addDropdown((dd) => dd.addOption("auto", "Automatic").addOption("buttons", "Individual buttons").addOption("menu", "Dropdown menu").setValue(d.desktopViewOptions).onChange(async (value) => {
@@ -9277,7 +9367,7 @@ function bindDateSwipe(nav, move) {
     suppress = false;
   }, true);
 }
-function mobileScreen(app, root) {
+function mobileScreen(app, root, onChange) {
   let active2;
   function toggle() {
     if (active2) {
@@ -9292,11 +9382,13 @@ function mobileScreen(app, root) {
       sheet.modalEl.addClass("tasktime-fullscreen");
       sheet.setTitle("TaskTime");
       sheet.contentEl.appendChild(root);
+      onChange();
       iconButton(sheet.titleEl, "minimize-2", "Exit full screen", () => sheet.close());
     };
     sheet.onClose = () => {
       parent.insertBefore(root, (sibling == null ? void 0 : sibling.parentNode) === parent ? sibling : null);
       active2 = void 0;
+      onChange();
     };
     active2 = sheet;
     sheet.open();
@@ -10279,11 +10371,14 @@ function renderPeriodNav(context, tools, date, isToday, minimal = false) {
 }
 
 // src/ui/planner/visibility.ts
-function renderVisibilityControls(parent, context, hasTimeline, mobile) {
+function hasSchedule(context) {
+  return context.mode === "day" || context.mode === "week" && context.plugin.data.weekLayout !== "list";
+}
+function visibilityOptions(context, parent) {
   var _a, _b;
+  const hasTimeline = hasSchedule(context);
   const { mode, plugin } = context;
   const data = plugin.data;
-  parent.setAttribute("data-view-options", data.desktopViewOptions);
   const options = [];
   function add(title, icon, checked, change, tooltip) {
     const toggle = () => {
@@ -10293,7 +10388,7 @@ function renderVisibilityControls(parent, context, hasTimeline, mobile) {
     };
     options.push({ title, icon, checked, toggle });
     const label = title === "Weekly Tasks" ? title : title.toLowerCase();
-    if (mobile) return;
+    if (!parent) return;
     const button = iconButton(parent, icon, tooltip != null ? tooltip : `${checked ? "Hide" : "Show"} ${label}`, toggle);
     button.addClass("tasktime-visibility-shortcut");
     if (!tooltip) button.setAttribute("aria-expanded", String(checked));
@@ -10335,19 +10430,29 @@ function renderVisibilityControls(parent, context, hasTimeline, mobile) {
       data.hideTimeBlocks[mode] = !data.hideTimeBlocks[mode];
     })) == null ? void 0 : _b.addClass("tasktime-blocks-toggle");
   }
+  return options;
+}
+function populateViewOptions(menu, context, mobile, options = visibilityOptions(context)) {
+  const { plugin } = context;
+  for (const option of options) {
+    menu.addItem((item) => item.setTitle(option.title).setIcon(option.icon).setChecked(option.checked).onClick(option.toggle));
+  }
+  if (mobile && options.length) menu.addSeparator();
+  if (mobile && plugin.canUndoSchedule) {
+    menu.addItem((item) => item.setTitle("Undo last schedule change").setIcon("undo-2").onClick(() => void plugin.undoSchedule()));
+  }
+  menu.addItem((item) => item.setTitle("Open focus mode").setIcon("focus").onClick(() => plugin.openFocus()));
+  const screen = context.screen;
+  if (screen) menu.addItem((item) => item.setTitle(screen.active ? "Exit full screen" : "Full screen").setIcon(screen.active ? "minimize-2" : "maximize-2").onClick(() => screen.toggle()));
+  if (mobile && !(screen == null ? void 0 : screen.active)) {
+    menu.addItem((item) => item.setTitle("Open in main pane").setIcon("panel-top").onClick(() => void plugin.openInMainPane()));
+  }
+}
+function renderVisibilityControls(parent, context, mobile) {
+  parent.setAttribute("data-view-options", context.plugin.data.desktopViewOptions);
+  const options = visibilityOptions(context, mobile ? void 0 : parent);
   if (!mobile && !options.length && !context.screen) return;
-  const trigger = iconButton(parent, "eye", "View options", () => showPlannerMenu(trigger, (menu) => {
-    for (const option of options) {
-      menu.addItem((item) => item.setTitle(option.title).setIcon(option.icon).setChecked(option.checked).onClick(option.toggle));
-    }
-    if (mobile && options.length) menu.addSeparator();
-    if (mobile && plugin.canUndoSchedule) {
-      menu.addItem((item) => item.setTitle("Undo last schedule change").setIcon("undo-2").onClick(() => void plugin.undoSchedule()));
-    }
-    menu.addItem((item) => item.setTitle("Open focus mode").setIcon("focus").onClick(() => plugin.openFocus()));
-    const screen = context.screen;
-    if (screen) menu.addItem((item) => item.setTitle(screen.active ? "Exit full screen" : "Full screen").setIcon(screen.active ? "minimize-2" : "maximize-2").onClick(() => screen.toggle()));
-  }));
+  const trigger = iconButton(parent, "eye", "View options", () => showPlannerMenu(trigger, (menu) => populateViewOptions(menu, context, mobile, options)));
   trigger.addClass("tasktime-visibility-menu");
   trigger.setAttribute("aria-haspopup", "menu");
   trigger.setAttribute("aria-expanded", "false");
@@ -10364,7 +10469,7 @@ var layouts = {
   horizontal: { name: "Horizontal", icon: "rows-3" },
   list: { name: "Tasks list", icon: "list" }
 };
-function renderPlannerToolbar(context, root, isToday) {
+function renderPlannerToolbar(context, root, isToday, useHeader = false) {
   if (context.minimalBlocks) {
     const bar = root.createDiv({ cls: "tasktime-minimal-nav" });
     renderPeriodNav(context, bar, context.date, isToday, true);
@@ -10381,11 +10486,11 @@ function renderPlannerToolbar(context, root, isToday) {
   const views = toolbar.createDiv({ cls: "tasktime-nav tasktime-views", attr: { role: "group", "aria-label": "View and layout" } });
   renderViewSwitch(context, views);
   const mobile = mobileUI(root.ownerDocument);
-  if (context.mode !== "month") renderLayout(context, views, mobile);
+  if (!useHeader && context.mode !== "month") renderLayout(context, views, mobile);
   const actions = toolbar.createDiv({ cls: "tasktime-nav tasktime-actions", attr: { role: "group", "aria-label": "View options and tasks" } });
-  const hasTimeline = context.mode === "day" || context.mode === "week" && context.plugin.data.weekLayout !== "list";
+  const hasTimeline = hasSchedule(context);
   if (!mobile && context.plugin.canUndoSchedule) iconButton(actions, "undo-2", "Undo last schedule change", () => void context.plugin.undoSchedule());
-  renderVisibilityControls(actions, context, hasTimeline, mobile);
+  if (!useHeader) renderVisibilityControls(actions, context, mobile);
   if (context.mode !== "week") {
     iconButton(actions, "file-text", "Open selected Daily Note", () => void context.plugin.openDailyNote(context.date));
   } else if (context.plugin.data.weeklyTasksEnabled) {
@@ -10429,16 +10534,17 @@ function renderViewSwitch(context, views) {
       target.focus({ preventScroll: true });
       target.click();
     };
-    button.onclick = () => {
-      if (context.mode === mode) return;
-      context.mode = mode;
-      context.monthListJump = true;
-      context.captureSpan = void 0;
-      context.centerTimeline = true;
-      context.syncVisible();
-      context.render();
-    };
+    button.onclick = () => switchView(context, mode);
   }
+}
+function switchView(context, mode) {
+  if (context.mode === mode) return;
+  context.mode = mode;
+  context.monthListJump = true;
+  context.captureSpan = void 0;
+  context.centerTimeline = true;
+  context.syncVisible();
+  context.render();
 }
 function renderLayout(context, views, mobile) {
   views.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
@@ -10446,11 +10552,6 @@ function renderLayout(context, views, mobile) {
   const symbol = picker.createSpan({ cls: "tasktime-layout-icon", attr: { "aria-hidden": "true" } });
   const label = picker.createSpan({ cls: "tasktime-layout-name", attr: { "aria-hidden": "true" } });
   (0, import_obsidian28.setIcon)(picker.createSpan({ cls: "tasktime-layout-chevron", attr: { "aria-hidden": "true" } }), "chevron-down");
-  const data = context.plugin.data;
-  const day = context.mode === "day";
-  const options = day ? ["circle", "vertical", "blocks"] : data.enableWeekHorizontal ? ["vertical", "horizontal", "blocks", "list"] : ["vertical", "blocks", "list"];
-  options.push("minimal");
-  let selected2 = day ? data.dayLayout : data.weekLayout === "horizontal" && !data.enableWeekHorizontal ? "vertical" : data.weekLayout;
   const display = (key) => {
     (0, import_obsidian28.setIcon)(symbol, layouts[key].icon);
     label.textContent = layouts[key].name;
@@ -10458,12 +10559,44 @@ function renderLayout(context, views, mobile) {
     if (mobile) picker.setAttribute("aria-label", title);
     else plannerTooltip(picker, title);
   };
+  const { selected: selected2, options, choose, populate } = layoutChoices(context, display);
   display(selected2);
+  if (mobile) {
+    picker.onclick = () => showPlannerMenu(picker, populate);
+    return;
+  }
+  const layout = picker.createEl("select", { attr: { "aria-label": "Schedule layout", "data-tt-nav": "layout" } });
+  for (const value of options) layout.createEl("option", { value, text: layouts[value].name });
+  layout.value = selected2;
+  layout.onchange = () => choose(layout.value);
+}
+function populateHeaderLayouts(menu, context) {
+  if (context.mode === "month") {
+    menu.addItem((item) => item.setTitle("Day").setIcon("calendar-days").onClick(() => switchView(context, "day")));
+    menu.addItem((item) => item.setTitle("Week").setIcon("calendar-range").onClick(() => switchView(context, "week")));
+    return;
+  }
+  layoutChoices(context).populate(menu);
+}
+function layoutChoices(context, display) {
+  const data = context.plugin.data;
+  const day = context.mode === "day";
+  const options = day ? ["circle", "vertical", "blocks"] : data.enableWeekHorizontal ? ["vertical", "horizontal", "blocks", "list"] : ["vertical", "blocks", "list"];
+  options.push("minimal");
+  let selected2 = context.minimalBlocks ? "minimal" : day ? data.dayLayout : data.weekLayout === "horizontal" && !data.enableWeekHorizontal ? "vertical" : data.weekLayout;
   const choose = (key) => {
+    if (key === selected2) return;
     if (key === "minimal") {
       context.minimalBlocks = true;
       context.render();
       return;
+    }
+    if (context.minimalBlocks) {
+      context.minimalBlocks = false;
+      if (key === (day ? data.dayLayout : data.weekLayout)) {
+        context.render();
+        return;
+      }
     }
     if (day) {
       if (key === "horizontal" || key === "list" || key === data.dayLayout) return;
@@ -10473,23 +10606,17 @@ function renderLayout(context, views, mobile) {
       data.weekLayout = key;
     }
     selected2 = key;
-    display(key);
+    display == null ? void 0 : display(key);
     context.weekScroll = null;
     context.centerTimeline = true;
     void context.plugin.persist();
   };
-  if (mobile) {
-    picker.onclick = () => showPlannerMenu(picker, (menu) => {
-      for (const key of options) {
-        menu.addItem((item) => item.setTitle(layouts[key].name).setIcon(layouts[key].icon).setChecked(key === selected2).onClick(() => choose(key)));
-      }
-    });
-    return;
+  function populate(menu) {
+    for (const key of options) {
+      menu.addItem((item) => item.setTitle(layouts[key].name).setIcon(layouts[key].icon).setChecked(key === selected2).onClick(() => choose(key)));
+    }
   }
-  const layout = picker.createEl("select", { attr: { "aria-label": "Schedule layout", "data-tt-nav": "layout" } });
-  for (const value of options) layout.createEl("option", { value, text: layouts[value].name });
-  layout.value = selected2;
-  layout.onchange = () => choose(layout.value);
+  return { selected: selected2, options, choose, populate };
 }
 
 // src/ui/view.ts
@@ -10506,6 +10633,7 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
   constructor(leaf, plugin) {
     super(leaf);
     this.plugin = plugin;
+    this.headerInUse = false;
     this.disposed = false;
     this.weeklyTasksCollapsed = false;
     this.focusNow = false;
@@ -10762,16 +10890,48 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
   getIcon() {
     return "clock";
   }
+  hasMobileHeader() {
+    var _a;
+    const action = this.mobileLayoutAction;
+    if (!action || ((_a = this.screen) == null ? void 0 : _a.active) || this.leaf.getRoot() !== this.app.workspace.rootSplit) return false;
+    const body = this.contentEl.ownerDocument.body;
+    if (body.classList.contains("is-sidebar-web-view")) return false;
+    return body.classList.contains("has-native-chrome") || action.getClientRects().length > 0;
+  }
+  onPaneMenu(menu, source) {
+    super.onPaneMenu(menu, source);
+    if (source !== "more-options" || !this.hasMobileHeader()) return;
+    menu.addSeparator();
+    if (this.minimalBlocks) {
+      menu.addItem((item) => item.setTitle("Exit Minimal Blocks").setIcon("maximize-2").onClick(() => {
+        this.minimalBlocks = false;
+        this.render();
+      }));
+    }
+    populateViewOptions(menu, this.renderContext, true);
+  }
   async onOpen() {
     this.disposed = false;
-    this.addAction("panel-top", "Open TaskTime in main pane", () => void this.plugin.openInMainPane());
     this.contentEl.addClass("tasktime-view");
     if (mobileUI(this.contentEl.ownerDocument)) {
-      this.screen = mobileScreen(this.app, this.contentEl);
+      const updateHeader = () => {
+        if (!this.disposed && this.headerInUse !== this.hasMobileHeader()) this.render();
+      };
+      this.screen = mobileScreen(this.app, this.contentEl, updateHeader);
       this.register(() => {
         var _a;
         return (_a = this.screen) == null ? void 0 : _a.close();
       });
+      const action = this.addAction("layout-grid", "Schedule layout", () => {
+        showPlannerMenu(action, (menu) => populateHeaderLayouts(menu, this.renderContext));
+      });
+      this.mobileLayoutAction = action;
+      this.registerEvent(this.app.workspace.on("layout-change", updateHeader));
+      const headerObserver = new ResizeObserver(updateHeader);
+      headerObserver.observe(action);
+      this.register(() => headerObserver.disconnect());
+    } else {
+      this.addAction("panel-top", "Open TaskTime in main pane", () => void this.plugin.openInMainPane());
     }
     this.register(() => {
       this.disposed = true;
@@ -11137,7 +11297,8 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
     else void this.plugin.syncDays(this.visibleDates());
   }
   drawNav(root, isToday) {
-    renderPlannerToolbar(this.renderContext, root, isToday);
+    this.headerInUse = this.hasMobileHeader();
+    renderPlannerToolbar(this.renderContext, root, isToday, this.headerInUse);
   }
   /** Palette navigation preserves the selected date unless Today is requested. */
   showPlanner(target) {

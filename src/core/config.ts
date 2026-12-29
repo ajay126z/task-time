@@ -58,6 +58,7 @@ export function configuration(raw: unknown): TaskTimeData {
   };
   return {
     schemaVersion: DATA_VERSION,
+    focusFullScreen: d.focusFullScreen === true,
     showPlannerTooltips: d.showPlannerTooltips !== false,
     showNotifications: d.showNotifications !== false,
     desktopViewOptions: d.desktopViewOptions === "buttons" || d.desktopViewOptions === "menu" ? d.desktopViewOptions : "auto",

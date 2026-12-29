@@ -1,5 +1,5 @@
 // Loaded as a local test plugin by run.mjs. The runner injects the exact temporary vault path.
-const { Plugin, Modal, apiVersion, moment } = require("obsidian");
+const { Plugin, Modal, Menu, apiVersion, moment } = require("obsidian");
 const fs = require("fs");
 const assert = require("node:assert/strict");
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -116,7 +116,21 @@ module.exports = class DesktopQA extends Plugin {
           { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 42, isPrimary: true, clientX: x, clientY: y }));
         const wasEnabled = t.data.timeBlocksEnabled;
         t.data.timeBlocksEnabled = true;
+        body.addClass("has-native-chrome");
         phone.refresh();
+        const fallback = ".tasktime-layout-picker, .tasktime-visibility-menu";
+        assert.ok(phone.mobileLayoutAction);
+        assert.equal(root.querySelectorAll(fallback).length, 0);
+        assert.ok(root.querySelector(".tasktime-add"));
+        phone.onPaneMenu(new Menu(), "more-options");
+        body.addClass("is-sidebar-web-view");
+        phone.refresh();
+        assert.equal(root.querySelectorAll(fallback).length, 2);
+        body.removeClass("is-sidebar-web-view");
+        phone.refresh();
+        assert.equal(root.querySelectorAll(fallback).length, 0);
+        phone.screen.toggle();
+        assert.equal(root.querySelectorAll(fallback).length, 2);
         for (const width of [320, 360, 390]) {
           root.style.maxWidth = width + "px";
           const layoutButton = root.querySelector("button.tasktime-layout-picker");
@@ -129,6 +143,10 @@ module.exports = class DesktopQA extends Plugin {
               width + "px " + row.className + " height=" + row.offsetHeight);
           }
         }
+        phone.screen.toggle();
+        assert.equal(root.querySelectorAll(fallback).length, 0);
+        assert.equal(root.parentElement, parent);
+        pass("Mobile header, sidebar and full-screen toolbar fallback");
         for (const layout of ["day-vertical", "week-blocks", "month", "day-vertical"]) {
           phone.showPlanner(layout);
           phone.selectDate(day(1));
@@ -230,7 +248,7 @@ module.exports = class DesktopQA extends Plugin {
         assert.deepEqual(files(), ["Rules.md"]);
         pass("Simulated mobile date swipe, full screen, hold preview, cancellation and mobile sheet");
       } finally {
-        body.removeClass("is-mobile");
+        body.removeClass("has-native-chrome", "is-sidebar-web-view", "is-mobile");
         await leaf.setViewState({ type: "empty", active: true });
       }
       report("Checking editor disclosure, keyboard handling and save recovery");

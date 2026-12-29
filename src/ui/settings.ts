@@ -196,6 +196,13 @@ export class TaskTimeSettingTab extends PluginSettingTab {
         await this.plugin.persist();
       }));
     });
+    group("Focus mode");
+    row("Open Focus mode in full screen", "Fill the Obsidian window when you open Focus mode. Turn off to use the compact dialog.", setting => {
+      setting.addToggle(toggle => toggle.setValue(d.focusFullScreen).onChange(async value => {
+        d.focusFullScreen = value;
+        await this.plugin.persist();
+      }));
+    });
     group("Toolbar");
     row("Desktop view options", "Automatic uses the dropdown in panes up to 480 px wide and individual buttons in wider panes. Mobile always uses the dropdown.", setting => {
       setting.addDropdown(dd => dd.addOption("auto", "Automatic").addOption("buttons", "Individual buttons")

@@ -38,7 +38,7 @@ Prefer to start on the calendar? Drag across free time from 09:00 to 11:00 and t
 
 ![May calendar with week numbers, shaded weekends and the May 15 agenda below](docs/images/month.png)
 
-Open **TaskTime: Open weekly planner in main pane** for a full tab. The ribbon opens the sidebar. On a phone, swipe the date bar to navigate and use **View options** to show or hide sections.
+Open **TaskTime: Open weekly planner in main pane** for a full tab. The ribbon opens the sidebar. On a phone, swipe the date bar to navigate. In the main pane, tap the header grid to change layouts and **•••** to show or hide sections. In the sidebar or full screen, use the layout and eye buttons in the planner.
 
 ## Make it yours
 

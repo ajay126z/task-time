@@ -254,6 +254,10 @@ Use the **Day**, **Week** and **Month** buttons to switch views. The arrows move
 
 Run **TaskTime: Open focus mode** from the command palette, even when the planner is closed. You can also select **Open focus mode** from the eye menu or an active entry’s action menu, or tap the **Now** label below today’s Clock.
 
+Turn on **Settings → TaskTime → Appearance → Open Focus mode in full screen** to fill the Obsidian window the next time you open Focus. The default is a compact dialog. Tap **Close** or press Escape to return to the planner. This preference is independent of the planner’s full-screen view.
+
+Focus asks your device to keep the screen on while the panel is visible, including breaks. Tap **Allow sleep** to turn this off for the session, or **Keep screen on** to turn it back on. Closing Focus or switching away releases the request. Returning to Focus requests it again if enabled. Some devices or power-saving modes may decline. **Retry** requests it again. If unavailable, normal screen timeout applies and the countdown still works.
+
 Focus follows your local time, regardless of the date you’re browsing. It shows the current task or event, its scheduled range, a countdown and a ring showing the percentage elapsed. The ring follows the activity color when configured. The next activity shows its start time, duration and whether you have a break, a direct transition or an overlapping start. If today has no later entry, Focus looks through tomorrow. During a gap it shows **Free time** and counts down to the next activity if one is scheduled today or tomorrow. It skips all-day entries and completed tasks.
 
 - For overlapping activities, Focus follows the most recently started entry. To choose another, open Focus from that entry’s menu.
@@ -266,12 +270,14 @@ Focus follows your local time, regardless of the date you’re browsing. It show
 ### Planning on mobile
 
 - Swipe left or right on the date bar to go forward or back by the same step as the arrows. This works in Day, Week and Month. You can also swipe across a vertical or Blocks grid when it fits the pane width. Horizontal timelines keep sideways scrolling.
-- Swipe up or down to scroll the schedule. The toolbar stays visible. Tap the layout icon to switch layouts or the eye to open **View options**. Both menus use Obsidian’s native interface when available. On mobile, **Undo last schedule change** appears in View options after a scheduling change.
+- Swipe up or down to scroll the schedule. The toolbar stays visible. In the main pane, tap the grid icon in Obsidian’s header to change the Day or Week layout. From Month, the grid offers Day and Week for your selected date.
+- Open **•••** in the header for TaskTime’s view options alongside Obsidian’s pane actions. After scheduling, **Undo last schedule change** appears here.
+- In the sidebar, in full screen or when the header is hidden, use the planner’s layout button and **View options** (eye). Both menus use Obsidian’s native interface when available. Choose **Open in main pane** from the sidebar’s eye menu to open a full tab.
 - Tap a task or event to edit it in a bottom sheet. Scroll the form to see details and subtasks. The action buttons stay below the form. Tap **Cancel** to discard the draft.
 - Hold a time slot or entry until the preview appears, then drag to select, move or resize. An immediate swipe scrolls or changes dates. Pinch to zoom and cancel a pending drag. On narrow screens the zoom controls can collapse to the percentage button. Tap it to reset zoom.
 - While dragging, pause near the edge of a scrollable timeline or Blocks grid to reveal more time. Move toward the center to stop scrolling. An unavailable destination shows a warning. Release there to cancel, or move back to a valid slot.
 - With reduced motion enabled on your device, feedback appears without animation and edge scrolling slows down.
-- Choose **View options → Full screen** to expand the current planner. Tap **Exit full screen** to return to your pane.
+- Choose **••• → Full screen** or **View options → Full screen** to expand the current planner. Tap **Exit full screen** to return to your pane.
 
 ### View options on desktop
 

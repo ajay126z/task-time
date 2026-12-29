@@ -28,7 +28,7 @@ export function bindDateSwipe(nav: HTMLElement, move: (step: number) => void) {
 }
 
 /** Temporarily host the live planner in an Obsidian modal. Its leaf and state survive dismissal. */
-export function mobileScreen(app: App, root: HTMLElement) {
+export function mobileScreen(app: App, root: HTMLElement, onChange: () => void) {
   let active: Modal | undefined;
   function toggle() {
     if (active) { active.close(); return; }
@@ -40,11 +40,13 @@ export function mobileScreen(app: App, root: HTMLElement) {
       sheet.modalEl.addClass("tasktime-fullscreen");
       sheet.setTitle("TaskTime");
       sheet.contentEl.appendChild(root);
+      onChange();
       iconButton(sheet.titleEl, "minimize-2", "Exit full screen", () => sheet.close());
     };
     sheet.onClose = () => {
       parent.insertBefore(root, sibling?.parentNode === parent ? sibling : null);
       active = undefined;
+      onChange();
     };
     active = sheet;
     sheet.open();

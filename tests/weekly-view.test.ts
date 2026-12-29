@@ -1,3 +1,6 @@
+import { Menu } from "obsidian";
+import { populateHeaderLayouts } from "../src/ui/planner/toolbar";
+import type { PlannerContext } from "../src/ui/planner/context";
 import * as taskDrag from "../src/ui/calendar/all-day-drag";
 import { afterEach, expect, it, vi } from "vitest";
 const menuItems = vi.hoisted(() => [] as { title: string; checked: boolean; click: () => void }[]);
@@ -21,7 +24,7 @@ vi.mock("obsidian", () => ({
     onHide(callback: () => void) { menu.dismiss = callback; }
     showAtPosition(...args: unknown[]) { menu.show(...args); }
   },
-  ItemView: class {}, Modal: class {}, Notice: vi.fn(), setIcon: vi.fn(), setTooltip: vi.fn(),
+  ItemView: class { onPaneMenu() { menuItems.push({ title: "Built-in action", checked: false, click() {} }); } }, Modal: class {}, Notice: vi.fn(), setIcon: vi.fn(), setTooltip: vi.fn(),
   moment: (value: Date) => ({ format: () => value.toISOString().slice(0, 10) }),
 }));
 vi.mock("../src/ui/calendar/dial", () => ({ drawDial: vi.fn() }));
@@ -162,6 +165,79 @@ it("keeps mobile Undo in the single View options menu without shifting toolbar b
   expect(plugin.undoSchedule).toHaveBeenCalledOnce();
   menu.dismiss();
   expect(options.attrs["aria-expanded"]).toBe("false");
+});
+
+it("keeps pane actions and switches between mobile header and local controls", () => {
+  vi.stubGlobal("document", { activeElement: null });
+  const data = configuration({ dayLayout: "vertical" });
+  const plugin = { data, getPlan: () => [], getAllDay: () => [], persist: vi.fn(), openInMainPane: vi.fn() };
+  const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+  const classes = new Set(["is-mobile", "has-native-chrome"]);
+  Object.assign(root.ownerDocument, { body: { classList: { contains: (name: string) => classes.has(name) } } });
+  const screen = { active: false, toggle: vi.fn() };
+  const workspace = { rootSplit: {} };
+  let location = workspace.rootSplit;
+  let visible = false;
+  Object.assign(view, { contentEl: root, date: "2026-12-09", app: { workspace }, leaf: { getRoot: () => location },
+    mobileLayoutAction: { getClientRects: () => visible ? [{}] : [] }, screen });
+  const check = (inline: boolean) => {
+    view.refresh();
+    expect(!!root.querySelector(".tasktime-layout-picker")).toBe(inline);
+    expect(!!root.querySelector(".tasktime-visibility-menu")).toBe(inline);
+    expect(root.querySelector(".tasktime-add")).toBeTruthy();
+    view.onPaneMenu(new Menu(), "more-options");
+    expect(menuItems[0].title).toBe("Built-in action");
+    expect(menuItems.some(i => i.title === "All-day tasks")).toBe(!inline);
+  };
+  check(false);
+  menuItems.find(i => i.title === "Full screen")!.click();
+  expect(screen.toggle).toHaveBeenCalledOnce();
+  menuItems.find(i => i.title === "Open in main pane")!.click();
+  expect(plugin.openInMainPane).toHaveBeenCalledOnce();
+  menuItems.find(i => i.title === "All-day tasks")!.click();
+  expect(plugin.persist).toHaveBeenCalledOnce();
+  view.onPaneMenu(new Menu(), "tab-header");
+  expect(menuItems).toHaveLength(1);
+  screen.active = true;
+  check(true);
+  screen.active = false;
+  location = {};
+  check(true);
+  location = workspace.rootSplit;
+  classes.add("is-sidebar-web-view");
+  check(true);
+  classes.delete("is-sidebar-web-view");
+  classes.delete("has-native-chrome");
+  check(true);
+  visible = true;
+  check(false);
+});
+
+it("builds the header layout menu from the active view and restores the prior layout after Minimal Blocks", () => {
+  const data = configuration({ dayLayout: "circle", enableWeekHorizontal: false, weekLayout: "vertical" });
+  const context = { plugin: { data, persist: vi.fn() }, mode: "day", minimalBlocks: false, render: vi.fn(), syncVisible: vi.fn() } as unknown as PlannerContext;
+  const open = () => {
+    populateHeaderLayouts(new Menu(), context);
+    return menuItems.map(i => i.title);
+  };
+  expect(open()).toEqual(["Clock", "Vertical", "Blocks", "Minimal Blocks"]);
+  menuItems.find(i => i.title === "Minimal Blocks")!.click();
+  expect(context.minimalBlocks).toBe(true);
+  open();
+  expect(menuItems.find(i => i.checked)?.title).toBe("Minimal Blocks");
+  menuItems.find(i => i.title === "Clock")!.click();
+  expect(context.minimalBlocks).toBe(false);
+  expect(context.plugin.persist).not.toHaveBeenCalled();
+  context.mode = "week";
+  expect(open()).toEqual(["Vertical", "Blocks", "Tasks list", "Minimal Blocks"]);
+  menuItems.find(i => i.title === "Blocks")!.click();
+  expect(data.weekLayout).toBe("blocks");
+  expect(context.plugin.persist).toHaveBeenCalledOnce();
+  context.mode = "month";
+  expect(open()).toEqual(["Day", "Week"]);
+  menuItems[0].click();
+  expect(context.mode).toBe("day");
+  expect(context.syncVisible).toHaveBeenCalledOnce();
 });
 
 it("renders each calendar layout without legacy inbox controls", () => {

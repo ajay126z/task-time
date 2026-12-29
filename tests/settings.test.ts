@@ -539,6 +539,17 @@ it("shows only applicable provider and range options and refreshes without savin
   expect(names()).toContain("Day block calculation range");
 });
 
+it("opens Focus in a compact dialog by default and resets full screen with Appearance", async () => {
+  const f = fixture();
+  expect(f.plugin.data.focusFullScreen).toBe(false);
+  await f.render("Open Focus mode in full screen").change(true);
+  expect(configuration(f.plugin.data).focusFullScreen).toBe(true);
+  expect(configuration({ focusFullScreen: "false" }).focusFullScreen).toBe(false);
+  vi.mocked(confirmAction).mockResolvedValueOnce(true);
+  await f.render("Reset Appearance").click();
+  expect(f.plugin.data.focusFullScreen).toBe(false);
+});
+
 it("persists planner tooltips and notifications independently and resets them with Appearance", async () => {
   const f = fixture();
   expect(f.plugin.data).toMatchObject({ showPlannerTooltips: true, showNotifications: true });

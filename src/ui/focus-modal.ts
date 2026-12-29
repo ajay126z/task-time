@@ -1,3 +1,4 @@
+import { keepFocusAwake, type ScreenState } from "./focus-wake-lock";
 import { enabledActivityColors, tintActivity } from "./activity-tint";
 import { Modal, Notice } from "obsidian";
 import type TaskTimePlugin from "../main";
@@ -10,6 +11,9 @@ import { renderTaskTitle } from "./task-links";
 /** A live projection of the schedule. Only an explicit completion can write to a note. */
 export class FocusModal extends Modal {
   private timer?: number;
+  private wake?: ReturnType<typeof keepFocusAwake>;
+  private screenState: ScreenState = "off";
+  private screenButton?: HTMLButtonElement;
   private day = "";
   private loading = false;
   private saving = false;
@@ -23,15 +27,43 @@ export class FocusModal extends Modal {
 
   onOpen() {
     this.modalEl.addClass("tasktime-focus");
+    this.modalEl.classList.toggle("tasktime-focus-fullscreen", this.plugin.data.focusFullScreen);
     this.setTitle("Focus mode");
-    this.timer = window.setInterval(() => this.refresh(false), 1000);
+    // The modal can have its own document without screen wake permissions.
+    this.wake = keepFocusAwake(this.app.workspace.containerEl.ownerDocument, state => {
+      this.screenState = state;
+      this.updateScreenButton();
+    });
+    this.timer = this.contentEl.win.setInterval(() => this.refresh(false), 1000);
     this.refresh();
   }
 
-  onClose() {
-    window.clearInterval(this.timer);
+  private updateScreenButton() {
+    const button = this.screenButton;
+    if (!button) return;
+    const state = this.screenState;
+    button.disabled = state === "unsupported";
+    button.setAttribute("aria-pressed", String(state === "awake"));
+    button.setText({
+      unsupported: "Keep screen on unavailable",
+      released: "Screen may sleep · Retry",
+      off: "Keep screen on",
+      pending: "Keeping screen on… Cancel",
+      awake: "Screen stays on · Allow sleep",
+    }[state]);
+  }
+
+  private stop() {
+    this.contentEl.win.clearInterval(this.timer);
     this.timer = undefined;
     this.updateTime = undefined;
+    this.screenButton = undefined;
+    this.wake?.dispose();
+    this.wake = undefined;
+  }
+
+  onClose() {
+    this.stop();
     this.contentEl.empty();
     this.closed();
   }
@@ -51,8 +83,7 @@ export class FocusModal extends Modal {
       }, () => {
         this.loading = false;
         this.contentEl.setText("Could not load the schedule. Reopen Focus mode to retry.");
-        window.clearInterval(this.timer);
-        this.timer = undefined;
+        this.stop();
       });
       return;
     }
@@ -129,6 +160,9 @@ export class FocusModal extends Modal {
       }
       upcoming.createDiv({ cls: "tasktime-focus-transition", text: info.join(" · ") });
     } else upcoming.setText("Nothing else scheduled through tomorrow");
+    this.screenButton = root.createEl("button", { cls: "tasktime-focus-awake", attr: { type: "button" } });
+    this.screenButton.onclick = () => this.wake?.setEnabled(this.screenState !== "awake" && this.screenState !== "pending");
+    this.updateScreenButton();
     const actions = root.createDiv({ cls: "tasktime-focus-actions" });
     actions.createEl("button", { text: "Close" }).onclick = () => this.close();
     if (current && !current.plainBullet) {

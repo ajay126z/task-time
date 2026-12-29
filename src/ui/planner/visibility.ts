@@ -1,3 +1,4 @@
+import type { Menu } from "obsidian";
 import { viewBlockDuration } from "../../core/config";
 import type { PlannerContext } from "./context";
 import { iconButton, showPlannerMenu } from "./icon-button";
@@ -11,11 +12,15 @@ interface Option {
   toggle: () => void;
 }
 
-/** Menu items and wide-pane shortcuts share the same state and actions. */
-export function renderVisibilityControls(parent: HTMLElement, context: VisibilityContext, hasTimeline: boolean, mobile: boolean) {
+export function hasSchedule(context: VisibilityContext) {
+  return context.mode === "day" || (context.mode === "week" && context.plugin.data.weekLayout !== "list");
+}
+
+/** Collect the same toggles for the pane menu, fallback menu and desktop shortcuts. */
+function visibilityOptions(context: VisibilityContext, parent?: HTMLElement) {
+  const hasTimeline = hasSchedule(context);
   const { mode, plugin } = context;
   const data = plugin.data;
-  parent.setAttribute("data-view-options", data.desktopViewOptions);
   const options: Option[] = [];
   function add(title: string, icon: string, checked: boolean, change: () => void, tooltip?: string) {
     const toggle = () => {
@@ -25,7 +30,7 @@ export function renderVisibilityControls(parent: HTMLElement, context: Visibilit
     };
     options.push({ title, icon, checked, toggle });
     const label = title === "Weekly Tasks" ? title : title.toLowerCase();
-    if (mobile) return;
+    if (!parent) return;
     const button = iconButton(parent, icon, tooltip ?? `${checked ? "Hide" : "Show"} ${label}`, toggle);
     button.addClass("tasktime-visibility-shortcut");
     if (!tooltip) button.setAttribute("aria-expanded", String(checked));
@@ -64,20 +69,33 @@ export function renderVisibilityControls(parent: HTMLElement, context: Visibilit
       data.hideTimeBlocks[mode] = !data.hideTimeBlocks[mode];
     })?.addClass("tasktime-blocks-toggle");
   }
+  return options;
+}
+
+export function populateViewOptions(menu: Menu, context: VisibilityContext, mobile: boolean, options = visibilityOptions(context)) {
+  const { plugin } = context;
+  for (const option of options) {
+    menu.addItem(item => item.setTitle(option.title).setIcon(option.icon).setChecked(option.checked).onClick(option.toggle));
+  }
+  if (mobile && options.length) menu.addSeparator();
+  if (mobile && plugin.canUndoSchedule) {
+    menu.addItem(item => item.setTitle("Undo last schedule change").setIcon("undo-2").onClick(() => void plugin.undoSchedule()));
+  }
+  menu.addItem(item => item.setTitle("Open focus mode").setIcon("focus").onClick(() => plugin.openFocus()));
+  const screen = context.screen;
+  if (screen) menu.addItem(item => item.setTitle(screen.active ? "Exit full screen" : "Full screen")
+    .setIcon(screen.active ? "minimize-2" : "maximize-2").onClick(() => screen.toggle()));
+  if (mobile && !screen?.active) {
+    menu.addItem(item => item.setTitle("Open in main pane").setIcon("panel-top").onClick(() => void plugin.openInMainPane()));
+  }
+}
+
+export function renderVisibilityControls(parent: HTMLElement, context: VisibilityContext, mobile: boolean) {
+  parent.setAttribute("data-view-options", context.plugin.data.desktopViewOptions);
+  const options = visibilityOptions(context, mobile ? undefined : parent);
   if (!mobile && !options.length && !context.screen) return;
-  const trigger = iconButton(parent, "eye", "View options", () => showPlannerMenu(trigger, menu => {
-    for (const option of options) {
-      menu.addItem(item => item.setTitle(option.title).setIcon(option.icon).setChecked(option.checked).onClick(option.toggle));
-    }
-    if (mobile && options.length) menu.addSeparator();
-    if (mobile && plugin.canUndoSchedule) {
-      menu.addItem(item => item.setTitle("Undo last schedule change").setIcon("undo-2").onClick(() => void plugin.undoSchedule()));
-    }
-    menu.addItem(item => item.setTitle("Open focus mode").setIcon("focus").onClick(() => plugin.openFocus()));
-    const screen = context.screen;
-    if (screen) menu.addItem(item => item.setTitle(screen.active ? "Exit full screen" : "Full screen")
-      .setIcon(screen.active ? "minimize-2" : "maximize-2").onClick(() => screen.toggle()));
-  }));
+  const trigger = iconButton(parent, "eye", "View options", () =>
+    showPlannerMenu(trigger, menu => populateViewOptions(menu, context, mobile, options)));
   trigger.addClass("tasktime-visibility-menu");
   trigger.setAttribute("aria-haspopup", "menu");
   trigger.setAttribute("aria-expanded", "false");
