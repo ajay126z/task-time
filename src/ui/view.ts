@@ -1,5 +1,5 @@
 import { clearTouchSelection } from "./calendar/touch-selection";
-import { plannerTooltip, showPlannerMenu } from "./planner/icon-button";
+import { mobileMenuTrigger, oncePerOpening, plannerTooltip } from "./planner/icon-button";
 import { activityLegend, type TrackActivity } from "./calendar/activity-legend";
 import { paintPalette } from "./planner/paint-palette";
 import { enabledActivityColors } from "./activity-tint";
@@ -183,10 +183,10 @@ export class TaskTimeView extends ItemView {
     if (source !== "more-options" || !this.hasMobileHeader()) return;
     menu.addSeparator();
     if (this.minimalBlocks) {
-      menu.addItem(item => item.setTitle("Exit Minimal Blocks").setIcon("maximize-2").onClick(() => {
+      menu.addItem(item => item.setTitle("Exit Minimal Blocks").setIcon("maximize-2").onClick(oncePerOpening(() => {
         this.minimalBlocks = false;
         this.render();
-      }));
+      })));
     }
     populateViewOptions(menu, this.renderContext, true);
   }
@@ -200,9 +200,8 @@ export class TaskTimeView extends ItemView {
       };
       this.screen = mobileScreen(this.app, this.contentEl, updateHeader);
       this.register(() => this.screen?.close());
-      const action = this.addAction("layout-grid", "Schedule layout", () => {
-        showPlannerMenu(action, menu => populateHeaderLayouts(menu, this.renderContext));
-      });
+      const action = this.addAction("layout-grid", "Schedule layout", event => openLayout(event));
+      const openLayout = mobileMenuTrigger(action, this.contentEl, menu => populateHeaderLayouts(menu, this.renderContext));
       this.mobileLayoutAction = action;
       this.registerEvent(this.app.workspace.on("layout-change", updateHeader));
       const headerObserver = new ResizeObserver(updateHeader);

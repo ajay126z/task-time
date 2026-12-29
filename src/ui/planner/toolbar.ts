@@ -1,12 +1,12 @@
 import { hasSchedule, renderVisibilityControls } from "./visibility";
-import { iconButton, plannerTooltip, showPlannerMenu } from "./icon-button";
+import { iconButton, mobileMenuTrigger, oncePerOpening, plannerTooltip } from "./icon-button";
 import { DAY_DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM } from "../calendar/zoom";
 import { mobileUI } from "../mobile";
 import { type Menu, setIcon } from "obsidian";
 import { weekStart } from "../../domain/weekly";
 import { renderPeriodNav } from "./period-nav";
 import type { PlannerContext } from "./context";
-type ToolbarContext = Pick<PlannerContext, "minimalBlocks" | "screen" | "displayedDays" | "mode" | "monthListJump" | "captureSpan" | "centerTimeline" | "syncVisible" | "render" | "hideAllDay" | "plugin" | "showTasks" | "date" | "weekScroll" | "focusNow" | "zoom" | "setZoom" | "selectDate">;
+type ToolbarContext = Pick<PlannerContext, "contentEl" | "minimalBlocks" | "screen" | "displayedDays" | "mode" | "monthListJump" | "captureSpan" | "centerTimeline" | "syncVisible" | "render" | "hideAllDay" | "plugin" | "showTasks" | "date" | "weekScroll" | "focusNow" | "zoom" | "setZoom" | "selectDate">;
 
 const layouts = {
   minimal: { name: "Minimal Blocks", icon: "minimize-2" },
@@ -118,7 +118,7 @@ function renderLayout(context: ToolbarContext, views: HTMLElement, mobile: boole
   const { selected, options, choose, populate } = layoutChoices(context, display);
   display(selected);
   if (mobile) {
-    picker.onclick = () => showPlannerMenu(picker, populate);
+    picker.onclick = mobileMenuTrigger(picker, context.contentEl, populate);
     return;
   }
   const layout = picker.createEl("select", { attr: { "aria-label": "Schedule layout", "data-tt-nav": "layout" } });
@@ -130,8 +130,8 @@ function renderLayout(context: ToolbarContext, views: HTMLElement, mobile: boole
 export function populateHeaderLayouts(menu: Menu, context: ToolbarContext) {
   if (context.mode === "month") {
     // Month has a single layout. Offer the other periods at the selected date.
-    menu.addItem(item => item.setTitle("Day").setIcon("calendar-days").onClick(() => switchView(context, "day")));
-    menu.addItem(item => item.setTitle("Week").setIcon("calendar-range").onClick(() => switchView(context, "week")));
+    menu.addItem(item => item.setTitle("Day").setIcon("calendar-days").onClick(oncePerOpening(() => switchView(context, "day"))));
+    menu.addItem(item => item.setTitle("Week").setIcon("calendar-range").onClick(oncePerOpening(() => switchView(context, "week"))));
     return;
   }
   layoutChoices(context).populate(menu);
@@ -174,7 +174,7 @@ function layoutChoices(context: ToolbarContext, display?: (key: keyof typeof lay
   function populate(menu: Menu) {
     for (const key of options) {
       menu.addItem(item => item.setTitle(layouts[key].name).setIcon(layouts[key].icon)
-        .setChecked(key === selected).onClick(() => choose(key)));
+        .setChecked(key === selected).onClick(oncePerOpening(() => choose(key))));
     }
   }
   return { selected, options, choose, populate };

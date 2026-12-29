@@ -1643,10 +1643,10 @@ var SeriesManager = class extends import_obsidian4.Modal {
     details.ontoggle = () => {
       if (!details.open || details.childElementCount > 1) return;
       for (const { owner, date } of entries) {
-        const active2 = activeSegment(rules, owner, date);
-        const desc = owner.generated.has(date) ? "Independent copy created" : active2 ? "Skipped" : "Skipped \xB7 outside current schedule";
+        const active3 = activeSegment(rules, owner, date);
+        const desc = owner.generated.has(date) ? "Independent copy created" : active3 ? "Skipped" : "Skipped \xB7 outside current schedule";
         const row = new import_obsidian4.Setting(details).setName(date).setDesc(desc);
-        if (owner.skipped.has(date) && active2 && !pending) row.addButton((b) => b.setButtonText("Restore").onClick(() => {
+        if (owner.skipped.has(date) && active3 && !pending) row.addButton((b) => b.setButtonText("Restore").onClick(() => {
           void this.plugin.manageDate({ snapshot: this.snapshot, rule: owner, date }, "undo").then((ok) => {
             if (ok) this.reload();
           });
@@ -2432,11 +2432,11 @@ var FutureRepeats = class {
   created(file) {
     const { repeatsEnabled, generateFutureRepeats, repeatNotePath: repeatNotePath2, noteSource, journalName, noteHeading } = this.data();
     if (!repeatsEnabled || !generateFutureRepeats || !repeatNotePath2 || !(file instanceof import_obsidian7.TFile) || file.extension !== "md") return;
-    const active2 = () => {
+    const active3 = () => {
       const data = this.data();
       return !this.stopped && data.repeatsEnabled && data.generateFutureRepeats && data.repeatNotePath === repeatNotePath2 && data.noteSource === noteSource && data.journalName === journalName && data.noteHeading === noteHeading;
     };
-    this.recent.set(file, { at: Date.now(), active: active2 });
+    this.recent.set(file, { at: Date.now(), active: active3 });
     this.schedule(file);
   }
   schedule(note) {
@@ -2449,9 +2449,9 @@ var FutureRepeats = class {
       void this.fill(note, entry.active).catch(this.report);
     }, 1e3));
   }
-  async fill(file, active2) {
+  async fill(file, active3) {
     const path = file.path;
-    const current = () => active2() && file.path === path && this.app.vault.getFileByPath(path) === file;
+    const current = () => active3() && file.path === path && this.app.vault.getFileByPath(path) === file;
     if (!current() || path === this.data().repeatNotePath) return;
     const { noteSource, journalName } = this.data();
     const day = await dateOfNote(file, { app: this.app, noteSource, journalName });
@@ -2924,9 +2924,9 @@ ${this.data.weekStartsOn}`;
     if (signature !== this.signature()) throw new Error("Daily-note settings changed. Please retry.");
     return file;
   }
-  async generateDay(day, existingOnly, active2, expectedFile, review) {
+  async generateDay(day, existingOnly, active3, expectedFile, review) {
     const signature = this.signature();
-    const current = () => active2() && signature === this.signature();
+    const current = () => active3() && signature === this.signature();
     if (!current()) return;
     if (existingOnly) {
       const file = await findDailyNote(day, this.context());
@@ -3060,9 +3060,9 @@ ${this.data.weekStartsOn}`;
   manageDate(edit, action) {
     const { snapshot, rule, date } = edit;
     return this.updateSeries(snapshot, async () => {
-      const active2 = activeSegment(snapshot.rules, rule, date);
-      if (!active2 || action === "stop" && rule.stop || action !== "undo" && active2 !== rule) throw new Error("This date is outside the active schedule.");
-      const chain = history(snapshot.rules, active2);
+      const active3 = activeSegment(snapshot.rules, rule, date);
+      if (!active3 || action === "stop" && rule.stop || action !== "undo" && active3 !== rule) throw new Error("This date is outside the active schedule.");
+      const chain = history(snapshot.rules, active3);
       if (chain.some((r) => r.pending)) throw new Error("Review recovery first.");
       return changeSchedule(snapshot.text, { id: rule.id, date }, action);
     });
@@ -6366,9 +6366,9 @@ function drawDial(parent, o) {
   });
   const range = (start, duration) => `${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)} \xB7 ${formatDuration(duration)}`;
   const previewPlan = () => {
-    const active2 = drag;
-    if (!active2 || active2.copying) return o.plan;
-    return o.plan.map((a) => a.id === active2.id ? { ...a, start: active2.cur.start, duration: active2.cur.duration } : a).sort((a, b) => a.start - b.start);
+    const active3 = drag;
+    if (!active3 || active3.copying) return o.plan;
+    return o.plan.map((a) => a.id === active3.id ? { ...a, start: active3.cur.start, duration: active3.cur.duration } : a).sort((a, b) => a.start - b.start);
   };
   const paint = () => {
     var _a2, _b2;
@@ -6473,8 +6473,8 @@ function drawDial(parent, o) {
       const original = o.plan.find((a) => a.id === slot.id);
       if (!original) continue;
       if (o.date) path.setAttribute("data-tt-slot", o.date + "/" + original.start);
-      const active2 = drag && !drag.copying && drag.id === slot.id ? drag : null;
-      const shown = active2 ? active2.cur : { start: original.start, duration: original.duration };
+      const active3 = drag && !drag.copying && drag.id === slot.id ? drag : null;
+      const shown = active3 ? active3.cur : { start: original.start, duration: original.duration };
       const label = range(shown.start, shown.duration);
       path.setAttribute("aria-label", `${original.plainBullet ? "Event \xB7 " : ""}${original.name} ${label}`);
       if (o.trackActivity) applyActivityTint(path, o.trackActivity(path, original));
@@ -6493,8 +6493,8 @@ function drawDial(parent, o) {
       path.classList.toggle("is-past", taskIsPast(original, !!o.pastDay, o.nowMin));
       if (original.done) path.classList.add("is-done");
       else if (o.nowMin !== null && o.nowMin >= original.start && o.nowMin < original.start + original.duration) path.classList.add("is-current");
-      if (active2) path.classList.add("is-dragging");
-      if (active2 && !active2.valid) path.classList.add("is-invalid-drop");
+      if (active3) path.classList.add("is-dragging");
+      if (active3 && !active3.valid) path.classList.add("is-invalid-drop");
       markRepeat(path, original);
       path.addEventListener("keydown", (e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -7044,7 +7044,7 @@ function blockGestures(body, o, horizontal, range) {
       const id = down.pointerId;
       const first = columns.get(day).find((t) => t.start + t.duration > task.start).start;
       if (touch) o.onBusy(true);
-      let active2 = false, moved = false, finished = false;
+      let active3 = false, moved = false, finished = false;
       let popup;
       let painted = [];
       let lastTile;
@@ -7109,7 +7109,7 @@ function blockGestures(body, o, horizontal, range) {
       };
       let clearSelection;
       const begin = () => {
-        active2 = true;
+        active3 = true;
         if (!touch) o.onBusy(true);
         try {
           button.setPointerCapture(id);
@@ -7132,12 +7132,12 @@ function blockGestures(body, o, horizontal, range) {
       const move = (event) => {
         if (event.pointerId !== id) return;
         if (!moved && Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) < 6) return;
-        if (touch && !active2) {
+        if (touch && !active3) {
           cancel();
           return;
         }
         event.preventDefault();
-        if (!active2) begin();
+        if (!active3) begin();
         if (!moved) clearSelection == null ? void 0 : clearSelection();
         if (!moved && mobile) for (const p of parts) p.button.classList.add("tasktime-touch-origin");
         moved = true;
@@ -7166,9 +7166,9 @@ function blockGestures(body, o, horizontal, range) {
         if (mobile && moved) for (const p of parts) p.button.classList.remove("tasktime-touch-origin");
         if (!up) clearSelection == null ? void 0 : clearSelection();
         const converted = allDay.finish(!!up && moved);
-        if (active2 || touch) o.onBusy(false);
+        if (active3 || touch) o.onBusy(false);
         if (converted) return;
-        if (up && (!active2 || direct2 && !forced && !moved) && !gesture.held(down, up)) o.onOpen(day, task);
+        if (up && (!active3 || direct2 && !forced && !moved) && !gesture.held(down, up)) o.onOpen(day, task);
         if (result && (result.day !== day || result.start !== task.start || result.duration !== task.duration)) {
           if (copying) (_b = o.onCopy) == null ? void 0 : _b.call(o, day, task.id, result.day, result.start);
           else o.onMove(day, task.id, result.day, result.start, result.duration);
@@ -7188,7 +7188,7 @@ function blockGestures(body, o, horizontal, range) {
         }
       };
       const untrack = trackTaskDrag(button, cancel);
-      const releaseTouch = touch ? registerTimeTouch(doc, id, () => active2, cancel) : void 0;
+      const releaseTouch = touch ? registerTimeTouch(doc, id, () => active3, cancel) : void 0;
       doc.addEventListener("pointermove", move, { capture: true, passive: false });
       doc.addEventListener("pointerup", release, true);
       doc.addEventListener("pointercancel", interrupted, true);
@@ -9701,14 +9701,46 @@ function iconButton(nav, icon, label, onClick) {
   plannerTooltip(b, label);
   return b;
 }
-function showPlannerMenu(trigger, populate) {
+function oncePerOpening(action) {
+  let handled = false;
+  return () => {
+    if (handled) return;
+    handled = true;
+    action();
+  };
+}
+var active2 = /* @__PURE__ */ new WeakMap();
+var dismissed = /* @__PURE__ */ new WeakMap();
+function mobileMenuTrigger(trigger, pane, populate) {
+  trigger.addEventListener("pointerdown", () => dismissed.delete(pane));
+  return (event) => {
+    if (active2.has(pane)) return;
+    const lastHide = dismissed.get(pane);
+    if (lastHide !== void 0 && (event == null ? void 0 : event.detail) > 0 && Date.now() - lastHide < 350) return;
+    showPlannerMenu(trigger, populate, pane);
+  };
+}
+function showPlannerMenu(trigger, populate, pane) {
   if (trigger.getAttribute("aria-expanded") === "true") return;
   const menu = new import_obsidian22.Menu();
   populate(menu);
   const bounds = trigger.getBoundingClientRect();
   trigger.setAttribute("aria-expanded", "true");
-  menu.onHide(() => trigger.setAttribute("aria-expanded", "false"));
-  menu.showAtPosition({ x: bounds.left, y: bounds.bottom }, trigger.ownerDocument);
+  if (pane) active2.set(pane, menu);
+  const release = oncePerOpening(() => {
+    trigger.setAttribute("aria-expanded", "false");
+    if (pane) {
+      active2.delete(pane);
+      dismissed.set(pane, Date.now());
+    }
+  });
+  menu.onHide(release);
+  try {
+    menu.showAtPosition({ x: bounds.left, y: bounds.bottom }, trigger.ownerDocument);
+  } catch (error) {
+    release();
+    throw error;
+  }
 }
 
 // src/ui/planner/paint-palette.ts
@@ -9854,10 +9886,10 @@ function bindDateSwipe(nav, move) {
   }, true);
 }
 function mobileScreen(app, root, onChange) {
-  let active2;
+  let active3;
   function toggle() {
-    if (active2) {
-      active2.close();
+    if (active3) {
+      active3.close();
       return;
     }
     const parent = root.parentElement;
@@ -9873,15 +9905,15 @@ function mobileScreen(app, root, onChange) {
     };
     sheet.onClose = () => {
       parent.insertBefore(root, (sibling == null ? void 0 : sibling.parentNode) === parent ? sibling : null);
-      active2 = void 0;
+      active3 = void 0;
       onChange();
     };
-    active2 = sheet;
+    active3 = sheet;
     sheet.open();
   }
   return { toggle, get active() {
-    return !!active2;
-  }, close: () => active2 == null ? void 0 : active2.close() };
+    return !!active3;
+  }, close: () => active3 == null ? void 0 : active3.close() };
 }
 
 // src/ui/planner/week-display.ts
@@ -10183,17 +10215,17 @@ function drawDaySlices(root, data, plan, minute, expanded, onToggle) {
   const duration = viewBlockDuration(data, "day");
   if (!duration) return;
   const slices = daySlices(data.daySliceSchedule, plan, duration, minute, timeBlockHours(data, "day"));
-  const active2 = slices.find((slice) => slice.current !== null);
+  const active3 = slices.find((slice) => slice.current !== null);
   const panel = root.createEl("details", { cls: "tasktime-slices" });
   panel.open = expanded;
   panel.ontoggle = () => {
     if (panel.isConnected) onToggle(panel.open);
   };
-  panel.createEl("summary", { text: active2 ? `${active2.name} \xB7 ${formatBlocks(active2.available)} free of ${formatBlocks(active2.remaining)} left` : "Day slices" });
+  panel.createEl("summary", { text: active3 ? `${active3.name} \xB7 ${formatBlocks(active3.available)} free of ${formatBlocks(active3.remaining)} left` : "Day slices" });
   const list2 = panel.createDiv({ cls: "tasktime-slice-list" });
   for (const slice of slices) {
     const row = list2.createDiv({ cls: "tasktime-slice" });
-    if (slice === active2) row.setAttribute("aria-current", "time");
+    if (slice === active3) row.setAttribute("aria-current", "time");
     row.createSpan({ text: slice.name });
     const past = minute !== null && slice.end <= minute;
     row.createSpan({ text: past ? "Elapsed" : `${formatBlocks(slice.available)} free of ${formatBlocks(slice.remaining)} left` });
@@ -10744,8 +10776,8 @@ var PlannerTaskLists = class {
     const mobile = mobileUI(root.ownerDocument);
     const list2 = root.createEl("ul", { cls: "tasktime-list", attr: { tabindex: "0", "aria-label": "Scheduled tasks" } });
     for (const a of plan) {
-      const active2 = nowMin !== null && nowMin >= a.start && nowMin < a.start + a.duration;
-      const li = list2.createEl("li", { cls: active2 ? "tasktime-item is-active" : "tasktime-item" });
+      const active3 = nowMin !== null && nowMin >= a.start && nowMin < a.start + a.duration;
+      const li = list2.createEl("li", { cls: active3 ? "tasktime-item is-active" : "tasktime-item" });
       li.setAttribute("data-tt-slot", date + "/" + a.start);
       const tint = tintActivity(li, a.name, this.colors);
       markRepeat(li, a);
@@ -10887,7 +10919,7 @@ function visibilityOptions(context, parent) {
   function add(title, icon, checked, change, tooltip) {
     const toggle = () => {
       change();
-      context.render();
+      if (parent) context.render();
       void plugin.persist();
     };
     options.push({ title, icon, checked, toggle });
@@ -10938,25 +10970,28 @@ function visibilityOptions(context, parent) {
 }
 function populateViewOptions(menu, context, mobile, options = visibilityOptions(context)) {
   const { plugin } = context;
+  const select = mobile ? oncePerOpening : (action) => action;
   for (const option of options) {
-    menu.addItem((item) => item.setTitle(option.title).setIcon(option.icon).setChecked(option.checked).onClick(option.toggle));
+    menu.addItem((item) => item.setTitle(option.title).setIcon(option.icon).setChecked(option.checked).onClick(select(option.toggle)));
   }
   if (mobile && options.length) menu.addSeparator();
   if (mobile && plugin.canUndoSchedule) {
-    menu.addItem((item) => item.setTitle("Undo last schedule change").setIcon("undo-2").onClick(() => void plugin.undoSchedule()));
+    menu.addItem((item) => item.setTitle("Undo last schedule change").setIcon("undo-2").onClick(select(() => void plugin.undoSchedule())));
   }
-  menu.addItem((item) => item.setTitle("Open focus mode").setIcon("focus").onClick(() => plugin.openFocus()));
+  menu.addItem((item) => item.setTitle("Open focus mode").setIcon("focus").onClick(select(() => plugin.openFocus())));
   const screen = context.screen;
-  if (screen) menu.addItem((item) => item.setTitle(screen.active ? "Exit full screen" : "Full screen").setIcon(screen.active ? "minimize-2" : "maximize-2").onClick(() => screen.toggle()));
+  if (screen) menu.addItem((item) => item.setTitle(screen.active ? "Exit full screen" : "Full screen").setIcon(screen.active ? "minimize-2" : "maximize-2").onClick(select(() => screen.toggle())));
   if (mobile && !(screen == null ? void 0 : screen.active)) {
-    menu.addItem((item) => item.setTitle("Open in main pane").setIcon("panel-top").onClick(() => void plugin.openInMainPane()));
+    menu.addItem((item) => item.setTitle("Open in main pane").setIcon("panel-top").onClick(select(() => void plugin.openInMainPane())));
   }
 }
 function renderVisibilityControls(parent, context, mobile) {
   parent.setAttribute("data-view-options", context.plugin.data.desktopViewOptions);
-  const options = visibilityOptions(context, mobile ? void 0 : parent);
-  if (!mobile && !options.length && !context.screen) return;
-  const trigger = iconButton(parent, "eye", "View options", () => showPlannerMenu(trigger, (menu) => populateViewOptions(menu, context, mobile, options)));
+  const options = mobile ? void 0 : visibilityOptions(context, parent);
+  if (!mobile && !(options == null ? void 0 : options.length) && !context.screen) return;
+  const populate = (menu) => populateViewOptions(menu, context, mobile, options);
+  const trigger = iconButton(parent, "eye", "View options", () => showPlannerMenu(trigger, populate));
+  if (mobile) trigger.onclick = mobileMenuTrigger(trigger, context.contentEl, populate);
   trigger.addClass("tasktime-visibility-menu");
   trigger.setAttribute("aria-haspopup", "menu");
   trigger.setAttribute("aria-expanded", "false");
@@ -11066,7 +11101,7 @@ function renderLayout(context, views, mobile) {
   const { selected: selected2, options, choose, populate } = layoutChoices(context, display);
   display(selected2);
   if (mobile) {
-    picker.onclick = () => showPlannerMenu(picker, populate);
+    picker.onclick = mobileMenuTrigger(picker, context.contentEl, populate);
     return;
   }
   const layout = picker.createEl("select", { attr: { "aria-label": "Schedule layout", "data-tt-nav": "layout" } });
@@ -11076,8 +11111,8 @@ function renderLayout(context, views, mobile) {
 }
 function populateHeaderLayouts(menu, context) {
   if (context.mode === "month") {
-    menu.addItem((item) => item.setTitle("Day").setIcon("calendar-days").onClick(() => switchView(context, "day")));
-    menu.addItem((item) => item.setTitle("Week").setIcon("calendar-range").onClick(() => switchView(context, "week")));
+    menu.addItem((item) => item.setTitle("Day").setIcon("calendar-days").onClick(oncePerOpening(() => switchView(context, "day"))));
+    menu.addItem((item) => item.setTitle("Week").setIcon("calendar-range").onClick(oncePerOpening(() => switchView(context, "week"))));
     return;
   }
   layoutChoices(context).populate(menu);
@@ -11117,7 +11152,7 @@ function layoutChoices(context, display) {
   };
   function populate(menu) {
     for (const key of options) {
-      menu.addItem((item) => item.setTitle(layouts[key].name).setIcon(layouts[key].icon).setChecked(key === selected2).onClick(() => choose(key)));
+      menu.addItem((item) => item.setTitle(layouts[key].name).setIcon(layouts[key].icon).setChecked(key === selected2).onClick(oncePerOpening(() => choose(key))));
     }
   }
   return { selected: selected2, options, choose, populate };
@@ -11407,10 +11442,10 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
     if (source !== "more-options" || !this.hasMobileHeader()) return;
     menu.addSeparator();
     if (this.minimalBlocks) {
-      menu.addItem((item) => item.setTitle("Exit Minimal Blocks").setIcon("maximize-2").onClick(() => {
+      menu.addItem((item) => item.setTitle("Exit Minimal Blocks").setIcon("maximize-2").onClick(oncePerOpening(() => {
         this.minimalBlocks = false;
         this.render();
-      }));
+      })));
     }
     populateViewOptions(menu, this.renderContext, true);
   }
@@ -11426,9 +11461,8 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
         var _a;
         return (_a = this.screen) == null ? void 0 : _a.close();
       });
-      const action = this.addAction("layout-grid", "Schedule layout", () => {
-        showPlannerMenu(action, (menu) => populateHeaderLayouts(menu, this.renderContext));
-      });
+      const action = this.addAction("layout-grid", "Schedule layout", (event) => openLayout(event));
+      const openLayout = mobileMenuTrigger(action, this.contentEl, (menu) => populateHeaderLayouts(menu, this.renderContext));
       this.mobileLayoutAction = action;
       this.registerEvent(this.app.workspace.on("layout-change", updateHeader));
       const headerObserver = new ResizeObserver(updateHeader);
@@ -11559,8 +11593,8 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
     const oldDial = root.querySelector(".tasktime-dial-viewport");
     if (oldDial) this.dialScroll = { left: oldDial.scrollLeft, top: oldDial.scrollTop };
     this.clockActivities = void 0;
-    const active2 = root.ownerDocument.activeElement;
-    const navFocus = active2 && root.contains(active2) ? active2.getAttribute("data-tt-nav") : null;
+    const active3 = root.ownerDocument.activeElement;
+    const navFocus = active3 && root.contains(active3) ? active3.getAttribute("data-tt-nav") : null;
     clearTouchSelection(root);
     root.empty();
     root.style.setProperty("--tasktime-grid-light", String(this.plugin.data.gridLightVisibility / 100));
@@ -12040,15 +12074,15 @@ var TaskTimePlugin = class extends import_obsidian30.Plugin {
   async generateRepeats(existingOnly = false) {
     const today = dateKey(/* @__PURE__ */ new Date());
     const { repeatNotePath: repeatNotePath2, noteSource, journalName, noteHeading } = this.data;
-    const active2 = () => !this.stopped && this.data.repeatsEnabled && this.data.autoGenerateRepeats && !!repeatNotePath2 && this.data.repeatNotePath === repeatNotePath2 && this.data.noteSource === noteSource && this.data.journalName === journalName && this.data.noteHeading === noteHeading && today === dateKey(/* @__PURE__ */ new Date());
-    if (this.generating || !active2()) return;
+    const active3 = () => !this.stopped && this.data.repeatsEnabled && this.data.autoGenerateRepeats && !!repeatNotePath2 && this.data.repeatNotePath === repeatNotePath2 && this.data.noteSource === noteSource && this.data.journalName === journalName && this.data.noteHeading === noteHeading && today === dateKey(/* @__PURE__ */ new Date());
+    if (this.generating || !active3()) return;
     this.generating = true;
     try {
       const ask = !existingOnly && this.data.askForRepeatNote;
-      await this.tasks.generateDay(today, !ask, () => active2() && (!ask || this.data.askForRepeatNote));
+      await this.tasks.generateDay(today, !ask, () => active3() && (!ask || this.data.askForRepeatNote));
       if (!existingOnly && this.data.generateMissedRepeats) {
         for (let n = 1; n <= 7; n++) {
-          await this.tasks.generateDay(addDays(today, -n), true, () => active2() && this.data.generateMissedRepeats);
+          await this.tasks.generateDay(addDays(today, -n), true, () => active3() && this.data.generateMissedRepeats);
         }
       }
     } catch (error) {
@@ -12445,8 +12479,8 @@ var TaskTimePlugin = class extends import_obsidian30.Plugin {
     const edit = await this.followingEdit(task);
     if (edit) this.editSeries(edit);
   }
-  async reviewedCopies(day, active2, file) {
-    const result = await this.tasks.generateDay(day, !!file, active2, file, async (ready, conflicts) => {
+  async reviewedCopies(day, active3, file) {
+    const result = await this.tasks.generateDay(day, !!file, active3, file, async (ready, conflicts) => {
       if (!ready.length) {
         new import_obsidian30.Notice(conflicts.length ? "All remaining repeats have time conflicts." : "No planned repeats to save for " + day + ".");
         return false;
@@ -12460,15 +12494,15 @@ var TaskTimePlugin = class extends import_obsidian30.Plugin {
   async addFutureRepeats(file) {
     const { repeatNotePath: repeatNotePath2, noteSource, journalName } = this.data;
     const path = file.path;
-    const active2 = () => !this.stopped && this.data.repeatsEnabled && this.data.generateFutureRepeats && !!repeatNotePath2 && path !== repeatNotePath2 && this.data.repeatNotePath === repeatNotePath2 && this.data.noteSource === noteSource && this.data.journalName === journalName && file.path === path && this.app.vault.getFileByPath(path) === file;
+    const active3 = () => !this.stopped && this.data.repeatsEnabled && this.data.generateFutureRepeats && !!repeatNotePath2 && path !== repeatNotePath2 && this.data.repeatNotePath === repeatNotePath2 && this.data.noteSource === noteSource && this.data.journalName === journalName && file.path === path && this.app.vault.getFileByPath(path) === file;
     try {
-      if (!active2()) return;
+      if (!active3()) return;
       const day = await dateOfNote(file, this.context());
       if (!day || day <= dateKey(/* @__PURE__ */ new Date())) {
         new import_obsidian30.Notice("Open a future Daily Note from your selected daily note source.");
         return;
       }
-      await this.reviewedCopies(day, () => active2() && day > dateKey(/* @__PURE__ */ new Date()), file);
+      await this.reviewedCopies(day, () => active3() && day > dateKey(/* @__PURE__ */ new Date()), file);
     } catch (error) {
       this.report(error);
     }

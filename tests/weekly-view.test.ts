@@ -1,4 +1,5 @@
 import { Menu } from "obsidian";
+import { populateViewOptions } from "../src/ui/planner/visibility";
 import { populateHeaderLayouts } from "../src/ui/planner/toolbar";
 import type { PlannerContext } from "../src/ui/planner/context";
 import * as taskDrag from "../src/ui/calendar/all-day-drag";
@@ -1781,4 +1782,105 @@ it("clears an armed activity when the row is hidden and opens the editor without
   vi.mocked(drawWeek).mock.lastCall![1].onNew(date, 620, 15);
   expect(plugin.openActivityModal).toHaveBeenCalledTimes(2);
   expect(plugin.addActivity).not.toHaveBeenCalled();
+});
+
+it.each(["day", "week"] as const)("closes the %s Tasks list once through a mobile toolbar rebuild", mode => {
+  vi.stubGlobal("document", { activeElement: null });
+  const data = configuration({ dayLayout: "blocks", weekLayout: "blocks", showDayTasks: true, showWeekTasks: true });
+  const root = new Node();
+  Object.assign(root.ownerDocument, { body: { classList: { contains: (name: string) => name === "is-mobile" } } });
+  const plugin = { data, getPlan: () => [], getAllDay: () => [], persist: vi.fn() };
+  const view = new TaskTimeView({} as never, plugin as never);
+  Object.assign(view, { mode, contentEl: root, date: "2026-12-09" });
+  plugin.persist.mockImplementation(() => view.refresh());
+  view.refresh();
+  const toolbar = () => root.querySelector(".tasktime-visibility-menu")!;
+  const click = (button: Node, detail = 1) => (button.onclick as (event: { detail: number }) => void)({ detail });
+  const before = toolbar();
+  click(before);
+  const hide = menuItems.find(i => i.title === "Tasks list")!;
+  expect(hide.checked).toBe(true);
+  hide.click();
+  hide.click();
+  expect(plugin.persist).toHaveBeenCalledOnce();
+  expect(toolbar()).not.toBe(before);
+  expect(root.querySelector(".tasktime-task-pane")).toBeNull();
+  click(toolbar());
+  const dismiss = menu.dismiss;
+  dismiss();
+  click(toolbar());
+  click(root.querySelector(".tasktime-layout-picker")!);
+  expect(menu.show).toHaveBeenCalledOnce();
+  toolbar().listeners.get("pointerdown")!({});
+  click(toolbar());
+  expect(menu.show).toHaveBeenCalledTimes(2);
+  dismiss(); // A late hide from the old menu must not release the new one.
+  const show = menuItems.find(i => i.title === "Tasks list")!;
+  expect(show.checked).toBe(false);
+  menu.dismiss();
+  show.click();
+  show.click();
+  expect(plugin.persist).toHaveBeenCalledTimes(2);
+  expect(root.querySelector(".tasktime-task-pane")).toBeTruthy();
+  click(toolbar(), 0);
+  expect(menu.show).toHaveBeenCalledTimes(3);
+  menu.dismiss();
+});
+
+it.each(["day", "week", "month"] as const)("handles each mobile %s view option once per opening", mode => {
+  const data = configuration({ dayLayout: "blocks", weekLayout: "vertical", weeklyTasksEnabled: true,
+    timeBlocksEnabled: true, dayHoursEnabled: true });
+  const plugin = { data, persist: vi.fn(), canUndoSchedule: true, undoSchedule: vi.fn(), openFocus: vi.fn(), openInMainPane: vi.fn() };
+  const screen = { active: false, toggle: vi.fn() };
+  const render = vi.fn();
+  const context = { plugin, mode, showTasks: true, hideAllDay: false, screen, render } as unknown as PlannerContext;
+  const open = () => populateViewOptions(new Menu(), context, true);
+  const commands = new Map([["Undo last schedule change", plugin.undoSchedule], ["Open focus mode", plugin.openFocus],
+    ["Open in main pane", plugin.openInMainPane], ["Full screen", screen.toggle]]);
+  open();
+  const titles = menuItems.map(item => item.title);
+  expect(new Set(titles).size).toBe(titles.length);
+  for (const title of titles) {
+    open();
+    const item = menuItems.find(i => i.title === title)!;
+    const command = commands.get(title);
+    const calls = command ?? plugin.persist;
+    calls.mockClear();
+    item.click();
+    item.click();
+    expect(calls, title).toHaveBeenCalledOnce();
+    if (!command) {
+      open();
+      expect(menuItems.find(i => i.title === title)?.checked, title).toBe(!item.checked);
+    }
+  }
+  expect(render).not.toHaveBeenCalled();
+  screen.active = true;
+  open();
+  const exit = menuItems.find(i => i.title === "Exit full screen")!;
+  screen.toggle.mockClear();
+  exit.click();
+  exit.click();
+  expect(screen.toggle).toHaveBeenCalledOnce();
+});
+
+it.each(["day", "week", "month"] as const)("dispatches every %s layout choice once per menu", mode => {
+  const open = () => {
+    const data = configuration({ dayLayout: "vertical", weekLayout: "vertical", enableWeekHorizontal: true });
+    const persist = vi.fn(), render = vi.fn(), syncVisible = vi.fn();
+    const context = { mode, minimalBlocks: false, plugin: { data, persist }, render, syncVisible } as unknown as PlannerContext;
+    populateHeaderLayouts(new Menu(), context);
+    return { persist, render, syncVisible };
+  };
+  open();
+  const titles = menuItems.map(item => item.title);
+  expect(new Set(titles).size).toBe(titles.length);
+  for (const title of titles) {
+    const { persist, render, syncVisible } = open();
+    const item = menuItems.find(i => i.title === title)!;
+    item.click();
+    item.click();
+    expect(persist.mock.calls.length + render.mock.calls.length, title).toBe(item.checked ? 0 : 1);
+    expect(syncVisible).toHaveBeenCalledTimes(mode === "month" ? 1 : 0);
+  }
 });
