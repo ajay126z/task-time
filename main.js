@@ -5271,9 +5271,13 @@ var ActivityModal = class extends import_obsidian14.Modal {
       var _a2;
       return b.setButtonText(((_a2 = this.existing) == null ? void 0 : _a2.repeat) ? "Skip" : "Delete").setDestructive().onClick(() => void this.remove());
     });
-    row.addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()));
+    row.addButton((b) => {
+      b.setButtonText("Cancel").onClick(() => this.close());
+      if (mobile) row.controlEl.prepend(b.buttonEl);
+    });
     row.addButton((b) => {
       submit = b.setCta().onClick(() => void this.save());
+      if (mobile) row.controlEl.prepend(b.buttonEl);
     });
     updateType();
     this.setBusy = (busy) => {
@@ -5282,8 +5286,11 @@ var ActivityModal = class extends import_obsidian14.Modal {
       if (busy) submit.setButtonText("Saving\u2026");
       else updateType();
     };
-    if (mobile) this.releaseSheet = presentTaskSheet(this, row.settingEl);
-    else row.setDesc("Ctrl / \u2318 + Enter to save");
+    if (mobile) {
+      row.controlEl.removeClass("setting-item-control");
+      this.releaseSheet = presentTaskSheet(this, row.controlEl);
+      row.settingEl.remove();
+    } else row.setDesc("Ctrl / \u2318 + Enter to save");
     contentEl.addEventListener("keydown", (event) => {
       if (event.defaultPrevented || event.isComposing || event.repeat || this.saving) return;
       if (event.key === "Escape") {

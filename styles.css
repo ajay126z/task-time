@@ -1616,14 +1616,16 @@
 .tasktime-sheet .tasktime-nested-row-actions { position: static; opacity: 1; pointer-events: auto; grid-column: 1/-1; justify-content: flex-end; }
 .tasktime-sheet .tasktime-nested-row .tasktime-nested-text { padding-inline-end: 8px; }
 .tasktime-sheet .tasktime-nested-editor button { min-height: 36px; min-width: 34px; }
-.tasktime-sheet .setting-item.tasktime-sheet-actions {
+.tasktime-sheet .tasktime-sheet-actions {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px;
   flex: none; margin: 0; border-top: 1px solid var(--background-modifier-border);
-  background: var(--background-primary); padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: var(--background-primary);
+  padding: 10px 12px calc(10px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
 }
-.tasktime-sheet-actions .setting-item-info { display: none; }
-.tasktime-sheet-actions .setting-item-control { flex: 1; display: flex; gap: 8px; }
-.tasktime-sheet-actions .setting-item-control button { min-height: 44px; padding-inline: 12px; flex: 1 0 auto; }
-.tasktime-sheet-actions .setting-item-control button.mod-cta { flex-grow: 2; }
+.tasktime-sheet .tasktime-sheet-actions > button {
+  width: 100%; min-width: 0; height: auto; min-height: 44px; margin: 0; padding: 6px 4px;
+  white-space: normal; overflow-wrap: anywhere; line-height: 1.25;
+}
 
 /* Keep the two mobile toolbar groups aligned as calendar content scrolls. */
 .is-mobile .tasktime-view > :is(.tasktime-toolbar, .tasktime-minimal-nav) {

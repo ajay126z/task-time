@@ -512,7 +512,17 @@ module.exports = class DesktopQA extends Plugin {
         const sheet = modal.modalEl.getBoundingClientRect();
         assert.ok(sheet.width <= 321 && sheet.height <= 430);
         assert.ok(Math.abs(sheet.bottom - modal.containerEl.getBoundingClientRect().bottom) <= 2);
-        assert.ok(save.getBoundingClientRect().height >= 44);
+        const checkFooter = labels => {
+          const buttons = [...modal.modalEl.querySelectorAll(".tasktime-sheet-actions > button")];
+          assert.deepEqual(buttons.map(b => b.textContent), labels);
+          const bounds = modal.modalEl.getBoundingClientRect();
+          const rects = buttons.map(b => b.getBoundingClientRect());
+          rects.forEach((r, i) => {
+            assert.ok(r.height >= 44 && r.width >= 44 && r.left >= bounds.left && r.right <= bounds.right);
+            assert.ok(r.top === rects[0].top && (!i || r.left > rects[i - 1].right));
+          });
+        };
+        checkFooter(["Add task", "Cancel"]);
         const editor = modal.contentEl;
         assert.equal(editor.querySelector("select").value, "task");
         const duration = editor.querySelector('input[type="number"]');
@@ -546,6 +556,15 @@ module.exports = class DesktopQA extends Plugin {
         pass("Task default, custom duration, preset selection, midnight boundary and all-day draft restoration");
         modal.close();
         assert.deepEqual(files(), ["Rules.md"]);
+        for (const plainBullet of [false, true]) {
+          t.openActivityModal(day(1), { id: "draft", name: "Draft", start: 240, duration: 60, plainBullet, done: false });
+          await until(() => modal?.modalEl.querySelector(".tasktime-sheet-actions .mod-cta"));
+          modal.containerEl.style.width = plainBullet ? "390px" : "320px";
+          await wait(280);
+          checkFooter(["Save", "Cancel", "Delete"]);
+          modal.modalEl.querySelector(".tasktime-sheet-actions > button:nth-child(2)").click();
+        }
+        pass("Mobile task and event actions stay in one primary-first row");
         pass("Simulated mobile date swipe, full screen, hold preview, cancellation and mobile sheet");
       } finally {
         body.removeClass("has-native-chrome", "is-sidebar-web-view", "is-mobile");

@@ -2,11 +2,17 @@
 
 Plan your day, week and month from your Daily Notes. Drag a task onto the calendar to give it a time, resize it when plans change, or move it back to **All-day**. TaskTime updates the Markdown in your vault.
 
-[Install](#install-or-update) · [User guide](docs/USER_GUIDE.md) · [What’s new in 0.7.29](docs/releases/0.7.29.md) · [Latest release](https://github.com/ajay126z/task-time/releases/latest)
+[Install](#install-or-update) · [User guide](docs/USER_GUIDE.md) · [What’s new in 0.7.30](docs/releases/0.7.30.md) · [Latest release](https://github.com/ajay126z/task-time/releases/latest)
 
 ![A five-day workweek in TaskTime with a color legend and separate times for work, meetings, health, breaks and personal plans](docs/images/week-vertical.png)
 
 *Week view with Workweek, day hours and category colors enabled. Requires Obsidian 1.13.4 or later on desktop or mobile.*
+
+## New in 0.7.30
+
+- **More room on mobile.** Open **•••** for **Add task**, note actions and view options. Category chips start hidden. Turn on **Show categories** to bring them back without changing your desktop layout.
+- **Easier touch editing.** Hold an activity’s center to move it or an edge to resize it. For a short entry, hold and lift to reveal the resize handles. [See mobile gestures](docs/USER_GUIDE.md#planning-on-mobile).
+- **A simpler grid.** Choose **Minimal Blocks** in Day or Week for a temporary view with time labels and tiles. In regular Blocks, matching rectangles connect and partial bookings show exactly how much time they occupy.
 
 ## Plan your first day
 
@@ -38,7 +44,7 @@ Prefer to start on the calendar? Drag across free time from 09:00 to 11:00 and t
 
 ![May calendar with week numbers, shaded weekends and the May 15 agenda below](docs/images/month.png)
 
-Open **TaskTime: Open weekly planner in main pane** for a full tab. The ribbon opens the sidebar. On a phone, swipe the date bar to navigate. In the main pane, tap the header grid to change layouts and **•••** to show or hide sections. In the sidebar or full screen, use the layout and eye buttons in the planner.
+Open **TaskTime: Open weekly planner in main pane** for a full tab. The ribbon opens the sidebar. On a phone, swipe the date bar to navigate. In the main pane, tap the grid in the header to change layouts. In the sidebar, full screen or a pane with a hidden header, use the layout and eye buttons in the planner.
 
 ## Make it yours
 
@@ -49,7 +55,7 @@ Open **TaskTime: Open weekly planner in main pane** for a full tab. The ribbon o
 | Schedule recurring meetings | Enable [Repeating activities](docs/USER_GUIDE.md#repeating-tasks-and-events) and choose a rules note. Preview future dates before creating copies. |
 | Show [category icons](docs/USER_GUIDE.md#category-icons) | Choose an icon beside the category color, then select **Icon only** or **Icon and text** under **Blocks → Block labels**. |
 | Show [task status](docs/USER_GUIDE.md#task-status-indicators) | In **Blocks**, choose completed-only checks, checkboxes, dots or no task symbol. Preview event diamonds and softer completed fills separately. |
-| See what’s next | Run **TaskTime: Open focus mode** for a countdown and the next activity. |
+| See what’s next | Open [Focus mode](docs/USER_GUIDE.md#focus-mode) for a countdown and the next activity. Choose full screen in Appearance and keep the screen awake on supported devices. |
 | Adjust a schedule | Drag a task or its edge to move or resize it. Hold Option or Alt while dragging to copy. [Undo](docs/USER_GUIDE.md#duplicate-and-undo) can reverse the last eligible change in this session. |
 
 ## Install or update

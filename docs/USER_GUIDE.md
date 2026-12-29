@@ -4,9 +4,9 @@ A minimal daily, weekly, and monthly planner with timed and all-day tasks. Daily
 
 This standalone TaskTime plugin uses the `tasktime` plugin ID and `.obsidian/plugins/tasktime/` folder. Its default Daily Note heading is `TaskTime`; choose any existing heading in settings to read tasks from your current notes.
 
-**[New in 0.7.29](releases/0.7.29.md)** · [Blocks layout](#blocks-layout) · [Duplicate and undo](#duplicate-and-undo) · [Focus mode](#focus-mode) · [Planning on mobile](#planning-on-mobile) · [Appearance previews](#appearance-previews) · [Time strip](#day-week-and-month-progress)
+**[New in 0.7.30](releases/0.7.30.md)** · [Mobile controls](#find-the-controls) · [Touch gestures](#move-resize-and-schedule) · [Blocks layout](#blocks-layout) · [Category icons](#category-icons) · [Task status](#task-status-indicators) · [Focus mode](#focus-mode)
 
-[Drag to select a duration](#drag-to-select-a-duration) · [Choose your weekend](#weekend-days) · [Set exact day hours](#day-hours) · [Understand partial blocks](#partial-blocks)
+[Time strip](#day-week-and-month-progress) · [Duplicate and undo](#duplicate-and-undo) · [Appearance previews](#appearance-previews) · [Drag to select a duration](#drag-to-select-a-duration) · [Choose your weekend](#weekend-days) · [Set exact day hours](#day-hours) · [Understand partial blocks](#partial-blocks)
 
 ## Plan your first day
 
@@ -269,24 +269,47 @@ Focus follows your local time, regardless of the date you’re browsing. It show
 
 ### Planning on mobile
 
-- Swipe left or right on the date bar to go forward or back by the same step as the arrows. This works in Day, Week and Month. You can also swipe across a vertical or Blocks grid when it fits the pane width. Horizontal timelines keep sideways scrolling.
-- Swipe up or down to scroll the schedule. The toolbar stays visible. In the main pane, tap the grid icon in Obsidian’s header to change the Day or Week layout. From Month, the grid offers Day and Week for your selected date.
-- Open **•••** in the header for **Add task** and **Open daily note**. In Week, **Add task** uses the selected date if visible, otherwise the first displayed day. **Open weekly note** appears when Weekly Tasks is enabled. After scheduling, **Undo last schedule change** appears here.
-- In the sidebar, in full screen or when the header is hidden, use the planner’s layout button and **View options** (eye). Both menus use Obsidian’s native interface when available. Choose **Open in main pane** from the sidebar’s eye menu to open a full tab.
-- With activity colors enabled, turn on **Show categories** in this menu to display category chips below the time strip on the Clock, timelines and Blocks. They start hidden on mobile. In Day and Week Blocks with the native interface enabled, the chips stay above the grid while you scroll. Hiding them keeps the colors and icons on activities. TaskTime remembers this choice separately from desktop.
-- In mobile lists, drag the grip on the left to move an activity. Tap the clock beside an All-day task to schedule it, or the calendar-plus icon beside a Weekly Task to choose a day. Timed entries show the time below the title.
-- Tap a task or event to edit it in a bottom sheet. Scroll the form to see details and subtasks. The action buttons stay below the form. Tap **Cancel** to discard the draft.
-- Hold an empty slot to select a time range. Hold the middle of an activity to **Move** it. Hold an edge until the preview says **Resize start** or **Resize end**, then drag without lifting. For short activities, lift after the hold and drag a round handle instead. Holding alone leaves your note unchanged.
-- On mobile, Day and Week horizontal timelines keep short activities wide enough to select. Scroll sideways to see other hours. In a narrow Week pane, tap the All-day count to open that day’s list. Drop timed edits inside the grid, clear of the fixed columns and time ruler.
-- If day hours hide one end of an activity, drag the visible end to resize it. The hidden time stays unchanged. To move the whole activity outside the visible hours, show the full day first.
-- Swipe immediately to scroll or change dates. A second touch cancels the edit. Pinch the calendar to zoom. On narrow screens, tap the zoom percentage to reset it.
-- While dragging, pause near the edge of a scrollable timeline or Blocks grid to reveal more time. Move toward the center to stop scrolling. An unavailable destination shows a warning. Release there to cancel, or move back to a valid slot.
-- Flick to scroll through a long schedule. A quick swipe glides briefly after you lift your finger. Touch again to stop it, or pause before lifting for a precise stop.
-- While moving, resizing or selecting time, hold your finger just inside the visible edge of the calendar. The closer you get, the faster it scrolls. The preview keeps updating even when your finger stays still. Move back toward the center to stop scrolling before you release. This also works on a zoomed Clock.
-- A long press outlines the activity and shows its resize handles. If you release on an invalid destination, the activity returns to its original position. Cancel a drag with a second touch.
-- After a timed change saves, the new slot briefly lights up. Tap **Undo** in the confirmation to reverse the change. Completing a task or subtask shows a checkmark. You can silence these notices under **Appearance → Feedback**.
-- With reduced motion enabled on your device, swipes stop when you lift your finger, feedback appears without animation and edge scrolling slows down.
-- Choose **••• → Full screen** or **View options → Full screen** to expand the current planner. Tap **Exit full screen** to return to your pane.
+#### Find the controls
+
+The toolbar stays visible as you scroll. In the main pane, tap the grid in Obsidian’s header to change layouts. From Month, the grid offers Day and Week for the selected date. Tap **•••** for actions and display options. In the sidebar, in full screen or when the header is hidden, use the planner’s layout button and **View options** (eye).
+
+| To… | Choose… |
+| --- | --- |
+| Create an entry without picking a time | **Add task**. Week uses the selected date if it is visible, otherwise the first displayed day. |
+| Read the source note | **Open daily note** in Day or Month. In Week, **Open weekly note** appears when Weekly Tasks is enabled. |
+| See the list below the calendar | **Tasks list** in a Day or Week calendar. Each view remembers its own choice. |
+| Bring back category chips | **Show categories** on the Clock, timelines or Blocks with activity colors enabled. |
+| Reverse the last eligible change | **Undo last schedule change** or tap **Undo** in the confirmation. |
+| Expand the planner | **Full screen**. Tap **Exit full screen** to return. |
+| Open a sidebar planner in a tab | **Open in main pane** in the sidebar’s eye menu. |
+
+The mobile editor keeps **Add task**, **Add event** or **Save** first in a single bottom row. **Cancel** comes next, followed by **Delete** or **Skip** when available.
+
+Category chips start hidden on mobile, including after an update. Your category icons and colors still appear on activities. **Show categories** and **Settings → TaskTime → Categories → Show activity legend** control the same mobile preference. Desktop keeps its own choice. In Day and Week Blocks with the native interface enabled, the chips stay above the grid while you scroll.
+
+#### Move, resize and schedule
+
+| Gesture | Result |
+| --- | --- |
+| Tap an activity | Open its editor. Scroll for details and subtasks. The action buttons stay below the form. |
+| Hold empty time, then drag | Select a range and open a draft with the duration filled in. |
+| Hold the middle of an activity, then drag | Move the activity. Check the date and times in the preview before releasing. |
+| Hold an edge, then drag | Resize when the preview says **Resize start** or **Resize end**. |
+| Hold and lift without dragging | Show round handles. Drag one to resize a short activity precisely. Holding alone leaves your note unchanged. |
+| Touch with a second finger | Cancel the edit. Pinch to zoom. |
+
+If your activity starts at 08:30 and the visible day starts at 09:00, dragging the end from 10:00 to 10:30 keeps the 08:30 start. To move the whole activity outside the visible hours, show the full day first.
+
+While dragging, pause just inside the calendar edge to scroll. Move closer to the edge to scroll faster or back toward the center to stop. This also works on a zoomed Clock. An invalid destination shows a warning. Release there to cancel or move back to a valid slot. In Week horizontal, keep the resize handle clear of the fixed columns and time ruler.
+
+In lists, drag the grip on the left to move an activity. Tap the clock beside an All-day task to schedule it, or the calendar-plus icon beside a Weekly Task to choose a day. Timed entries show the time below the title.
+
+#### Navigate and scroll
+
+- Swipe left or right on the date bar to move by the same step as the arrows. You can also swipe across a vertical or Blocks grid when it fits the pane width.
+- Swipe immediately to scroll. Flick to glide, touch again to stop, or pause before lifting for a precise stop. On narrow screens, tap the zoom percentage to reset it.
+- Horizontal timelines keep short activities wide enough to select. Scroll sideways to see other hours. In a narrow Week pane, tap the All-day count to open that day’s list.
+- A saved time change briefly highlights the new slot. Completing a task or subtask shows a checkmark. Use **Appearance → Feedback** to silence routine notices. With reduced motion enabled, swipes stop when you lift your finger, edge scrolling slows down and decorative animations are suppressed.
 
 ### View options on desktop
 
@@ -483,7 +506,7 @@ These steps describe the default editor. Close [Quick add](#quick-add) first if 
 
 **Cancel or change your mind.** Press Escape while dragging to cancel. On touchscreens, swipe immediately to scroll or use two fingers to zoom. A pinch cancels the selection. Once the editor opens, the highlight remains until you save or dismiss the draft. If saving fails, the editor stays open. Selecting time alone never creates a Daily Note.
 
-**Quick alternatives.** Click or tap empty time for a draft of up to 30 minutes. Choose **+** (Add task) for an all-day task. You can also type a duration directly in the editor.
+**Quick alternatives.** Click or tap empty time for a draft of up to 30 minutes. For an all-day task, choose **Add task** from the mobile menu or **+** on the desktop toolbar. You can also type a duration directly in the editor.
 
 ### Edit an existing entry
 
@@ -562,7 +585,7 @@ All-day Schedule buttons use the same compact size in Day and Week views.
 
 ## Resizable weekly panes
 
-Day and Week calendars hide their task-list pane by default. Use **Show tasks list** in the toolbar to reveal it, and **Hide tasks list** to give the calendar the full pane. Day and Week remember separate visibility preferences across Obsidian restarts. These are plugin configuration, not task metadata. The explicit Week / Tasks list layout remains available.
+Day and Week calendars hide their task-list pane by default. Toggle **Tasks list** in the mobile menu or use **Show tasks list** and **Hide tasks list** in the desktop toolbar. Day and Week remember separate visibility preferences across Obsidian restarts. These are plugin configuration, not task metadata. The explicit Week / Tasks list layout remains available.
 
 Week / Vertical and Week / Horizontal have separate schedule and task-list panes when shown. Hover over the boundary and drag it up or down to resize them, just like Day view. Each pane scrolls independently. Double-click the divider to reset; keyboard focus plus Arrow Up/Down, Home, or End also resizes it. Day and Week keep independent proportions for the current view. Week / Tasks list uses the full pane without a divider.
 
@@ -768,7 +791,9 @@ Use **View options → Day hours only** or the timer icon in a Day or Week calen
 
 The Month timer appears only when the Time blocks strip is enabled and shown, Day hours are enabled and **Month block calculation range** is **Follow calendar visibility**. Use the timer or **View options → Count day hours only** to update the strip and date tooltips. With hourly blocks and all 31 dates included, 09:00–17:00 gives 248 blocks and the full day gives 744. Switching in Month also changes the Day and Week timelines.
 
-With day hours enabled, times outside the range are shaded grey unless you hide them. Day and Week Blocks shade only empty tiles. Activities keep their color across the boundary, including partially filled tiles. Enable **Hide hours outside day hours** to shorten horizontal and vertical calendars to the configured range and hide out-of-range sectors and labels on the Clock. The start and end hours both appear as labels. For example, a 09:00–17:00 grid ends at the 17:00 mark. Pointer scheduling stays within the visible hours; the popup can still schedule any time. Tasks outside the range remain in Daily Notes and task lists. Tasks crossing a boundary are clipped visually without changing their times. The setting applies to all Day and Week calendars, including the timeline beneath Clock, and is saved in plugin configuration.
+With day hours enabled, times outside the range are shaded grey unless you hide them. In Day and Week Blocks, only empty tiles entirely outside the range receive shading. For example, if your day starts at 06:00, a Rest event from 00:40 to 06:50 keeps its color across the 06:00 boundary.
+
+Enable **Hide hours outside day hours** to shorten horizontal and vertical calendars to the configured range and hide out-of-range sectors and labels on the Clock. The start and end hours both appear as labels. For example, a 09:00–17:00 grid ends at the 17:00 mark. Pointer scheduling stays within the visible hours; the popup can still schedule any time. Tasks outside the range remain in Daily Notes and task lists. Tasks crossing a boundary are clipped visually without changing their times. The setting applies to all Day and Week calendars, including the timeline beneath Clock, and is saved in plugin configuration.
 
 ## Zoom
 
