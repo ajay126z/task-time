@@ -1648,7 +1648,7 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
 @container (max-width: 555px) {
   .is-mobile .tasktime-toolbar {
     display: grid; grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center; column-gap: 2px;
+    align-items: center; gap: var(--tt-space-1) 2px;
   }
   .is-mobile .tasktime-toolbar .tasktime-tools-row { grid-column: 1 / -1; }
   .is-mobile .tasktime-toolbar .tasktime-views .tasktime-mode-switch button {
