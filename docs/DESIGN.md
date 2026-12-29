@@ -205,7 +205,7 @@ The editor is reachable from timeline entries and task rows with Enter or Space.
 
 Successful schedule writes offer one short-lived Undo action. The action checks the current transaction before restoring Markdown. A later edit invalidates the previous action. Successful completion changes receive a shorter status message with a decorative checkmark. A saved timed change briefly highlights the matching date and start time after the view redraws. A cancelled or rejected change never triggers that confirmation. Reduced motion disables both animations.
 
-Holding an activity outlines its visible pieces and exposes a live status with move and resize instructions. The selection clears on movement, scrolling, cancellation or dismissal. Independent handles use 48 px hit areas without changing the time scale. The original entry remains authoritative until the schedule change succeeds.
+Holding an activity outlines its visible pieces and exposes a live status with move and resize instructions. The selection clears on movement, scrolling, cancellation or dismissal. Independent handles use 48 px hit areas. Timeline drags from these handles translate finger movement back to the activity edge for bounds checks and scrolling. Mobile horizontal timelines reserve at least 1.5 px per minute before zoom. Week switches to All-day counts below 500 px and excludes fixed columns from timed drops. Touch resizing may preserve a hidden endpoint only if the other endpoint remains in range and the activity still intersects visible hours. The original entry remains authoritative until the schedule change succeeds.
 
 ## Blocks layout
 

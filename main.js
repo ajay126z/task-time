@@ -4178,13 +4178,13 @@ function scrollDragPane(node, y, x, step = 10, axis = "both") {
   }
   return false;
 }
-function edgeScroll(host, replay, followPointer = false, axis = "both") {
+function edgeScroll(host, replay, followPointer = false, axis = "both", project) {
   var _a;
   const win = host.ownerDocument.defaultView;
   const reduced = (_a = win == null ? void 0 : win.matchMedia) == null ? void 0 : _a.call(win, "(prefers-reduced-motion: reduce)");
   let frame, point, previous = 0;
   const tick = (time) => {
-    var _a2;
+    var _a2, _b;
     frame = void 0;
     if (!point || host.isConnected === false) return;
     const speed = (reduced == null ? void 0 : reduced.matches) ? 240 : 600;
@@ -4192,7 +4192,8 @@ function edgeScroll(host, replay, followPointer = false, axis = "both") {
     const node = followPointer ? host.ownerDocument.elementFromPoint(point.clientX, point.clientY) : host;
     const root = (_a2 = host.closest) == null ? void 0 : _a2.call(host, ".tasktime-view");
     if (root && node && !root.contains(node)) return;
-    if (!scrollDragPane(node, point.clientY, point.clientX, step, axis)) {
+    const position = (_b = project == null ? void 0 : project(point)) != null ? _b : point;
+    if (!scrollDragPane(node, position.clientY, position.clientX, step, axis)) {
       previous = 0;
       return;
     }
@@ -4245,6 +4246,17 @@ function touchEdge(event, el, horizontal, startVisible, endVisible) {
   if (startVisible && position <= edge) return "start";
   if (endVisible && position >= length - edge) return "end";
   return "move";
+}
+function gripProjection(down, el, horizontal, end) {
+  if (selectedTouch(down) !== "grip" || down.pointerType !== "touch") return;
+  const r = el.getBoundingClientRect();
+  const inset = Math.min(16, (horizontal ? r.height : r.width) / 2);
+  const x = (end ? r.right : r.left) + (horizontal ? 0 : end ? -inset : inset);
+  const y = (end ? r.bottom : r.top) + (horizontal ? end ? -inset : inset : 0);
+  return (event) => ({
+    clientX: x + event.clientX - down.clientX,
+    clientY: y + event.clientY - down.clientY
+  });
 }
 function clearTouchSelection(root) {
   const selected2 = selections.get(root.ownerDocument);
@@ -5580,6 +5592,10 @@ function resetGroup(plugin, section, update) {
 }
 
 // src/ui/calendar/touch-snap.ts
+function withinTouchHours(mode, original, span, from, to) {
+  const end = span.start + span.duration;
+  return span.start < to && end > from && (span.start >= from || mode === "right" && span.start === original.start) && (end <= to || mode === "left" && end === original.start + original.duration);
+}
 function touchSnap(mode, orig, from, to, step) {
   const end = orig.start + orig.duration;
   const anchor = mode === "right" ? end : orig.start;
@@ -5609,7 +5625,7 @@ function touchSnap(mode, orig, from, to, step) {
     page = date;
     const start = mode === "right" ? orig.start : next;
     const duration = mode === "move" ? orig.duration : (mode === "left" ? end : next) - start;
-    const error = duration < Math.min(orig.duration, MIN_ACTIVITY) ? "Minimum duration is 10 minutes" : start < from || start + duration > to ? "Outside visible hours" : findOverlap(plan, start, duration, ignore) ? "Time occupied" : void 0;
+    const error = duration < Math.min(orig.duration, MIN_ACTIVITY) ? "Minimum duration is 10 minutes" : !withinTouchHours(mode, orig, { start, duration }, from, to) ? "Outside visible hours" : findOverlap(plan, start, duration, ignore) ? "Time occupied" : void 0;
     return { span: { start, duration }, error };
   };
 }
@@ -6034,8 +6050,12 @@ function fittedClockSize(width, height, zoom = 1) {
 function horizontalZoom(zoom = 1) {
   return Math.max(1, clampZoom(zoom));
 }
-function fittedHorizontalScale(minutes, width, zoom = 1, fallback = 1) {
-  return fittedMinuteScale(minutes, width, horizontalZoom(zoom), fallback);
+function fittedHorizontalScale(minutes, width, zoom = 1, fallback = 1, mobile = false) {
+  const base = fittedMinuteScale(minutes, width, 1, fallback);
+  return (mobile ? Math.max(1.5, base) : base) * horizontalZoom(zoom);
+}
+function weekFixedWidth(hidden, compact = false) {
+  return hidden ? 88 : compact ? 144 : 228;
 }
 function fittedVerticalScale(minutes, height, zoom = 1, fitHours = false, fallback = 44 / 60) {
   const fit = Number.isFinite(height) && height > 0 ? height / Math.max(1, minutes) : 0;
@@ -7013,6 +7033,7 @@ function blockGestures(body, o, horizontal, range) {
       const mobile = down.pointerType === "touch" && mobileUI(body.ownerDocument);
       const alongRow = horizontal && (!mobile || body.getAttribute("data-run-axis") !== "vertical");
       const mode = forced != null ? forced : copying ? "move" : mobile ? touchEdge(down, button, alongRow, begins, ends) : modeAt(down);
+      const dragMode = mode === "start" ? "left" : mode === "end" ? "right" : "move";
       const action = copying ? "Copy" : mode === "move" ? "Move" : mode === "start" ? "Resize start" : "Resize end";
       const touch = down.pointerType === "touch";
       const doc = body.ownerDocument;
@@ -7069,7 +7090,7 @@ function blockGestures(body, o, horizontal, range) {
           return;
         }
         const result = blockDestination(mode, task, source, tile, first);
-        const error = !result ? "Resize on the original day" : result.duration < MIN_ACTIVITY ? "Minimum duration is 10 minutes" : result.start < from || result.start + result.duration > to ? "Outside visible hours" : findOverlap((_a2 = o.plans[result.day]) != null ? _a2 : [], result.start, result.duration, !copying && day === result.day ? task.id : void 0) ? "Time occupied" : void 0;
+        const error = !result ? "Resize on the original day" : result.duration < MIN_ACTIVITY ? "Minimum duration is 10 minutes" : !withinTouchHours(mobile ? dragMode : "move", task, result, from, to) ? "Outside visible hours" : findOverlap((_a2 = o.plans[result.day]) != null ? _a2 : [], result.start, result.duration, !copying && day === result.day ? task.id : void 0) ? "Time occupied" : void 0;
         const valid = result && !error;
         if (lastTile !== tile) {
           clear();
@@ -7410,7 +7431,7 @@ function drawTimeline(parent, o) {
       scroll.scrollBy({ left: event.deltaY * step, behavior: "smooth" });
     }, { passive: false });
   }
-  const pxPerMin = (_a = o.pixelsPerMinute) != null ? _a : fittedHorizontalScale(to - from, scroll.clientWidth || parent.clientWidth, o.zoom, PX_PER_MIN);
+  const pxPerMin = (_a = o.pixelsPerMinute) != null ? _a : fittedHorizontalScale(to - from, scroll.clientWidth || parent.clientWidth, o.zoom, PX_PER_MIN, mobileUI(scroll.ownerDocument));
   const place = (el, start, duration) => {
     el.style.left = `${(start - from) * pxPerMin}px`;
     el.style.width = `${duration * pxPerMin}px`;
@@ -7516,6 +7537,7 @@ function drawTimeline(parent, o) {
       const mode = edge != null ? edge : copying ? "move" : contact ? contact === "start" ? "left" : contact === "end" ? "right" : "move" : target.classList.contains("l") ? "left" : target.classList.contains("r") ? "right" : "move";
       const orig = { start: a.start, duration: a.duration };
       const bounds = neighbours(interactionPlan, a.id);
+      const project = gripProjection(e, bar, true, mode === "right");
       const initialMinute = minuteAt(e);
       const snapTouch = touchSnap(mode, orig, from, to, pxPerMin >= 1.5 ? 5 : 10);
       let origin;
@@ -7565,13 +7587,18 @@ function drawTimeline(parent, o) {
         }
         const dMin = minuteAt(ev) - initialMinute;
         const viewport = scroll.getBoundingClientRect();
-        if (!o.dayDrag && scroll.clientHeight && (ev.clientX < viewport.left || ev.clientX > viewport.right || ev.clientY < viewport.top || ev.clientY > viewport.bottom)) {
+        const pos = (_a3 = project == null ? void 0 : project(ev)) != null ? _a3 : ev;
+        if (!o.dayDrag && scroll.clientHeight && (pos.clientX < viewport.left || pos.clientX > viewport.right || pos.clientY < viewport.top || pos.clientY > viewport.bottom)) {
           unavailable(ev);
           return;
         }
         if (mobile && o.dayDrag && mode !== "move") {
-          const week = (_a3 = scroll.closest(".tasktime-week-horizontal")) == null ? void 0 : _a3.getBoundingClientRect();
-          if (ev.clientY < viewport.top || ev.clientY > viewport.bottom || week && (ev.clientX < week.left || ev.clientX > week.right || ev.clientY < week.top || ev.clientY > week.bottom)) {
+          const inside = o.dayDrag.containsTime;
+          if (inside && (!inside(pos.clientX, pos.clientY) || project && inside(e.clientX, pos.clientY) && !inside(ev.clientX, pos.clientY))) {
+            unavailable(ev, "Outside the time grid");
+            return;
+          }
+          if (pos.clientY < viewport.top || pos.clientY > viewport.bottom) {
             unavailable(ev, "Resize on the original day");
             return;
           }
@@ -7639,7 +7666,7 @@ function drawTimeline(parent, o) {
         }
         tip.style.left = `${(cur.start - from) * pxPerMin}px`;
       };
-      const pan = edgeScroll(scroll, onMove, false, mode === "move" && o.dayDrag ? "both" : "x");
+      const pan = edgeScroll(scroll, onMove, false, mode === "move" && o.dayDrag ? "both" : "x", project);
       let invalidTip;
       const unavailable = (event, reason) => {
         valid = false;
@@ -7796,19 +7823,35 @@ function drawWeek(root, o) {
   let pxPerMin = PX_PER_MIN * zoom;
   if (o.layout === "horizontal") {
     const wrap2 = root.createDiv({ cls: "tasktime-week-horizontal" });
-    const fixedWidth = o.hideAllDay ? 88 : 228;
+    const mobile = mobileUI(root.ownerDocument);
+    const compact = mobile && !o.hideAllDay && wrap2.clientWidth > 0 && wrap2.clientWidth < 500;
+    const fixedWidth = weekFixedWidth(!!o.hideAllDay, compact);
+    if (compact) {
+      wrap2.classList.add("is-compact-all-day");
+      if (o.renderAllDay && o.expandedAllDay && o.days.includes(o.expandedAllDay)) {
+        const drawer = root.createDiv({ cls: "tasktime-all-day-drawer" });
+        root.insertBefore(drawer, wrap2);
+        o.renderAllDay(drawer, o.expandedAllDay, "drawer");
+      }
+    }
     if (o.hideAllDay) wrap2.classList.add("without-all-day");
-    pxPerMin = fittedHorizontalScale(to - from, wrap2.clientWidth ? Math.max(80, wrap2.clientWidth - fixedWidth) : 0, zoom, PX_PER_MIN);
+    pxPerMin = fittedHorizontalScale(to - from, wrap2.clientWidth ? Math.max(80, wrap2.clientWidth - fixedWidth) : 0, zoom, PX_PER_MIN, mobile);
     const width = (to - from) * pxPerMin;
     wrap2.style.setProperty("--tasktime-week-time-width", `${width}px`);
     const heading = wrap2.createDiv({ cls: "tasktime-week-horizontal-heading" });
-    heading.createDiv({ cls: "tasktime-week-horizontal-label", text: "Day" });
-    if (!o.hideAllDay) heading.createDiv({ cls: "tasktime-week-horizontal-allday", text: "All-day" });
+    const label = heading.createDiv({ cls: "tasktime-week-horizontal-label", text: "Day" });
+    const fixed = o.hideAllDay ? label : heading.createDiv({ cls: "tasktime-week-horizontal-allday", text: "All-day" });
+    const containsTime = (x, y) => {
+      if (!wrap2.clientWidth) return true;
+      const viewport = wrap2.getBoundingClientRect();
+      const left = mobile ? fixed.getBoundingClientRect().right : viewport.left + fixedWidth;
+      return x >= left && x <= viewport.right && y >= heading.getBoundingClientRect().bottom && y <= viewport.bottom;
+    };
     const axis = heading.createDiv({ cls: "tasktime-week-shared-axis" });
     for (const minute of horizontalTicks(from, to, pxPerMin, !!((_b = o.hours) == null ? void 0 : _b.hideOutsideHours), o.clockFormat)) {
-      const label = axis.createSpan({ text: axisLabel(minute, o.clockFormat) });
-      if (minute === to) label.classList.add("is-last");
-      else label.style.left = `${(minute - from) * pxPerMin}px`;
+      const label2 = axis.createSpan({ text: axisLabel(minute, o.clockFormat) });
+      if (minute === to) label2.classList.add("is-last");
+      else label2.style.left = `${(minute - from) * pxPerMin}px`;
     }
     const targets = /* @__PURE__ */ new Map();
     for (const day of o.days) {
@@ -7816,7 +7859,7 @@ function drawWeek(root, o) {
       row.createEl("button", { cls: `tasktime-week-horizontal-label${day === o.todayKey ? " is-today" : ""}`, text: `${weekdayName(day)} ${moment(parseKey(day)).format("D MMM")}` }).onclick = () => o.onOpenDay(day);
       if (!o.hideAllDay) {
         const allDay = row.createDiv({ cls: "tasktime-week-horizontal-allday" });
-        (_c = o.renderAllDay) == null ? void 0 : _c.call(o, allDay, day);
+        (_c = o.renderAllDay) == null ? void 0 : _c.call(o, allDay, day, compact ? "count" : void 0);
       }
       const scroll = drawTimeline(row, {
         gridInterval: o.gridInterval,
@@ -7836,12 +7879,10 @@ function drawWeek(root, o) {
         selection: ((_d = o.selection) == null ? void 0 : _d.date) === day ? o.selection : void 0,
         dayDrag: {
           date: day,
+          containsTime,
           targetAt: (x, y, activity, grab, copy, touchTarget) => {
             var _a2;
-            if (wrap2.clientWidth) {
-              const viewport = wrap2.getBoundingClientRect();
-              if (x < viewport.left + fixedWidth || x > viewport.right || y < heading.getBoundingClientRect().bottom || y > viewport.bottom) return null;
-            }
+            if (!containsTime(x, y)) return null;
             for (const [date, target] of targets) {
               const rect = target.scroll.getBoundingClientRect();
               if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) continue;
@@ -8076,6 +8117,7 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
         const moveGrip = (_b2 = (_a2 = e.target) == null ? void 0 : _a2.closest) == null ? void 0 : _b2.call(_a2, ".tasktime-block-grip");
         const contact = mobile ? touchEdge(e, block, false, a.start >= from, a.start + a.duration <= to) : void 0;
         const mode = edge != null ? edge : copying || moveGrip ? "move" : contact ? contact === "start" ? "top" : contact === "end" ? "bottom" : "move" : edgeModeAt(block, e.clientY);
+        const project = gripProjection(e, block, false, mode === "bottom");
         const grab = relY / hourPx * 60;
         const downX = e.clientX;
         const downY = e.clientY;
@@ -8101,7 +8143,7 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
         } catch (e2) {
         }
         const onPointerMove = (ev) => {
-          var _a3, _b3, _c3, _d2, _e2;
+          var _a3, _b3, _c3, _d2, _e2, _f2;
           if (ev.pointerId !== pointerId) return;
           if (!moved && (hold == null ? void 0 : hold.waiting(ev))) return;
           if (!moved) {
@@ -8121,7 +8163,8 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
           }
           const viewport = body.getBoundingClientRect();
           const area = cols.getBoundingClientRect();
-          valid = !body.clientHeight || ev.clientY >= viewport.top && ev.clientY <= viewport.bottom && ev.clientX >= area.left && ev.clientX <= area.right;
+          const pos = (_a3 = project == null ? void 0 : project(ev)) != null ? _a3 : ev;
+          valid = !body.clientHeight || pos.clientY >= viewport.top && pos.clientY <= viewport.bottom && pos.clientX >= area.left && pos.clientX <= area.right;
           if (!valid) {
             unavailable(ev, "Outside the calendar");
             return;
@@ -8132,7 +8175,7 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
             target = dayAt(ev.clientX);
             const start = snap(minute - grab);
             const r = cols.getBoundingClientRect();
-            const invalid = ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom || start < from || start + orig.duration > to || findOverlap((_a3 = o.plans[target]) != null ? _a3 : [], start, orig.duration);
+            const invalid = ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom || start < from || start + orig.duration > to || findOverlap((_b3 = o.plans[target]) != null ? _b3 : [], start, orig.duration);
             copyStart = invalid ? void 0 : start;
             cur = { start, duration: orig.duration };
             ghost != null ? ghost : ghost = col.createDiv({ cls: "tasktime-selection tasktime-selection-vertical" });
@@ -8141,7 +8184,7 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
           } else if (mobile) {
             const next = mode === "move" ? dayAt(ev.clientX) : day;
             const anchor = mode === "bottom" ? orig.start + orig.duration : orig.start;
-            const result = snapTouch(anchor + minute - downMinute, (_b3 = o.plans[next]) != null ? _b3 : [], next === day ? a.id : void 0, next);
+            const result = snapTouch(anchor + minute - downMinute, (_c3 = o.plans[next]) != null ? _c3 : [], next === day ? a.id : void 0, next);
             if (result.error) {
               if (result.error === "Time occupied") placeBlock(block, next, result.span.start, result.span.duration);
               unavailable(ev, result.error);
@@ -8152,7 +8195,7 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
           } else if (mode === "move") {
             const next = dayAt(ev.clientX);
             const start = nearestFreeStart(
-              hourBoundedPlan((_c3 = o.plans[next]) != null ? _c3 : [], o.hours),
+              hourBoundedPlan((_d2 = o.plans[next]) != null ? _d2 : [], o.hours),
               snap(minute - grab),
               orig.duration,
               next === day ? a.id : void 0
@@ -8181,7 +8224,7 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
               formatClock(cur.start, fmt) + "\u2013" + formatClock(cur.start + cur.duration, fmt),
               formatDuration(cur.duration)
             ].join(" \xB7 ");
-            tip.style.left = Math.max(4, Math.min(ev.clientX + 10, ((_e2 = (_d2 = doc.defaultView) == null ? void 0 : _d2.innerWidth) != null ? _e2 : 0) - tip.offsetWidth - 6)) + "px";
+            tip.style.left = Math.max(4, Math.min(ev.clientX + 10, ((_f2 = (_e2 = doc.defaultView) == null ? void 0 : _e2.innerWidth) != null ? _f2 : 0) - tip.offsetWidth - 6)) + "px";
             tip.style.top = Math.max(4, ev.clientY - tip.offsetHeight - (touch ? 65 : 12)) + "px";
           }
           if (copying) return;
@@ -8190,7 +8233,7 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
           const time = block.querySelector(".tasktime-week-block-time");
           if (time) time.textContent = `${formatClock(cur.start, fmt)}\u2013${formatClock(cur.start + cur.duration, fmt)}`;
         };
-        const pan = edgeScroll(body, onPointerMove, false, mode === "move" ? "both" : "y");
+        const pan = edgeScroll(body, onPointerMove, false, mode === "move" ? "both" : "y", project);
         const unavailable = (ev, reason) => {
           valid = false;
           copyStart = void 0;
@@ -10234,7 +10277,7 @@ var PlannerCalendarBindings = class {
     void saveStroke(brush, plugin, day, start, duration);
   }
   renderWeek(root, nowMin, today, singleDay = false) {
-    var _a;
+    var _a, _b, _c;
     const days = singleDay ? [this.context.date] : this.context.displayedDays;
     const plans = {};
     for (const day of days) plans[day] = this.context.plugin.getPlan(day);
@@ -10297,12 +10340,17 @@ var PlannerCalendarBindings = class {
         if (!busy && this.context.dirty) this.context.render();
       }
     });
-    if (!singleDay) {
-      const scroll = root.querySelector(".tasktime-week-horizontal");
-      if (scroll) {
-        scroll.scrollLeft = this.context.horizontalWeekScroll;
-        scroll.scrollTop = this.context.horizontalWeekTop;
-      }
+    const horizontal = !singleDay && root.querySelector(".tasktime-week-horizontal");
+    if (horizontal) {
+      if (mobileUI(root.ownerDocument) && this.context.horizontalWeekScroll === null) {
+        const { from, to } = visibleHours(activeDayHours(plugin.data));
+        const track = horizontal.querySelector(".tasktime-tl-track");
+        const width = (_a = track == null ? void 0 : track.getBoundingClientRect().width) != null ? _a : 0;
+        const visible = horizontal.clientWidth - weekFixedWidth(hideAllDay, horizontal.classList.contains("is-compact-all-day"));
+        const minute = days.includes(today) ? nowMin : 9 * 60;
+        horizontal.scrollLeft = Math.max(0, (minute - from) * width / (to - from) - visible / 2);
+      } else horizontal.scrollLeft = (_b = this.context.horizontalWeekScroll) != null ? _b : 0;
+      horizontal.scrollTop = this.context.horizontalWeekTop;
     }
     const body = root.querySelector(".tasktime-week-body");
     if (body) {
@@ -10311,7 +10359,7 @@ var PlannerCalendarBindings = class {
       if (this.context.focusNow) this.context.weekScroll = Math.max(0, minutesFromStart / 60 * hourPx - (body.clientHeight || 176) / 2);
       this.context.focusNow = false;
       const lead = body.classList.contains("tasktime-block-grid") ? Math.min(2 * hourPx, body.clientHeight / 2) : 2 * hourPx;
-      body.scrollTop = (_a = this.context.weekScroll) != null ? _a : Math.max(0, minutesFromStart / 60 * hourPx - lead);
+      body.scrollTop = (_c = this.context.weekScroll) != null ? _c : Math.max(0, minutesFromStart / 60 * hourPx - lead);
     }
   }
   renderDial(root, plan, half, nowMin) {
@@ -10553,8 +10601,12 @@ var PlannerTaskLists = class {
       if (task.repeat) title.title = task.repeat.description;
       {
         const actions = row.createDiv({ cls: "tasktime-all-day-actions" });
-        const schedule = actions.createEl("button", { cls: "tasktime-all-day-schedule", text: "Schedule" });
-        schedule.onclick = () => this.context.plugin.scheduleAllDay(day, task);
+        const schedule = () => this.context.plugin.scheduleAllDay(day, task);
+        if (mobileUI(row.ownerDocument)) {
+          iconButton(actions, "clock", `Schedule ${task.name}`, schedule).addClass("tasktime-all-day-schedule");
+        } else {
+          actions.createEl("button", { cls: "tasktime-all-day-schedule", text: "Schedule" }).onclick = schedule;
+        }
         this.taskActions(row, actions, day, task);
       }
       drawChildItems(
@@ -10620,7 +10672,11 @@ var PlannerTaskLists = class {
       renderActivityLabel(title, displayTaskName(task.name, tags, task.plainBullet), this.colors, (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, weeklyKey(start)));
       const priority = !task.plainBullet && tags && priorityFromTitle(task.name, tags);
       if (priority) title.createSpan({ cls: "tasktime-priority", text: priority });
-      const plan = row.createEl("button", { text: "Plan\u2026", attr: { "aria-label": `Choose a day for ${task.name}` } });
+      const plan = row.createEl("button", { attr: { "aria-label": `Choose a day for ${task.name}` } });
+      if (mobileUI(row.ownerDocument)) {
+        plan.classList.add("clickable-icon", "tasktime-plan-day");
+        (0, import_obsidian26.setIcon)(plan, "calendar-plus");
+      } else plan.textContent = "Plan\u2026";
       plan.onclick = (event) => {
         event == null ? void 0 : event.stopPropagation();
         const r = plan.getBoundingClientRect();
@@ -10685,6 +10741,7 @@ var PlannerTaskLists = class {
       return;
     }
     const fmt = this.context.plugin.data.clockFormat;
+    const mobile = mobileUI(root.ownerDocument);
     const list2 = root.createEl("ul", { cls: "tasktime-list", attr: { tabindex: "0", "aria-label": "Scheduled tasks" } });
     for (const a of plan) {
       const active2 = nowMin !== null && nowMin >= a.start && nowMin < a.start + a.duration;
@@ -10713,7 +10770,7 @@ var PlannerTaskLists = class {
       const label = li.createSpan({ cls: "tasktime-item-label" });
       if (a.repeat) label.createSpan({ cls: "tasktime-repeat-label", text: a.repeat.conflict ? "\u21BB \u26A0" : "\u21BB", attr: { title: a.repeat.description } });
       {
-        const handle = label.createEl("button", { cls: "clickable-icon tasktime-month-task-grip", attr: { "aria-label": `Drag ${a.name} to another day` } });
+        const handle = (mobile ? li : label).createEl("button", { cls: "clickable-icon tasktime-month-task-grip", attr: { "aria-label": `Drag ${a.name} to another day` } });
         (0, import_obsidian26.setIcon)(handle, "grip-vertical");
         handle.onclick = (event) => event.stopPropagation();
         bindAllDaySource(handle, { date, id: a.id, name: a.name, preserveTime: true }, (busy) => {
@@ -11111,7 +11168,7 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
     this.brush = { open: false, name: "", event: false };
     this.blockHighlight = {};
     this.weekScroll = null;
-    this.horizontalWeekScroll = 0;
+    this.horizontalWeekScroll = null;
     this.horizontalWeekTop = 0;
     this.dayZoom = loadZoom(plugin.app, "day");
     this.weekZoom = loadZoom(plugin.app, "week");
@@ -11483,7 +11540,7 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
     const root = this.contentEl;
     const oldScroll = (_b = root.querySelector(".tasktime-week-horizontal")) != null ? _b : root.querySelector(".tasktime-tl-scroll");
     if (oldScroll && !this.centerTimeline) this.tlScroll = oldScroll.scrollLeft;
-    if (this.mode === "week" && oldScroll) {
+    if (this.mode === "week" && oldScroll && (!mobileUI(root.ownerDocument) || oldScroll.classList.contains("tasktime-week-horizontal"))) {
       this.horizontalWeekScroll = oldScroll.scrollLeft;
       this.horizontalWeekTop = oldScroll.scrollTop;
     }
@@ -11776,7 +11833,7 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
     this.monthListJump = true;
     this.weekScroll = null;
     this.tlScroll = null;
-    this.horizontalWeekScroll = 0;
+    this.horizontalWeekScroll = null;
     this.centerTimeline = true;
     this.syncVisible();
     this.render();
@@ -11810,7 +11867,8 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
     const rect = host == null ? void 0 : host.getBoundingClientRect();
     const x = host ? point && rect ? point.x - rect.left : host.clientWidth / 2 : 0;
     const y = host ? point && rect ? point.y - rect.top : host.clientHeight / 2 : 0;
-    const timeX = layout === "horizontal" && this.mode === "week" ? Math.max(0, x - (this.hideAllDay ? 88 : 228)) : x;
+    const fixed = weekFixedWidth(this.hideAllDay, host == null ? void 0 : host.classList.contains("is-compact-all-day"));
+    const timeX = layout === "horizontal" && this.mode === "week" ? Math.max(0, x - fixed) : x;
     const left = zoomScroll(
       (_b = host == null ? void 0 : host.scrollLeft) != null ? _b : 0,
       timeX,

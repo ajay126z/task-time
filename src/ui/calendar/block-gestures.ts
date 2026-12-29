@@ -1,3 +1,4 @@
+import { withinTouchHours } from "./touch-snap";
 import { mobileUI } from "../mobile";
 import { barGrip, selectedTouch, selectTouch, touchEdge } from "./touch-selection";
 import type { Activity } from "../../core/types";
@@ -73,6 +74,7 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
       const alongRow = horizontal && (!mobile || body.getAttribute("data-run-axis") !== "vertical");
       const mode = forced ?? (copying ? "move" : mobile
         ? touchEdge(down, button, alongRow, begins, ends) : modeAt(down));
+      const dragMode = mode === "start" ? "left" : mode === "end" ? "right" : "move";
       const action = copying ? "Copy" : mode === "move" ? "Move" : mode === "start" ? "Resize start" : "Resize end";
       const touch = down.pointerType === "touch";
       const doc = body.ownerDocument;
@@ -130,7 +132,7 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
         const result = blockDestination(mode, task, source, tile, first);
         const error = !result ? "Resize on the original day"
           : result.duration < MIN_ACTIVITY ? "Minimum duration is 10 minutes"
-          : result.start < from || result.start + result.duration > to ? "Outside visible hours"
+          : !withinTouchHours(mobile ? dragMode : "move", task, result, from, to) ? "Outside visible hours"
           : findOverlap(o.plans[result.day] ?? [], result.start, result.duration, !copying && day === result.day ? task.id : undefined)
             ? "Time occupied" : undefined;
         const valid = result && !error;

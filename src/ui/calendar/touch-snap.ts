@@ -1,6 +1,14 @@
 import { findOverlap, MIN_ACTIVITY, type DragMode, type Span } from "../../domain/plan";
 import type { Activity } from "../../core/types";
 
+/** Only the stationary edge of an existing clipped entry may remain outside the grid. */
+export function withinTouchHours(mode: DragMode, original: Span, span: Span, from: number, to: number) {
+  const end = span.start + span.duration;
+  return span.start < to && end > from &&
+    (span.start >= from || (mode === "right" && span.start === original.start)) &&
+    (end <= to || (mode === "left" && end === original.start + original.duration));
+}
+
 /** Keep a finger near a notch from flipping between two slots. Adjacent
  * activities and the original endpoint can also fall between grid lines. */
 export function touchSnap(mode: DragMode, orig: Span, from: number, to: number, step: number) {
@@ -29,7 +37,7 @@ export function touchSnap(mode: DragMode, orig: Span, from: number, to: number, 
     const start = mode === "right" ? orig.start : next;
     const duration = mode === "move" ? orig.duration : (mode === "left" ? end : next) - start;
     const error = duration < Math.min(orig.duration, MIN_ACTIVITY) ? "Minimum duration is 10 minutes"
-      : start < from || start + duration > to ? "Outside visible hours"
+      : !withinTouchHours(mode, orig, { start, duration }, from, to) ? "Outside visible hours"
       : findOverlap(plan, start, duration, ignore) ? "Time occupied" : undefined;
     return { span: { start, duration }, error };
   };

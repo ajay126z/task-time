@@ -19,6 +19,19 @@ export function touchEdge(event: PointerEvent, el: Element, horizontal: boolean,
   return "move";
 }
 
+/** A handle straddles the card boundary. Use the change from the original
+ * contact, anchored inside the card, for bounds checks and edge scrolling. */
+export function gripProjection(down: PointerEvent, el: Element, horizontal: boolean, end: boolean) {
+  if (selectedTouch(down) !== "grip" || down.pointerType !== "touch") return;
+  const r = el.getBoundingClientRect();
+  const inset = Math.min(16, (horizontal ? r.height : r.width) / 2);
+  const x = (end ? r.right : r.left) + (horizontal ? 0 : end ? -inset : inset);
+  const y = (end ? r.bottom : r.top) + (horizontal ? end ? -inset : inset : 0);
+  return (event: PointerEvent) => ({
+    clientX: x + event.clientX - down.clientX, clientY: y + event.clientY - down.clientY,
+  });
+}
+
 export function clearTouchSelection(root: HTMLElement) {
   const selected = selections.get(root.ownerDocument);
   if (selected && root.contains(selected.host)) selected.clear();

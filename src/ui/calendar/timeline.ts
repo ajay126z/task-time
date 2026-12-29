@@ -4,7 +4,7 @@ import type { Activity, ActivityColor, GridInterval, TaskPriority } from "../../
 import { applyActivityTint, tintActivity } from "../activity-tint";
 import { mobileUI } from "../mobile";
 import { edgeScroll } from "./edge-scroll";
-import { barGrip, selectTouch, touchEdge, touchOrigin } from "./touch-selection";
+import { barGrip, gripProjection, selectTouch, touchEdge, touchOrigin } from "./touch-selection";
 import { touchSnap } from "./touch-snap";
 import { armTimedTouch, positionTouchPreview } from "./touch-hold";
 import { bindRangeSelection } from "./range-selection";
@@ -53,6 +53,7 @@ export interface TimelineOptions {
   selection?: { start: number; duration: number };
   dayDrag?: {
     date: string;
+    containsTime?: (x: number, y: number) => boolean;
     targetAt(x: number, y: number, activity: Activity, grab: number, copy?: boolean, touchTarget?: ReturnType<typeof touchSnap>): TimelineDayTarget | null;
     onMove(id: string, date: string, start: number, duration: number): void;
   };
@@ -89,7 +90,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
       scroll.scrollBy({ left: event.deltaY * step, behavior: "smooth" });
     }, { passive: false });
   }
-  const pxPerMin = o.pixelsPerMinute ?? fittedHorizontalScale(to - from, scroll.clientWidth || parent.clientWidth, o.zoom, PX_PER_MIN);
+  const pxPerMin = o.pixelsPerMinute ?? fittedHorizontalScale(to - from, scroll.clientWidth || parent.clientWidth, o.zoom, PX_PER_MIN, mobileUI(scroll.ownerDocument));
   const place = (el: HTMLElement, start: number, duration: number) => {
     el.style.left = `${(start - from) * pxPerMin}px`; el.style.width = `${duration * pxPerMin}px`;
   };
@@ -202,6 +203,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
         : target.classList.contains("l") ? "left" : target.classList.contains("r") ? "right" : "move");
       const orig = { start: a.start, duration: a.duration };
       const bounds = neighbours(interactionPlan, a.id);
+      const project = gripProjection(e, bar, true, mode === "right");
       const initialMinute = minuteAt(e);
       const snapTouch = touchSnap(mode, orig, from, to, pxPerMin >= 1.5 ? 5 : 10);
       let origin: HTMLElement | undefined;
@@ -243,14 +245,18 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
         }
         const dMin = minuteAt(ev) - initialMinute;
         const viewport = scroll.getBoundingClientRect();
-        if (!o.dayDrag && scroll.clientHeight && (ev.clientX < viewport.left || ev.clientX > viewport.right ||
-          ev.clientY < viewport.top || ev.clientY > viewport.bottom)) {
+        const pos = project?.(ev) ?? ev;
+        if (!o.dayDrag && scroll.clientHeight && (pos.clientX < viewport.left || pos.clientX > viewport.right ||
+          pos.clientY < viewport.top || pos.clientY > viewport.bottom)) {
           unavailable(ev); return;
         }
         if (mobile && o.dayDrag && mode !== "move") {
-          const week = scroll.closest(".tasktime-week-horizontal")?.getBoundingClientRect();
-          if (ev.clientY < viewport.top || ev.clientY > viewport.bottom ||
-              (week && (ev.clientX < week.left || ev.clientX > week.right || ev.clientY < week.top || ev.clientY > week.bottom))) {
+          const inside = o.dayDrag.containsTime;
+          if (inside && (!inside(pos.clientX, pos.clientY) ||
+              (project && inside(e.clientX, pos.clientY) && !inside(ev.clientX, pos.clientY)))) {
+            unavailable(ev, "Outside the time grid"); return;
+          }
+          if (pos.clientY < viewport.top || pos.clientY > viewport.bottom) {
             unavailable(ev, "Resize on the original day"); return;
           }
         }
@@ -312,7 +318,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
         tip.style.left = `${(cur.start - from) * pxPerMin}px`;
       };
 
-      const pan = edgeScroll(scroll, onMove, false, mode === "move" && o.dayDrag ? "both" : "x");
+      const pan = edgeScroll(scroll, onMove, false, mode === "move" && o.dayDrag ? "both" : "x", project);
       let invalidTip: HTMLElement | undefined;
       const unavailable = (event: PointerEvent, reason?: string) => {
         valid = false;

@@ -1,3 +1,4 @@
+import { mobileUI } from "../mobile";
 import { pickCategory } from "./category-picker";
 import { weeklyKey, weekStart } from "../../domain/weekly";
 import { enabledActivityColors } from "../activity-tint";
@@ -5,6 +6,7 @@ import { paintPalette, saveStroke } from "./paint-palette";
 import { activeDayHours, visibleHours } from "../../domain/hours";
 import type { Activity } from "../../core/types";
 import { dateKey } from "../../domain/plan";
+import { weekFixedWidth } from "../calendar/fit";
 import { drawDial } from "../calendar/dial";
 import { drawTimeline } from "../calendar/timeline";
 import { WEEK_HOUR_PX, drawWeek } from "../calendar/week";
@@ -98,7 +100,18 @@ export class PlannerCalendarBindings {
       },
     });
 
-    if (!singleDay) { const scroll = root.querySelector<HTMLElement>(".tasktime-week-horizontal"); if (scroll) { scroll.scrollLeft = this.context.horizontalWeekScroll; scroll.scrollTop = this.context.horizontalWeekTop; } }
+    const horizontal = !singleDay && root.querySelector<HTMLElement>(".tasktime-week-horizontal");
+    if (horizontal) {
+      if (mobileUI(root.ownerDocument) && this.context.horizontalWeekScroll === null) {
+        const { from, to } = visibleHours(activeDayHours(plugin.data));
+        const track = horizontal.querySelector<HTMLElement>(".tasktime-tl-track");
+        const width = track?.getBoundingClientRect().width ?? 0;
+        const visible = horizontal.clientWidth - weekFixedWidth(hideAllDay, horizontal.classList.contains("is-compact-all-day"));
+        const minute = days.includes(today) ? nowMin : 9 * 60;
+        horizontal.scrollLeft = Math.max(0, (minute - from) * width / (to - from) - visible / 2);
+      } else horizontal.scrollLeft = this.context.horizontalWeekScroll ?? 0;
+      horizontal.scrollTop = this.context.horizontalWeekTop;
+    }
     const body = root.querySelector<HTMLElement>(".tasktime-week-body");
     if (body) {
       const hourPx = Number(body.getAttribute("data-hour-px")) || WEEK_HOUR_PX * this.context.zoom;

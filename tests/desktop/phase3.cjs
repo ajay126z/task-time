@@ -14,7 +14,8 @@ async function until(test) {
 // Exercise real layout geometry and pointer handlers with a read-only schedule.
 async function checkTouchEdits(t, view, day, report) {
   const root = view.contentEl, doc = root.ownerDocument;
-  const original = { moveActivity: t.moveActivity, moveActivityToDay: t.moveActivityToDay, getPlan: t.getPlan };
+  const previousWidth = root.style.maxWidth;
+  const original = { moveActivity: t.moveActivity, moveActivityToDay: t.moveActivityToDay, getPlan: t.getPlan, getAllDay: t.getAllDay };
   const data = { ...t.data }, moves = [], initialZoom = { dayZoom: view.dayZoom, weekZoom: view.weekZoom };
   const center = el => {
     const r = el.getBoundingClientRect();
@@ -71,7 +72,10 @@ async function checkTouchEdits(t, view, day, report) {
       const grips = doc.querySelectorAll(".tasktime-resize-grip");
       assert.equal(grips.length, 2, layout + " grips");
       assert.equal(moves.length, 0);
-      const grip = grips[1], start = center(grip), dest = start.slice();
+      const grip = grips[1], start = center(grip);
+      // Finger lands off-center on the round handle, outside the activity.
+      if (!blocks && !clock) start[vertical ? 0 : 1] += 8;
+      const dest = start.slice();
       if (clock) {
         const r = target.ownerSVGElement.getBoundingClientRect();
         dest[0] = r.left + r.width * .10;
@@ -171,7 +175,59 @@ async function checkTouchEdits(t, view, day, report) {
       assert.equal(moves.length, 0);
       Object.assign(view, initialZoom);
     }
+    Object.assign(t.data, { weekDaysShown: 3, mobileWeekDaysShown: 3, hideWeekAllDay: false, dayHoursEnabled: false });
+    const entries = [600, 610, 620].map(start => ({ id: String(start), name: "Short", start, duration: 10 }));
+    t.getPlan = date => date === day ? entries : [];
+    for (const layout of ["day-timeline", "week-horizontal"]) {
+      report("Phone hit testing · " + layout);
+      root.style.maxWidth = "320px";
+      view.showPlanner(layout);
+      view.selectDate(day);
+      view.zoom = 1;
+      view.refresh();
+      await wait(420);
+      const bars = root.querySelectorAll(".tasktime-bar");
+      assert.equal(bars.length, 3);
+      bars[0].scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+      await wait(180);
+      for (const bar of bars) {
+        assert.ok(bar.contains(doc.elementFromPoint(...center(bar))), layout + " adjacent task hit");
+      }
+      if (layout !== "week-horizontal") continue;
+      const pane = bars[0].closest(".tasktime-week-horizontal");
+      const fixed = bars[0].closest(".tasktime-week-row").querySelector(".tasktime-week-horizontal-allday");
+      const left = fixed.getBoundingClientRect().right;
+      assert.ok(pane.classList.contains("is-compact-all-day"));
+      pane.scrollLeft += bars[0].getBoundingClientRect().left - left - 12;
+      await wait(180);
+      const start = [bars[0].getBoundingClientRect().left + 1, center(bars[0])[1]];
+      const dest = [left - 12, start[1]];
+      const hit = doc.elementFromPoint(...start);
+      assert.ok(bars[0].contains(hit) && fixed.contains(doc.elementFromPoint(...dest)));
+      point(hit, "down", start);
+      await wait(420);
+      point(doc, "move", dest);
+      assert.equal(doc.querySelector(".tasktime-all-day-drag-preview")?.textContent, "Outside the time grid");
+      point(doc, "up", dest);
+      assert.equal(moves.length, 0, "sticky column rejects timed drops");
+    }
+    report("Mobile task row sizing");
+    t.getAllDay = date => date === day ? [{ id: "todo", name: "Groceries", allDay: true }] : [];
+    Object.assign(t.data, { showDayTasks: true, hideDayAllDay: false });
+    view.showPlanner("day-vertical");
+    view.selectDate(day);
+    view.refresh();
+    await wait(350);
+    for (const selector of [".tasktime-all-day-task", ".tasktime-item"]) {
+      const row = root.querySelector(selector);
+      assert.ok(row && row.offsetHeight <= 54 && row.scrollWidth <= row.clientWidth, selector + " compact mobile row");
+      for (const button of row.querySelectorAll("button")) {
+        assert.ok(button.offsetWidth >= 44 && button.offsetHeight >= 44, button.className + " touch target");
+      }
+    }
+    assert.equal(root.querySelector(".tasktime-all-day-schedule").getAttribute("aria-label"), "Schedule Groceries");
   } finally {
+    root.style.maxWidth = previousWidth;
     Object.assign(view, initialZoom);
     Object.assign(t, original);
     Object.assign(t.data, data);

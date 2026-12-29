@@ -1,3 +1,4 @@
+import { mobileUI } from "../mobile";
 import { renderActivityLabel } from "../activity-label";
 import { enabledActivityColors, tintActivity } from "../activity-tint";
 import { markRepeat } from "../task-tooltip";
@@ -110,8 +111,12 @@ export class PlannerTaskLists {
       if (task.repeat) title.title = task.repeat.description;
       {
         const actions = row.createDiv({ cls: "tasktime-all-day-actions" });
-        const schedule = actions.createEl("button", { cls: "tasktime-all-day-schedule", text: "Schedule" });
-        schedule.onclick = () => this.context.plugin.scheduleAllDay(day, task);
+        const schedule = () => this.context.plugin.scheduleAllDay(day, task);
+        if (mobileUI(row.ownerDocument)) {
+          iconButton(actions, "clock", `Schedule ${task.name}`, schedule).addClass("tasktime-all-day-schedule");
+        } else {
+          actions.createEl("button", { cls: "tasktime-all-day-schedule", text: "Schedule" }).onclick = schedule;
+        }
         this.taskActions(row, actions, day, task);
       }
       drawChildItems(row, task.children, (line, done) => this.context.plugin.markChildDone(day, task.id, line, done),
@@ -165,7 +170,11 @@ export class PlannerTaskLists {
       renderActivityLabel(title, displayTaskName(task.name, tags, task.plainBullet), this.colors, (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, weeklyKey(start)));
       const priority = !task.plainBullet && tags && priorityFromTitle(task.name, tags);
       if (priority) title.createSpan({ cls: "tasktime-priority", text: priority });
-      const plan = row.createEl("button", { text: "Plan…", attr: { "aria-label": `Choose a day for ${task.name}` } });
+      const plan = row.createEl("button", { attr: { "aria-label": `Choose a day for ${task.name}` } });
+      if (mobileUI(row.ownerDocument)) {
+        plan.classList.add("clickable-icon", "tasktime-plan-day");
+        setIcon(plan, "calendar-plus");
+      } else plan.textContent = "Plan…";
       plan.onclick = event => { event?.stopPropagation(); const r = plan.getBoundingClientRect(); this.context.plugin.showWeeklyTaskMenu({ x: r.left, y: r.bottom }, start, task, this.context.displayedDays); };
       drawChildItems(row, task.children, (line, done) => this.context.plugin.markWeeklyDone(start, task.id, done, line),
         (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, weeklyKey(start)), this.context.childDisclosure(`weekly:${start}`, task.id));
@@ -225,6 +234,7 @@ export class PlannerTaskLists {
       return;
     }
     const fmt = this.context.plugin.data.clockFormat;
+    const mobile = mobileUI(root.ownerDocument);
     const list = root.createEl("ul", { cls: "tasktime-list", attr: { tabindex: "0", "aria-label": "Scheduled tasks" } });
     for (const a of plan) {
       const active = nowMin !== null && nowMin >= a.start && nowMin < a.start + a.duration;
@@ -253,7 +263,7 @@ export class PlannerTaskLists {
       const label = li.createSpan({ cls: "tasktime-item-label" });
       if (a.repeat) label.createSpan({ cls: "tasktime-repeat-label", text: a.repeat.conflict ? "↻ ⚠" : "↻", attr: { title: a.repeat.description } });
       {
-        const handle = label.createEl("button", { cls: "clickable-icon tasktime-month-task-grip", attr: { "aria-label": `Drag ${a.name} to another day` } });
+        const handle = (mobile ? li : label).createEl("button", { cls: "clickable-icon tasktime-month-task-grip", attr: { "aria-label": `Drag ${a.name} to another day` } });
         setIcon(handle, "grip-vertical");
         handle.onclick = event => event.stopPropagation();
         bindAllDaySource(handle, { date, id: a.id, name: a.name, preserveTime: true }, busy => {

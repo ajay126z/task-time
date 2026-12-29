@@ -45,3 +45,19 @@ describe("mobile activity editing", () => {
     expect(cancelled).toBe(1);
   });
 });
+
+describe("touch edits at cropped day boundaries", () => {
+  const early = { start: 510, duration: 90 };
+  const late = { start: 960, duration: 90 };
+  it("keeps the original hidden endpoint when resizing the visible one", () => {
+    expect(touchSnap("right", early, 540, 1020, 5)(630, [])).toEqual({ span: { start: 510, duration: 120 } });
+    expect(touchSnap("left", late, 540, 1020, 5)(930, [])).toEqual({ span: { start: 930, duration: 120 } });
+  });
+  it("rejects hidden moves, edits past the viewport and overlaps", () => {
+    expect(touchSnap("move", early, 540, 1020, 5)(520, []).error).toBe("Outside visible hours");
+    expect(touchSnap("right", early, 540, 1020, 5)(540, []).error).toBe("Outside visible hours");
+    expect(touchSnap("left", late, 540, 1020, 5)(1020, []).error).toBe("Outside visible hours");
+    expect(touchSnap("right", early, 540, 1020, 5)(1030, []).error).toBe("Outside visible hours");
+    expect(touchSnap("right", early, 540, 1020, 5)(630, plan).error).toBe("Time occupied");
+  });
+});

@@ -12,8 +12,15 @@ export function fittedClockSize(width: number, height: number, zoom = 1): number
 
 /** Once the full time range fits, zooming out must not leave an empty canvas. */
 export function horizontalZoom(zoom = 1): number { return Math.max(1, clampZoom(zoom)); }
-export function fittedHorizontalScale(minutes: number, width: number, zoom = 1, fallback = 1): number {
-  return fittedMinuteScale(minutes, width, horizontalZoom(zoom), fallback);
+export function fittedHorizontalScale(minutes: number, width: number, zoom = 1, fallback = 1, mobile = false): number {
+  // At least 15px per 10-minute entry keeps adjacent touch targets separate.
+  const base = fittedMinuteScale(minutes, width, 1, fallback);
+  return (mobile ? Math.max(1.5, base) : base) * horizontalZoom(zoom);
+}
+
+/** Sticky day label, plus either the All-day count or the full list. */
+export function weekFixedWidth(hidden: boolean, compact = false): number {
+  return hidden ? 88 : compact ? 144 : 228;
 }
 
 /** Preserve normal full-day density, but never shrink the grid below its viewport. */

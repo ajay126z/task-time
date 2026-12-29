@@ -26,7 +26,7 @@ export interface PlannerContext {
   readonly clockActivities?: import("../calendar/activity-legend").TrackActivity;
   readonly blockHighlight: { tag?: string };
   weekScroll: number | null;
-  horizontalWeekScroll: number;
+  horizontalWeekScroll: number | null;
   horizontalWeekTop: number;
   tlScroll: number | null;
   dayTimelineObserver: ResizeObserver | undefined;

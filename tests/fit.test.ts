@@ -38,3 +38,15 @@ it("keeps clock controls outside the ring at compact and enlarged zoom", () => {
   expect(clockCornerSpace(320, 420, 28)).toBe(0);
   expect(clockCornerSpace(320, 40, 28)).toBe(140);
 });
+
+it("separates adjacent ten-minute mobile targets without changing desktop fit", () => {
+  for (const width of [80, 176, 320, 390]) {
+    for (const zoom of [.5, 1, 2, 4]) {
+      const scale = fittedHorizontalScale(1440, width, zoom, 1, true);
+      expect(scale * 10).toBeGreaterThanOrEqual(15);
+      expect(6 / scale).toBeLessThanOrEqual(4);
+      expect(fittedHorizontalScale(1440, width, zoom) * 1440).toBeCloseTo(width * Math.max(1, zoom));
+    }
+  }
+  expect(fittedHorizontalScale(120, 390, 1, 1, true)).toBe(390 / 120);
+});

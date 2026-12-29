@@ -12,7 +12,7 @@ import { moment } from "../integrations/moment";
 import { cancelTaskDrags } from "./calendar/drag-lifecycle";
 import { activeDayHours, timeBlockHours, visibleHours } from "../domain/hours";
 import { effectivePriorityTags } from "../domain/priority";
-import { clockCornerSpace, fittedVerticalScale, horizontalZoom } from "./calendar/fit";
+import { clockCornerSpace, fittedVerticalScale, horizontalZoom, weekFixedWidth } from "./calendar/fit";
 import { PlannerCalendarBindings } from "./planner/calendar-bindings";
 import type { PlannerContext } from "./planner/context";
 import { resizePlannerPanes } from "./planner/pane-resize";
@@ -105,7 +105,7 @@ export class TaskTimeView extends ItemView {
   private readonly blockHighlight = {};
   private clockActivities?: TrackActivity;
   private weekScroll: number | null = null;
-  private horizontalWeekScroll = 0;
+  private horizontalWeekScroll: number | null = null;
   private horizontalWeekTop = 0;
   private captureSpan: { start: number; duration: number } | undefined;
 
@@ -304,7 +304,7 @@ export class TaskTimeView extends ItemView {
     const root = this.contentEl;
     const oldScroll = root.querySelector(".tasktime-week-horizontal") ?? root.querySelector(".tasktime-tl-scroll");
     if (oldScroll && !this.centerTimeline) this.tlScroll = oldScroll.scrollLeft;
-    if (this.mode === "week" && oldScroll) { this.horizontalWeekScroll = oldScroll.scrollLeft; this.horizontalWeekTop = oldScroll.scrollTop; }
+    if (this.mode === "week" && oldScroll && (!mobileUI(root.ownerDocument) || oldScroll.classList.contains("tasktime-week-horizontal"))) { this.horizontalWeekScroll = oldScroll.scrollLeft; this.horizontalWeekTop = oldScroll.scrollTop; }
     const oldWeek = root.querySelector(".tasktime-week-body");
     const layout = this.minimalBlocks ? "blocks" : this.mode === "day" ? this.plugin.data.dayLayout : this.plugin.data.weekLayout;
     const layoutKey = this.mode + "/" + (this.minimalBlocks ? "minimal" : layout);
@@ -561,7 +561,7 @@ export class TaskTimeView extends ItemView {
       this.plugin.data.weekLayout = target === "week-blocks" ? "blocks" : target === "week-list" ? "list" : target === "week-horizontal" ? "horizontal" : "vertical";
     } else this.mode = "month";
     this.captureSpan = undefined; this.monthListJump = true;
-    this.weekScroll = null; this.tlScroll = null; this.horizontalWeekScroll = 0;
+    this.weekScroll = null; this.tlScroll = null; this.horizontalWeekScroll = null;
     this.centerTimeline = true;
     this.syncVisible(); this.render();
     if (target === "day-timeline") this.contentEl.querySelector<HTMLElement>(".tasktime-tl-scroll")?.scrollIntoView?.({ block: "nearest" });
@@ -591,7 +591,8 @@ export class TaskTimeView extends ItemView {
     const rect = host?.getBoundingClientRect();
     const x = host ? point && rect ? point.x - rect.left : host.clientWidth / 2 : 0;
     const y = host ? point && rect ? point.y - rect.top : host.clientHeight / 2 : 0;
-    const timeX = layout === "horizontal" && this.mode === "week" ? Math.max(0, x - (this.hideAllDay ? 88 : 228)) : x;
+    const fixed = weekFixedWidth(this.hideAllDay, host?.classList.contains("is-compact-all-day"));
+    const timeX = layout === "horizontal" && this.mode === "week" ? Math.max(0, x - fixed) : x;
     const left = zoomScroll(host?.scrollLeft ?? 0, timeX,
       layout === "horizontal" ? horizontalZoom(this.zoom) : this.zoom,
       layout === "horizontal" ? horizontalZoom(next) : next);

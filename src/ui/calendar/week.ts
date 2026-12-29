@@ -3,7 +3,7 @@ import { applyLane, calendarLanes } from "./lanes";
 import { activityLegend } from "./activity-legend";
 import { applyActivityTint } from "../activity-tint";
 import { mobileUI } from "../mobile";
-import { barGrip, selectTouch, touchEdge, touchOrigin } from "./touch-selection";
+import { barGrip, gripProjection, selectTouch, touchEdge, touchOrigin } from "./touch-selection";
 import { touchSnap } from "./touch-snap";
 import { armTimedTouch, positionTouchPreview } from "./touch-hold";
 import { bindRangeSelection } from "./range-selection";
@@ -13,7 +13,7 @@ import { moment } from "../../integrations/moment";
 import { trackTaskDrag } from "./drag-lifecycle";
 import { drawBlockGrid } from "./block-grid";
 import type { BlockDuration, GridInterval, TaskTimeData } from "../../core/types";
-import { fittedHorizontalScale, fittedVerticalScale } from "./fit";
+import { fittedHorizontalScale, fittedVerticalScale, weekFixedWidth } from "./fit";
 import { bindTaskTooltip, markRepeat, taskIsPast } from "../task-tooltip";
 import { edgeScroll } from "./edge-scroll";
 import { displayTaskName } from "../../domain/priority";
@@ -105,14 +105,30 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
   let pxPerMin = PX_PER_MIN * zoom;
   if (o.layout === "horizontal") {
     const wrap = root.createDiv({ cls: "tasktime-week-horizontal" });
-    const fixedWidth = o.hideAllDay ? 88 : 228;
+    const mobile = mobileUI(root.ownerDocument);
+    const compact = mobile && !o.hideAllDay && wrap.clientWidth > 0 && wrap.clientWidth < 500;
+    const fixedWidth = weekFixedWidth(!!o.hideAllDay, compact);
+    if (compact) {
+      wrap.classList.add("is-compact-all-day");
+      if (o.renderAllDay && o.expandedAllDay && o.days.includes(o.expandedAllDay)) {
+        const drawer = root.createDiv({ cls: "tasktime-all-day-drawer" });
+        root.insertBefore(drawer, wrap);
+        o.renderAllDay(drawer, o.expandedAllDay, "drawer");
+      }
+    }
     if (o.hideAllDay) wrap.classList.add("without-all-day");
-    pxPerMin = fittedHorizontalScale(to - from, wrap.clientWidth ? Math.max(80, wrap.clientWidth - fixedWidth) : 0, zoom, PX_PER_MIN);
+    pxPerMin = fittedHorizontalScale(to - from, wrap.clientWidth ? Math.max(80, wrap.clientWidth - fixedWidth) : 0, zoom, PX_PER_MIN, mobile);
     const width = (to - from) * pxPerMin;
     wrap.style.setProperty("--tasktime-week-time-width", `${width}px`);
     const heading = wrap.createDiv({ cls: "tasktime-week-horizontal-heading" });
-    heading.createDiv({ cls: "tasktime-week-horizontal-label", text: "Day" });
-    if (!o.hideAllDay) heading.createDiv({ cls: "tasktime-week-horizontal-allday", text: "All-day" });
+    const label = heading.createDiv({ cls: "tasktime-week-horizontal-label", text: "Day" });
+    const fixed = o.hideAllDay ? label : heading.createDiv({ cls: "tasktime-week-horizontal-allday", text: "All-day" });
+    const containsTime = (x: number, y: number) => {
+      if (!wrap.clientWidth) return true;
+      const viewport = wrap.getBoundingClientRect();
+      const left = mobile ? fixed.getBoundingClientRect().right : viewport.left + fixedWidth;
+      return x >= left && x <= viewport.right && y >= heading.getBoundingClientRect().bottom && y <= viewport.bottom;
+    };
     const axis = heading.createDiv({ cls: "tasktime-week-shared-axis" });
     for (const minute of horizontalTicks(from, to, pxPerMin, !!o.hours?.hideOutsideHours, o.clockFormat)) {
       const label = axis.createSpan({ text: axisLabel(minute, o.clockFormat) });
@@ -125,7 +141,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
       row.createEl("button", { cls: `tasktime-week-horizontal-label${day === o.todayKey ? " is-today" : ""}`, text: `${weekdayName(day)} ${moment(parseKey(day)).format("D MMM")}` }).onclick = () => o.onOpenDay(day);
       if (!o.hideAllDay) {
         const allDay = row.createDiv({ cls: "tasktime-week-horizontal-allday" });
-        o.renderAllDay?.(allDay, day);
+        o.renderAllDay?.(allDay, day, compact ? "count" : undefined);
       }
       const scroll = drawTimeline(row, {
         gridInterval: o.gridInterval,
@@ -140,12 +156,9 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
         onAllDayDrop: o.onAllDayDrop ? (from, id, span) => o.onAllDayDrop!(from, id, day, span) : undefined,
         hours: o.hours, zoom, selection: o.selection?.date === day ? o.selection : undefined,
         dayDrag: {
-          date: day,
+          date: day, containsTime,
           targetAt: (x, y, activity, grab, copy, touchTarget) => {
-            if (wrap.clientWidth) {
-              const viewport = wrap.getBoundingClientRect();
-              if (x < viewport.left + fixedWidth || x > viewport.right || y < heading.getBoundingClientRect().bottom || y > viewport.bottom) return null;
-            }
+            if (!containsTime(x, y)) return null;
             for (const [date, target] of targets) {
               const rect = target.scroll.getBoundingClientRect();
               if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) continue;
@@ -374,6 +387,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
         const mode = edge ?? (copying || moveGrip ? "move"
           : contact ? (contact === "start" ? "top" : contact === "end" ? "bottom" : "move")
           : edgeModeAt(block, e.clientY));
+        const project = gripProjection(e, block, false, mode === "bottom");
         const grab = (relY / hourPx) * 60;
         const downX = e.clientX;
         const downY = e.clientY;
@@ -421,8 +435,9 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
           }
           const viewport = body.getBoundingClientRect();
           const area = cols.getBoundingClientRect();
-          valid = !body.clientHeight || (ev.clientY >= viewport.top && ev.clientY <= viewport.bottom &&
-            ev.clientX >= area.left && ev.clientX <= area.right);
+          const pos = project?.(ev) ?? ev;
+          valid = !body.clientHeight || (pos.clientY >= viewport.top && pos.clientY <= viewport.bottom &&
+            pos.clientX >= area.left && pos.clientX <= area.right);
           if (!valid) { unavailable(ev, "Outside the calendar"); return; }
           block.classList.remove("is-invalid-drop");
           const minute = minuteAt(ev.clientY);
@@ -482,7 +497,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
           if (time) time.textContent = `${formatClock(cur.start, fmt)}–${formatClock(cur.start + cur.duration, fmt)}`;
         };
 
-        const pan = edgeScroll(body, onPointerMove, false, mode === "move" ? "both" : "y");
+        const pan = edgeScroll(body, onPointerMove, false, mode === "move" ? "both" : "y", project);
         const unavailable = (ev: PointerEvent, reason: string) => {
           valid = false;
           copyStart = undefined;
