@@ -103,6 +103,12 @@ flowchart TD
     Main -->|configuration only| JSON[(data.json)]
 ```
 
+## Cycle overview
+
+Cycle is an opt-in planner mode. Its settings are allowlisted by `configuration()`. The start date anchors consecutive periods of 1–52 whole weeks (12 by default). Calendar quarters use month boundaries. `domain/cycle.ts` computes offsets in civil days so daylight saving transitions cannot shift a row. It applies the configured planning window and weekend mask before accumulating capacity. Booked minutes count interval unions, while block reservations use the existing slot calculations in `domain/time-blocks.ts`.
+
+`TaskTimeView` requests a batch of period dates on entry or a boundary change. Selecting another day within the loaded period uses the same in-memory plans. The task service resolves enabled weekly providers and repeat projections through the normal read path. The grid in `ui/planner/cycle.ts` reads those plans and binds date drop targets. The selected date uses the shared task panel, task editor and guarded note mutations. Cycle creates no index notes or persisted activity summaries.
+
 ## Settings previews
 
 `src/ui/appearance-preview.ts` renders examples when Obsidian mounts a searchable setting. Each settings tab reuses sample elements on conditional updates and releases its references when the tab closes. The clock and blocks examples call `drawDial` and `drawWeek` with inert sample schedules. The grid examples share the planner’s light and dark contrast variables. Color drafts stay local to the editor until validated and saved. Previews never read the vault.

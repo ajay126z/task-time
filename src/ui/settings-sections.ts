@@ -12,6 +12,7 @@ const fields = {
   Appearance: ["focusFullScreen", "showPlannerTooltips", "showNotifications", "desktopViewOptions", "desktopTaskPanel", "gridInterval", "gridLightVisibility", "gridDarkVisibility"],
   Day: ["showDayTimeline", "ringHours", "clockTickInterval", "clockLabelInterval"],
   Week: ["weekDaysShown", "mobileWeekDaysShown", "enableWeekHorizontal"],
+  Cycle: ["cycleEnabled", "cyclePeriod", "cycleWeeks", "cycleAnchor", "cycleRange", "cycleBlockDuration", "showCycleBlocks", "excludeCycleWeekends", "showCycleWeekNumbers"],
   Month: ["continuousMonthAgenda", "showMonthWeeks"],
   Blocks: ["enableMinimalBlocks", "blockDensity", "blockShape", "blockSpacing", "connectBlocks", "blockLabelMode", "blockTaskStatus", "showBlockEventDiamond", "softenCompletedBlocks", "showBlockTags", "showBlockProgress"],
   "Day hours": ["dayHoursEnabled", "hideOutsideHours", "startHour", "startMinute", "endHour", "endMinute"],

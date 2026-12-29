@@ -474,6 +474,18 @@ it("completes weekly parents and children without persisting task data", async (
   expect(JSON.stringify(vi.mocked(plugin.saveData).mock.lastCall)).not.toContain("Plan launch");
 });
 
+it("allows moving a Weekly Task across weeks from the Cycle grid without changing Week rules", async () => {
+  const { plugin, notes } = await weeklyFixture();
+  plugin.data.cycleEnabled = true;
+  const id = plugin.getWeeklyTasks(weeklyStart)[0].id;
+  const destination = "2026-12-22";
+  notes.set(destination, "# Other content");
+  expect(await plugin.transferWeekly(weeklyStart, true, id, destination)).toBe(false);
+  expect(await plugin.moveTaskToDate("weekly:" + weeklyStart, id, destination)).toBe(true);
+  expect(notes.get(destination)).toContain("Brief team");
+  expect(notes.get(destination)).toContain("#priority/high");
+  expect(notes.get("week:" + weeklyStart)).not.toContain("Plan launch");
+});
 it("moves weekly tasks to a day's all-day list and daily all-day tasks back", async () => {
   const { plugin, notes } = await weeklyFixture();
   const id = plugin.getWeeklyTasks(weeklyStart)[1].id;
@@ -582,9 +594,11 @@ it("registers palette destinations without opening panes during availability che
   const { plugin } = upgradeFixture(); await plugin.onload();
   const open = vi.spyOn(plugin, "openPlannerView").mockResolvedValue();
   const commands = vi.mocked(plugin.addCommand).mock.calls.map(([command]) => command).filter(command => command.id.startsWith("planner-"));
-  expect(commands).toHaveLength(12);
+  expect(commands).toHaveLength(13);
+  expect(commands.find(command => command.id === "planner-cycle")!.checkCallback!(false)).toBe(false);
+  plugin.data.cycleEnabled = true;
   const ids = commands.map(command => command.id);
-  expect(new Set(ids).size).toBe(12);
+  expect(new Set(ids).size).toBe(13);
   expect(ids).toEqual(expect.arrayContaining(["planner-day-blocks", "planner-week-blocks", "planner-previous", "planner-next"]));
   for (const command of commands) expect(command.checkCallback!(true)).toBe(true);
   expect(open).not.toHaveBeenCalled();

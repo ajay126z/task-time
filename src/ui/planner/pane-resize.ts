@@ -3,7 +3,7 @@ type PaneContext = Pick<PlannerContext, "mode" | "monthRatio" | "weekRatio" | "c
 
 /** Pointer and keyboard resizing share the same view-owned ratios. */
 export function resizePlannerPanes(context: PaneContext, split: HTMLElement, upper: HTMLElement, divider: HTMLElement, lower: HTMLElement, weekly: boolean) {
-  const monthly = context.mode === "month";
+  const monthly = context.mode === "month" || context.mode === "cycle";
   const ratio = () => monthly ? context.monthRatio : weekly ? context.weekRatio : context.clockRatio;
   const setRatio = (value: number) => { if (monthly) context.monthRatio = value; else if (weekly) context.weekRatio = value; else context.clockRatio = value; };
   const applySize = () => {

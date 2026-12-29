@@ -1,3 +1,4 @@
+import { dateKey, parseKey } from "../domain/plan";
 import { activityColors } from "../domain/activity-colors";
 import { repeatNotePath } from "./repeat-path";
 import { DEFAULT_SLICES, parseSlices } from "../domain/day-slices";
@@ -7,6 +8,10 @@ import type { BlockDuration, BlockRange, HeadingLevel, TaskTimeData } from "./ty
 import { DEFAULT_PRIORITY_TAGS } from "../domain/priority";
 export const DATA_VERSION = 9;
 export const DEFAULT_GRID_INTERVAL = 30;
+export const MAX_CYCLE_WEEKS = 52;
+export function normalizeCycleWeeks(value: unknown): number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= MAX_CYCLE_WEEKS ? value : 12;
+}
 export const BLOCK_DURATIONS = [10, 15, 30, 60] as const;
 export function normalizeBlockLabelMode(value: unknown): TaskTimeData["blockLabelMode"] {
   return value === "icon" || value === "text" || value === "none" ? value : "both";
@@ -135,6 +140,15 @@ export function configuration(raw: unknown): TaskTimeData {
     mobileWeekDaysShown: normalizeWeekDaysShown(d.mobileWeekDaysShown, 3),
     weekendDays: normalizeWeekendDays(d.weekendDays),
     shadeWeekends: d.shadeWeekends === true,
+    cycleEnabled: d.cycleEnabled === true,
+    cyclePeriod: d.cyclePeriod === "quarter" ? "quarter" : "weeks",
+    cycleWeeks: normalizeCycleWeeks(d.cycleWeeks),
+    cycleAnchor: typeof d.cycleAnchor === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.cycleAnchor) && dateKey(parseKey(d.cycleAnchor)) === d.cycleAnchor ? d.cycleAnchor : "",
+    cycleRange: normalizeBlockRange(d.cycleRange),
+    cycleBlockDuration: BLOCK_DURATIONS.find(value => value === d.cycleBlockDuration) ?? 60,
+    showCycleBlocks: d.showCycleBlocks === true,
+    excludeCycleWeekends: d.excludeCycleWeekends !== false,
+    showCycleWeekNumbers: d.showCycleWeekNumbers === true,
     weekStartsOn: Number.isInteger(d.weekStartsOn) && d.weekStartsOn! >= 0 && d.weekStartsOn! <= 6 ? d.weekStartsOn! : 1,
     dayLayout: d.dayLayout === "blocks" || d.dayLayout === "vertical" ? d.dayLayout : "circle",
     weekLayout: d.weekLayout === "blocks" || d.weekLayout === "list" ? d.weekLayout : d.weekLayout === "horizontal" && d.enableWeekHorizontal !== false ? "horizontal" : "vertical",

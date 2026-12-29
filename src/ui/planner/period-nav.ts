@@ -1,3 +1,4 @@
+import { cyclePeriod, shiftCycle } from "../../domain/cycle";
 import { bindDateSwipe } from "./mobile-navigation";
 import { mobileUI } from "../mobile";
 import { weekStep } from "./week-display";
@@ -26,6 +27,7 @@ export function updatePeriodNav(root: HTMLElement, date: string, mode: NavContex
 /** Toolbar arrows, touch swipes and hotkeys use the same displayed-page boundary. */
 export function movePeriod(context: NavContext, step: number) {
   const { mode, date } = context;
+  if (mode === "cycle") return context.selectDate(shiftCycle(date, context.plugin.data, step));
   const count = mode === "week" ? weekStep(context.plugin.data) : 1;
   const anchor = mode === "week" && count < 7 ? context.displayedDays[0] : date;
   context.selectDate(mode === "month" ? shiftMonth(date, step) : addDays(anchor, step * count));
@@ -47,7 +49,8 @@ export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: s
   const center = nav.createEl("button", { cls: "tasktime-today", attr: { "aria-label": label } });
   center.setAttribute("data-tt-nav", "today");
   const today = dateKey(new Date());
-  const current = mode === "week" ? context.displayedDays.includes(today)
+  const cycle = mode === "cycle" ? cyclePeriod(date, context.plugin.data) : undefined;
+  const current = cycle ? cycle.days.includes(today) : mode === "week" ? context.displayedDays.includes(today)
     : mode === "month" ? date.slice(0, 7) === today.slice(0, 7) : isToday;
   if (current) center.setAttribute("aria-current", "date");
   center.onclick = () => {
@@ -88,4 +91,5 @@ export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: s
     if (/^\d{4}-\d{2}-\d{2}$/.test(picker.value) && dateKey(parseKey(picker.value)) === picker.value) context.selectDate(picker.value);
   };
   updatePeriodNav(nav, anchor, mode, context.plugin.data.weekStartsOn);
+  if (cycle) center.textContent = cycle.label;
 }

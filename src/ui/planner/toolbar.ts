@@ -41,7 +41,8 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
   const views = toolbar.createDiv({ cls: "tasktime-nav tasktime-views", attr: { role: "group", "aria-label": "View and layout" } });
   renderViewSwitch(context, views);
   const mobile = mobileUI(root.ownerDocument);
-  if (!useHeader && context.mode !== "month") renderLayout(context, views, mobile);
+  if (context.plugin.data.cycleEnabled) toolbar.addClass("tasktime-four-views");
+  if (!useHeader && context.mode !== "month" && context.mode !== "cycle") renderLayout(context, views, mobile);
 
   const hasTimeline = hasSchedule(context);
   if (!useHeader) {
@@ -97,9 +98,10 @@ function renderZoom(context: ToolbarContext, tools: HTMLElement) {
 
 function renderViewSwitch(context: ToolbarContext, views: HTMLElement) {
   const tabs = views.createDiv({ cls: "tasktime-mode-switch", attr: { "aria-label": "Planner view", role: "group" } });
-  const modes = ["day", "week", "month"] as const;
+  const modes: ToolbarContext["mode"][] = ["day", "week", "month"];
+  if (context.plugin.data.cycleEnabled) modes.push("cycle");
   for (const mode of modes) {
-    const button = tabs.createEl("button", { text: mode === "day" ? "Day" : mode === "week" ? "Week" : "Month", attr: { "aria-pressed": String(context.mode === mode) } });
+    const button = tabs.createEl("button", { text: mode === "day" ? "Day" : mode === "week" ? "Week" : mode === "cycle" ? "Cycle" : "Month", attr: { "aria-pressed": String(context.mode === mode) } });
     button.setAttribute("data-tt-nav", mode);
     button.onkeydown = event => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -156,10 +158,12 @@ function renderLayout(context: ToolbarContext, views: HTMLElement, mobile: boole
 }
 
 export function populateHeaderLayouts(menu: Menu, context: ToolbarContext) {
-  if (context.mode === "month") {
-    // Month has a single layout. Offer the other periods at the selected date.
+  if (context.mode === "month" || context.mode === "cycle") {
+    // Offer the other periods at the selected date.
     menu.addItem(item => item.setTitle("Day").setIcon("calendar-days").onClick(oncePerOpening(() => switchView(context, "day"))));
     menu.addItem(item => item.setTitle("Week").setIcon("calendar-range").onClick(oncePerOpening(() => switchView(context, "week"))));
+    if (context.mode === "cycle") menu.addItem(item => item.setTitle("Month").setIcon("calendar").onClick(oncePerOpening(() => switchView(context, "month"))));
+    else if (context.plugin.data.cycleEnabled) menu.addItem(item => item.setTitle("Cycle").setIcon("calendar-range").onClick(oncePerOpening(() => switchView(context, "cycle"))));
     return;
   }
   layoutChoices(context).populate(menu);

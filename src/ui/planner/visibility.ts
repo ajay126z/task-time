@@ -39,6 +39,13 @@ function visibilityOptions(context: VisibilityContext, parent?: HTMLElement) {
     return button;
   }
 
+  if (mode === "cycle") {
+    if (data.weeklyTasksEnabled) add("Weekly Tasks", "calendar-check", !data.hideWeeklyNoteTasks, () => { data.hideWeeklyNoteTasks = !data.hideWeeklyNoteTasks; });
+    if (data.timeBlocksEnabled) add("Cycle blocks", "blocks", data.showCycleBlocks, () => { data.showCycleBlocks = !data.showCycleBlocks; });
+    add("Include weekends", "calendar-days", !data.excludeCycleWeekends, () => { data.excludeCycleWeekends = !data.excludeCycleWeekends; },
+      data.excludeCycleWeekends ? "Include weekends in Cycle totals" : "Exclude weekends from Cycle totals");
+    return options;
+  }
   if (mode === "week" && data.weeklyTasksEnabled) {
     add("Weekly Tasks", "calendar-check", !data.hideWeeklyNoteTasks, () => { data.hideWeeklyNoteTasks = !data.hideWeeklyNoteTasks; });
   }

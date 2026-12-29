@@ -948,6 +948,68 @@ module.exports = class DesktopQA extends Plugin {
         }
         pass("Desktop side panels, width persistence, keyboard resizing and narrow fallback");
       }
+      {
+        const previous = { ...t.data }, css = navRoot.style.cssText;
+        const before = files();
+        report("Checking Cycle layout and read-only navigation");
+        try {
+          Object.assign(t.data, { cycleEnabled: true, cycleAnchor: day(1), cyclePeriod: "weeks",
+            desktopTaskPanel: "auto", timeBlocksEnabled: true, showCycleBlocks: true });
+          view.showPlanner("cycle");
+          await wait(300);
+          const cells = () => navRoot.querySelectorAll(".tasktime-cycle-cell");
+          assert.equal(cells().length, 84);
+          assert.ok(navRoot.querySelector(".tasktime-cycle-blocks"));
+          for (const width of [320, 390, 760, 900, 1100]) {
+            navRoot.style.minWidth = navRoot.style.maxWidth = width + "px";
+            view.refresh();
+            const panel = navRoot.querySelector(".tasktime-clock-pane");
+            const toolbar = navRoot.querySelector(".tasktime-toolbar");
+            assert.ok(panel.scrollWidth <= panel.clientWidth + 1, "Cycle grid overflow " + width);
+            assert.ok(toolbar.scrollWidth <= toolbar.clientWidth + 1, "Cycle toolbar overflow " + width);
+            assert.equal(!!navRoot.querySelector(".tasktime-side-panel"), width >= 900);
+          }
+          body.addClass("is-mobile");
+          try {
+            navRoot.style.minWidth = navRoot.style.maxWidth = "360px";
+            view.refresh();
+            assert.equal(navRoot.querySelector(".tasktime-side-panel"), null);
+            assert.ok(cells()[0].getBoundingClientRect().height >= 44);
+          } finally {
+            body.removeClass("is-mobile");
+          }
+          view.refresh();
+          cells()[10].click();
+          assert.equal(cells()[10].getAttribute("aria-pressed"), "true");
+          t.data.cycleWeeks = 6;
+          view.refresh();
+          assert.equal(cells().length, 42);
+          assert.equal(navRoot.querySelector(".tasktime-today").textContent, "6w");
+          const boundary = cells()[41].getAttribute("data-cycle-date");
+          navRoot.querySelector(".tasktime-next-period").click();
+          assert.equal(view.date, moment(boundary).add(1, "day").format("YYYY-MM-DD"));
+          t.data.cyclePeriod = "quarter";
+          view.selectDate("2036-02-29");
+          assert.equal(cells().length, 91);
+          navRoot.querySelector(".tasktime-next-period").click();
+          assert.equal(view.date, "2036-04-01");
+          navRoot.querySelector(".tasktime-cycle-week").click();
+          assert.equal(view.mode, "week");
+          view.showPlanner("cycle");
+          t.data.cycleEnabled = false;
+          view.refresh();
+          assert.equal(view.mode, "month");
+          assert.equal(navRoot.querySelector('[data-tt-nav="cycle"]'), null);
+          await wait(200);
+          assert.deepEqual(files(), before);
+        } finally {
+          Object.assign(t.data, previous);
+          navRoot.style.cssText = css;
+          view.mode = "month";
+          view.selectDate(day(1));
+        }
+        pass("Cycle view at sidebar and desktop widths, date selection and quarter navigation");
+      }
       report("Checking block appearance and activity highlights");
       const originalPlan = t.getPlan;
       const savedAppearance = { activityColorsEnabled: t.data.activityColorsEnabled, blockSpacing: t.data.blockSpacing,
@@ -1752,7 +1814,7 @@ module.exports = class DesktopQA extends Plugin {
       const settingRow = name => [...settingsRoot.querySelectorAll(".setting-item-name")]
         .find(el => el.textContent.trim() === name && el.isShown())?.closest(".setting-item");
       await until(() => settingRow("Repeating activities"));
-      for (const name of ["Notes and storage", "Calendar preferences", "Appearance", "Day", "Week", "Month", "Blocks",
+      for (const name of ["Notes and storage", "Calendar preferences", "Appearance", "Day", "Week", "Month", "Cycle", "Blocks",
         "Day hours", "Time blocks", "Categories", "Priorities", "Integrations", "Troubleshooting"]) assert.ok(settingRow(name), name);
       assert.ok(!settingRow("Manage repeats"));
       assert.ok(!settingRow("Review recovery"));
@@ -2271,7 +2333,11 @@ module.exports = class DesktopQA extends Plugin {
         const drag = (from, to) => {
           const grid = calendar.querySelector(".tasktime-block-grid");
           const tile = from.closest(".tasktime-block-tile") || to.closest(".tasktime-block-tile");
-          grid.scrollTop += tile.getBoundingClientRect().top - grid.getBoundingClientRect().top - 30;
+          if (grid && tile) grid.scrollTop += tile.getBoundingClientRect().top - grid.getBoundingClientRect().top - 30;
+          else {
+            from.scrollIntoView({ block: "nearest", behavior: "instant" });
+            to.scrollIntoView({ block: "nearest", behavior: "instant" });
+          }
           for (const type of ["pointerdown", "pointermove", "pointerup"]) {
             const start = type === "pointerdown";
             const r = (start ? from : to).getBoundingClientRect();
@@ -2294,6 +2360,20 @@ module.exports = class DesktopQA extends Plugin {
         assert.ok((await read(target)).includes("15:00 - 16:00 Transfer #work\n  - [ ] Read [[Plan]]"));
         assert.ok(!(await vault.read(weekFile)).includes("Transfer #work"));
         pass("Live weekly Journals note round trip preserves tag and nested checklist");
+        report("Scheduling a Weekly Task on the Cycle grid");
+        t.data.cycleEnabled = true;
+        t.data.cycleAnchor = day(1);
+        t.data.cyclePeriod = "weeks";
+        await t.transferWeekly(weekStart, false, plan(6).find(a => a.name === "Transfer #work").id, day(6));
+        view.showPlanner("cycle");
+        await t.syncDays([day(6)]);
+        view.refresh();
+        const grip = calendar.querySelector(".tasktime-weekly-note-task .tasktime-all-day-grip");
+        drag(grip, calendar.querySelector('[data-cycle-date="' + day(6) + '"]'));
+        await until(() => t.getAllDay(day(6)).some(a => a.name === "Transfer #work"));
+        assert.ok((await read(target)).includes("- [ ] Transfer #work\n  - [ ] Read [[Plan]]"));
+        assert.ok(!(await vault.read(weekFile)).includes("Transfer #work"));
+        pass("Cycle grid drop moves Weekly Tasks to Daily Notes with tags and children");
       } finally {
         Object.assign(t.data, originalSettings);
         await vault.process(dayFile, () => originalDay);

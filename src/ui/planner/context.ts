@@ -8,7 +8,7 @@ export interface PlannerContext {
   readonly inSidebar: boolean;
   readonly screen?: { readonly active: boolean; toggle(): void };
   readonly priorityTags: Record<TaskPriority, string>;
-  mode: "day" | "week" | "month";
+  mode: "day" | "week" | "month" | "cycle";
   date: string;
   readonly displayedDays: string[];
   zoom: number;

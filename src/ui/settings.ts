@@ -1,9 +1,11 @@
+import { dateKey, parseKey } from "../domain/plan";
+import { weekStart } from "../domain/weekly";
 import { resetGroup, type Section } from "./settings-sections";
 import { AppearancePreviews } from "./appearance-preview";
 import { blockSettings, activitySettings } from "./block-settings";
 import { repeatSettings } from "./repeat-settings";
 import { parseSlices } from "../domain/day-slices";
-import { BLOCK_DURATIONS, normalizeBlockRange, normalizeBlockDuration, HEADING_LEVELS, normalizeHeadingLevel, normalizeWeekDaysShown, WEEK_DAY_COUNTS } from "../core/config";
+import { MAX_CYCLE_WEEKS, normalizeCycleWeeks, BLOCK_DURATIONS, normalizeBlockRange, normalizeBlockDuration, HEADING_LEVELS, normalizeHeadingLevel, normalizeWeekDaysShown, WEEK_DAY_COUNTS } from "../core/config";
 import { toMinutes, toTime } from "../domain/plan";
 import { configuredHours, validHours } from "../domain/hours";
 import { App, Notice, Platform, PluginSettingTab } from "obsidian";
@@ -305,6 +307,81 @@ export class TaskTimeSettingTab extends PluginSettingTab {
     row("Show week numbers in Month", "Show week numbers and links that open Week view.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.showMonthWeeks).onChange(async value => { d.showMonthWeeks = value; await this.plugin.persist(); }));
     });
+
+    const weekLabel = (weeks: number) => weeks === 1 ? "1 week" : weeks + " weeks";
+    page(views, "Cycle", () => d.cycleEnabled ? d.cyclePeriod === "quarter" ? "Calendar quarter" : weekLabel(d.cycleWeeks) : "Off",
+      "Long-term planning and available time");
+    group("Planning period");
+    row("Enable Cycle view", "Add Cycle beside Month. Browsing a cycle reads existing notes without creating new ones.", setting => {
+      setting.addToggle(toggle => toggle.setValue(d.cycleEnabled).onChange(async value => {
+        d.cycleEnabled = value;
+        if (value && !d.cycleAnchor) d.cycleAnchor = weekStart(dateKey(new Date()), d.weekStartsOn);
+        await this.plugin.persist();
+        this.update();
+      }));
+    });
+    if (d.cycleEnabled) {
+      row("Planning period", "Use a custom number of weeks or calendar quarters starting in January, April, July and October.", setting => {
+        setting.addDropdown(dd => dd.addOption("weeks", "Custom weeks").addOption("quarter", "Calendar quarter")
+          .setValue(d.cyclePeriod).onChange(async value => {
+            d.cyclePeriod = value === "quarter" ? value : "weeks";
+            await this.plugin.persist();
+            this.update();
+          }));
+      });
+      if (d.cyclePeriod === "weeks") {
+        row("Cycle length", "Choose how many full weeks each cycle spans. Changing the length keeps your start date and notes intact.", setting => {
+          setting.addDropdown(dd => {
+            for (let weeks = 1; weeks <= MAX_CYCLE_WEEKS; weeks++) dd.addOption(String(weeks), weekLabel(weeks));
+            dd.setValue(String(d.cycleWeeks)).onChange(async value => {
+              d.cycleWeeks = normalizeCycleWeeks(Number(value));
+              await this.plugin.persist();
+            });
+          });
+        });
+        row("Cycle start date", "Choose a date in the first week. The cycle begins on your configured week start.", setting => {
+          setting.addText(input => {
+            input.inputEl.type = "date";
+            input.setValue(d.cycleAnchor).onChange(async value => {
+              if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || dateKey(parseKey(value)) !== value) return;
+              d.cycleAnchor = value;
+              await this.plugin.persist();
+            });
+          });
+        });
+      }
+      row("Calendar week numbers", "Replace week positions in the cycle with calendar week numbers.", setting => {
+        setting.addToggle(toggle => toggle.setValue(d.showCycleWeekNumbers).onChange(async value => {
+          d.showCycleWeekNumbers = value;
+          await this.plugin.persist();
+        }));
+      });
+      group("Capacity");
+      row("Exclude weekends from Cycle totals", "Weekend dates remain visible. Uses the weekend days in Calendar preferences.", setting => {
+        setting.addToggle(toggle => toggle.setValue(d.excludeCycleWeekends).onChange(async value => {
+          d.excludeCycleWeekends = value;
+          await this.plugin.persist();
+        }));
+      });
+      row("Cycle calculation range", "With day hours disabled, all 24 hours count.", setting => {
+        setting.addDropdown(dd => dd.addOption("calendar", "Follow calendar visibility").addOption("day-hours", "Always use day hours")
+          .addOption("full-day", "Always use 24 hours").setValue(d.cycleRange).onChange(async value => {
+            d.cycleRange = normalizeBlockRange(value);
+            await this.plugin.persist();
+          }));
+      });
+      if (d.timeBlocksEnabled) row("Cycle blocks", "Show block capacity and available slots alongside scheduled hours.", setting => {
+        setting.addDropdown(dd => {
+          dd.addOption("0", "Off");
+          for (const size of BLOCK_DURATIONS) dd.addOption(String(size), size + " minutes");
+          dd.setValue(d.showCycleBlocks ? String(d.cycleBlockDuration) : "0").onChange(async value => {
+            d.showCycleBlocks = value !== "0";
+            if (d.showCycleBlocks) d.cycleBlockDuration = normalizeBlockDuration(Number(value));
+            await this.plugin.persist();
+          });
+        });
+      });
+    }
 
     page(views, "Blocks", () => d.blockShape, "Tile shape, spacing, density, labels and progress");
     group("Tile appearance");

@@ -2065,3 +2065,32 @@ it("saves the mobile category chips separately and keeps category rules on hidde
   expect(latest().showActivityLegend).toBe(false);
   expect(root.querySelector(".tasktime-add")).toBeTruthy();
 });
+
+it("loads Cycle only when enabled, reuses the period when selecting dates and keeps existing view preferences", () => {
+  vi.stubGlobal("document", { activeElement: null });
+  const data = configuration({ cycleAnchor: "2026-12-07", dayLayout: "vertical", weekLayout: "horizontal" });
+  const plugin = { data, getAllDay: () => [], getPlan: () => [], syncDays: vi.fn(), syncDay: vi.fn(), persist: vi.fn() };
+  const view = new TaskTimeView({} as never, plugin as never);
+  const root = new Node();
+  Object.assign(view, { contentEl: root, mode: "day", date: "2026-12-09" });
+  view.refresh();
+  view.showPlanner("cycle");
+  const tabs = () => root.querySelector(".tasktime-mode-switch")!.children;
+  expect(tabs().map(tab => tab.textContent)).toEqual(["Day", "Week", "Month"]);
+  expect(plugin.syncDays).not.toHaveBeenCalled();
+  data.cycleEnabled = true;
+  view.refresh();
+  tabs()[3].onclick!();
+  expect(plugin.syncDays).toHaveBeenCalledOnce();
+  expect(plugin.syncDays.mock.calls[0][0]).toHaveLength(84);
+  const cells = () => root.querySelectorAll(".tasktime-cycle-cell");
+  expect(cells()).toHaveLength(84);
+  cells()[30].onclick!();
+  expect(cells()[30].attrs["aria-pressed"]).toBe("true");
+  expect(plugin.syncDays).toHaveBeenCalledOnce();
+  view.showPlanner("next");
+  expect(plugin.syncDays).toHaveBeenCalledTimes(2);
+  expect(data.dayLayout).toBe("vertical");
+  expect(data.weekLayout).toBe("horizontal");
+  expect(plugin.persist).not.toHaveBeenCalled();
+});

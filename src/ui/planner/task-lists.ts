@@ -141,7 +141,7 @@ export class PlannerTaskLists {
     if (this.context.weeklyTasksCollapsed) return;
     const body = shelf.createDiv({ cls: "tasktime-weekly-note-body" });
     const error = this.context.plugin.getWeeklyError(start);
-    body.createDiv({ cls: "tasktime-hint", text: error ?? (tasks.length ? "Drag to a day or time slot. Drop daily tasks here to return them to the week." : "No weekly tasks yet. Add a task or drop a daily task here.") });
+    body.createDiv({ cls: "tasktime-hint", text: error ?? (tasks.length ? this.context.mode === "cycle" ? "Drag to a date to plan an all-day task." : "Drag to a day or time slot. Drop daily tasks here to return them to the week." : "No weekly tasks yet. Add a task or drop a daily task here.") });
     for (const task of tasks) {
       const row = body.createDiv({ cls: "tasktime-weekly-note-task", attr: { tabindex: "0", "aria-label": `Edit ${task.name}` } });
       tintActivity(row, task.name, this.colors);
@@ -218,7 +218,7 @@ export class PlannerTaskLists {
     const tasks = [...this.context.plugin.getPlan(date), ...(this.context.hideAllDay ? [] : this.context.plugin.getAllDay(date))];
     const { done, total } = completionCounts(tasks);
     if (total || !tasks.length) header.createSpan({ cls: "tasktime-task-count", text: `${done}/${total} done` });
-    if (this.context.mode === "month") iconButton(header, "calendar", `Open day ${date}`, () => {
+    if (this.context.mode === "month" || this.context.mode === "cycle") iconButton(header, "calendar", `Open day ${date}`, () => {
       this.context.mode = "day";
       this.context.selectDate(date);
     });
@@ -243,7 +243,9 @@ export class PlannerTaskLists {
       root = section;
     }
     if (!plan.length) {
-      if (this.context.mode !== "month" || !this.context.plugin.getAllDay(date).length) {
+      if (this.context.mode === "cycle") {
+        root.createEl("p", { cls: "tasktime-hint", text: "No timed activities. Use + to schedule one." });
+      } else if (this.context.mode !== "month" || !this.context.plugin.getAllDay(date).length) {
         root.createEl("p", { cls: "tasktime-hint", text: this.context.mode === "month" ? "Nothing planned. Use + to add a task for this date." : "No timed tasks. Use Add task or choose a time in the calendar." });
       }
       return;
@@ -278,7 +280,7 @@ export class PlannerTaskLists {
       const label = li.createSpan({ cls: "tasktime-item-label" });
       if (a.repeat) label.createSpan({ cls: "tasktime-repeat-label", text: a.repeat.conflict ? "↻ ⚠" : "↻", attr: { title: a.repeat.description } });
       {
-        const reschedule = side && this.context.mode !== "month" ? {
+        const reschedule = side && (this.context.mode === "day" || this.context.mode === "week") ? {
           duration: a.duration,
           move: (to: string, start: number) => this.context.plugin.moveActivityToDay(date, a.id, to, start, a.duration),
         } : undefined;

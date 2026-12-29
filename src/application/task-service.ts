@@ -632,6 +632,11 @@ export class TaskService {
     return entry ? this.mutate(date, date, entry, entry, { line, done }) : false;
   }
   async moveTaskToDate(from: string, id: string, to: string): Promise<boolean> {
+    if (isWeeklyKey(from) && this.data.cycleEnabled && this.data.weeklyTasksEnabled) {
+      const task = this.weeklyPlans.get(endpointDate(from))?.find(entry => entry.id === id);
+      if (!task) { new Notice("This weekly task changed. Refresh before moving it."); return false; }
+      return this.mutate(from, to, task, { ...task, allDay: true, start: 0, duration: 0 }, undefined, true);
+    }
     const planned = this.occurrence(from, id);
     if (planned) return this.mutate(from, to, undefined, planned, undefined, true);
     const entry = this.plans.get(from)?.find(item => item.id === id);

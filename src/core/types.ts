@@ -80,6 +80,15 @@ export interface TaskTimeData {
   weeklyTaskHeading: string;
   weeklyHeadingLevel: HeadingLevel;
   weeklyHeadingSeparator: boolean;
+  cycleEnabled: boolean;
+  cyclePeriod: "weeks" | "quarter";
+  cycleWeeks: number;
+  cycleAnchor: string;
+  cycleRange: BlockRange;
+  cycleBlockDuration: BlockDuration;
+  showCycleBlocks: boolean;
+  excludeCycleWeekends: boolean;
+  showCycleWeekNumbers: boolean;
   weekStartsOn: number;
   weekDaysShown: 1 | 2 | 3 | 4 | 5 | 6 | 7 | "workweek";
   mobileWeekDaysShown: TaskTimeData["weekDaysShown"];

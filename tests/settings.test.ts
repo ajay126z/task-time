@@ -383,7 +383,7 @@ it("groups settings into native pages with live summaries and no nested navigati
   expect(groups.map(g => g.heading)).toEqual(["General", "Views", "Planning", "Advanced"]);
   const pages = groups.flatMap(g => g.items as SettingDefinitionPage[]);
   expect(pages.map(page => page.name)).toEqual([
-    "Notes and storage", "Calendar preferences", "Appearance", "Day", "Week", "Month", "Blocks",
+    "Notes and storage", "Calendar preferences", "Appearance", "Day", "Week", "Month", "Cycle", "Blocks",
     "Day hours", "Time blocks", "Categories", "Priorities", "Repeating activities", "Integrations", "Troubleshooting",
   ]);
   for (const page of pages) {
@@ -533,7 +533,7 @@ it("confirms page resets, preserves unrelated settings and skips Markdown action
   expect(f.plugin.persist).toHaveBeenCalledTimes(1);
   expect(f.plugin.data).toEqual(configuration({ blockShape: "circle", noteHeading: "Plan" }));
   expect(f.definitions().some(d => d.name === "Category preview")).toBe(false);
-  expect(f.definitions().filter(d => String(d.name).startsWith("Reset "))).toHaveLength(13);
+  expect(f.definitions().filter(d => String(d.name).startsWith("Reset "))).toHaveLength(14);
 });
 
 it("keeps existing settings when a reset fails", async () => {
@@ -630,4 +630,22 @@ it("keeps Minimal Blocks opt-in and persists the Blocks toggle", async () => {
     expect(configuration(f.plugin.data).enableMinimalBlocks).toBe(enabled);
   }
   expect(f.plugin.persist).toHaveBeenCalledTimes(2);
+});
+
+it("starts with Cycle hidden and remembers an anchor across period switches", async () => {
+  const f = fixture();
+  expect(f.plugin.data.cycleEnabled).toBe(false);
+  expect(configuration({ cycleEnabled: "true", cycleAnchor: "2026-02-31" })).toMatchObject({ cycleEnabled: false, cycleAnchor: "" });
+  await f.render("Enable Cycle view").change(true);
+  expect(f.plugin.data.cycleAnchor).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(f.plugin.data.cycleWeeks).toBe(12);
+  await f.render("Cycle length").change("6");
+  await f.render("Cycle start date").change("2027-01-04");
+  await f.render("Planning period").change("quarter");
+  expect(configuration(f.plugin.data)).toMatchObject({ cycleEnabled: true, cycleAnchor: "2027-01-04", cyclePeriod: "quarter" });
+  expect(f.definitions().some(d => d.name === "Cycle length")).toBe(false);
+  await f.render("Planning period").change("weeks");
+  expect(configuration(f.plugin.data).cycleWeeks).toBe(6);
+  await f.render("Enable Cycle view").change(false);
+  expect(f.definitions().some(d => d.name === "Cycle start date")).toBe(false);
 });

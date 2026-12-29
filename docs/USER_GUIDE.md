@@ -25,7 +25,7 @@ Open **Settings → TaskTime**. Each row opens a page. Editable pages show a cur
 | Group | Pages |
 | --- | --- |
 | General | Notes and storage, Calendar preferences, Appearance |
-| Views | Day, Week, Month, Blocks |
+| Views | Day, Week, Month, Cycle, Blocks |
 | Planning | Day hours, Time blocks, Categories, Priorities, Repeating activities |
 | Advanced | Integrations, Troubleshooting |
 
@@ -544,6 +544,30 @@ Choose **Month** in the toolbar. The six-week calendar follows your configured w
 Dates with checkbox tasks show a completed/total count. Events are excluded. Dates with only events show the number of events. Narrow panes show a progress bar below the count. Wider panes preview up to two entries, with completed tasks last, and show how many more entries remain. Tinted labels identify all-day tasks. Timed tasks have an accent line and show their start time when space permits. The toolbar’s note and add buttons follow the selected date, including when you scroll the continuous agenda.
 
 The resizable agenda panel shows the selected day’s tasks by default. Enable **Settings → TaskTime → Month → Continuous Month agenda** to scroll through all days in the displayed month. Existing explicit preferences are retained. Hide the week-number column and its Week links with **Show week numbers in Month**. The preference is saved across restarts. Click a calendar date to jump to its section. Scrolling the agenda updates the selected calendar date without rebuilding the list; date headings remain visible while scrolling. Use **Add task**, completion checkboxes, nested checklists, and task menus there. The **Open day** calendar icon switches to that date's detailed schedule. Drag a task title in a month cell, or its grip in the task pane, onto another date. Dropping onto a calendar date retains timed tasks’ time and duration; all-day tasks stay untimed. Drop a timed task onto an agenda day’s **All-day** section to remove its time and move it to that Daily Note, keeping tags and children. Tags and nested items move to the destination Daily Note, with confirmation before creating a missing note. Occupied timed destinations are rejected.
+
+## Cycle view
+
+Turn on **Settings → TaskTime → Cycle → Enable Cycle view**. Cycle is off by default. Choose **Cycle** beside Month or run **TaskTime: Open Cycle**. The planner opens the period containing the selected date. Disabling Cycle returns any active Cycle pane to Month.
+
+- **Custom weeks** lets you set **Cycle length** from 1 to 52 whole weeks. The default is 12 weeks. For example, 6 weeks shows 42 dates, and the arrows move by six weeks. Switching to calendar quarters preserves your chosen length and start date. On first use, the anchor is the beginning of the current week. Set **Cycle start date** to a date in your preferred first week. TaskTime aligns it with your configured week start. Periods extend forward and backward from that week and stay anchored as time passes.
+- **Calendar quarter** shows January–March, April–June, July–September or October–December. Blank cells before and after the quarter are outside the period. Only dates in the quarter count.
+- Use the arrows to move one period at a time, the center button to return to today, or the date picker to jump. Week labels count rows within the period by default. Enable **Calendar week numbers** to use the calendar numbering instead.
+
+### Plan from the grid
+
+Select a date to see its timed and all-day entries. Double-click a date or use the calendar button in the panel to open Day. Click a week label to open Week. With a date focused, use the arrow keys to move and Enter to select. The task panel follows your desktop placement preference and stacks below the grid in narrow panes and on mobile. Drag the divider to resize.
+
+Use **+** to add to the selected date. Drag the grip on a daily entry onto another date to keep its time or all-day status. With **Weekly Tasks** enabled and visible, the selected week's shelf also appears in the panel. Drop a weekly item onto any Cycle date to move it to that Daily Note as an all-day task. Use **Schedule** to assign a time. Drop a daily entry onto Weekly Tasks to return it to the selected week's note. TaskTime asks before creating a missing destination note. Browsing alone creates no notes.
+
+### Read the overview
+
+The progress line tracks calendar time through the period. Expand the summary to compare **Capacity**, **Scheduled**, **Unplanned** and **Future free**. Unplanned includes gaps in the past. Future free counts only unused minutes from now onward. All-day entries and unscheduled weekly tasks consume no time. A count or a small dot indicates that a date has entries.
+
+Choose **Workload** to compare scheduled time or **Availability** to compare future free time. With activity colors enabled, **Categories** uses each day's largest time allocation for its color. Expand the summary for the breakdown. Overlapping minutes count once, assigned to the earliest-starting activity. Totals describe scheduled time, not tracked time.
+
+Cycle excludes your configured weekend days from totals by default. They stay visible with dashed borders. Toggle **Include weekends** in the toolbar or View options to count them. **Cycle calculation range** follows calendar visibility by default. You can also count the full day or always use configured day hours. With day hours disabled, all 24 hours count.
+
+With **Time blocks** enabled, choose **Cycle blocks** in Cycle settings to add a block summary. It starts off and has an independent 10, 15, 30 or 60 minute size. Enabling it from View options uses 60 minutes initially. A partially occupied slot is reserved, and a shortened final slot contributes fractional capacity. Available blocks exclude elapsed and already-started slots. For example, 12 five-day weeks at 09:00–17:00 give 480 one-hour blocks.
 
 ## Choosing which days to show in Week
 
