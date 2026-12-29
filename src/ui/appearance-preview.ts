@@ -1,3 +1,4 @@
+import { legendKey } from "./activity-tint";
 import type { Setting } from "obsidian";
 import type { Activity, ActivityColor, TaskTimeData } from "../core/types";
 import { isWeekend, visibleWeekDays } from "../domain/weekly";
@@ -145,7 +146,7 @@ export class AppearancePreviews {
       connectBlocks: d.connectBlocks,
       softenCompletedBlocks: d.softenCompletedBlocks,
       blockLabelMode: d.blockLabelMode, showBlockProgress: d.showBlockProgress,
-      activityColors: rules, showActivityLegend: d.showActivityLegend,
+      activityColors: rules, showActivityLegend: d[legendKey(host.ownerDocument)],
     });
   }
 }

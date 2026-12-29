@@ -1,9 +1,10 @@
+import { weekStart } from "../../domain/weekly";
 import type { Menu } from "obsidian";
 import { viewBlockDuration } from "../../core/config";
 import type { PlannerContext } from "./context";
 import { iconButton, mobileMenuTrigger, oncePerOpening, showPlannerMenu } from "./icon-button";
 
-type VisibilityContext = Pick<PlannerContext, "contentEl" | "screen" | "mode" | "plugin" | "centerTimeline" | "render" | "hideAllDay" | "showTasks">;
+type VisibilityContext = Pick<PlannerContext, "date" | "displayedDays" | "minimalBlocks" | "contentEl" | "screen" | "mode" | "plugin" | "centerTimeline" | "render" | "hideAllDay" | "showTasks">;
 
 interface Option {
   title: string;
@@ -49,6 +50,11 @@ function visibilityOptions(context: VisibilityContext, parent?: HTMLElement) {
     add(blocks ? "Paint" : "Quick add", blocks ? "paintbrush" : "zap", data.showPaintButton, () => {
       data.showPaintButton = !data.showPaintButton;
     })?.addClass("tasktime-quick-toggle");
+    if (!parent && !context.minimalBlocks && data.activityColorsEnabled && data.activityColors.length) {
+      add("Show categories", "tags", data.showMobileActivityLegend, () => {
+        data.showMobileActivityLegend = !data.showMobileActivityLegend;
+      });
+    }
     add("Tasks list", "list-checks", context.showTasks, () => { context.showTasks = !context.showTasks; });
   }
   const monthTimer = mode === "month" && data.timeBlockCalculationRanges.month === "calendar" && !!viewBlockDuration(data, mode);
@@ -76,6 +82,19 @@ function visibilityOptions(context: VisibilityContext, parent?: HTMLElement) {
 export function populateViewOptions(menu: Menu, context: VisibilityContext, mobile: boolean, options = visibilityOptions(context)) {
   const { plugin } = context;
   const select = mobile ? oncePerOpening : (action: () => void) => action;
+  if (mobile) {
+    const week = context.mode === "week";
+    const days = week ? context.displayedDays : [context.date];
+    const selected = days.includes(context.date) ? context.date : days[0];
+    menu.addItem(item => item.setTitle("Add task").setIcon("plus").onClick(select(() => plugin.openTaskFromList(selected))));
+    if (!week) {
+      menu.addItem(item => item.setTitle("Open daily note").setIcon("file-text").onClick(select(() => void plugin.openDailyNote(selected))));
+    } else if (plugin.data.weeklyTasksEnabled) {
+      const start = weekStart(days[0], plugin.data.weekStartsOn);
+      menu.addItem(item => item.setTitle("Open weekly note").setIcon("file-text").onClick(select(() => void plugin.openWeeklyNote(start))));
+    }
+    menu.addSeparator();
+  }
   for (const option of options) {
     menu.addItem(item => item.setTitle(option.title).setIcon(option.icon).setChecked(option.checked).onClick(select(option.toggle)));
   }
@@ -102,5 +121,5 @@ export function renderVisibilityControls(parent: HTMLElement, context: Visibilit
   trigger.addClass("tasktime-visibility-menu");
   trigger.setAttribute("aria-haspopup", "menu");
   trigger.setAttribute("aria-expanded", "false");
-  parent.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
+  if (!mobile) parent.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
 }

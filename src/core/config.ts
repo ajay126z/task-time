@@ -78,6 +78,7 @@ export function configuration(raw: unknown): TaskTimeData {
     updateCategoryNotes: d.updateCategoryNotes === true,
     activityColors: activityColors(d.activityColors),
     showActivityLegend: d.showActivityLegend !== false,
+    showMobileActivityLegend: d.showMobileActivityLegend === true,
     blockShape: d.blockShape === "circle" || d.blockShape === "square" ? d.blockShape : "rectangle",
     hideTimeBlocks: {
       day: d.hideTimeBlocks?.day === true,

@@ -1,7 +1,7 @@
 import { mobileUI } from "../mobile";
 import { pickCategory } from "./category-picker";
 import { weeklyKey, weekStart } from "../../domain/weekly";
-import { enabledActivityColors } from "../activity-tint";
+import { enabledActivityColors, legendKey } from "../activity-tint";
 import { paintPalette, saveStroke } from "./paint-palette";
 import { activeDayHours, visibleHours } from "../../domain/hours";
 import type { Activity } from "../../core/types";
@@ -68,7 +68,7 @@ export class PlannerCalendarBindings {
       connectBlocks: !minimalBlocks && plugin.data.connectBlocks,
       softenCompletedBlocks: plugin.data.softenCompletedBlocks,
       showBlockProgress: this.context.plugin.data.showBlockProgress,
-      showActivityLegend: !minimalBlocks && plugin.data.showActivityLegend,
+      showActivityLegend: !minimalBlocks && plugin.data[legendKey(this.context.contentEl.ownerDocument)],
       blockHighlight: minimalBlocks ? undefined : this.context.blockHighlight,
       blockSize: !blocks ? undefined : singleDay ? plugin.data.blockDurations.day || 10 : plugin.data.blockDurations.week || 60,
       onLink: (day, target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, day),

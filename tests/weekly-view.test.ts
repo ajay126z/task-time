@@ -185,10 +185,13 @@ it("keeps pane actions and switches between mobile header and local controls", (
     view.refresh();
     expect(!!root.querySelector(".tasktime-layout-picker")).toBe(inline);
     expect(!!root.querySelector(".tasktime-visibility-menu")).toBe(inline);
-    expect(root.querySelector(".tasktime-add")).toBeTruthy();
+    expect(root.querySelector(".tasktime-add")).toBeNull();
     view.onPaneMenu(new Menu(), "more-options");
     expect(menuItems[0].title).toBe("Built-in action");
     expect(menuItems.some(i => i.title === "All-day tasks")).toBe(!inline);
+    expect(menuItems.some(i => i.title === "Add task")).toBe(!inline);
+    expect(menuItems.some(i => i.title === "Open daily note")).toBe(!inline);
+    expect(menuItems.some(i => i.title === "Show categories")).toBe(false);
   };
   check(false);
   menuItems.find(i => i.title === "Full screen")!.click();
@@ -1828,17 +1831,21 @@ it.each(["day", "week"] as const)("closes the %s Tasks list once through a mobil
 });
 
 it.each(["day", "week", "month"] as const)("handles each mobile %s view option once per opening", mode => {
-  const data = configuration({ dayLayout: "blocks", weekLayout: "vertical", weeklyTasksEnabled: true,
+  const data = configuration({ dayLayout: "blocks", weekLayout: "vertical", weeklyTasksEnabled: true, activityColorsEnabled: true,
     timeBlocksEnabled: true, dayHoursEnabled: true });
-  const plugin = { data, persist: vi.fn(), canUndoSchedule: true, undoSchedule: vi.fn(), openFocus: vi.fn(), openInMainPane: vi.fn() };
+  const plugin = { data, persist: vi.fn(), canUndoSchedule: true, undoSchedule: vi.fn(), openFocus: vi.fn(), openInMainPane: vi.fn(),
+    openTaskFromList: vi.fn(), openDailyNote: vi.fn(), openWeeklyNote: vi.fn() };
   const screen = { active: false, toggle: vi.fn() };
   const render = vi.fn();
-  const context = { plugin, mode, showTasks: true, hideAllDay: false, screen, render } as unknown as PlannerContext;
+  const context = { plugin, mode, date: "2026-12-09", displayedDays: ["2026-12-07", "2026-12-08"], showTasks: true, hideAllDay: false, screen, render } as unknown as PlannerContext;
   const open = () => populateViewOptions(new Menu(), context, true);
-  const commands = new Map([["Undo last schedule change", plugin.undoSchedule], ["Open focus mode", plugin.openFocus],
+  const commands = new Map([["Add task", plugin.openTaskFromList], ["Open daily note", plugin.openDailyNote],
+    ["Open weekly note", plugin.openWeeklyNote], ["Undo last schedule change", plugin.undoSchedule], ["Open focus mode", plugin.openFocus],
     ["Open in main pane", plugin.openInMainPane], ["Full screen", screen.toggle]]);
   open();
   const titles = menuItems.map(item => item.title);
+  expect(titles.slice(0, 2)).toEqual(["Add task", mode === "week" ? "Open weekly note" : "Open daily note"]);
+  expect(titles.includes("Show categories")).toBe(mode !== "month");
   expect(new Set(titles).size).toBe(titles.length);
   for (const title of titles) {
     open();
@@ -1854,6 +1861,14 @@ it.each(["day", "week", "month"] as const)("handles each mobile %s view option o
       expect(menuItems.find(i => i.title === title)?.checked, title).toBe(!item.checked);
     }
   }
+  expect(plugin.openTaskFromList).toHaveBeenCalledWith(mode === "week" ? "2026-12-07" : "2026-12-09");
+  if (mode === "week") {
+    expect(plugin.openWeeklyNote).toHaveBeenCalledWith("2026-12-07");
+    data.weeklyTasksEnabled = false;
+    data.weekLayout = "list";
+    open();
+    expect(menuItems.some(i => i.title === "Open weekly note" || i.title === "Show categories")).toBe(false);
+  } else expect(plugin.openDailyNote).toHaveBeenCalledWith("2026-12-09");
   expect(render).not.toHaveBeenCalled();
   screen.active = true;
   open();
@@ -1883,4 +1898,32 @@ it.each(["day", "week", "month"] as const)("dispatches every %s layout choice on
     expect(persist.mock.calls.length + render.mock.calls.length, title).toBe(item.checked ? 0 : 1);
     expect(syncVisible).toHaveBeenCalledTimes(mode === "month" ? 1 : 0);
   }
+});
+
+it("saves the mobile category chips separately and keeps category rules on hidden legends", () => {
+  vi.stubGlobal("document", { activeElement: null });
+  const data = configuration({ dayLayout: "vertical", activityColorsEnabled: true, showActivityLegend: true,
+    activityColors: [{ tag: "#work", color: "#123abc" }] });
+  const plugin = { data, getAllDay: () => [], getPlan: () => [], persist: vi.fn() };
+  const view = new TaskTimeView({} as never, plugin as never);
+  const root = new Node();
+  const classes = new Set(["is-mobile"]);
+  Object.assign(root.ownerDocument, { body: { classList: { contains: (key: string) => classes.has(key) } } });
+  Object.assign(view, { contentEl: root, date: "2026-12-09" });
+  const latest = () => vi.mocked(drawWeek).mock.calls.at(-1)![1];
+  view.refresh();
+  expect(latest().showActivityLegend).toBe(false);
+  expect(latest().activityColors).toEqual(data.activityColors);
+  root.querySelector(".tasktime-visibility-menu")!.onclick!();
+  const toggle = menuItems.find(i => i.title === "Show categories")!;
+  expect(toggle.checked).toBe(false);
+  toggle.click();
+  menu.dismiss();
+  plugin.data = configuration({ ...data, showActivityLegend: false });
+  view.refresh();
+  expect(latest().showActivityLegend).toBe(true);
+  classes.delete("is-mobile");
+  view.refresh();
+  expect(latest().showActivityLegend).toBe(false);
+  expect(root.querySelector(".tasktime-add")).toBeTruthy();
 });

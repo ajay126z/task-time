@@ -1,5 +1,10 @@
+import { mobileUI } from "./mobile";
 import type { ActivityColor, TaskTimeData } from "../core/types";
 import { activityColor } from "../domain/activity-colors";
+
+export function legendKey(doc: Document | undefined) {
+  return mobileUI(doc) ? "showMobileActivityLegend" : "showActivityLegend";
+}
 
 export function enabledActivityColors(data: Pick<TaskTimeData, "activityColorsEnabled" | "activityColors">) {
   return data.activityColorsEnabled ? data.activityColors : undefined;

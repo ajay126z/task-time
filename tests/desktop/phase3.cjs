@@ -349,7 +349,7 @@ module.exports = class DesktopQA extends Plugin {
         const fallback = ".tasktime-layout-picker, .tasktime-visibility-menu";
         assert.ok(phone.mobileLayoutAction);
         assert.equal(root.querySelectorAll(fallback).length, 0);
-        assert.ok(root.querySelector(".tasktime-add"));
+        assert.equal(root.querySelector(".tasktime-add"), null);
         phone.onPaneMenu(new Menu(), "more-options");
         body.addClass("is-sidebar-web-view");
         phone.refresh();

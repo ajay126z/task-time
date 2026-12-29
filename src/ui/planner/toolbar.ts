@@ -36,16 +36,20 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
   const mobile = mobileUI(root.ownerDocument);
   if (!useHeader && context.mode !== "month") renderLayout(context, views, mobile);
 
-  const actions = toolbar.createDiv({ cls: "tasktime-nav tasktime-actions", attr: { role: "group", "aria-label": "View options and tasks" } });
   const hasTimeline = hasSchedule(context);
-  if (!mobile && context.plugin.canUndoSchedule) iconButton(actions, "undo-2", "Undo last schedule change", () => void context.plugin.undoSchedule());
-  if (!useHeader) renderVisibilityControls(actions, context, mobile);
-  if (context.mode !== "week") {
-    iconButton(actions, "file-text", "Open selected Daily Note", () => void context.plugin.openDailyNote(context.date));
-  } else if (context.plugin.data.weeklyTasksEnabled) {
-    iconButton(actions, "file-text", "Open weekly note", () => void context.plugin.openWeeklyNote(weekStart(days[0], context.plugin.data.weekStartsOn)));
-  } else actions.addClass("tasktime-no-note");
-  iconButton(actions, "plus", "Add task", () => context.plugin.openTaskFromList(context.mode === "week" ? selectedDate : context.date)).addClass("tasktime-add");
+  if (!useHeader) {
+    const actions = toolbar.createDiv({ cls: "tasktime-nav tasktime-actions", attr: { role: "group", "aria-label": "View options and tasks" } });
+    if (!mobile && context.plugin.canUndoSchedule) iconButton(actions, "undo-2", "Undo last schedule change", () => void context.plugin.undoSchedule());
+    renderVisibilityControls(actions, context, mobile);
+    if (!mobile) {
+      if (context.mode !== "week") {
+        iconButton(actions, "file-text", "Open selected Daily Note", () => void context.plugin.openDailyNote(context.date));
+      } else if (context.plugin.data.weeklyTasksEnabled) {
+        iconButton(actions, "file-text", "Open weekly note", () => void context.plugin.openWeeklyNote(weekStart(days[0], context.plugin.data.weekStartsOn)));
+      } else actions.addClass("tasktime-no-note");
+      iconButton(actions, "plus", "Add task", () => context.plugin.openTaskFromList(context.mode === "week" ? selectedDate : context.date)).addClass("tasktime-add");
+    }
+  }
 
   const tools = toolbar.createDiv({ cls: "tasktime-nav tasktime-tools-row", attr: { role: "group", "aria-label": "Date and zoom" } });
   renderPeriodNav(context, tools, selectedDate, isToday);

@@ -1,3 +1,4 @@
+import { legendKey } from "./activity-tint";
 import type { Setting } from "obsidian";
 import { normalizeBlockLabelMode, normalizeBlockTaskStatus } from "../core/config";
 import { categorySettings } from "./category-settings";
@@ -99,8 +100,9 @@ export function activitySettings(plugin: TaskTimePlugin, group: (name: string) =
   if (!d.activityColorsEnabled) return;
   row("Category preview", "Try a color below to see it on a sample activity before saving.", mount);
   row("Show activity legend", "Show time by category on the Clock, timelines and Blocks. Select a tag to highlight matching activities.", setting => {
-    setting.addToggle(toggle => toggle.setValue(d.showActivityLegend).onChange(async value => {
-      d.showActivityLegend = value;
+    const key = legendKey(setting.settingEl?.ownerDocument);
+    setting.addToggle(toggle => toggle.setValue(d[key]).onChange(async value => {
+      d[key] = value;
       preview();
       await plugin.persist();
     }));

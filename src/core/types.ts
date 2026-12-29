@@ -42,6 +42,7 @@ export interface TaskTimeData {
   updateCategoryNotes: boolean;
   activityColors: ActivityColor[];
   showActivityLegend: boolean;
+  showMobileActivityLegend: boolean;
   blockShape: "rectangle" | "square" | "circle";
   hideTimeBlocks: Record<"day" | "week" | "month", boolean>;
   weekBlockScope: "displayed" | "full-week" | "workweek";

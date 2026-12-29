@@ -236,7 +236,7 @@ Run **Check** again after each repair. Review handles one pending operation at a
 
 ## Planning
 
-The segmented **Day**, **Week** and **Month** buttons stay on the left. The layout selector beside them shows the current layout name in wider panes and its icon in compact panes. View options and note actions stay near **Add task** on the right. In wide panes the date and zoom controls sit between these groups. In narrow panes they move to the next row. Click the zoom percentage to reset it. Month and the Week tasks list omit zoom.
+On desktop, the segmented **Day**, **Week** and **Month** buttons stay on the left. The layout selector beside them shows the current layout name in wider panes and its icon in compact panes. View options and note actions stay near **Add task** on the right. In wide panes the date and zoom controls sit between these groups. In narrow panes they move to the next row. Click the zoom percentage to reset it. Month and the Week tasks list omit zoom.
 
 **Keyboard navigation** works when the corresponding controls have focus. Tab to a view button and press **Left** or **Right** to switch views. **Home** selects Day and **End** selects Month. On the previous, current or next period button, press **Left** or **Right** to move by a period and **Home** to return to today. The date input keeps its native editing keys.
 
@@ -271,8 +271,9 @@ Focus follows your local time, regardless of the date you’re browsing. It show
 
 - Swipe left or right on the date bar to go forward or back by the same step as the arrows. This works in Day, Week and Month. You can also swipe across a vertical or Blocks grid when it fits the pane width. Horizontal timelines keep sideways scrolling.
 - Swipe up or down to scroll the schedule. The toolbar stays visible. In the main pane, tap the grid icon in Obsidian’s header to change the Day or Week layout. From Month, the grid offers Day and Week for your selected date.
-- Open **•••** in the header for TaskTime’s view options alongside Obsidian’s pane actions. After scheduling, **Undo last schedule change** appears here.
+- Open **•••** in the header for **Add task** and **Open daily note**. In Week, **Add task** uses the selected date if visible, otherwise the first displayed day. **Open weekly note** appears when Weekly Tasks is enabled. After scheduling, **Undo last schedule change** appears here.
 - In the sidebar, in full screen or when the header is hidden, use the planner’s layout button and **View options** (eye). Both menus use Obsidian’s native interface when available. Choose **Open in main pane** from the sidebar’s eye menu to open a full tab.
+- With activity colors enabled, turn on **Show categories** in this menu to display category chips below the time strip on the Clock, timelines and Blocks. They start hidden on mobile. Hiding them keeps the colors and icons on activities. TaskTime remembers this choice separately from desktop.
 - In mobile lists, drag the grip on the left to move an activity. Tap the clock beside an All-day task to schedule it, or the calendar-plus icon beside a Weekly Task to choose a day. Timed entries show the time below the title.
 - Tap a task or event to edit it in a bottom sheet. Scroll the form to see details and subtasks. The action buttons stay below the form. Tap **Cancel** to discard the draft.
 - Hold an empty slot to select a time range. Hold the middle of an activity to **Move** it. Hold an edge until the preview says **Resize start** or **Resize end**, then drag without lifting. For short activities, lift after the hold and drag a round handle instead. Holding alone leaves your note unchanged.
@@ -847,7 +848,7 @@ A collapsible **Weekly Tasks** section appears above the Week calendar, includin
 - Moves transfer the Markdown entry between notes rather than creating a second task. Missing Daily or Weekly Notes require confirmation before the selected provider creates them. Canceled moves leave the source unchanged.
 - Click a weekly task row (or focus it and press Enter) to edit its name, optional priority, or completion in the task dialog. Save writes back to the same weekly note and preserves nested items. Delete asks for confirmation and removes the task with its nested items. Checkboxes, links, and drag grips keep their separate actions.
 - Wiki links such as `[[Project Note]]` are clickable in both weekly task titles and nested items, and resolve relative to the weekly note. Ctrl/Command-click opens a new pane.
-- Complete parent and child checkboxes directly in the weekly list. Use the **Open weekly note** icon to edit the weekly list in Markdown; simply viewing or opening a missing note never creates it.
+- Complete parent and child checkboxes directly in the weekly list. Use **Open weekly note** in the mobile menu or the desktop toolbar to edit the weekly list in Markdown; simply viewing or opening a missing note never creates it.
 
 Weekly-note planning is disabled by default. Disabling it hides the section without changing your notes. Weekly task content stays in the weekly note.
 

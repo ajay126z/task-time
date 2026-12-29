@@ -522,6 +522,39 @@ function keepFocusAwake(doc, update) {
   };
 }
 
+// src/ui/mobile.ts
+function mobileUI(doc) {
+  var _a, _b, _c;
+  return !!((_c = (_b = (_a = doc == null ? void 0 : doc.body) == null ? void 0 : _a.classList) == null ? void 0 : _b.contains) == null ? void 0 : _c.call(_b, "is-mobile"));
+}
+function presentTaskSheet(modal, actions) {
+  var _a;
+  const { modalEl, containerEl, contentEl } = modal;
+  const viewport = (_a = contentEl.ownerDocument.defaultView) == null ? void 0 : _a.visualViewport;
+  containerEl.addClass("tasktime-sheet-host");
+  modalEl.addClass("tasktime-sheet");
+  actions.addClass("tasktime-sheet-actions");
+  modalEl.appendChild(actions);
+  const fit = () => {
+    if (!viewport) return;
+    containerEl.style.setProperty("--tt-viewport", viewport.height + "px");
+    containerEl.style.setProperty("--tt-viewport-top", viewport.offsetTop + "px");
+    const input = contentEl.ownerDocument.activeElement;
+    if (input && contentEl.contains(input)) input.scrollIntoView({ block: "nearest" });
+  };
+  fit();
+  viewport == null ? void 0 : viewport.addEventListener("resize", fit);
+  viewport == null ? void 0 : viewport.addEventListener("scroll", fit);
+  return () => {
+    viewport == null ? void 0 : viewport.removeEventListener("resize", fit);
+    viewport == null ? void 0 : viewport.removeEventListener("scroll", fit);
+    actions.remove();
+  };
+}
+function periodSwipe(dx, dy, elapsed) {
+  return elapsed >= 0 && elapsed < 650 && Math.abs(dx) >= 55 && Math.abs(dx) > 2 * Math.abs(dy) ? dx < 0 ? 1 : -1 : 0;
+}
+
 // src/domain/activity-colors.ts
 var examples = [
   { tag: "#task/work", color: "#4789e6" },
@@ -665,6 +698,9 @@ function activitySummary(days, plans, rules, from, to) {
 }
 
 // src/ui/activity-tint.ts
+function legendKey(doc) {
+  return mobileUI(doc) ? "showMobileActivityLegend" : "showActivityLegend";
+}
 function enabledActivityColors(data) {
   return data.activityColorsEnabled ? data.activityColors : void 0;
 }
@@ -3657,6 +3693,7 @@ function configuration(raw) {
     updateCategoryNotes: d.updateCategoryNotes === true,
     activityColors: activityColors(d.activityColors),
     showActivityLegend: d.showActivityLegend !== false,
+    showMobileActivityLegend: d.showMobileActivityLegend === true,
     blockShape: d.blockShape === "circle" || d.blockShape === "square" ? d.blockShape : "rectangle",
     hideTimeBlocks: {
       day: ((_a = d.hideTimeBlocks) == null ? void 0 : _a.day) === true,
@@ -3912,39 +3949,6 @@ var RepeatEditor = class {
     this.refresh();
   }
 };
-
-// src/ui/mobile.ts
-function mobileUI(doc) {
-  var _a, _b, _c;
-  return !!((_c = (_b = (_a = doc == null ? void 0 : doc.body) == null ? void 0 : _a.classList) == null ? void 0 : _b.contains) == null ? void 0 : _c.call(_b, "is-mobile"));
-}
-function presentTaskSheet(modal, actions) {
-  var _a;
-  const { modalEl, containerEl, contentEl } = modal;
-  const viewport = (_a = contentEl.ownerDocument.defaultView) == null ? void 0 : _a.visualViewport;
-  containerEl.addClass("tasktime-sheet-host");
-  modalEl.addClass("tasktime-sheet");
-  actions.addClass("tasktime-sheet-actions");
-  modalEl.appendChild(actions);
-  const fit = () => {
-    if (!viewport) return;
-    containerEl.style.setProperty("--tt-viewport", viewport.height + "px");
-    containerEl.style.setProperty("--tt-viewport-top", viewport.offsetTop + "px");
-    const input = contentEl.ownerDocument.activeElement;
-    if (input && contentEl.contains(input)) input.scrollIntoView({ block: "nearest" });
-  };
-  fit();
-  viewport == null ? void 0 : viewport.addEventListener("resize", fit);
-  viewport == null ? void 0 : viewport.addEventListener("scroll", fit);
-  return () => {
-    viewport == null ? void 0 : viewport.removeEventListener("resize", fit);
-    viewport == null ? void 0 : viewport.removeEventListener("scroll", fit);
-    actions.remove();
-  };
-}
-function periodSwipe(dx, dy, elapsed) {
-  return elapsed >= 0 && elapsed < 650 && Math.abs(dx) >= 55 && Math.abs(dx) > 2 * Math.abs(dy) ? dx < 0 ? 1 : -1 : 0;
-}
 
 // src/ui/duration-fields.ts
 var import_obsidian11 = require("obsidian");
@@ -5541,7 +5545,7 @@ var fields2 = {
     "daySlicesEnabled",
     "daySliceSchedule"
   ],
-  Categories: ["activityColorsEnabled", "activityColors", "updateCategoryNotes", "showActivityLegend", "showPaintButton"],
+  Categories: ["activityColorsEnabled", "activityColors", "updateCategoryNotes", "showActivityLegend", "showMobileActivityLegend", "showPaintButton"],
   Priorities: ["prioritiesEnabled", "priorityFormat", "priorityTags"],
   "Repeating activities": [
     "repeatsEnabled",
@@ -8519,7 +8523,7 @@ var AppearancePreviews = class {
       blockLabelMode: d.blockLabelMode,
       showBlockProgress: d.showBlockProgress,
       activityColors: rules,
-      showActivityLegend: d.showActivityLegend
+      showActivityLegend: d[legendKey(host.ownerDocument)]
     });
   }
 };
@@ -8891,8 +8895,10 @@ function activitySettings(plugin, group, row, refresh, preview, mount) {
   if (!d.activityColorsEnabled) return;
   row("Category preview", "Try a color below to see it on a sample activity before saving.", mount);
   row("Show activity legend", "Show time by category on the Clock, timelines and Blocks. Select a tag to highlight matching activities.", (setting) => {
-    setting.addToggle((toggle) => toggle.setValue(d.showActivityLegend).onChange(async (value) => {
-      d.showActivityLegend = value;
+    var _a;
+    const key = legendKey((_a = setting.settingEl) == null ? void 0 : _a.ownerDocument);
+    setting.addToggle((toggle) => toggle.setValue(d[key]).onChange(async (value) => {
+      d[key] = value;
       preview();
       await plugin.persist();
     }));
@@ -10339,7 +10345,7 @@ var PlannerCalendarBindings = class {
       connectBlocks: !minimalBlocks && plugin.data.connectBlocks,
       softenCompletedBlocks: plugin.data.softenCompletedBlocks,
       showBlockProgress: this.context.plugin.data.showBlockProgress,
-      showActivityLegend: !minimalBlocks && plugin.data.showActivityLegend,
+      showActivityLegend: !minimalBlocks && plugin.data[legendKey(this.context.contentEl.ownerDocument)],
       blockHighlight: minimalBlocks ? void 0 : this.context.blockHighlight,
       blockSize: !blocks ? void 0 : singleDay ? plugin.data.blockDurations.day || 10 : plugin.data.blockDurations.week || 60,
       onLink: (day, target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, day),
@@ -10945,6 +10951,11 @@ function visibilityOptions(context, parent) {
     (_a = add(blocks ? "Paint" : "Quick add", blocks ? "paintbrush" : "zap", data.showPaintButton, () => {
       data.showPaintButton = !data.showPaintButton;
     })) == null ? void 0 : _a.addClass("tasktime-quick-toggle");
+    if (!parent && !context.minimalBlocks && data.activityColorsEnabled && data.activityColors.length) {
+      add("Show categories", "tags", data.showMobileActivityLegend, () => {
+        data.showMobileActivityLegend = !data.showMobileActivityLegend;
+      });
+    }
     add("Tasks list", "list-checks", context.showTasks, () => {
       context.showTasks = !context.showTasks;
     });
@@ -10971,6 +10982,19 @@ function visibilityOptions(context, parent) {
 function populateViewOptions(menu, context, mobile, options = visibilityOptions(context)) {
   const { plugin } = context;
   const select = mobile ? oncePerOpening : (action) => action;
+  if (mobile) {
+    const week = context.mode === "week";
+    const days = week ? context.displayedDays : [context.date];
+    const selected2 = days.includes(context.date) ? context.date : days[0];
+    menu.addItem((item) => item.setTitle("Add task").setIcon("plus").onClick(select(() => plugin.openTaskFromList(selected2))));
+    if (!week) {
+      menu.addItem((item) => item.setTitle("Open daily note").setIcon("file-text").onClick(select(() => void plugin.openDailyNote(selected2))));
+    } else if (plugin.data.weeklyTasksEnabled) {
+      const start = weekStart(days[0], plugin.data.weekStartsOn);
+      menu.addItem((item) => item.setTitle("Open weekly note").setIcon("file-text").onClick(select(() => void plugin.openWeeklyNote(start))));
+    }
+    menu.addSeparator();
+  }
   for (const option of options) {
     menu.addItem((item) => item.setTitle(option.title).setIcon(option.icon).setChecked(option.checked).onClick(select(option.toggle)));
   }
@@ -10995,7 +11019,7 @@ function renderVisibilityControls(parent, context, mobile) {
   trigger.addClass("tasktime-visibility-menu");
   trigger.setAttribute("aria-haspopup", "menu");
   trigger.setAttribute("aria-expanded", "false");
-  parent.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
+  if (!mobile) parent.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
 }
 
 // src/ui/planner/toolbar.ts
@@ -11026,16 +11050,20 @@ function renderPlannerToolbar(context, root, isToday, useHeader = false) {
   renderViewSwitch(context, views);
   const mobile = mobileUI(root.ownerDocument);
   if (!useHeader && context.mode !== "month") renderLayout(context, views, mobile);
-  const actions = toolbar.createDiv({ cls: "tasktime-nav tasktime-actions", attr: { role: "group", "aria-label": "View options and tasks" } });
   const hasTimeline = hasSchedule(context);
-  if (!mobile && context.plugin.canUndoSchedule) iconButton(actions, "undo-2", "Undo last schedule change", () => void context.plugin.undoSchedule());
-  if (!useHeader) renderVisibilityControls(actions, context, mobile);
-  if (context.mode !== "week") {
-    iconButton(actions, "file-text", "Open selected Daily Note", () => void context.plugin.openDailyNote(context.date));
-  } else if (context.plugin.data.weeklyTasksEnabled) {
-    iconButton(actions, "file-text", "Open weekly note", () => void context.plugin.openWeeklyNote(weekStart(days[0], context.plugin.data.weekStartsOn)));
-  } else actions.addClass("tasktime-no-note");
-  iconButton(actions, "plus", "Add task", () => context.plugin.openTaskFromList(context.mode === "week" ? selectedDate : context.date)).addClass("tasktime-add");
+  if (!useHeader) {
+    const actions = toolbar.createDiv({ cls: "tasktime-nav tasktime-actions", attr: { role: "group", "aria-label": "View options and tasks" } });
+    if (!mobile && context.plugin.canUndoSchedule) iconButton(actions, "undo-2", "Undo last schedule change", () => void context.plugin.undoSchedule());
+    renderVisibilityControls(actions, context, mobile);
+    if (!mobile) {
+      if (context.mode !== "week") {
+        iconButton(actions, "file-text", "Open selected Daily Note", () => void context.plugin.openDailyNote(context.date));
+      } else if (context.plugin.data.weeklyTasksEnabled) {
+        iconButton(actions, "file-text", "Open weekly note", () => void context.plugin.openWeeklyNote(weekStart(days[0], context.plugin.data.weekStartsOn)));
+      } else actions.addClass("tasktime-no-note");
+      iconButton(actions, "plus", "Add task", () => context.plugin.openTaskFromList(context.mode === "week" ? selectedDate : context.date)).addClass("tasktime-add");
+    }
+  }
   const tools = toolbar.createDiv({ cls: "tasktime-nav tasktime-tools-row", attr: { role: "group", "aria-label": "Date and zoom" } });
   renderPeriodNav(context, tools, selectedDate, isToday);
   if (hasTimeline) renderZoom(context, tools);
@@ -11770,7 +11798,7 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
         from,
         to,
         this.blockHighlight,
-        this.plugin.data.showActivityLegend
+        this.plugin.data[legendKey(root.ownerDocument)]
       );
       const half = to <= 720 ? 0 : from >= 720 ? 1 : (_h = this.half) != null ? _h : isToday && nowMin >= 720 ? 1 : 0;
       this.drawClock(upper, plan, half, isToday ? nowMin : null);

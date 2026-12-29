@@ -2,7 +2,7 @@ import { clearTouchSelection } from "./calendar/touch-selection";
 import { mobileMenuTrigger, oncePerOpening, plannerTooltip } from "./planner/icon-button";
 import { activityLegend, type TrackActivity } from "./calendar/activity-legend";
 import { paintPalette } from "./planner/paint-palette";
-import { enabledActivityColors } from "./activity-tint";
+import { enabledActivityColors, legendKey } from "./activity-tint";
 import { mobileScreen } from "./planner/mobile-navigation";
 import { mobileUI } from "./mobile";
 import { displayedWeekDays, weekStep } from "./planner/week-display";
@@ -468,7 +468,7 @@ export class TaskTimeView extends ItemView {
       this.drawAllDay(upper, this.date);
       const { from, to } = visibleHours(activeDayHours(this.plugin.data));
       this.clockActivities = activityLegend(upper, [this.date], { [this.date]: plan }, enabledActivityColors(this.plugin.data),
-        from, to, this.blockHighlight, this.plugin.data.showActivityLegend);
+        from, to, this.blockHighlight, this.plugin.data[legendKey(root.ownerDocument)]);
       const half = to <= 720 ? 0 : from >= 720 ? 1 : this.half ?? (isToday && nowMin >= 720 ? 1 : 0);
       this.drawClock(upper, plan, half, isToday ? nowMin : null);
       if (isToday && plan.length) this.drawPills(upper, plan, nowMin);
