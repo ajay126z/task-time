@@ -306,7 +306,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
         tip.style.left = `${(cur.start - from) * pxPerMin}px`;
       };
 
-      const pan = edgeScroll(scroll, onMove);
+      const pan = edgeScroll(scroll, onMove, false, mode === "move" && o.dayDrag ? "both" : "x");
       let invalidTip: HTMLElement | undefined;
       const unavailable = (event: PointerEvent, reason?: string) => {
         valid = false;
@@ -380,6 +380,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
 
   let draft: HTMLElement | undefined;
   const suppressClick = bindRangeSelection(track, {
+    scrollAxis: "x",
     quickAdd: o.quickAdd,
     clockFormat: fmt, plan: interactionPlan, ignore: ".tasktime-bar", minuteAt, onBusy: busy => o.onBusy(busy), onNew: (start, duration) => o.onNew(start, duration),
     preview(span) {

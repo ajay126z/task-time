@@ -172,7 +172,7 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
         paint(event);
         pan.update(event);
       };
-      const pan = edgeScroll(body, move);
+      const pan = edgeScroll(body, move, false, mode === "move" || horizontal ? "both" : "y");
       const finish = (up?: PointerEvent) => {
         if (finished) return;
         finished = true;

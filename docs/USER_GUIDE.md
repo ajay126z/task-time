@@ -277,7 +277,9 @@ Focus follows your local time, regardless of the date you’re browsing. It show
 - Hold an empty slot to select a time range. To move an activity, hold it until the preview appears, then drag. To resize, lift your finger after the hold and drag a round handle. Holding alone leaves your note unchanged.
 - Swipe immediately to scroll or change dates. A second touch cancels the edit. Pinch the calendar to zoom. On narrow screens, tap the zoom percentage to reset it.
 - While dragging, pause near the edge of a scrollable timeline or Blocks grid to reveal more time. Move toward the center to stop scrolling. An unavailable destination shows a warning. Release there to cancel, or move back to a valid slot.
-- With reduced motion enabled on your device, feedback appears without animation and edge scrolling slows down.
+- Flick to scroll through a long schedule. A quick swipe glides briefly after you lift your finger. Touch again to stop it, or pause before lifting for a precise stop.
+- While moving, resizing or selecting time, hold your finger just inside the visible edge of the calendar. The closer you get, the faster it scrolls. The preview keeps updating even when your finger stays still. Move back toward the center to stop scrolling before you release. This also works on a zoomed Clock.
+- With reduced motion enabled on your device, swipes stop when you lift your finger, feedback appears without animation and edge scrolling slows down.
 - Choose **••• → Full screen** or **View options → Full screen** to expand the current planner. Tap **Exit full screen** to return to your pane.
 
 ### View options on desktop

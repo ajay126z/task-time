@@ -107,6 +107,7 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
     const blocked = paint ? o.plans[day] ?? [] : cells.filter(c => c.entries.length || c.duration < MIN_ACTIVITY)
       .map(c => ({ id: String(c.start), name: "", start: c.start, duration: c.duration }));
     const suppress = bindRangeSelection(col, {
+      scrollAxis: across > 1 ? "both" : "y",
       plan: blocked, clockFormat: o.clockFormat,
       ignore: paint ? undefined : ".is-occupied",
       previewAction: paint ? "Paint" : undefined,

@@ -477,7 +477,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
           if (time) time.textContent = `${formatClock(cur.start, fmt)}–${formatClock(cur.start + cur.duration, fmt)}`;
         };
 
-        const pan = edgeScroll(body, onPointerMove);
+        const pan = edgeScroll(body, onPointerMove, false, mode === "move" ? "both" : "y");
         const unavailable = (ev: PointerEvent, reason: string) => {
           valid = false;
           copyStart = undefined;
@@ -554,6 +554,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
 
     let draft: HTMLElement | undefined;
     const suppressClick = bindRangeSelection(col, {
+      scrollAxis: "y",
       quickAdd: o.quickAdd,
       clockFormat: fmt, plan: interactionPlan, ignore: ".tasktime-week-block", onBusy: busy => o.onBusy(busy),
       minuteAt: event => from + (event.clientY - col.getBoundingClientRect().top) * 60 / hourPx,

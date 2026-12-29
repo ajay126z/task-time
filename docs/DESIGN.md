@@ -197,7 +197,9 @@ Delete and nested-item removal use Obsidian confirmation dialogs; dismissal canc
 
 ## Interaction feedback and accessibility
 
-Calendar gestures share frame-based edge scrolling. Each frame rechecks the pointer against the scrolled calendar. The loop stops at the scroll limit, on cancellation and on release. Reduced motion lowers the speed and removes decorative animation. Invalid drops have text and an outline in addition to color.
+On mobile, a mostly horizontal or vertical swipe locks to that direction. Diagonal panning remains available. A quick flick glides for up to 480 ms unless reduced motion is enabled. A fresh touch, wheel input, key press or window blur stops the glide. A fitted Clock or Day timeline passes vertical movement to the surrounding schedule.
+
+Calendar gestures share frame-based edge scrolling. Speed increases toward the edge of the scrolling area. The Week horizontal layout measures its sticky header and fixed columns to locate that area. Timeline resizing and range selection scroll along the time axis so the original day stays in view. Each frame rechecks the pointer against the scrolled calendar. The loop stops at the scroll limit, on cancellation and on release. Reduced motion lowers the speed and removes decorative animation. Invalid drops have text and an outline in addition to color.
 
 The editor is reachable from timeline entries and task rows with Enter or Space. Nested links and checklist controls keep their own actions. Blocks use arrow keys for spatial navigation and Home and End for date boundaries.
 

@@ -1,4 +1,4 @@
-import { edgeScroll } from "./edge-scroll";
+import { edgeScroll, type ScrollAxis } from "./edge-scroll";
 import type { Activity } from "../../core/types";
 import { freeGapAt, selectedSpan, type Span } from "../../domain/plan";
 import { trackTaskDrag } from "./drag-lifecycle";
@@ -11,6 +11,7 @@ interface RangeOptions {
   plan: Activity[];
   clockFormat?: "12h" | "24h";
   host?: Element;
+  scrollAxis?: ScrollAxis;
   canCommit?(event: PointerEvent): boolean;
   quickAdd?: boolean;
   previewAction?: string;
@@ -67,7 +68,7 @@ export function bindRangeSelection(surface: HTMLElement | SVGPathElement, option
         options.onBusy(true);
         capture();
       }
-      pan?.update(event);
+      pan.update(event);
       previous = options.minuteAt(event, previous);
       const next = resolve(gap, anchor, previous);
       tip?.show(event, next);
@@ -75,11 +76,11 @@ export function bindRangeSelection(surface: HTMLElement | SVGPathElement, option
       span = next;
       options.preview(span);
     };
-    const pan = surface.tagName?.toLowerCase() === "path" ? undefined : edgeScroll(host, move);
+    const pan = edgeScroll(host, move, false, options.scrollAxis);
     const finish = (commit: boolean) => {
       if (finished) return;
       finished = true;
-      pan?.stop();
+      pan.stop();
       if (timer !== undefined) window.clearTimeout(timer);
       if (host.hasPointerCapture?.(id)) host.releasePointerCapture(id);
       untrack();

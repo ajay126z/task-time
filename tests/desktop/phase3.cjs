@@ -15,7 +15,7 @@ async function until(test) {
 async function checkTouchEdits(t, view, day, report) {
   const root = view.contentEl, doc = root.ownerDocument;
   const original = { moveActivity: t.moveActivity, moveActivityToDay: t.moveActivityToDay, getPlan: t.getPlan };
-  const data = { ...t.data }, moves = [];
+  const data = { ...t.data }, moves = [], initialZoom = { dayZoom: view.dayZoom, weekZoom: view.weekZoom };
   const center = el => {
     const r = el.getBoundingClientRect();
     return [r.left + r.width / 2, r.top + r.height / 2];
@@ -83,8 +83,37 @@ async function checkTouchEdits(t, view, day, report) {
       assert.equal(args.at(-2), 480, layout + " preserves start");
       assert.ok(args.at(-1) > 60, layout + " extends duration");
       assert.equal(doc.querySelector(".tasktime-touch-detail, .tasktime-touch-footprint"), null);
+
+      report("Stationary edge scrolling · " + layout);
+      view.zoom = 3;
+      view.refresh();
+      await wait(230);
+      target = root.querySelector(selector);
+      target.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+      await wait(150);
+      const pane = target.closest(".tasktime-week-horizontal") ||
+        target.closest(".tasktime-week-body, .tasktime-dial-viewport, .tasktime-tl-scroll");
+      const horizontal = !blocks && !vertical;
+      const axis = horizontal ? "scrollLeft" : "scrollTop";
+      const bounds = pane.getBoundingClientRect();
+      const finger = center(target);
+      const edge = finger.slice();
+      edge[horizontal ? 0 : 1] = (horizontal ? bounds.right : bounds.bottom) - 5;
+      const before = pane[axis];
+      point(target, "down", finger);
+      await wait(420);
+      point(doc, "move", edge);
+      await wait(160);
+      assert.ok(pane[axis] > before, layout + " auto-scroll at stationary edge " + JSON.stringify({before, after: pane[axis], edge, bounds}));
+      point(doc, "cancel", edge);
+      const stopped = pane[axis];
+      await wait(80);
+      assert.equal(pane[axis], stopped, layout + " stops on cancellation");
+      assert.equal(moves.length, 0);
+      Object.assign(view, initialZoom);
     }
   } finally {
+    Object.assign(view, initialZoom);
     Object.assign(t, original);
     Object.assign(t.data, data);
     view.showPlanner("day-vertical");

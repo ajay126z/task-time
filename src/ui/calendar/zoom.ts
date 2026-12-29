@@ -1,3 +1,4 @@
+import { touchPan } from "./touch-pan";
 import { selectingTime } from "./touch-hold";
 import { mobileUI, periodSwipe } from "../mobile";
 import type { App } from "obsidian";
@@ -43,7 +44,9 @@ export function bindPlannerZoom(root: HTMLElement, getZoom: () => number,
   let pinchDistance = 0, pinchZoom = 1;
   let suppressClick = false;
   let resetTimer: number | undefined;
-  let pan: { time: number; id: number; x: number; y: number; left: number; top: number; host: HTMLElement } | null = null;
+  let pan: ReturnType<typeof touchPan> | null = null;
+  let stopGlide: (() => void) | undefined;
+  const interrupt = () => { stopGlide?.(); stopGlide = undefined; };
   const surface = (target: EventTarget | null) => (target as Element | null)?.closest?.(".tasktime-tl-scroll, .tasktime-week-body, .tasktime-dial-viewport") as HTMLElement | null;
   const points = () => [...touches.values()];
   const distance = () => { const [a, b] = points(); return Math.hypot(a.x - b.x, a.y - b.y); };
@@ -63,7 +66,7 @@ export function bindPlannerZoom(root: HTMLElement, getZoom: () => number,
       const children = target.closest<HTMLElement>(".tasktime-week-block .tasktime-children");
       if (children || mobileUI(doc) || !target.closest(".tasktime-bar, .tasktime-week-block, .tasktime-seg:not(.is-empty)")) {
         const host = children ?? target.closest<HTMLElement>(".tasktime-week-horizontal") ?? surface(event.target)!;
-        pan = { time: event.timeStamp, id: event.pointerId, x: event.clientX, y: event.clientY, left: host.scrollLeft, top: host.scrollTop, host };
+        pan = touchPan(host, event, mobileUI(doc));
       }
       return;
     }
@@ -90,7 +93,7 @@ export function bindPlannerZoom(root: HTMLElement, getZoom: () => number,
       if (selectingTime(doc, event)) return;
       event.preventDefault(); event.stopImmediatePropagation(); suppressClick = true;
       try { root.setPointerCapture(event.pointerId); } catch { /* optional */ }
-      pan.host.scrollLeft = pan.left - dx; pan.host.scrollTop = pan.top - dy;
+      pan.move(event);
     }
   };
   const up = (event: PointerEvent) => {
@@ -101,7 +104,7 @@ export function bindPlannerZoom(root: HTMLElement, getZoom: () => number,
       const step = periodSwipe(dx, dy, event.timeStamp - pan.time);
       if (step && host.matches(".tasktime-week-body") && host.scrollWidth <= host.clientWidth + 1) {
         root.querySelector<HTMLButtonElement>(step > 0 ? ".tasktime-next-period" : ".tasktime-previous-period")?.click();
-      }
+      } else stopGlide = pan.glide(event);
     }
     try { root.releasePointerCapture(event.pointerId); } catch { /* optional */ }
     if (touches.size < 2) { pinchDistance = 0; pan = null; }
@@ -111,9 +114,13 @@ export function bindPlannerZoom(root: HTMLElement, getZoom: () => number,
     if (suppressClick && surface(event.target)) { event.preventDefault(); event.stopImmediatePropagation(); }
   };
   const blur = () => {
+    interrupt();
     for (const id of touches.keys()) { try { root.releasePointerCapture(id); } catch { /* optional */ } }
     touches.clear(); pan = null; pinchDistance = 0; suppressClick = false;
   };
+  doc.addEventListener("pointerdown", interrupt, { capture: true });
+  doc.addEventListener("wheel", interrupt, { passive: true, capture: true });
+  doc.addEventListener("keydown", interrupt, { capture: true });
   root.addEventListener("wheel", wheel, { passive: false, capture: true });
   root.addEventListener("pointerdown", down, true);
   root.addEventListener("click", click, true);
@@ -122,6 +129,9 @@ export function bindPlannerZoom(root: HTMLElement, getZoom: () => number,
   win.addEventListener("blur", blur);
   return () => {
     win.clearTimeout(resetTimer); blur();
+    doc.removeEventListener("pointerdown", interrupt, { capture: true });
+    doc.removeEventListener("wheel", interrupt, { capture: true });
+    doc.removeEventListener("keydown", interrupt, { capture: true });
     root.removeEventListener("wheel", wheel, { capture: true }); root.removeEventListener("pointerdown", down, { capture: true }); root.removeEventListener("click", click, { capture: true });
     doc.removeEventListener("pointermove", move, { capture: true }); doc.removeEventListener("pointerup", up, { capture: true }); doc.removeEventListener("pointercancel", up, { capture: true });
     win.removeEventListener("blur", blur);

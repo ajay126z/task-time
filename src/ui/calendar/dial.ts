@@ -4,6 +4,7 @@ import { mobileUI } from "../mobile";
 import { selectTouch } from "./touch-selection";
 import { touchSnap } from "./touch-snap";
 import { armTimedTouch } from "./touch-hold";
+import { edgeScroll } from "./edge-scroll";
 import { bindRangeSelection } from "./range-selection";
 import { TOUCH_HOLD_MS } from "./timed-touch";
 import { trackTaskDrag } from "./drag-lifecycle";
@@ -461,6 +462,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
             if (!touch) o.onBusy(true);
           }
 
+          pan.update(ev);
           if (allDay.update(ev)) { hold?.hide(); return; }
 
           // Follow the pointer angle continuously. Crossing the top of the
@@ -516,7 +518,9 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
               previous.duration !== state.cur.duration) paint();
         };
 
+        const pan = edgeScroll(viewport, onPointerMove);
         const finish = (commit: boolean, held = false) => {
+          pan.stop();
           const selecting = commit && !drag?.moved && hold?.select();
           if (hold?.finish(commit)) held = true;
           untrack();

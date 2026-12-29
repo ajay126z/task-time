@@ -4119,54 +4119,60 @@ var NoteLinkSuggest = class {
 };
 
 // src/ui/calendar/edge-scroll.ts
-function scrollDragPane(node, y, x, step = 10) {
-  var _a, _b, _c, _d, _e, _f, _g;
+function edgeStep(point, start, end, step) {
+  const zone = Math.min(48, (end - start) / 4);
+  const gap = Math.min(point - start, end - point);
+  if (gap < 0 || gap >= zone) return 0;
+  const pressure = Math.min(1, (zone - gap) / Math.max(1, zone - Math.min(10, zone / 2)));
+  const pixels = Math.max(1, Math.round(step * pressure * pressure));
+  return point - start < end - point ? -pixels : pixels;
+}
+function scrollDragPane(node, y, x, step = 10, axis = "both") {
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
   while (node) {
     const pane = node;
     if ((_b = (_a = pane.classList) == null ? void 0 : _a.contains) == null ? void 0 : _b.call(_a, "tasktime-view")) break;
-    const vertical = pane.clientHeight > 0 && pane.scrollHeight > pane.clientHeight;
-    const horizontal = x !== void 0 && pane.clientWidth > 0 && pane.scrollWidth > pane.clientWidth;
+    const vertical = axis !== "x" && pane.clientHeight > 0 && pane.scrollHeight > pane.clientHeight;
+    const horizontal = axis !== "y" && x !== void 0 && pane.clientWidth > 0 && pane.scrollWidth > pane.clientWidth;
     if (vertical || horizontal) {
-      const rect = pane.getBoundingClientRect();
       const css = (_e = (_d = (_c = pane.ownerDocument) == null ? void 0 : _c.defaultView) == null ? void 0 : _d.getComputedStyle) == null ? void 0 : _e.call(_d, pane);
-      const week = (_g = (_f = pane.classList) == null ? void 0 : _f.contains) == null ? void 0 : _g.call(_f, "tasktime-week-horizontal");
-      const left = rect.left + (week ? pane.classList.contains("without-all-day") ? 88 : 228 : 0);
-      const top = rect.top + (week ? 30 : 0);
-      const direction = (point, start, end) => {
-        const edge = Math.min(36, (end - start) / 4);
-        return point < start + edge ? -1 : point > end - edge ? 1 : 0;
-      };
-      if (y >= top && y <= rect.bottom && (x === void 0 || !rect.width || x >= left && x <= rect.right)) {
-        const beforeY = pane.scrollTop, beforeX = pane.scrollLeft;
-        if (vertical && (!css || /auto|scroll/.test(css.overflowY))) {
-          const dy = direction(y, top, rect.bottom);
-          if (dy) pane.scrollTop = Math.max(0, Math.min(pane.scrollHeight - pane.clientHeight, beforeY + dy * step));
+      const canY = vertical && (!css || /auto|scroll/.test(css.overflowY));
+      const canX = horizontal && (!css || /auto|scroll/.test(css.overflowX));
+      if (canX || canY) {
+        const rect = pane.getBoundingClientRect();
+        const heading = ((_g = (_f = pane.classList) == null ? void 0 : _f.contains) == null ? void 0 : _g.call(_f, "tasktime-week-horizontal")) ? pane.querySelector(".tasktime-week-horizontal-heading") : null;
+        const fixed = (_h = heading == null ? void 0 : heading.querySelector(".tasktime-week-horizontal-allday")) != null ? _h : heading == null ? void 0 : heading.querySelector(".tasktime-week-horizontal-label");
+        const left = (_i = fixed == null ? void 0 : fixed.getBoundingClientRect().right) != null ? _i : rect.left;
+        const top = (_j = heading == null ? void 0 : heading.getBoundingClientRect().bottom) != null ? _j : rect.top;
+        if (y >= top && y <= rect.bottom && (x === void 0 || !rect.width || x >= left && x <= rect.right)) {
+          const beforeY = pane.scrollTop, beforeX = pane.scrollLeft;
+          const dy = canY ? edgeStep(y, top, rect.bottom, step) : 0;
+          const dx = canX && x !== void 0 ? edgeStep(x, left, rect.right, step) : 0;
+          if (dy) pane.scrollTop = Math.max(0, Math.min(pane.scrollHeight - pane.clientHeight, beforeY + dy));
+          if (dx) pane.scrollLeft = Math.max(0, Math.min(pane.scrollWidth - pane.clientWidth, beforeX + dx));
+          if (pane.scrollTop !== beforeY || pane.scrollLeft !== beforeX) return true;
         }
-        if (horizontal && x !== void 0 && (!css || /auto|scroll/.test(css.overflowX))) {
-          const dx = direction(x, left, rect.right);
-          if (dx) pane.scrollLeft = Math.max(0, Math.min(pane.scrollWidth - pane.clientWidth, beforeX + dx * step));
-        }
-        if (pane.scrollTop !== beforeY || pane.scrollLeft !== beforeX) return true;
       }
     }
     node = node.parentElement;
   }
   return false;
 }
-function edgeScroll(host, replay, followPointer = false) {
+function edgeScroll(host, replay, followPointer = false, axis = "both") {
+  var _a;
   const win = host.ownerDocument.defaultView;
+  const reduced = (_a = win == null ? void 0 : win.matchMedia) == null ? void 0 : _a.call(win, "(prefers-reduced-motion: reduce)");
   let frame, point, previous = 0;
   const tick = (time) => {
-    var _a, _b;
+    var _a2;
     frame = void 0;
     if (!point || host.isConnected === false) return;
-    const reduced = (_a = win == null ? void 0 : win.matchMedia) == null ? void 0 : _a.call(win, "(prefers-reduced-motion: reduce)").matches;
-    const speed = reduced ? 240 : 600;
+    const speed = (reduced == null ? void 0 : reduced.matches) ? 240 : 600;
     const step = Math.max(1, Math.round(speed * (previous ? Math.min(32, time - previous) : 1e3 / 60) / 1e3));
     const node = followPointer ? host.ownerDocument.elementFromPoint(point.clientX, point.clientY) : host;
-    const root = (_b = host.closest) == null ? void 0 : _b.call(host, ".tasktime-view");
+    const root = (_a2 = host.closest) == null ? void 0 : _a2.call(host, ".tasktime-view");
     if (root && node && !root.contains(node)) return;
-    if (!scrollDragPane(node, point.clientY, point.clientX, step)) {
+    if (!scrollDragPane(node, point.clientY, point.clientX, step, axis)) {
       previous = 0;
       return;
     }
@@ -4175,12 +4181,13 @@ function edgeScroll(host, replay, followPointer = false) {
   };
   return {
     update(event) {
-      var _a;
+      var _a2;
       point = event;
-      if (frame === void 0) frame = (_a = win == null ? void 0 : win.requestAnimationFrame) == null ? void 0 : _a.call(win, tick);
+      if (frame === void 0) frame = (_a2 = win == null ? void 0 : win.requestAnimationFrame) == null ? void 0 : _a2.call(win, tick);
     },
     stop() {
       if (frame !== void 0) win == null ? void 0 : win.cancelAnimationFrame(frame);
+      previous = 0;
       point = void 0;
       frame = void 0;
     }
@@ -5577,7 +5584,7 @@ function bindRangeSelection(surface, options) {
   });
   let suppress = false;
   surface.addEventListener("pointerdown", (down) => {
-    var _a2, _b, _c, _d;
+    var _a2, _b, _c;
     if (down.defaultPrevented || down.button !== 0 || down.ctrlKey || down.isPrimary === false) return;
     suppress = false;
     if (options.ignore && down.target.closest(options.ignore)) return;
@@ -5620,7 +5627,7 @@ function bindRangeSelection(surface, options) {
         options.onBusy(true);
         capture();
       }
-      pan == null ? void 0 : pan.update(event);
+      pan.update(event);
       previous = options.minuteAt(event, previous);
       const next = resolve(gap, anchor, previous);
       tip == null ? void 0 : tip.show(event, next);
@@ -5628,12 +5635,12 @@ function bindRangeSelection(surface, options) {
       span = next;
       options.preview(span);
     };
-    const pan = ((_c = surface.tagName) == null ? void 0 : _c.toLowerCase()) === "path" ? void 0 : edgeScroll(host, move);
+    const pan = edgeScroll(host, move, false, options.scrollAxis);
     const finish = (commit) => {
       var _a3, _b2;
       if (finished) return;
       finished = true;
-      pan == null ? void 0 : pan.stop();
+      pan.stop();
       if (timer !== void 0) window.clearTimeout(timer);
       if ((_a3 = host.hasPointerCapture) == null ? void 0 : _a3.call(host, id)) host.releasePointerCapture(id);
       untrack();
@@ -5676,7 +5683,7 @@ function bindRangeSelection(surface, options) {
     doc.addEventListener("pointerup", up, true);
     doc.addEventListener("pointercancel", interrupted, true);
     doc.addEventListener("keydown", key, true);
-    (_d = doc.defaultView) == null ? void 0 : _d.addEventListener("blur", cancel);
+    (_c = doc.defaultView) == null ? void 0 : _c.addEventListener("blur", cancel);
   });
   return () => suppress;
 }
@@ -5738,6 +5745,56 @@ function bindTimelineTask(block, open) {
   };
 }
 
+// src/ui/calendar/touch-pan.ts
+function touchPan(host, down, mobile) {
+  var _a;
+  const win = host.ownerDocument.defaultView;
+  const parent = mobile && host.scrollHeight <= host.clientHeight + 1 && ((_a = host.matches) == null ? void 0 : _a.call(host, ".tasktime-dial-viewport, .tasktime-tl-scroll")) ? host.closest(".tasktime-clock-pane") : null;
+  const vertical = parent && parent.scrollHeight > parent.clientHeight ? parent : host;
+  const left = host.scrollLeft, top = vertical.scrollTop;
+  let lastX = down.clientX, lastY = down.clientY, lastTime = down.timeStamp;
+  let vx = 0, vy = 0;
+  let axis;
+  function move(event) {
+    const dx = event.clientX - down.clientX, dy = event.clientY - down.clientY;
+    if (!axis) {
+      axis = !mobile ? "both" : Math.abs(dx) > 2 * Math.abs(dy) ? "x" : Math.abs(dy) > 2 * Math.abs(dx) ? "y" : "both";
+    }
+    const dt = Math.max(8, event.timeStamp - lastTime);
+    const weight = dt > 60 ? 1 : 0.55;
+    if (axis !== "y") {
+      host.scrollLeft = left - dx;
+      vx += weight * ((lastX - event.clientX) / dt - vx);
+    }
+    if (axis !== "x") {
+      vertical.scrollTop = top - dy;
+      vy += weight * ((lastY - event.clientY) / dt - vy);
+    }
+    lastTime = event.timeStamp;
+    lastX = event.clientX;
+    lastY = event.clientY;
+  }
+  function glide(up) {
+    var _a2;
+    if (!mobile || !(win == null ? void 0 : win.requestAnimationFrame) || up.timeStamp - lastTime > 65 || ((_a2 = win.matchMedia) == null ? void 0 : _a2.call(win, "(prefers-reduced-motion: reduce)").matches) || Math.hypot(vx, vy) < 0.18) return;
+    const limit = (v) => Math.min(2, Math.max(-2, v));
+    const x = host.scrollLeft, y = vertical.scrollTop;
+    let start;
+    const tick = (time) => {
+      if (!host.isConnected || !vertical.isConnected) return;
+      start != null ? start : start = time;
+      const elapsed = time - start + 16;
+      const distance = 135 * (1 - Math.exp(-elapsed / 135));
+      if (vx) host.scrollLeft = x + limit(vx) * distance;
+      if (vy) vertical.scrollTop = y + limit(vy) * distance;
+      if (elapsed < 480) frame = win.requestAnimationFrame(tick);
+    };
+    let frame = win.requestAnimationFrame(tick);
+    return () => win.cancelAnimationFrame(frame);
+  }
+  return { host, id: down.pointerId, x: down.clientX, y: down.clientY, time: down.timeStamp, move, glide };
+}
+
 // src/ui/calendar/zoom.ts
 var MIN_ZOOM = 0.5;
 var DAY_DEFAULT_ZOOM = 0.5;
@@ -5772,6 +5829,11 @@ function bindPlannerZoom(root, getZoom, change) {
   let suppressClick = false;
   let resetTimer;
   let pan = null;
+  let stopGlide;
+  const interrupt = () => {
+    stopGlide == null ? void 0 : stopGlide();
+    stopGlide = void 0;
+  };
   const surface = (target) => {
     var _a2;
     return (_a2 = target == null ? void 0 : target.closest) == null ? void 0 : _a2.call(target, ".tasktime-tl-scroll, .tasktime-week-body, .tasktime-dial-viewport");
@@ -5806,7 +5868,7 @@ function bindPlannerZoom(root, getZoom, change) {
       const children = target.closest(".tasktime-week-block .tasktime-children");
       if (children || mobileUI(doc) || !target.closest(".tasktime-bar, .tasktime-week-block, .tasktime-seg:not(.is-empty)")) {
         const host = (_a2 = children != null ? children : target.closest(".tasktime-week-horizontal")) != null ? _a2 : surface(event.target);
-        pan = { time: event.timeStamp, id: event.pointerId, x: event.clientX, y: event.clientY, left: host.scrollLeft, top: host.scrollTop, host };
+        pan = touchPan(host, event, mobileUI(doc));
       }
       return;
     }
@@ -5848,8 +5910,7 @@ function bindPlannerZoom(root, getZoom, change) {
         root.setPointerCapture(event.pointerId);
       } catch (e) {
       }
-      pan.host.scrollLeft = pan.left - dx;
-      pan.host.scrollTop = pan.top - dy;
+      pan.move(event);
     }
   };
   const up = (event) => {
@@ -5861,7 +5922,7 @@ function bindPlannerZoom(root, getZoom, change) {
       const step = periodSwipe(dx, dy, event.timeStamp - pan.time);
       if (step && host.matches(".tasktime-week-body") && host.scrollWidth <= host.clientWidth + 1) {
         (_a2 = root.querySelector(step > 0 ? ".tasktime-next-period" : ".tasktime-previous-period")) == null ? void 0 : _a2.click();
-      }
+      } else stopGlide = pan.glide(event);
     }
     try {
       root.releasePointerCapture(event.pointerId);
@@ -5882,6 +5943,7 @@ function bindPlannerZoom(root, getZoom, change) {
     }
   };
   const blur = () => {
+    interrupt();
     for (const id of touches2.keys()) {
       try {
         root.releasePointerCapture(id);
@@ -5893,6 +5955,9 @@ function bindPlannerZoom(root, getZoom, change) {
     pinchDistance = 0;
     suppressClick = false;
   };
+  doc.addEventListener("pointerdown", interrupt, { capture: true });
+  doc.addEventListener("wheel", interrupt, { passive: true, capture: true });
+  doc.addEventListener("keydown", interrupt, { capture: true });
   root.addEventListener("wheel", wheel, { passive: false, capture: true });
   root.addEventListener("pointerdown", down, true);
   root.addEventListener("click", click, true);
@@ -5903,6 +5968,9 @@ function bindPlannerZoom(root, getZoom, change) {
   return () => {
     win.clearTimeout(resetTimer);
     blur();
+    doc.removeEventListener("pointerdown", interrupt, { capture: true });
+    doc.removeEventListener("wheel", interrupt, { capture: true });
+    doc.removeEventListener("keydown", interrupt, { capture: true });
     root.removeEventListener("wheel", wheel, { capture: true });
     root.removeEventListener("pointerdown", down, { capture: true });
     root.removeEventListener("click", click, { capture: true });
@@ -6443,6 +6511,7 @@ function drawDial(parent, o) {
             state.moved = true;
             if (!touch) o.onBusy(true);
           }
+          pan.update(ev);
           if (allDay.update(ev)) {
             hold == null ? void 0 : hold.hide();
             return;
@@ -6481,8 +6550,10 @@ function drawDial(parent, o) {
           }
           if (firstMove || oldHalf !== half || wasValid !== state.valid || previous.start !== state.cur.start || previous.duration !== state.cur.duration) paint();
         };
+        const pan = edgeScroll(viewport, onPointerMove);
         const finish = (commit, held = false) => {
           var _a4, _b3;
+          pan.stop();
           const selecting = commit && !(drag == null ? void 0 : drag.moved) && (hold == null ? void 0 : hold.select());
           if (hold == null ? void 0 : hold.finish(commit)) held = true;
           untrack();
@@ -7008,7 +7079,7 @@ function blockGestures(body, o, horizontal, range) {
         paint(event);
         pan.update(event);
       };
-      const pan = edgeScroll(body, move);
+      const pan = edgeScroll(body, move, false, mode === "move" || horizontal ? "both" : "y");
       const finish = (up) => {
         var _a2, _b;
         if (finished) return;
@@ -7151,6 +7222,7 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
     };
     const blocked = paint ? (_e = o.plans[day]) != null ? _e : [] : cells.filter((c) => c.entries.length || c.duration < MIN_ACTIVITY).map((c) => ({ id: String(c.start), name: "", start: c.start, duration: c.duration }));
     const suppress = bindRangeSelection(col, {
+      scrollAxis: across > 1 ? "both" : "y",
       plan: blocked,
       clockFormat: o.clockFormat,
       ignore: paint ? void 0 : ".is-occupied",
@@ -7519,7 +7591,7 @@ function drawTimeline(parent, o) {
         }
         tip.style.left = `${(cur.start - from) * pxPerMin}px`;
       };
-      const pan = edgeScroll(scroll, onMove);
+      const pan = edgeScroll(scroll, onMove, false, mode === "move" && o.dayDrag ? "both" : "x");
       let invalidTip;
       const unavailable = (event, reason) => {
         valid = false;
@@ -7616,6 +7688,7 @@ function drawTimeline(parent, o) {
   }
   let draft;
   const suppressClick = bindRangeSelection(track, {
+    scrollAxis: "x",
     quickAdd: o.quickAdd,
     clockFormat: fmt,
     plan: interactionPlan,
@@ -8066,7 +8139,7 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
           const time = block.querySelector(".tasktime-week-block-time");
           if (time) time.textContent = `${formatClock(cur.start, fmt)}\u2013${formatClock(cur.start + cur.duration, fmt)}`;
         };
-        const pan = edgeScroll(body, onPointerMove);
+        const pan = edgeScroll(body, onPointerMove, false, mode === "move" ? "both" : "y");
         const unavailable = (ev, reason) => {
           valid = false;
           copyStart = void 0;
@@ -8160,6 +8233,7 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration, fmt)}`;
     }
     let draft;
     const suppressClick = bindRangeSelection(col, {
+      scrollAxis: "y",
       quickAdd: o.quickAdd,
       clockFormat: fmt,
       plan: interactionPlan,
