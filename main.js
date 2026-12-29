@@ -1931,7 +1931,7 @@ function hourBoundedPlan(plan, hours2) {
 }
 
 // src/main.ts
-var import_obsidian30 = require("obsidian");
+var import_obsidian31 = require("obsidian");
 
 // src/application/commands.ts
 function registerPlannerCommands(plugin, openSidebar) {
@@ -3767,6 +3767,8 @@ function configuration(raw) {
     weekendDays: normalizeWeekendDays(d.weekendDays),
     shadeWeekends: d.shadeWeekends === true,
     cycleEnabled: d.cycleEnabled === true,
+    cycleLayout: d.cycleLayout === "calendar" ? "calendar" : "grid",
+    hideCyclePanel: d.hideCyclePanel === true,
     cyclePeriod: d.cyclePeriod === "quarter" ? "quarter" : "weeks",
     cycleWeeks: normalizeCycleWeeks(d.cycleWeeks),
     cycleAnchor: typeof d.cycleAnchor === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.cycleAnchor) && dateKey(parseKey(d.cycleAnchor)) === d.cycleAnchor ? d.cycleAnchor : "",
@@ -7423,15 +7425,15 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
       }
       if (!entries.length) {
         if (shaded.some((s) => start >= s.start && end <= s.start + s.duration)) tile.addClass("is-outside");
-        const short2 = duration < MIN_ACTIVITY;
-        const label = day + " \xB7 " + range(cell) + (short2 ? " \xB7 Less than 10 minutes" : " \xB7 Add task or event");
+        const short5 = duration < MIN_ACTIVITY;
+        const label = day + " \xB7 " + range(cell) + (short5 ? " \xB7 Less than 10 minutes" : " \xB7 Add task or event");
         const button = tile.createEl("button", {
           cls: "tasktime-block-free",
           attr: { "aria-label": label, title: label }
         });
         appearance.track(button);
-        button.disabled = short2;
-        if (o.onAllDayDrop && !short2) {
+        button.disabled = short5;
+        if (o.onAllDayDrop && !short5) {
           bindAllDayTarget(
             tile,
             (_, task) => {
@@ -7441,9 +7443,9 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
             (task) => o.onAllDayDrop(task.date, task.id, day, { start, duration })
           );
         }
-        if (paint && !short2) paintTarget(button, cell);
+        if (paint && !short5) paintTarget(button, cell);
         else button.onclick = (event) => {
-          if (!short2 && (!event.detail || !suppress())) o.onNew(day, start, duration);
+          if (!short5 && (!event.detail || !suppress())) o.onNew(day, start, duration);
         };
         continue;
       }
@@ -9537,11 +9539,11 @@ var TaskTimeSettingTab = class extends import_obsidian21.PluginSettingTab {
         await this.plugin.persist();
       }));
     });
-    const weekLabel = (weeks) => weeks === 1 ? "1 week" : weeks + " weeks";
+    const weekLabel2 = (weeks) => weeks === 1 ? "1 week" : weeks + " weeks";
     page(
       views,
       "Cycle",
-      () => d.cycleEnabled ? d.cyclePeriod === "quarter" ? "Calendar quarter" : weekLabel(d.cycleWeeks) : "Off",
+      () => d.cycleEnabled ? d.cyclePeriod === "quarter" ? "Calendar quarter" : weekLabel2(d.cycleWeeks) : "Off",
       "Long-term planning and available time"
     );
     group("Planning period");
@@ -9564,7 +9566,7 @@ var TaskTimeSettingTab = class extends import_obsidian21.PluginSettingTab {
       if (d.cyclePeriod === "weeks") {
         row("Cycle length", "Choose how many full weeks each cycle spans. Changing the length keeps your start date and notes intact.", (setting) => {
           setting.addDropdown((dd) => {
-            for (let weeks = 1; weeks <= MAX_CYCLE_WEEKS; weeks++) dd.addOption(String(weeks), weekLabel(weeks));
+            for (let weeks = 1; weeks <= MAX_CYCLE_WEEKS; weeks++) dd.addOption(String(weeks), weekLabel2(weeks));
             dd.setValue(String(d.cycleWeeks)).onChange(async (value) => {
               d.cycleWeeks = normalizeCycleWeeks(Number(value));
               await this.plugin.persist();
@@ -9939,6 +9941,7 @@ function bindMenuTap(trigger, begin, toggle) {
   return () => handled;
 }
 function menuButton(trigger) {
+  if (trigger.classList.contains("tasktime-cycle-period")) return "cycle-period";
   return trigger.classList.contains("tasktime-visibility-menu") ? "options" : "layout";
 }
 function mobileMenuTrigger(trigger, pane, populate) {
@@ -10262,12 +10265,12 @@ function drawMonth(root, options) {
   const grid = root.createDiv({ cls: "tasktime-month-grid", attr: { "aria-label": "Month calendar" } });
   if (options.showWeeks === false) grid.addClass("without-week-numbers");
   else grid.createDiv({ cls: "tasktime-month-weekday", text: "Wk" });
-  const weekday3 = new Intl.DateTimeFormat(void 0, { weekday: "short" });
+  const weekday4 = new Intl.DateTimeFormat(void 0, { weekday: "short" });
   const now = /* @__PURE__ */ new Date();
   const nowMin = now.getHours() * 60 + now.getMinutes();
   for (const day of days.slice(0, 7)) grid.createDiv({
     cls: "tasktime-month-weekday",
-    text: weekday3.format(parseKey(day))
+    text: weekday4.format(parseKey(day))
   });
   for (const [index, day] of days.entries()) {
     if (options.showWeeks !== false && index % 7 === 0) {
@@ -10439,10 +10442,10 @@ function drawBlockSummary(root, mode, date, today, nowMin, data, getPlan, displa
   const map = panel.createDiv({ cls: "tasktime-block-map" });
   if (expanded) drawBlockMap(map, plans, rows2, today, nowMin, duration, from, to, data.clockFormat);
   const stats = panel.createDiv({ cls: "tasktime-block-stats" });
-  const metric = (key, title, value, short2) => {
+  const metric = (key, title, value, short5) => {
     const item = stats.createDiv();
     item.createSpan({ cls: "tasktime-metric-name", text: title });
-    item.createSpan({ cls: "tasktime-metric-short", text: short2, attr: { "aria-hidden": "true" } });
+    item.createSpan({ cls: "tasktime-metric-short", text: short5, attr: { "aria-hidden": "true" } });
     item.createEl("strong", { cls: "tasktime-stat-" + key, text: value });
   };
   metric("elapsed", "Elapsed", formatBlocks(elapsed / duration), "Past");
@@ -10797,12 +10800,22 @@ function resizeSidePanel(context, split, divider, side) {
 
 // src/ui/planner/pane-resize.ts
 function resizePlannerPanes(context, split, upper, divider, lower, weekly) {
+  var _a;
   const monthly = context.mode === "month" || context.mode === "cycle";
   const ratio = () => monthly ? context.monthRatio : weekly ? context.weekRatio : context.clockRatio;
   const setRatio = (value) => {
     if (monthly) context.monthRatio = value;
     else if (weekly) context.weekRatio = value;
     else context.clockRatio = value;
+  };
+  const storage = context.mode === "cycle" ? context.plugin.app : void 0;
+  const key = "tasktime:panel-height:cycle";
+  const saved = (_a = storage == null ? void 0 : storage.loadLocalStorage) == null ? void 0 : _a.call(storage, key);
+  if (typeof saved === "number" && saved >= 20 && saved <= 80) setRatio(saved);
+  const commit = () => {
+    var _a2;
+    (_a2 = storage == null ? void 0 : storage.saveLocalStorage) == null ? void 0 : _a2.call(storage, key, ratio());
+    context.render();
   };
   const applySize = () => {
     upper.style.flex = `${ratio()} 1 0px`;
@@ -10812,15 +10825,15 @@ function resizePlannerPanes(context, split, upper, divider, lower, weekly) {
   applySize();
   divider.ondblclick = () => {
     setRatio(monthly ? 70 : 60);
-    context.render();
+    commit();
   };
   divider.onkeydown = (event) => {
-    var _a;
+    var _a2;
     if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
     setRatio(event.key === "Home" ? 20 : event.key === "End" ? 80 : Math.max(20, Math.min(80, ratio() + (event.key === "ArrowUp" ? -5 : 5))));
-    context.render();
-    (_a = context.contentEl.querySelector(".tasktime-divider")) == null ? void 0 : _a.focus();
+    commit();
+    (_a2 = context.contentEl.querySelector(".tasktime-divider")) == null ? void 0 : _a2.focus();
   };
   divider.onpointerdown = (event) => {
     if (event.button !== 0) return;
@@ -10838,7 +10851,7 @@ function resizePlannerPanes(context, split, upper, divider, lower, weekly) {
       divider.onpointercancel = null;
       divider.onlostpointercapture = null;
       context.busy = false;
-      context.render();
+      commit();
     };
     divider.onpointerup = finish;
     divider.onpointercancel = finish;
@@ -11040,7 +11053,7 @@ var PlannerTaskLists = class {
   }
   drawWeekList(root, nowMin, today) {
     const section = root.createDiv({ cls: "tasktime-week-task-list" });
-    section.createEl("h3", { text: `Week ${weekNumber(this.context.displayedDays[0], this.context.plugin.data.weekStartsOn).week} tasks` });
+    if (this.context.mode !== "cycle") section.createEl("h3", { text: `Week ${weekNumber(this.context.displayedDays[0], this.context.plugin.data.weekStartsOn).week} tasks` });
     for (const day of this.context.displayedDays) {
       const group = section.createDiv({ cls: "tasktime-week-task-day" });
       if (this.context.plugin.data.shadeWeekends && isWeekend(day, this.context.plugin.data.weekendDays)) group.addClass("tasktime-weekend");
@@ -11072,7 +11085,7 @@ var PlannerTaskLists = class {
     const tasks = [...this.context.plugin.getPlan(date), ...this.context.hideAllDay ? [] : this.context.plugin.getAllDay(date)];
     const { done, total } = completionCounts(tasks);
     if (total || !tasks.length) header.createSpan({ cls: "tasktime-task-count", text: `${done}/${total} done` });
-    if (this.context.mode === "month" || this.context.mode === "cycle") iconButton(header, "calendar", `Open day ${date}`, () => {
+    if (this.context.mode === "month" || this.context.mode === "cycle" && title !== "Tasks") iconButton(header, "calendar", `Open day ${date}`, () => {
       this.context.mode = "day";
       this.context.selectDate(date);
     });
@@ -11166,6 +11179,9 @@ var PlannerTaskLists = class {
     }
   }
 };
+
+// src/ui/planner/cycle-nav.ts
+var import_obsidian27 = require("obsidian");
 
 // src/domain/cycle.ts
 var ordinal = (day) => Date.parse(day + "T00:00:00Z") / 864e5;
@@ -11262,8 +11278,109 @@ function cycleStats(days, data, today, now, getPlan) {
   };
 }
 
+// src/ui/planner/cycle-nav.ts
+var presets3 = [2, 4, 6, 8, 12, 13, 26, 52];
+var short = new Intl.DateTimeFormat(void 0, { day: "numeric", month: "short" });
+var weekLabel = (weeks) => weeks === 1 ? "1 week" : weeks + " weeks";
+function changePeriod(context, weeks, anchor) {
+  const data = context.plugin.data;
+  data.cyclePeriod = weeks === null ? "quarter" : "weeks";
+  if (weeks !== null) data.cycleWeeks = weeks;
+  if (anchor) data.cycleAnchor = anchor;
+  context.selectDate(anchor != null ? anchor : context.date);
+  void context.plugin.persist();
+}
+var CycleOptions = class extends import_obsidian27.Modal {
+  constructor(context, editStart) {
+    super(context.plugin.app);
+    this.context = context;
+    this.editStart = editStart;
+  }
+  onOpen() {
+    const data = this.context.plugin.data;
+    const root = this.contentEl;
+    this.setTitle(this.editStart ? "Set cycle start date" : "Custom cycle");
+    let weeks = data.cycleWeeks;
+    let anchor = data.cycleAnchor || this.context.date;
+    if (this.editStart) {
+      new import_obsidian27.Setting(root).setName("First week").setDesc("Choose any date in the first week. This switches to " + weekLabel(weeks) + ".").addText((input) => {
+        input.inputEl.type = "date";
+        input.setValue(anchor).onChange((value) => {
+          anchor = value;
+        });
+      });
+    } else {
+      new import_obsidian27.Setting(root).setName("Cycle length").addDropdown((dd) => {
+        for (let i = 1; i <= MAX_CYCLE_WEEKS; i++) dd.addOption(String(i), weekLabel(i));
+        dd.setValue(String(weeks)).onChange((value) => {
+          weeks = Number(value);
+        });
+      });
+    }
+    const error = root.createDiv({ cls: "tasktime-editor-error", attr: { role: "alert" } });
+    new import_obsidian27.Setting(root).addButton((b) => b.setButtonText("Cancel").onClick(() => this.close())).addButton((b) => b.setButtonText("Apply").setCta().onClick(() => {
+      if (this.editStart && (!/^\d{4}-\d{2}-\d{2}$/.test(anchor) || dateKey(parseKey(anchor)) !== anchor)) {
+        error.textContent = "Choose a valid date.";
+        return;
+      }
+      this.close();
+      changePeriod(this.context, weeks, this.editStart ? anchor : void 0);
+    }));
+  }
+};
+function renderCycleNav(context, tools) {
+  const { plugin, date } = context;
+  const data = plugin.data;
+  const period = cyclePeriod(date, data);
+  const nav = tools.createDiv({ cls: "tasktime-date-nav tasktime-cycle-nav", attr: { role: "group", "aria-label": "Cycle navigation" } });
+  const move = (step) => context.selectDate(shiftCycle(date, data, step));
+  const mobile = mobileUI(nav.ownerDocument);
+  if (mobile) bindDateSwipe(nav, move);
+  const previous = iconButton(nav, "chevron-left", "Previous cycle", () => move(-1));
+  previous.addClass("tasktime-previous-period");
+  previous.setAttribute("data-tt-nav", "previous");
+  const quarter = data.cyclePeriod === "quarter";
+  const label = quarter ? period.label : weekLabel(data.cycleWeeks);
+  const trigger = nav.createEl("button", { cls: "tasktime-cycle-period", text: label, attr: {
+    "aria-label": "Planning period \xB7 " + label,
+    "aria-haspopup": "menu",
+    "aria-expanded": "false",
+    "data-tt-nav": "period"
+  } });
+  const populate = (menu) => {
+    for (const weeks of presets3) menu.addItem((item) => item.setTitle(weekLabel(weeks)).setChecked(!quarter && weeks === data.cycleWeeks).onClick(oncePerOpening(() => changePeriod(context, weeks))));
+    menu.addSeparator();
+    menu.addItem((item) => item.setTitle("Calendar quarter").setChecked(quarter).onClick(oncePerOpening(() => changePeriod(context, null))));
+    menu.addItem((item) => item.setTitle("Custom\u2026").setChecked(!quarter && !presets3.includes(data.cycleWeeks)).onClick(oncePerOpening(() => new CycleOptions(context, false).open())));
+    menu.addItem((item) => item.setTitle("Set cycle start date\u2026").setIcon("calendar-days").onClick(oncePerOpening(() => new CycleOptions(context, true).open())));
+  };
+  trigger.onclick = mobile ? mobileMenuTrigger(trigger, context.contentEl, populate) : () => showPlannerMenu(trigger, populate);
+  const next = iconButton(nav, "chevron-right", "Next cycle", () => move(1));
+  next.addClass("tasktime-next-period");
+  next.setAttribute("data-tt-nav", "next");
+  const jump = nav.createDiv({ cls: "tasktime-jump" });
+  const range = short.format(parseKey(period.start)) + " \u2013 " + short.format(parseKey(period.end));
+  jump.createSpan({ cls: "tasktime-date-label", text: range });
+  plannerTooltip(jump, period.start + " \u2013 " + period.end);
+  const picker = jump.createEl("input", { cls: "tasktime-date-picker", attr: { type: "date", "aria-label": "Jump to date", "data-tt-nav": "jump" } });
+  picker.value = date;
+  picker.onchange = () => {
+    if (picker.value && dateKey(parseKey(picker.value)) === picker.value) context.selectDate(picker.value, "day");
+  };
+  const today = nav.createEl("button", { cls: "tasktime-today", text: "Today", attr: { "data-tt-nav": "today" } });
+  today.onclick = () => context.selectDate(dateKey(/* @__PURE__ */ new Date()), "day");
+  nav.onkeydown = (event) => {
+    if (event.target === picker || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    if (!["Home", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === "Home") today.click();
+    else move(event.key === "ArrowLeft" ? -1 : 1);
+  };
+}
+
 // src/ui/planner/period-nav.ts
-var import_obsidian27 = require("obsidian");
+var import_obsidian28 = require("obsidian");
 var weekdayFormat = new Intl.DateTimeFormat(void 0, { weekday: "short" });
 var monthFormat = new Intl.DateTimeFormat(void 0, { month: "short" });
 function updatePeriodNav(root, date, mode, first) {
@@ -11283,6 +11400,7 @@ function movePeriod(context, step) {
   context.selectDate(mode === "month" ? shiftMonth(date, step) : addDays(anchor, step * count));
 }
 function renderPeriodNav(context, tools, date, isToday, minimal = false) {
+  if (context.mode === "cycle") return renderCycleNav(context, tools);
   const nav = tools.createDiv({ cls: "tasktime-date-nav", attr: { role: "group", "aria-label": "Date navigation" } });
   const { mode } = context;
   const count = mode === "week" ? weekStep(context.plugin.data) : 1;
@@ -11298,8 +11416,7 @@ function renderPeriodNav(context, tools, date, isToday, minimal = false) {
   const center = nav.createEl("button", { cls: "tasktime-today", attr: { "aria-label": label } });
   center.setAttribute("data-tt-nav", "today");
   const today = dateKey(/* @__PURE__ */ new Date());
-  const cycle2 = mode === "cycle" ? cyclePeriod(date, context.plugin.data) : void 0;
-  const current = cycle2 ? cycle2.days.includes(today) : mode === "week" ? context.displayedDays.includes(today) : mode === "month" ? date.slice(0, 7) === today.slice(0, 7) : isToday;
+  const current = mode === "week" ? context.displayedDays.includes(today) : mode === "month" ? date.slice(0, 7) === today.slice(0, 7) : isToday;
   if (current) center.setAttribute("aria-current", "date");
   center.onclick = () => {
     if (mode === "day" && (minimal || context.plugin.data.dayLayout !== "circle")) {
@@ -11322,14 +11439,14 @@ function renderPeriodNav(context, tools, date, isToday, minimal = false) {
   };
   if (minimal) {
     const days = context.displayedDays;
-    const short2 = new Intl.DateTimeFormat(void 0, { day: "numeric", month: "short" });
-    center.textContent = mode === "week" && days.length > 1 ? short2.format(parseKey(days[0])) + " \u2013 " + short2.format(parseKey(days[days.length - 1])) : weekdayFormat.format(parseKey(anchor)) + ", " + short2.format(parseKey(anchor));
+    const short5 = new Intl.DateTimeFormat(void 0, { day: "numeric", month: "short" });
+    center.textContent = mode === "week" && days.length > 1 ? short5.format(parseKey(days[0])) + " \u2013 " + short5.format(parseKey(days[days.length - 1])) : weekdayFormat.format(parseKey(anchor)) + ", " + short5.format(parseKey(anchor));
     center.setAttribute("aria-label", center.textContent + " \xB7 " + label);
     return;
   }
   nav.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
   const jump = nav.createDiv({ cls: "tasktime-jump" });
-  (0, import_obsidian27.setIcon)(jump.createSpan({ cls: "tasktime-date-symbol", attr: { "aria-hidden": "true" } }), "calendar-days");
+  (0, import_obsidian28.setIcon)(jump.createSpan({ cls: "tasktime-date-symbol", attr: { "aria-hidden": "true" } }), "calendar-days");
   jump.createSpan({ cls: "tasktime-date-label", attr: { "aria-hidden": "true" } });
   plannerTooltip(jump, "Jump to date");
   const picker = jump.createEl("input", { cls: "tasktime-date-picker", attr: { type: "date", "aria-label": "Jump to date" } });
@@ -11337,7 +11454,6 @@ function renderPeriodNav(context, tools, date, isToday, minimal = false) {
     if (/^\d{4}-\d{2}-\d{2}$/.test(picker.value) && dateKey(parseKey(picker.value)) === picker.value) context.selectDate(picker.value);
   };
   updatePeriodNav(nav, anchor, mode, context.plugin.data.weekStartsOn);
-  if (cycle2) center.textContent = cycle2.label;
 }
 
 // src/ui/planner/visibility.ts
@@ -11365,6 +11481,9 @@ function visibilityOptions(context, parent) {
     return button;
   }
   if (mode === "cycle") {
+    add("Details panel", "panel-right", !data.hideCyclePanel, () => {
+      data.hideCyclePanel = !data.hideCyclePanel;
+    });
     if (data.weeklyTasksEnabled) add("Weekly Tasks", "calendar-check", !data.hideWeeklyNoteTasks, () => {
       data.hideWeeklyNoteTasks = !data.hideWeeklyNoteTasks;
     });
@@ -11469,8 +11588,10 @@ function renderVisibilityControls(parent, context, mobile) {
 }
 
 // src/ui/planner/toolbar.ts
-var import_obsidian28 = require("obsidian");
+var import_obsidian29 = require("obsidian");
 var layouts = {
+  calendar: { name: "Calendar", icon: "calendar-days" },
+  grid: { name: "Grid", icon: "grid-3x3" },
   minimal: { name: "Minimal Blocks", icon: "minimize-2" },
   blocks: { name: "Blocks", icon: "layout-grid" },
   circle: { name: "Clock", icon: "clock" },
@@ -11502,7 +11623,7 @@ function renderPlannerToolbar(context, root, isToday, useHeader = false) {
   renderViewSwitch(context, views);
   const mobile = mobileUI(root.ownerDocument);
   if (context.plugin.data.cycleEnabled) toolbar.addClass("tasktime-four-views");
-  if (!useHeader && context.mode !== "month" && context.mode !== "cycle") renderLayout(context, views, mobile);
+  if (!useHeader && context.mode !== "month") renderLayout(context, views, mobile);
   const hasTimeline = hasSchedule(context);
   if (!useHeader) {
     const actions = toolbar.createDiv({ cls: "tasktime-nav tasktime-actions", attr: { role: "group", "aria-label": "View options and tasks" } });
@@ -11587,9 +11708,9 @@ function renderLayout(context, views, mobile) {
   const picker = mobile ? views.createEl("button", { cls: "tasktime-layout-picker", attr: { type: "button", "data-tt-nav": "layout", "aria-haspopup": "menu", "aria-expanded": "false" } }) : views.createDiv({ cls: "tasktime-layout-picker" });
   const symbol = picker.createSpan({ cls: "tasktime-layout-icon", attr: { "aria-hidden": "true" } });
   const label = picker.createSpan({ cls: "tasktime-layout-name", attr: { "aria-hidden": "true" } });
-  (0, import_obsidian28.setIcon)(picker.createSpan({ cls: "tasktime-layout-chevron", attr: { "aria-hidden": "true" } }), "chevron-down");
+  (0, import_obsidian29.setIcon)(picker.createSpan({ cls: "tasktime-layout-chevron", attr: { "aria-hidden": "true" } }), "chevron-down");
   const display = (key) => {
-    (0, import_obsidian28.setIcon)(symbol, layouts[key].icon);
+    (0, import_obsidian29.setIcon)(symbol, layouts[key].icon);
     label.textContent = layouts[key].name;
     const title = "Schedule layout \xB7 " + layouts[key].name;
     if (mobile) picker.setAttribute("aria-label", title);
@@ -11607,11 +11728,10 @@ function renderLayout(context, views, mobile) {
   layout.onchange = () => choose(layout.value);
 }
 function populateHeaderLayouts(menu, context) {
-  if (context.mode === "month" || context.mode === "cycle") {
+  if (context.mode === "month") {
     menu.addItem((item) => item.setTitle("Day").setIcon("calendar-days").onClick(oncePerOpening(() => switchView(context, "day"))));
     menu.addItem((item) => item.setTitle("Week").setIcon("calendar-range").onClick(oncePerOpening(() => switchView(context, "week"))));
-    if (context.mode === "cycle") menu.addItem((item) => item.setTitle("Month").setIcon("calendar").onClick(oncePerOpening(() => switchView(context, "month"))));
-    else if (context.plugin.data.cycleEnabled) menu.addItem((item) => item.setTitle("Cycle").setIcon("calendar-range").onClick(oncePerOpening(() => switchView(context, "cycle"))));
+    if (context.plugin.data.cycleEnabled) menu.addItem((item) => item.setTitle("Cycle").setIcon("calendar-range").onClick(oncePerOpening(() => switchView(context, "cycle"))));
     return;
   }
   layoutChoices(context).populate(menu);
@@ -11619,11 +11739,18 @@ function populateHeaderLayouts(menu, context) {
 function layoutChoices(context, display) {
   const data = context.plugin.data;
   const day = context.mode === "day";
-  const options = day ? ["circle", "vertical", "blocks"] : data.enableWeekHorizontal ? ["vertical", "horizontal", "blocks", "list"] : ["vertical", "blocks", "list"];
-  if (data.enableMinimalBlocks) options.push("minimal");
-  let selected2 = context.minimalBlocks ? "minimal" : day ? data.dayLayout : data.weekLayout === "horizontal" && !data.enableWeekHorizontal ? "vertical" : data.weekLayout;
+  const cycle2 = context.mode === "cycle";
+  const options = cycle2 ? ["calendar", "grid"] : day ? ["circle", "vertical", "blocks"] : data.enableWeekHorizontal ? ["vertical", "horizontal", "blocks", "list"] : ["vertical", "blocks", "list"];
+  if (!cycle2 && data.enableMinimalBlocks) options.push("minimal");
+  let selected2 = cycle2 ? data.cycleLayout : context.minimalBlocks ? "minimal" : day ? data.dayLayout : data.weekLayout === "horizontal" && !data.enableWeekHorizontal ? "vertical" : data.weekLayout;
   const choose = (key) => {
-    if (key === selected2) return;
+    if (key === selected2 || !options.includes(key)) return;
+    if (key === "calendar" || key === "grid") {
+      data.cycleLayout = selected2 = key;
+      display == null ? void 0 : display(key);
+      void context.plugin.persist();
+      return;
+    }
     if (key === "minimal") {
       context.minimalBlocks = true;
       context.render();
@@ -11658,11 +11785,156 @@ function layoutChoices(context, display) {
 }
 
 // src/ui/view.ts
-var import_obsidian29 = require("obsidian");
+var import_obsidian30 = require("obsidian");
+
+// src/ui/planner/cycle-panel.ts
+var short2 = new Intl.DateTimeFormat(void 0, { day: "numeric", month: "short" });
+var long = new Intl.DateTimeFormat(void 0, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+function drawAllocation(root, stats) {
+  for (const item of stats.allocation) {
+    const row = root.createDiv({ cls: "tasktime-cycle-allocation" });
+    row.createSpan({ text: item.name });
+    const line = row.createDiv();
+    line.style.setProperty("--tt-share", Math.round(100 * item.minutes / stats.scheduled) + "%");
+    if (item.color) line.style.setProperty("--tt-tint", item.color);
+    row.createSpan({ text: formatDuration(item.minutes) });
+  }
+}
+function drawCyclePanel(root, context, period, stats, display, today, now) {
+  const { plugin, date } = context;
+  const { selection } = display;
+  const data = plugin.data;
+  const header = root.createDiv({ cls: "tasktime-cycle-panel-head" });
+  const index = Math.floor((period.offset + period.days.indexOf(date)) / 7);
+  const number = data.showCycleWeekNumbers ? weekNumber(date, data.weekStartsOn).week : index + 1;
+  const label = selection === "week" ? "Week " + number : selection === "day" ? long.format(parseKey(date)) : "Cycle overview";
+  header.createEl("h4", { text: label });
+  if (selection) {
+    iconButton(header, "arrow-up-right", "Open " + selection, () => {
+      context.mode = selection;
+      context.selectDate(date);
+    }).addClass("tasktime-cycle-open");
+    iconButton(header, "x", "Clear selection", () => {
+      var _a, _b;
+      display.scroll = (_a = context.contentEl.querySelector(".tasktime-clock-pane")) == null ? void 0 : _a.scrollTop;
+      context.selectDate(date);
+      (_b = context.contentEl.querySelector('[data-cycle-date="' + date + '"]')) == null ? void 0 : _b.focus({ preventScroll: true });
+    });
+  } else {
+    iconButton(header, "panel-right-close", "Hide details panel", () => {
+      data.hideCyclePanel = true;
+      void plugin.persist();
+    });
+  }
+  const days = selection === "week" ? context.displayedDays : selection === "day" ? [date] : period.days;
+  const rows2 = days.map((day) => stats.rows.get(day)).filter((row) => selection === "day" || row.included);
+  if (selection !== "day") {
+    const range = short2.format(parseKey(days[0])) + " \u2013 " + short2.format(parseKey(days[days.length - 1]));
+    root.createDiv({ cls: "tasktime-cycle-caption", text: range + " \xB7 " + rows2.length + " of " + days.length + " days counted" });
+  } else if (!rows2[0].included) root.createDiv({ cls: "tasktime-cycle-caption", text: "Excluded from cycle totals" });
+  const totals = root.createDiv({ cls: "tasktime-cycle-totals" });
+  for (const [label2, key] of [["Scheduled", "booked"], ["Available", "free"]]) {
+    const box = totals.createDiv();
+    box.createSpan({ text: label2 });
+    box.createEl("strong", { text: formatDuration(rows2.reduce((sum, row) => sum + row[key], 0)) });
+  }
+  if (!selection) {
+    if (data.activityColorsEnabled && stats.allocation.length) {
+      root.createEl("h5", { text: "Time allocation" });
+      drawAllocation(root, stats);
+    }
+    const { done, total } = completionCounts(days.flatMap((day) => [...plugin.getPlan(day), ...plugin.getAllDay(day)]));
+    root.createEl("h5", { text: "Daily tasks" });
+    root.createDiv({ cls: "tasktime-cycle-caption", text: total ? done + " completed \xB7 " + (total - done) + " remaining" : "No tasks in this cycle." });
+    root.createDiv({ cls: "tasktime-hint", text: "Select a week or date to plan activities." });
+    return;
+  }
+  const lists = new PlannerTaskLists(context);
+  const weekly = data.weeklyTasksEnabled && !data.hideWeeklyNoteTasks;
+  if (selection === "week") {
+    if (weekly) lists.drawWeeklyNoteTasks(root);
+    lists.drawWeekList(root, now, today);
+  } else {
+    lists.drawTaskListHeader(root, date, "Tasks");
+    lists.drawAllDay(root, date);
+    lists.drawList(root, plugin.getPlan(date), today === date ? now : null);
+    if (weekly) lists.drawWeeklyNoteTasks(root);
+  }
+}
+
+// src/ui/planner/cycle-calendar.ts
+var monthLabel = new Intl.DateTimeFormat(void 0, { month: "long", year: "numeric" });
+var short3 = new Intl.DateTimeFormat(void 0, { month: "short", day: "numeric" });
+var weekday2 = new Intl.DateTimeFormat(void 0, { weekday: "short" });
+function cycleTaskStatus(plugin, day) {
+  const { done, total } = completionCounts([...plugin.getPlan(day), ...plugin.getAllDay(day)]);
+  return {
+    marker: total ? done === total ? "all-done" : "has-open" : "",
+    label: total ? done + " of " + total + " tasks done" : "No tasks"
+  };
+}
+function drawCycleCalendar(root, { date, plugin }, period, today, display, bindWeek, bindDate) {
+  const { data } = plugin;
+  const cards = root.createDiv({ cls: "tasktime-cycle-calendar" });
+  const indices = new Map(period.days.map((day, i) => [day, i]));
+  for (const month of new Set(period.days.map((day) => day.slice(0, 7)))) {
+    const days = monthDays(month + "-01", data.weekStartsOn);
+    const card = cards.createEl("section", { cls: "tasktime-cycle-card" });
+    card.createEl("h4", { text: monthLabel.format(parseKey(month + "-01")) });
+    const labels = card.createDiv({ cls: "tasktime-cycle-card-row" });
+    labels.createSpan({ text: "Wk" });
+    for (const day of days.slice(0, 7)) labels.createSpan({ text: weekday2.format(parseKey(day)) });
+    for (let i = 0; i < days.length && days[i].slice(0, 7) <= month; i += 7) {
+      const row = card.createDiv({ cls: "tasktime-cycle-card-row" });
+      const week = days.slice(i, i + 7);
+      const first = week.find((day) => indices.has(day));
+      const last = week[6] > period.end ? period.end : week[6];
+      const number = first && (data.showCycleWeekNumbers ? weekNumber(first, data.weekStartsOn).week : 1 + Math.floor((indices.get(first) + period.offset) / 7));
+      if (first && number) {
+        const selected2 = display.selection === "week" && week.includes(date);
+        if (selected2) row.addClass("is-selected-week");
+        const label = "Select week " + number + " \xB7 " + short3.format(parseKey(first)) + " \u2013 " + short3.format(parseKey(last));
+        const key = month + "/" + first;
+        const button = row.createEl("button", {
+          cls: "tasktime-cycle-week",
+          text: String(number),
+          attr: { "aria-label": label, title: label, "aria-pressed": String(selected2), "data-cycle-week": key }
+        });
+        bindWeek(button, first, selected2, key);
+      } else row.createSpan();
+      for (const day of week) {
+        if (!day.startsWith(month)) {
+          row.createSpan();
+          continue;
+        }
+        const text = String(Number(day.slice(-2)));
+        const index = indices.get(day);
+        if (index === void 0) {
+          row.createSpan({ cls: "tasktime-cycle-outside", text, attr: { "aria-hidden": "true" } });
+          continue;
+        }
+        const status = cycleTaskStatus(plugin, day);
+        const label = day + " \xB7 Week " + number + " \xB7 " + status.label;
+        const cell = row.createEl("button", { cls: "tasktime-cycle-cell", text, attr: {
+          title: label,
+          "aria-label": label,
+          "data-cycle-date": day,
+          tabindex: day === date ? "0" : "-1",
+          "aria-pressed": String(display.selection === "day" && date === day)
+        } });
+        if (day === today) cell.setAttribute("aria-current", "date");
+        if (data.shadeWeekends && isWeekend(day, data.weekendDays)) cell.addClass("is-weekend");
+        if (status.marker) cell.addClass(status.marker);
+        bindDate(cell, day, index);
+      }
+    }
+  }
+}
 
 // src/ui/planner/cycle.ts
-var short = new Intl.DateTimeFormat(void 0, { month: "short", day: "numeric" });
-var weekday2 = new Intl.DateTimeFormat(void 0, { weekday: "short" });
+var short4 = new Intl.DateTimeFormat(void 0, { month: "short", day: "numeric" });
+var monthName = new Intl.DateTimeFormat(void 0, { month: "long", year: "numeric" });
+var weekday3 = new Intl.DateTimeFormat(void 0, { weekday: "short" });
 var hours = (minutes) => formatDuration(minutes).replace("hr", "h");
 var percent = (value) => Math.round(100 * value) + "%";
 function drawCycle(root, context, period, today, now, display) {
@@ -11674,20 +11946,23 @@ function drawCycle(root, context, period, today, now, display) {
   if (!colors && display.metric === "categories") display.metric = "workload";
   const panel = root.createDiv({ cls: "tasktime-cycle-overview" });
   const head = panel.createDiv({ cls: "tasktime-cycle-head" });
-  const year = period.start.slice(0, 4) === period.end.slice(0, 4) ? "" : " " + period.start.slice(0, 4);
-  const range = short.format(parseKey(period.start)) + year + " \u2013 " + short.format(parseKey(period.end)) + " " + period.end.slice(0, 4);
-  head.createEl("strong", { text: range });
-  const metric = head.createEl("select", { attr: { "aria-label": "Cycle visualization" } });
-  metric.createEl("option", { value: "workload", text: "Workload" });
-  metric.createEl("option", { value: "availability", text: "Availability" });
-  if (colors) metric.createEl("option", { value: "categories", text: "Categories" });
-  metric.value = display.metric;
-  metric.onchange = () => {
-    var _a2;
-    display.metric = metric.value === "availability" || metric.value === "categories" ? metric.value : "workload";
-    context.render();
-    (_a2 = context.contentEl.querySelector(".tasktime-cycle-head select")) == null ? void 0 : _a2.focus();
-  };
+  const year = period.start.slice(0, 4) === period.end.slice(0, 4) ? period.end.slice(0, 4) : period.start.slice(0, 4) + "\u2013" + period.end.slice(0, 4);
+  head.createEl("strong", { text: year + " \xB7 " + period.days.length + " days" });
+  const calendar = data.cycleLayout === "calendar";
+  if (!calendar) {
+    const metric = head.createEl("select", { attr: { "aria-label": "Cycle visualization" } });
+    metric.createEl("option", { value: "workload", text: "Workload" });
+    metric.createEl("option", { value: "availability", text: "Availability" });
+    if (colors) metric.createEl("option", { value: "categories", text: "Categories" });
+    metric.value = display.metric;
+    metric.onchange = () => {
+      var _a2;
+      display.metric = metric.value === "availability" || metric.value === "categories" ? metric.value : "workload";
+      display.reveal = true;
+      context.render();
+      (_a2 = context.contentEl.querySelector(".tasktime-cycle-head select")) == null ? void 0 : _a2.focus({ preventScroll: true });
+    };
+  }
   const current = period.days.indexOf(today);
   const remaining = period.days.filter((day) => day >= today).length;
   const progress = current < 0 ? today < period.start ? 0 : 1 : (current + now / 1440) / period.days.length;
@@ -11714,46 +11989,97 @@ function drawCycle(root, context, period, today, now, display) {
     box.createEl("strong", { text: hours(amount) });
   }
   summary.createDiv({ cls: "tasktime-hint", text: toTime(stats.from) + "\u2013" + (stats.to === 1440 ? "24:00" : toTime(stats.to)) + (data.excludeCycleWeekends ? " \xB7 Weekends excluded" : " \xB7 All days") });
-  if (colors) for (const item of stats.allocation) {
-    const row = summary.createDiv({ cls: "tasktime-cycle-allocation" });
-    row.createSpan({ text: item.name });
-    const line = row.createDiv();
-    line.style.setProperty("--tt-share", percent(item.minutes / stats.scheduled));
-    if (item.color) line.style.setProperty("--tt-tint", item.color);
-    row.createSpan({ text: hours(item.minutes) });
-  }
+  if (colors && (data.hideCyclePanel || display.selection)) drawAllocation(summary, stats);
   if (data.timeBlocksEnabled && data.showCycleBlocks) {
     const blocks = stats.blocks;
     const prefix = blocks.current === null ? "" : "Block " + blocks.current + "/" + blocks.slots + " \xB7 ";
     panel.createDiv({ cls: "tasktime-cycle-blocks", text: prefix + formatBlocks(blocks.total) + " blocks \xB7 " + formatBlocks(stats.reserved) + " reserved \xB7 " + formatBlocks(blocks.available) + " available" });
   }
-  if (display.metric === "categories") {
+  if (!calendar && display.metric === "categories") {
     const key = panel.createDiv({ cls: "tasktime-cycle-key" });
     for (const item of stats.allocation) {
       const label = key.createSpan({ text: item.name });
       if (item.color) label.style.setProperty("--tt-tint", item.color);
     }
   }
+  function bindWeek(jump, first, selected2, key) {
+    jump.onclick = () => {
+      var _a2;
+      display.scroll = root.scrollTop;
+      display.lastClick = void 0;
+      context.selectDate(selected2 ? date : first, selected2 ? void 0 : "week");
+      (_a2 = context.contentEl.querySelector('[data-cycle-week="' + key + '"]')) == null ? void 0 : _a2.focus({ preventScroll: true });
+    };
+  }
+  function bindDate(cell, day, index) {
+    cell.onkeydown = (event) => {
+      var _a2;
+      if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+      const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : event.key === "ArrowDown" ? 7 : event.key === "ArrowUp" ? -7 : 0;
+      if (!step) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const target = period.days[index + step];
+      if (target) (_a2 = root.querySelector('[data-cycle-date="' + target + '"]')) == null ? void 0 : _a2.focus();
+    };
+    cell.onclick = (event) => {
+      var _a2;
+      if (day === date && display.selection === "day" && (event == null ? void 0 : event.detail) && display.lastClick && event.timeStamp - display.lastClick < 400) {
+        context.mode = "day";
+        display.lastClick = void 0;
+      } else {
+        display.lastClick = (event == null ? void 0 : event.detail) ? event.timeStamp : void 0;
+        display.scroll = root.scrollTop;
+      }
+      context.selectDate(day, display.selection === "day" && day === date ? void 0 : "day");
+      (_a2 = context.contentEl.querySelector('[data-cycle-date="' + day + '"]')) == null ? void 0 : _a2.focus({ preventScroll: true });
+    };
+    bindAllDayTarget(
+      cell,
+      () => ({ date: day, preserveTime: true }),
+      (task) => plugin.moveTaskToDate(task.date, task.id, day)
+    );
+  }
+  const legend = root.createDiv({ cls: "tasktime-cycle-calendar-key" });
+  legend.createSpan({ cls: "is-today", text: "Today" });
+  legend.createSpan({ cls: "has-open", text: "Open tasks" });
+  legend.createSpan({ cls: "all-done", text: "All done" });
+  if (calendar) {
+    drawCycleCalendar(root, context, period, today, display, bindWeek, bindDate);
+    return stats;
+  }
   const grid = root.createDiv({ cls: "tasktime-cycle-grid" });
+  const density = period.weeks <= 4 ? "large" : period.weeks <= 8 ? "medium" : period.weeks <= 13 ? "compact" : "dense";
+  grid.setAttribute("data-density", density);
   const labels = grid.createDiv({ cls: "tasktime-cycle-weekdays" });
   labels.createSpan({ text: "Wk" });
   const firstFull = period.offset ? 7 - period.offset : 0;
-  for (let i = 0; i < 7; i++) labels.createSpan({ text: weekday2.format(parseKey(period.days[firstFull + i])) });
+  for (let i = 0; i < 7; i++) labels.createSpan({ text: weekday3.format(parseKey(period.days[firstFull + i])) });
+  labels.createSpan({ text: display.metric === "availability" ? "Free" : "Total", cls: "tasktime-cycle-sum" });
+  let month = "";
   for (let week = 0; week < period.weeks; week++) {
     const offset = week * 7 - period.offset;
-    const first = period.days[Math.max(0, offset)];
+    const days = period.days.slice(Math.max(0, offset), offset + 7);
+    const first = days[0];
+    const monthDate = days[Math.floor(days.length / 2)];
+    if (month !== monthDate.slice(0, 7)) {
+      month = monthDate.slice(0, 7);
+      grid.createDiv({ cls: "tasktime-cycle-month", text: monthName.format(parseKey(monthDate)) });
+    }
     const number = data.showCycleWeekNumbers ? weekNumber(first, data.weekStartsOn).week : week + 1;
     const row = grid.createDiv({ cls: "tasktime-cycle-row" });
-    if (current >= 0 && current >= offset && current < offset + 7) row.addClass("is-current-week");
+    const selected2 = display.selection === "week" && days.includes(date);
+    if (selected2) row.addClass("is-selected-week");
+    if (days.includes(today)) row.addClass("is-current-week");
+    const range = short4.format(parseKey(first)) + " \u2013 " + short4.format(parseKey(days[days.length - 1]));
     const jump = row.createEl("button", {
-      text: String(number).padStart(2, "0"),
       cls: "tasktime-cycle-week",
-      attr: { "aria-label": "Open week containing " + first }
+      attr: { "aria-label": "Select week " + number + " \xB7 " + range, "aria-pressed": String(selected2), "data-cycle-week": first }
     });
-    jump.onclick = () => {
-      context.mode = "week";
-      context.selectDate(first);
-    };
+    jump.createSpan({ text: String(number).padStart(2, "0") });
+    jump.createSpan({ cls: "tasktime-cycle-week-date", text: short4.format(parseKey(first)) });
+    bindWeek(jump, first, selected2, first);
+    let total = 0;
     for (let col = 0; col < 7; col++) {
       const day = period.days[offset + col];
       if (!day) {
@@ -11761,11 +12087,12 @@ function drawCycle(root, context, period, today, now, display) {
         continue;
       }
       const info = stats.rows.get(day);
-      const count = info.count + plugin.getAllDay(day).length;
+      const status2 = cycleTaskStatus(plugin, day);
       const amount = display.metric === "availability" ? info.free : info.booked;
+      if (info.included) total += amount;
       const tip = [
         day,
-        count + " entries",
+        status2.label,
         hours(info.booked) + " scheduled",
         hours(info.free) + " available",
         info.category,
@@ -11775,46 +12102,34 @@ function drawCycle(root, context, period, today, now, display) {
         title: tip,
         "aria-label": tip,
         tabindex: day === date ? "0" : "-1",
-        "aria-pressed": String(day === date),
+        "aria-pressed": String(display.selection === "day" && day === date),
         "data-cycle-date": day
       } });
+      if (day < today) cell.addClass("is-past-day");
       if (day === today) cell.setAttribute("aria-current", "date");
       if (data.shadeWeekends && isWeekend(day, data.weekendDays)) cell.addClass("is-weekend");
       if (!info.included) cell.addClass("is-excluded");
       const tint = display.metric === "categories" ? (_a = info.color) != null ? _a : "var(--text-muted)" : display.metric === "availability" ? "var(--color-green)" : "var(--interactive-accent)";
       cell.style.setProperty("--tt-tint", tint);
       cell.style.setProperty("--tt-share", percent(amount / (stats.to - stats.from)));
-      cell.createSpan({ text: day.endsWith("-01") || day === period.start ? short.format(parseKey(day)) : String(Number(day.slice(-2))) });
-      if (count) cell.createSpan({ cls: "tasktime-cycle-count", text: String(count), attr: { title: count + " entries" } });
-      cell.onkeydown = (event) => {
-        var _a2;
-        if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
-        const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : event.key === "ArrowDown" ? 7 : event.key === "ArrowUp" ? -7 : 0;
-        if (!step) return;
-        event.preventDefault();
-        event.stopPropagation();
-        const target = period.days[offset + col + step];
-        if (target) (_a2 = grid.querySelector('[data-cycle-date="' + target + '"]')) == null ? void 0 : _a2.focus();
-      };
-      cell.onclick = (event) => {
-        var _a2;
-        if (day === date && (event == null ? void 0 : event.detail) && display.lastClick && event.timeStamp - display.lastClick < 400) {
-          context.mode = "day";
-          display.lastClick = void 0;
-        } else {
-          display.lastClick = (event == null ? void 0 : event.detail) ? event.timeStamp : void 0;
-          display.scroll = root.scrollTop;
-        }
-        context.selectDate(day);
-        (_a2 = context.contentEl.querySelector('[data-cycle-date="' + day + '"]')) == null ? void 0 : _a2.focus({ preventScroll: true });
-      };
-      bindAllDayTarget(
-        cell,
-        () => ({ date: day, preserveTime: true }),
-        (task) => plugin.moveTaskToDate(task.date, task.id, day)
-      );
+      cell.createSpan({ text: String(Number(day.slice(-2))) });
+      if (period.weeks <= 8 && amount > 0) cell.createSpan({ cls: "tasktime-cycle-amount", text: hours(amount) });
+      if (status2.marker) cell.createSpan({ cls: "tasktime-cycle-count " + status2.marker });
+      bindDate(cell, day, offset + col);
     }
+    row.createSpan({ cls: "tasktime-cycle-sum", text: hours(total), attr: { title: range + " \xB7 " + hours(total) } });
   }
+  if (display.metric !== "categories") {
+    const scale = root.createDiv({ cls: "tasktime-cycle-scale" });
+    scale.createSpan({ text: "Less" });
+    for (const fill of [0, 25, 50, 75, 100]) {
+      const sample = scale.createSpan();
+      sample.style.setProperty("--tt-share", fill + "%");
+      if (display.metric === "availability") sample.style.setProperty("--tt-tint", "var(--color-green)");
+    }
+    scale.createSpan({ text: "More" });
+  }
+  return stats;
 }
 
 // src/ui/calendar/timeline-position.ts
@@ -11824,7 +12139,7 @@ function timelineScrollFor(minute, viewportWidth, trackWidth = 1440) {
 
 // src/ui/view.ts
 var VIEW_TYPE = "tasktime-view";
-var TaskTimeView = class extends import_obsidian29.ItemView {
+var TaskTimeView = class extends import_obsidian30.ItemView {
   constructor(leaf, plugin) {
     super(leaf);
     this.plugin = plugin;
@@ -11854,6 +12169,7 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
     this.clockRatio = 60;
     this.weekRatio = 60;
     this.monthRatio = 70;
+    this.cycleRatio = 70;
     this.busy = false;
     // true while a timeline or dial drag is in progress
     this.dirty = false;
@@ -11900,7 +12216,10 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
     else this.plugin.data.showWeekTasks = value;
   }
   get displayedDays() {
-    if (this.mode === "cycle") return weekDays(this.date, this.plugin.data.weekStartsOn);
+    if (this.mode === "cycle") {
+      const period = cyclePeriod(this.date, this.plugin.data);
+      return weekDays(this.date, this.plugin.data.weekStartsOn).filter((day) => day >= period.start && day <= period.end);
+    }
     return displayedWeekDays(this.date, this.plugin.data, this.weekPageStart);
   }
   get renderContext() {
@@ -12070,10 +12389,11 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
         view.weekRatio = value;
       },
       get monthRatio() {
-        return view.monthRatio;
+        return view.mode === "cycle" ? view.cycleRatio : view.monthRatio;
       },
       set monthRatio(value) {
-        view.monthRatio = value;
+        if (view.mode === "cycle") view.cycleRatio = value;
+        else view.monthRatio = value;
       },
       render: (...args) => view.render(...args),
       syncVisible: (...args) => view.syncVisible(...args),
@@ -12263,9 +12583,10 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
       this.mode = "month";
       this.syncVisible();
     }
-    if (this.mode !== "cycle") {
-      this.loadedCycle = "";
+    if (this.mode !== "cycle") this.loadedCycle = "";
+    if (this.mode !== "cycle" || this.plugin.data.hideCyclePanel) {
       this.cycleDisplay.lastClick = void 0;
+      this.cycleDisplay.selection = void 0;
     }
     if (!this.plugin.data.enableMinimalBlocks) this.minimalBlocks = false;
     this.updateMonth = void 0;
@@ -12280,7 +12601,8 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
     }
     const oldWeek = root.querySelector(".tasktime-week-body");
     const layout = this.minimalBlocks ? "blocks" : this.mode === "day" ? this.plugin.data.dayLayout : this.plugin.data.weekLayout;
-    const layoutKey = this.mode + "/" + (this.minimalBlocks ? "minimal" : layout);
+    const layoutKey = this.mode + "/" + (this.mode === "cycle" ? this.plugin.data.cycleLayout : this.minimalBlocks ? "minimal" : layout);
+    if (this.mode === "cycle" && this.renderedLayout !== layoutKey) this.cycleDisplay.reveal = true;
     if (this.renderedLayout !== layoutKey) this.brush.open = false;
     this.renderedLayout = layoutKey;
     if (oldWeek && !this.focusNow) {
@@ -12329,17 +12651,39 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
       this.syncCycle(period);
       const split2 = root.createDiv({ cls: "tasktime-split tasktime-cycle" });
       const upper2 = split2.createDiv({ cls: "tasktime-clock-pane" });
-      const divider = split2.createDiv({ cls: "tasktime-divider", attr: { role: "separator", tabindex: "0", "aria-label": "Resize cycle and task list", "aria-orientation": "horizontal", "aria-valuemin": "20", "aria-valuemax": "80" } });
-      const lower = split2.createDiv({ cls: "tasktime-task-pane" });
-      this.resizePanes(split2, upper2, divider, lower, false);
-      drawCycle(upper2, this.renderContext, period, today, nowMin, this.cycleDisplay);
-      this.drawTaskListHeader(lower, this.date, this.date);
-      this.drawAllDay(lower, this.date);
-      this.drawList(lower, this.plugin.getPlan(this.date), today === this.date ? nowMin : null);
-      if (this.plugin.data.weeklyTasksEnabled && !this.plugin.data.hideWeeklyNoteTasks) this.drawWeeklyNoteTasks(lower);
-      lower.scrollTop = listScroll;
-      upper2.scrollTop = (_h = this.cycleDisplay.scroll) != null ? _h : upperScroll;
-      this.cycleDisplay.scroll = void 0;
+      const context = this.renderContext;
+      const display = this.cycleDisplay;
+      let lower;
+      if (!this.plugin.data.hideCyclePanel) {
+        const divider = split2.createDiv({ cls: "tasktime-divider", attr: { role: "separator", tabindex: "0", "aria-label": "Resize cycle and details", "aria-orientation": "horizontal", "aria-valuemin": "20", "aria-valuemax": "80" } });
+        lower = split2.createDiv({ cls: "tasktime-task-pane tasktime-cycle-panel" });
+        this.resizePanes(split2, upper2, divider, lower, false);
+      } else upper2.addClass("tasktime-fill-pane");
+      const stats = drawCycle(upper2, context, period, today, nowMin, display);
+      if (lower) {
+        drawCyclePanel(lower, context, period, stats, display, today, nowMin);
+        lower.scrollTop = display.resetPanel ? 0 : listScroll;
+      }
+      split2.onkeydown = (event) => {
+        var _a2;
+        if (event.key !== "Escape" || event.defaultPrevented || this.busy || !display.selection) return;
+        event.stopPropagation();
+        event.preventDefault();
+        display.scroll = upper2.scrollTop;
+        this.selectDate(this.date);
+        (_a2 = root.querySelector('[data-cycle-date="' + this.date + '"]')) == null ? void 0 : _a2.focus({ preventScroll: true });
+      };
+      upper2.scrollTop = (_h = display.scroll) != null ? _h : upperScroll;
+      if (display.scroll === void 0 && (display.resetPanel || this.cycleDisplay.reveal)) {
+        const cell = upper2.querySelector('[data-cycle-date="' + this.date + '"]');
+        const target = cell == null ? void 0 : cell.getBoundingClientRect();
+        const bounds = upper2.getBoundingClientRect();
+        if (target && (target.top < bounds.top || target.bottom > bounds.bottom)) {
+          upper2.scrollTop += target.top - bounds.top - (upper2.clientHeight - target.height) / 2;
+        }
+      }
+      display.scroll = void 0;
+      display.resetPanel = display.reveal = false;
       return;
     }
     if (this.minimalBlocks) {
@@ -12531,7 +12875,16 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
     if (side) resizeSidePanel(this.renderContext, split, divider, side);
     else resizePlannerPanes(this.renderContext, split, upper, divider, lower, weekly);
   }
-  selectDate(date) {
+  selectDate(date, selection) {
+    if (this.mode === "cycle") {
+      this.cycleDisplay.selection = selection;
+      this.cycleDisplay.resetPanel = true;
+      if (!selection) this.cycleDisplay.lastClick = void 0;
+      if (selection && this.plugin.data.hideCyclePanel) {
+        this.plugin.data.hideCyclePanel = false;
+        void this.plugin.persist();
+      }
+    }
     this.monthListJump = true;
     const sameMonth = this.mode === "month" && date.slice(0, 7) === this.date.slice(0, 7);
     this.captureSpan = void 0;
@@ -12559,6 +12912,7 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
     const key = [period.start, period.end, this.plugin.data.weekStartsOn, this.plugin.data.weeklyTasksEnabled].join("/");
     if (key === this.loadedCycle) return;
     this.loadedCycle = key;
+    this.cycleDisplay.reveal = true;
     void this.plugin.syncDays(period.days);
   }
   syncVisible() {
@@ -12783,7 +13137,7 @@ var TaskTimeView = class extends import_obsidian29.ItemView {
 };
 
 // src/main.ts
-var TaskTimePlugin = class extends import_obsidian30.Plugin {
+var TaskTimePlugin = class extends import_obsidian31.Plugin {
   constructor() {
     super(...arguments);
     this.tasks = new TaskService({
@@ -12836,7 +13190,7 @@ var TaskTimePlugin = class extends import_obsidian30.Plugin {
         path = `TaskTime legacy recovery ${++index}.md`;
       }
       if (!await this.app.vault.adapter.exists(path)) await this.app.vault.create(path, archive);
-      new import_obsidian30.Notice(`TaskTime: previous task data was preserved in ${path}. The planner now reads Daily Notes only.`, 12e3);
+      new import_obsidian31.Notice(`TaskTime: previous task data was preserved in ${path}. The planner now reads Daily Notes only.`, 12e3);
     }
     if (JSON.stringify(saved) !== JSON.stringify(this.data)) await this.saveData(configuration(this.data));
     this.app.workspace.onLayoutReady(() => {
@@ -12982,7 +13336,7 @@ var TaskTimePlugin = class extends import_obsidian30.Plugin {
       if (!file) throw new Error("Repeat rules note missing. Check the selected path in settings.");
       const rules = parseRepeatRules(await this.app.vault.read(file));
       if (this.data.repeatsEnabled && this.data.repeatNotePath === path && rules.some((rule) => rule.pending)) {
-        new import_obsidian30.Notice("TaskTime: unfinished repeat save. Open Settings \u2192 TaskTime \u2192 Repeating tasks and events \u2192 Review recovery.", 12e3);
+        new import_obsidian31.Notice("TaskTime: unfinished repeat save. Open Settings \u2192 TaskTime \u2192 Repeating tasks and events \u2192 Review recovery.", 12e3);
       }
     } catch (error) {
       this.report(error);
@@ -13001,7 +13355,7 @@ var TaskTimePlugin = class extends import_obsidian30.Plugin {
     return this.tasks.syncAll();
   }
   report(error) {
-    new import_obsidian30.Notice(`TaskTime: ${error instanceof Error ? error.message : String(error)}`, 1e4);
+    new import_obsidian31.Notice(`TaskTime: ${error instanceof Error ? error.message : String(error)}`, 1e4);
   }
   async addActivity(date, input, nested) {
     return this.tasks.addActivity(date, input, nested);
@@ -13040,7 +13394,7 @@ var TaskTimePlugin = class extends import_obsidian30.Plugin {
     return this.tasks.markWeeklyDone(start, id, done, childLine);
   }
   showWeeklyTaskMenu(point, start, task, days) {
-    const menu = new import_obsidian30.Menu();
+    const menu = new import_obsidian31.Menu();
     if (task.allDay) menu.addItem((item) => item.setTitle("Duplicate task\u2026").setIcon("copy").onClick(() => {
       const preset = duplicatePreset(task, 0, this.getWeeklyTasks(start));
       new ActivityModal(this.app, this, start, void 0, preset, void 0, void 0, true).open();
@@ -13055,7 +13409,7 @@ var TaskTimePlugin = class extends import_obsidian30.Plugin {
     try {
       const file = await weeklyNote(start, { app: this.app, ...this.data });
       if (file) await this.app.workspace.openLinkText(file.path, "", false);
-      else new import_obsidian30.Notice("No weekly note yet. Move a task here to create it.");
+      else new import_obsidian31.Notice("No weekly note yet. Move a task here to create it.");
     } catch (error) {
       this.report(error);
     }
@@ -13089,7 +13443,7 @@ var TaskTimePlugin = class extends import_obsidian30.Plugin {
         void this.undoSchedule();
       };
     }
-    this.feedback = new import_obsidian30.Notice(fragment, current ? 6500 : 1800);
+    this.feedback = new import_obsidian31.Notice(fragment, current ? 6500 : 1800);
   }
   get canUndoSchedule() {
     return this.tasks.canUndoSchedule;
@@ -13133,14 +13487,14 @@ var TaskTimePlugin = class extends import_obsidian30.Plugin {
       const source = date ? isWeeklyKey(date) ? await weeklyNote(endpointDate(date), { app: this.app, ...this.data }) : await findDailyNote(date, this.context()) : null;
       await this.app.workspace.openLinkText(target, (_a = source == null ? void 0 : source.path) != null ? _a : "", newLeaf);
     } catch (e) {
-      new import_obsidian30.Notice("Could not open this note link.");
+      new import_obsidian31.Notice("Could not open this note link.");
     }
   }
   async openDailyNote(date) {
     try {
       const file = await findDailyNote(date, this.context());
       if (!file) {
-        new import_obsidian30.Notice("There is no Daily Note for this date yet. Add a task to create it.");
+        new import_obsidian31.Notice("There is no Daily Note for this date yet. Add a task to create it.");
         return;
       }
       await this.app.workspace.openLinkText(file.path, "", false);
@@ -13219,14 +13573,14 @@ var TaskTimePlugin = class extends import_obsidian30.Plugin {
   async reviewedCopies(day, active3, file) {
     const result = await this.tasks.generateDay(day, !!file, active3, file, async (ready, conflicts) => {
       if (!ready.length) {
-        new import_obsidian30.Notice(conflicts.length ? "All remaining repeats have time conflicts." : "No planned repeats to save for " + day + ".");
+        new import_obsidian31.Notice(conflicts.length ? "All remaining repeats have time conflicts." : "No planned repeats to save for " + day + ".");
         return false;
       }
       const excluded = conflicts.length ? ". Excluded due to conflicts \u2014 " + conflicts.map((a) => a.name).join(", ") : "";
       const message = ready.map((a) => a.name).join(", ") + excluded + ". Each entry saves separately. Canceling or a failed save stops the remaining entries.";
       return confirmAction(this.app, "Add repeats for " + day + "?", message, "Add " + ready.length);
     });
-    if (result && (this.data.showNotifications || result.saved < result.total)) new import_obsidian30.Notice("Saved " + result.saved + " of " + result.total + " repeats for " + day + ".");
+    if (result && (this.data.showNotifications || result.saved < result.total)) new import_obsidian31.Notice("Saved " + result.saved + " of " + result.total + " repeats for " + day + ".");
   }
   async addFutureRepeats(file) {
     const { repeatNotePath: repeatNotePath2, noteSource, journalName } = this.data;
@@ -13236,7 +13590,7 @@ var TaskTimePlugin = class extends import_obsidian30.Plugin {
       if (!active3()) return;
       const day = await dateOfNote(file, this.context());
       if (!day || day <= dateKey(/* @__PURE__ */ new Date())) {
-        new import_obsidian30.Notice("Open a future Daily Note from your selected daily note source.");
+        new import_obsidian31.Notice("Open a future Daily Note from your selected daily note source.");
         return;
       }
       await this.reviewedCopies(day, () => active3() && day > dateKey(/* @__PURE__ */ new Date()), file);
@@ -13261,7 +13615,7 @@ var TaskTimePlugin = class extends import_obsidian30.Plugin {
     const message = createFragment();
     message.createSpan({ text: "Occurrence skipped. " });
     const undo = message.createEl("button", { text: "Undo skip" });
-    const notice = new import_obsidian30.Notice(message, 12e3);
+    const notice = new import_obsidian31.Notice(message, 12e3);
     undo.onclick = () => {
       notice.hide();
       void this.tasks.updateSchedule(task, "undo");
@@ -13273,7 +13627,7 @@ var TaskTimePlugin = class extends import_obsidian30.Plugin {
     if (edit && await confirmAction(this.app, "Stop repeating?", "Remove planned occurrences from " + edit.date + " onward? All saved Daily Note entries will stay in place.", "Stop repeating")) await this.manageDate(edit, "stop");
   }
   showTaskMenu(point, date, task) {
-    const menu = new import_obsidian30.Menu();
+    const menu = new import_obsidian31.Menu();
     menu.addItem((item) => item.setTitle(task.plainBullet ? "Edit event\u2026" : "Edit task\u2026").setIcon("pencil").onClick(() => this.openActivityModal(date, task)));
     const now = /* @__PURE__ */ new Date();
     if (date === dateKey(now) && activeAt(task, now.getHours() * 60 + now.getMinutes())) {

@@ -183,7 +183,7 @@ export class PlannerTaskLists {
 
   drawWeekList(root: HTMLElement, nowMin: number, today: string) {
     const section = root.createDiv({ cls: "tasktime-week-task-list" });
-    section.createEl("h3", { text: `Week ${weekNumber(this.context.displayedDays[0], this.context.plugin.data.weekStartsOn).week} tasks` });
+    if (this.context.mode !== "cycle") section.createEl("h3", { text: `Week ${weekNumber(this.context.displayedDays[0], this.context.plugin.data.weekStartsOn).week} tasks` });
     for (const day of this.context.displayedDays) {
       const group = section.createDiv({ cls: "tasktime-week-task-day" });
       if (this.context.plugin.data.shadeWeekends && isWeekend(day, this.context.plugin.data.weekendDays)) group.addClass("tasktime-weekend");
@@ -218,7 +218,7 @@ export class PlannerTaskLists {
     const tasks = [...this.context.plugin.getPlan(date), ...(this.context.hideAllDay ? [] : this.context.plugin.getAllDay(date))];
     const { done, total } = completionCounts(tasks);
     if (total || !tasks.length) header.createSpan({ cls: "tasktime-task-count", text: `${done}/${total} done` });
-    if (this.context.mode === "month" || this.context.mode === "cycle") iconButton(header, "calendar", `Open day ${date}`, () => {
+    if (this.context.mode === "month" || (this.context.mode === "cycle" && title !== "Tasks")) iconButton(header, "calendar", `Open day ${date}`, () => {
       this.context.mode = "day";
       this.context.selectDate(date);
     });

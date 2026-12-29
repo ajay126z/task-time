@@ -959,7 +959,16 @@ module.exports = class DesktopQA extends Plugin {
           await wait(300);
           const cells = () => navRoot.querySelectorAll(".tasktime-cycle-cell");
           assert.equal(cells().length, 84);
+          assert.equal(navRoot.querySelectorAll(".tasktime-cycle-row").length, 12);
+          assert.ok(navRoot.querySelectorAll(".tasktime-cycle-month").length >= 3);
+          assert.equal(navRoot.querySelector(".tasktime-cycle-panel-head h4").textContent, "Cycle overview");
           assert.ok(navRoot.querySelector(".tasktime-cycle-blocks"));
+          const cycleLayout = async value => {
+            const picker = navRoot.querySelector(".tasktime-layout-picker select");
+            picker.value = value;
+            picker.dispatchEvent(new Event("change"));
+            await until(() => navRoot.querySelector(".tasktime-cycle-" + value));
+          };
           for (const width of [320, 390, 760, 900, 1100]) {
             navRoot.style.minWidth = navRoot.style.maxWidth = width + "px";
             view.refresh();
@@ -967,7 +976,18 @@ module.exports = class DesktopQA extends Plugin {
             const toolbar = navRoot.querySelector(".tasktime-toolbar");
             assert.ok(panel.scrollWidth <= panel.clientWidth + 1, "Cycle grid overflow " + width);
             assert.ok(toolbar.scrollWidth <= toolbar.clientWidth + 1, "Cycle toolbar overflow " + width);
+            const nav = toolbar.querySelector(".tasktime-cycle-nav");
+            assert.ok(nav.scrollWidth <= nav.clientWidth + 1, "Cycle nav overflow " + width);
+            assert.ok(cells()[0].getBoundingClientRect().width >= 24, "Cycle cell width " + width);
+            assert.ok(cells()[7].getBoundingClientRect().top >= cells()[0].getBoundingClientRect().bottom);
+            assert.ok(nav.querySelector(".tasktime-jump").clientWidth > 60, "Cycle range visible " + width);
             assert.equal(!!navRoot.querySelector(".tasktime-side-panel"), width >= 900);
+            await cycleLayout("calendar");
+            const months = navRoot.querySelector(".tasktime-cycle-calendar");
+            assert.equal(cells().length, 84);
+            assert.ok(months.scrollWidth <= months.clientWidth + 1, "Cycle calendar overflow " + width);
+            assert.ok(cells()[0].getBoundingClientRect().width >= 24);
+            await cycleLayout("grid");
           }
           body.addClass("is-mobile");
           try {
@@ -975,16 +995,29 @@ module.exports = class DesktopQA extends Plugin {
             view.refresh();
             assert.equal(navRoot.querySelector(".tasktime-side-panel"), null);
             assert.ok(cells()[0].getBoundingClientRect().height >= 44);
+            t.data.cycleLayout = "calendar";
+            view.refresh();
+            assert.ok(cells()[0].getBoundingClientRect().height >= 44);
+            assert.ok(navRoot.querySelector(".tasktime-cycle-calendar"));
+            t.data.cycleLayout = "grid";
           } finally {
             body.removeClass("is-mobile");
           }
           view.refresh();
           cells()[10].click();
           assert.equal(cells()[10].getAttribute("aria-pressed"), "true");
+          assert.ok(navRoot.querySelector(".tasktime-cycle-panel .tasktime-all-day"));
+          cells()[10].click();
+          assert.equal(navRoot.querySelector(".tasktime-cycle-panel-head h4").textContent, "Cycle overview");
+          navRoot.querySelector(".tasktime-cycle-week").click();
+          assert.equal(navRoot.querySelectorAll(".tasktime-week-task-day").length, 7);
+          navKey(navRoot.querySelector(".tasktime-cycle-week"), "Escape");
+          assert.equal(navRoot.querySelector(".tasktime-cycle-panel-head h4").textContent, "Cycle overview");
           t.data.cycleWeeks = 6;
           view.refresh();
           assert.equal(cells().length, 42);
-          assert.equal(navRoot.querySelector(".tasktime-today").textContent, "6w");
+          assert.equal(navRoot.querySelector(".tasktime-cycle-period").textContent, "6 weeks");
+          assert.equal(navRoot.querySelector(".tasktime-today").textContent, "Today");
           const boundary = cells()[41].getAttribute("data-cycle-date");
           navRoot.querySelector(".tasktime-next-period").click();
           assert.equal(view.date, moment(boundary).add(1, "day").format("YYYY-MM-DD"));
@@ -994,6 +1027,8 @@ module.exports = class DesktopQA extends Plugin {
           navRoot.querySelector(".tasktime-next-period").click();
           assert.equal(view.date, "2036-04-01");
           navRoot.querySelector(".tasktime-cycle-week").click();
+          assert.equal(view.mode, "cycle");
+          navRoot.querySelector(".tasktime-cycle-open").click();
           assert.equal(view.mode, "week");
           view.showPlanner("cycle");
           t.data.cycleEnabled = false;
@@ -2368,6 +2403,7 @@ module.exports = class DesktopQA extends Plugin {
         view.showPlanner("cycle");
         await t.syncDays([day(6)]);
         view.refresh();
+        calendar.querySelector('[data-cycle-date="' + day(6) + '"]').click();
         const grip = calendar.querySelector(".tasktime-weekly-note-task .tasktime-all-day-grip");
         drag(grip, calendar.querySelector('[data-cycle-date="' + day(6) + '"]'));
         await until(() => t.getAllDay(day(6)).some(a => a.name === "Transfer #work"));

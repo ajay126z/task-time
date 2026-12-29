@@ -41,7 +41,7 @@ export interface PlannerContext {
   monthRatio: number;
   render(): void;
   syncVisible(): void;
-  selectDate(date: string): void;
+  selectDate(date: string, selection?: "day" | "week"): void;
   setZoom(value: number, point?: ZoomPoint): void;
   positionTimeline(): void;
   previewCapture(date: string, start: number, duration: number): () => void;

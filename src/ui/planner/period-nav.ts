@@ -1,4 +1,5 @@
-import { cyclePeriod, shiftCycle } from "../../domain/cycle";
+import { renderCycleNav } from "./cycle-nav";
+import { shiftCycle } from "../../domain/cycle";
 import { bindDateSwipe } from "./mobile-navigation";
 import { mobileUI } from "../mobile";
 import { weekStep } from "./week-display";
@@ -9,7 +10,7 @@ import { shiftMonth } from "../calendar/month";
 import type { PlannerContext } from "./context";
 import { iconButton, plannerTooltip } from "./icon-button";
 
-type NavContext = Pick<PlannerContext, "displayedDays" | "date" | "mode" | "plugin" | "selectDate" | "focusNow" | "weekScroll">;
+type NavContext = Pick<PlannerContext, "displayedDays" | "date" | "mode" | "plugin" | "selectDate" | "focusNow" | "weekScroll" | "contentEl">;
 const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: "short" });
 const monthFormat = new Intl.DateTimeFormat(undefined, { month: "short" });
 
@@ -34,6 +35,7 @@ export function movePeriod(context: NavContext, step: number) {
 }
 
 export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: string, isToday: boolean, minimal = false) {
+  if (context.mode === "cycle") return renderCycleNav(context, tools);
   const nav = tools.createDiv({ cls: "tasktime-date-nav", attr: { role: "group", "aria-label": "Date navigation" } });
   const { mode } = context;
   const count = mode === "week" ? weekStep(context.plugin.data) : 1;
@@ -49,8 +51,7 @@ export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: s
   const center = nav.createEl("button", { cls: "tasktime-today", attr: { "aria-label": label } });
   center.setAttribute("data-tt-nav", "today");
   const today = dateKey(new Date());
-  const cycle = mode === "cycle" ? cyclePeriod(date, context.plugin.data) : undefined;
-  const current = cycle ? cycle.days.includes(today) : mode === "week" ? context.displayedDays.includes(today)
+  const current = mode === "week" ? context.displayedDays.includes(today)
     : mode === "month" ? date.slice(0, 7) === today.slice(0, 7) : isToday;
   if (current) center.setAttribute("aria-current", "date");
   center.onclick = () => {
@@ -91,5 +92,4 @@ export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: s
     if (/^\d{4}-\d{2}-\d{2}$/.test(picker.value) && dateKey(parseKey(picker.value)) === picker.value) context.selectDate(picker.value);
   };
   updatePeriodNav(nav, anchor, mode, context.plugin.data.weekStartsOn);
-  if (cycle) center.textContent = cycle.label;
 }

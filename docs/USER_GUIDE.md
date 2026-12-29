@@ -551,19 +551,36 @@ Turn on **Settings → TaskTime → Cycle → Enable Cycle view**. Cycle is off 
 
 - **Custom weeks** lets you set **Cycle length** from 1 to 52 whole weeks. The default is 12 weeks. For example, 6 weeks shows 42 dates, and the arrows move by six weeks. Switching to calendar quarters preserves your chosen length and start date. On first use, the anchor is the beginning of the current week. Set **Cycle start date** to a date in your preferred first week. TaskTime aligns it with your configured week start. Periods extend forward and backward from that week and stay anchored as time passes.
 - **Calendar quarter** shows January–March, April–June, July–September or October–December. Blank cells before and after the quarter are outside the period. Only dates in the quarter count.
-- Use the arrows to move one period at a time, the center button to return to today, or the date picker to jump. Week labels count rows within the period by default. Enable **Calendar week numbers** to use the calendar numbering instead.
+- Open the period menu between the arrows to choose 2, 4, 6, 8, 12, 13, 26 or 52 weeks, **Custom…** for any length from 1 to 52 weeks, or **Calendar quarter**. **Set cycle start date…** switches to weeks and anchors the first week to your chosen date.
+- Use the arrows to move one period at a time. Select the date range to jump to a date or **Today** to show today's plan. On mobile you can swipe the navigation bar. With a navigation button focused, use Left or Right to change periods and Home to return to today.
+- Week labels count rows within the period by default. Enable **Calendar week numbers** to use calendar numbering instead.
 
-### Plan from the grid
+### Choose a Cycle layout
 
-Select a date to see its timed and all-day entries. Double-click a date or use the calendar button in the panel to open Day. Click a week label to open Week. With a date focused, use the arrow keys to move and Enter to select. The task panel follows your desktop placement preference and stacks below the grid in narrow panes and on mobile. Drag the divider to resize.
+Use the same layout menu as Day and Week. TaskTime remembers the last Cycle layout independently. Switching layouts keeps the selected date or week.
+
+- **Calendar** groups dates into month cards. A week spanning two months has the same week number on both cards. Selecting either number shows the same week. Dates outside the cycle are dimmed and cannot receive drops.
+- **Grid** is the default. Each row represents one week. Choose **Workload**, **Availability** or, when activity colors are enabled, **Categories** to compare days.
+
+In both layouts, an orange dot means at least one open task. A green square means every task on that date is complete. These markers count timed and all-day checkboxes. Events contribute to scheduled time and have no completion status.
+
+### Plan from Calendar or Grid
+
+The details panel starts with a cycle overview of scheduled and available time, category allocation when enabled, and daily task completion. Select a week label to see that week's tasks grouped by date. Select a date to see its timed and all-day entries. The arrow in the panel opens the selection in Week or Day. Double-clicking a date also opens Day.
+
+Use the arrow keys to move between dates and Enter to select. Select the same item again, use the panel's **Clear selection** button or press Escape in the grid or panel to return to the overview.
+
+The panel follows your desktop placement preference and stacks below the grid in narrow panes and on mobile. Drag the divider to resize. TaskTime remembers the size on this device. Hide the panel from the overview or toggle **Details panel** in View options. Selecting a week or date brings it back.
 
 Use **+** to add to the selected date. Drag the grip on a daily entry onto another date to keep its time or all-day status. With **Weekly Tasks** enabled and visible, the selected week's shelf also appears in the panel. Drop a weekly item onto any Cycle date to move it to that Daily Note as an all-day task. Use **Schedule** to assign a time. Drop a daily entry onto Weekly Tasks to return it to the selected week's note. TaskTime asks before creating a missing destination note. Browsing alone creates no notes.
 
 ### Read the overview
 
-The progress line tracks calendar time through the period. Expand the summary to compare **Capacity**, **Scheduled**, **Unplanned** and **Future free**. Unplanned includes gaps in the past. Future free counts only unused minutes from now onward. All-day entries and unscheduled weekly tasks consume no time. A count or a small dot indicates that a date has entries.
+The progress line tracks calendar time through the period. Expand the summary to compare **Capacity**, **Scheduled**, **Unplanned** and **Future free**. Unplanned includes gaps in the past. Future free counts only unused minutes from now onward. All-day entries and unscheduled weekly tasks consume no time.
 
-Choose **Workload** to compare scheduled time or **Availability** to compare future free time. With activity colors enabled, **Categories** uses each day's largest time allocation for its color. Expand the summary for the breakdown. Overlapping minutes count once, assigned to the earliest-starting activity. Totals describe scheduled time, not tracked time.
+In Grid, choose **Workload** to compare scheduled time or **Availability** to compare future free time. With activity colors enabled, **Categories** uses each day's largest time allocation for its color. The overview shows the category breakdown. When the panel is hidden or a week or day is selected, expand the summary for the breakdown. Overlapping minutes count once, assigned to the earliest-starting activity. Totals describe scheduled time, not tracked time.
+
+Rows become more compact for longer cycles. Short cycles show hours inside the cells when space permits. The right column shows weekly scheduled time or available time and hides in very narrow panes.
 
 Cycle excludes your configured weekend days from totals by default. They stay visible with dashed borders. Toggle **Include weekends** in the toolbar or View options to count them. **Cycle calculation range** follows calendar visibility by default. You can also count the full day or always use configured day hours. With day hours disabled, all 24 hours count.
 

@@ -29,6 +29,7 @@ import { dateKey, formatClock, parseKey } from "../domain/plan";
 import type TaskTimePlugin from "../main";
 import { cancelAllDayDrag } from "./calendar/all-day-drag";
 import { cyclePeriod } from "../domain/cycle";
+import { drawCyclePanel } from "./planner/cycle-panel";
 import { drawCycle, type CycleDisplay } from "./planner/cycle";
 import { drawMonth, monthDays } from "./calendar/month";
 import { timelineScrollFor } from "./calendar/timeline-position";
@@ -88,7 +89,10 @@ export class TaskTimeView extends ItemView {
   private date = dateKey(new Date());
   private weekPageStart?: string;
   private get displayedDays() {
-    if (this.mode === "cycle") return weekDays(this.date, this.plugin.data.weekStartsOn);
+    if (this.mode === "cycle") {
+      const period = cyclePeriod(this.date, this.plugin.data);
+      return weekDays(this.date, this.plugin.data.weekStartsOn).filter(day => day >= period.start && day <= period.end);
+    }
     return displayedWeekDays(this.date, this.plugin.data, this.weekPageStart);
   }
   private mode: PlannerContext["mode"] = "day";
@@ -103,6 +107,7 @@ export class TaskTimeView extends ItemView {
   private clockRatio = 60;
   private weekRatio = 60;
   private monthRatio = 70;
+  private cycleRatio = 70;
   private busy = false; // true while a timeline or dial drag is in progress
   private dirty = false;
   private tlScroll: number | null = null;
@@ -161,7 +166,8 @@ export class TaskTimeView extends ItemView {
       get contentEl() { return view.contentEl; },
       get clockRatio() { return view.clockRatio; }, set clockRatio(value) { view.clockRatio = value; },
       get weekRatio() { return view.weekRatio; }, set weekRatio(value) { view.weekRatio = value; },
-      get monthRatio() { return view.monthRatio; }, set monthRatio(value) { view.monthRatio = value; },
+      get monthRatio() { return view.mode === "cycle" ? view.cycleRatio : view.monthRatio; },
+      set monthRatio(value) { if (view.mode === "cycle") view.cycleRatio = value; else view.monthRatio = value; },
       render: (...args) => view.render(...args),
       syncVisible: (...args) => view.syncVisible(...args),
       selectDate: (...args) => view.selectDate(...args),
@@ -332,9 +338,10 @@ export class TaskTimeView extends ItemView {
       this.mode = "month";
       this.syncVisible();
     }
-    if (this.mode !== "cycle") {
-      this.loadedCycle = "";
+    if (this.mode !== "cycle") this.loadedCycle = "";
+    if (this.mode !== "cycle" || this.plugin.data.hideCyclePanel) {
       this.cycleDisplay.lastClick = undefined;
+      this.cycleDisplay.selection = undefined;
     }
     if (!this.plugin.data.enableMinimalBlocks) this.minimalBlocks = false;
     this.updateMonth = undefined;
@@ -346,7 +353,8 @@ export class TaskTimeView extends ItemView {
     if (this.mode === "week" && oldScroll && (!mobileUI(root.ownerDocument) || oldScroll.classList.contains("tasktime-week-horizontal"))) { this.horizontalWeekScroll = oldScroll.scrollLeft; this.horizontalWeekTop = oldScroll.scrollTop; }
     const oldWeek = root.querySelector(".tasktime-week-body");
     const layout = this.minimalBlocks ? "blocks" : this.mode === "day" ? this.plugin.data.dayLayout : this.plugin.data.weekLayout;
-    const layoutKey = this.mode + "/" + (this.minimalBlocks ? "minimal" : layout);
+    const layoutKey = this.mode + "/" + (this.mode === "cycle" ? this.plugin.data.cycleLayout : this.minimalBlocks ? "minimal" : layout);
+    if (this.mode === "cycle" && this.renderedLayout !== layoutKey) this.cycleDisplay.reveal = true;
     if (this.renderedLayout !== layoutKey) this.brush.open = false;
     this.renderedLayout = layoutKey;
     if (oldWeek && !this.focusNow) {
@@ -385,17 +393,38 @@ export class TaskTimeView extends ItemView {
       this.syncCycle(period);
       const split = root.createDiv({ cls: "tasktime-split tasktime-cycle" });
       const upper = split.createDiv({ cls: "tasktime-clock-pane" });
-      const divider = split.createDiv({ cls: "tasktime-divider", attr: { role: "separator", tabindex: "0", "aria-label": "Resize cycle and task list", "aria-orientation": "horizontal", "aria-valuemin": "20", "aria-valuemax": "80" } });
-      const lower = split.createDiv({ cls: "tasktime-task-pane" });
-      this.resizePanes(split, upper, divider, lower, false);
-      drawCycle(upper, this.renderContext, period, today, nowMin, this.cycleDisplay);
-      this.drawTaskListHeader(lower, this.date, this.date);
-      this.drawAllDay(lower, this.date);
-      this.drawList(lower, this.plugin.getPlan(this.date), today === this.date ? nowMin : null);
-      if (this.plugin.data.weeklyTasksEnabled && !this.plugin.data.hideWeeklyNoteTasks) this.drawWeeklyNoteTasks(lower);
-      lower.scrollTop = listScroll;
-      upper.scrollTop = this.cycleDisplay.scroll ?? upperScroll;
-      this.cycleDisplay.scroll = undefined;
+      const context = this.renderContext;
+      const display = this.cycleDisplay;
+      let lower: HTMLElement | undefined;
+      if (!this.plugin.data.hideCyclePanel) {
+        const divider = split.createDiv({ cls: "tasktime-divider", attr: { role: "separator", tabindex: "0", "aria-label": "Resize cycle and details", "aria-orientation": "horizontal", "aria-valuemin": "20", "aria-valuemax": "80" } });
+        lower = split.createDiv({ cls: "tasktime-task-pane tasktime-cycle-panel" });
+        this.resizePanes(split, upper, divider, lower, false);
+      } else upper.addClass("tasktime-fill-pane");
+      const stats = drawCycle(upper, context, period, today, nowMin, display);
+      if (lower) {
+        drawCyclePanel(lower, context, period, stats, display, today, nowMin);
+        lower.scrollTop = display.resetPanel ? 0 : listScroll;
+      }
+      split.onkeydown = event => {
+        if (event.key !== "Escape" || event.defaultPrevented || this.busy || !display.selection) return;
+        event.stopPropagation();
+        event.preventDefault();
+        display.scroll = upper.scrollTop;
+        this.selectDate(this.date);
+        root.querySelector<HTMLElement>('[data-cycle-date="' + this.date + '"]')?.focus({ preventScroll: true });
+      };
+      upper.scrollTop = display.scroll ?? upperScroll;
+      if (display.scroll === undefined && (display.resetPanel || this.cycleDisplay.reveal)) {
+        const cell = upper.querySelector<HTMLElement>('[data-cycle-date="' + this.date + '"]');
+        const target = cell?.getBoundingClientRect();
+        const bounds = upper.getBoundingClientRect();
+        if (target && (target.top < bounds.top || target.bottom > bounds.bottom)) {
+          upper.scrollTop += target.top - bounds.top - (upper.clientHeight - target.height) / 2;
+        }
+      }
+      display.scroll = undefined;
+      display.resetPanel = display.reveal = false;
       return;
     }
     if (this.minimalBlocks) {
@@ -567,7 +596,16 @@ export class TaskTimeView extends ItemView {
     else resizePlannerPanes(this.renderContext, split, upper, divider, lower, weekly);
   }
 
-  private selectDate(date: string) {
+  private selectDate(date: string, selection?: "day" | "week") {
+    if (this.mode === "cycle") {
+      this.cycleDisplay.selection = selection;
+      this.cycleDisplay.resetPanel = true;
+      if (!selection) this.cycleDisplay.lastClick = undefined;
+      if (selection && this.plugin.data.hideCyclePanel) {
+        this.plugin.data.hideCyclePanel = false;
+        void this.plugin.persist();
+      }
+    }
     this.monthListJump = true;
     const sameMonth = this.mode === "month" && date.slice(0, 7) === this.date.slice(0, 7);
     this.captureSpan = undefined;
@@ -597,6 +635,7 @@ export class TaskTimeView extends ItemView {
     const key = [period.start, period.end, this.plugin.data.weekStartsOn, this.plugin.data.weeklyTasksEnabled].join("/");
     if (key === this.loadedCycle) return;
     this.loadedCycle = key;
+    this.cycleDisplay.reveal = true;
     void this.plugin.syncDays(period.days);
   }
 

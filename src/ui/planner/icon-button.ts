@@ -82,6 +82,7 @@ function bindMenuTap(trigger: HTMLElement, begin: () => void, toggle: () => void
 }
 
 function menuButton(trigger: HTMLElement) {
+  if (trigger.classList.contains("tasktime-cycle-period")) return "cycle-period";
   return trigger.classList.contains("tasktime-visibility-menu") ? "options" : "layout";
 }
 

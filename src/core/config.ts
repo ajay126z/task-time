@@ -141,6 +141,8 @@ export function configuration(raw: unknown): TaskTimeData {
     weekendDays: normalizeWeekendDays(d.weekendDays),
     shadeWeekends: d.shadeWeekends === true,
     cycleEnabled: d.cycleEnabled === true,
+    cycleLayout: d.cycleLayout === "calendar" ? "calendar" : "grid",
+    hideCyclePanel: d.hideCyclePanel === true,
     cyclePeriod: d.cyclePeriod === "quarter" ? "quarter" : "weeks",
     cycleWeeks: normalizeCycleWeeks(d.cycleWeeks),
     cycleAnchor: typeof d.cycleAnchor === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.cycleAnchor) && dateKey(parseKey(d.cycleAnchor)) === d.cycleAnchor ? d.cycleAnchor : "",

@@ -2094,3 +2094,124 @@ it("loads Cycle only when enabled, reuses the period when selecting dates and ke
   expect(data.weekLayout).toBe("horizontal");
   expect(plugin.persist).not.toHaveBeenCalled();
 });
+
+function cycleFixture(options = {}) {
+  vi.stubGlobal("document", { activeElement: null });
+  const data = configuration({ cycleEnabled: true, cycleAnchor: "2026-12-07", ...options });
+  const plugin = { data, getAllDay: () => [], getPlan: () => [], syncDays: vi.fn(), syncDay: vi.fn(), persist: vi.fn() };
+  const view = new TaskTimeView({} as never, plugin as never);
+  const root = new Node();
+  Object.assign(view, { contentEl: root, mode: "cycle", date: "2026-12-09" });
+  view.refresh();
+  const cells = () => root.querySelectorAll(".tasktime-cycle-cell");
+  const weeks = () => root.querySelectorAll(".tasktime-cycle-week");
+  return { data, plugin, view, root, cells, weeks };
+}
+
+it("changes Cycle presets once, keeps the anchor and restores the chosen length after a quarter", () => {
+  const { root, cells, data, plugin } = cycleFixture();
+  const choose = (title: string) => {
+    root.querySelector(".tasktime-cycle-period")!.onclick!();
+    const item = menuItems.find(entry => entry.title === title)!;
+    item.click();
+    item.click();
+    menu.dismiss();
+  };
+  choose("6 weeks");
+  expect(cells()).toHaveLength(42);
+  expect(root.querySelector(".tasktime-cycle-grid")!.attrs["data-density"]).toBe("medium");
+  expect(plugin.persist).toHaveBeenCalledOnce();
+  choose("Calendar quarter");
+  expect(cells()).toHaveLength(92);
+  expect(configuration(data)).toMatchObject({ cycleWeeks: 6, cyclePeriod: "quarter", cycleAnchor: "2026-12-07" });
+  choose("52 weeks");
+  expect(cells()).toHaveLength(364);
+  expect(root.querySelector(".tasktime-cycle-grid")!.attrs["data-density"]).toBe("dense");
+  expect(plugin.persist).toHaveBeenCalledTimes(3);
+});
+
+it("switches Cycle between overview, day and partial-week context and drills into Week", () => {
+  const { root, weeks, cells, plugin } = cycleFixture({ cyclePeriod: "quarter" });
+  expect(root.querySelector(".tasktime-cycle-panel-head")!.children[0].textContent).toBe("Cycle overview");
+  cells()[0].onclick!();
+  expect(root.querySelector(".tasktime-all-day")).toBeTruthy();
+  cells()[0].onclick!();
+  expect(root.querySelector(".tasktime-all-day")).toBeNull();
+  weeks()[0].onclick!();
+  expect(root.querySelectorAll(".tasktime-week-task-day")).toHaveLength(4);
+  expect(weeks()[0].attrs["aria-pressed"]).toBe("true");
+  expect(plugin.syncDays).toHaveBeenCalledOnce();
+  root.querySelector(".tasktime-cycle-open")!.onclick!();
+  expect(root.querySelector(".tasktime-cycle-grid")).toBeNull();
+  expect(root.querySelector(".tasktime-mode-switch")!.children[1].attrs["aria-pressed"]).toBe("true");
+});
+
+it("restores the Cycle details panel from a hidden preference when selecting a date", () => {
+  const { root, data, cells, plugin, view } = cycleFixture({ hideCyclePanel: true });
+  expect(root.querySelector(".tasktime-divider")).toBeNull();
+  cells()[1].onclick!();
+  expect(root.querySelector(".tasktime-cycle-panel")).toBeTruthy();
+  expect(configuration(data).hideCyclePanel).toBe(false);
+  expect(plugin.persist).toHaveBeenCalledOnce();
+  root.all().find(n => n.attrs["aria-label"] === "Clear selection")!.onclick!();
+  root.all().find(n => n.attrs["aria-label"] === "Hide details panel")!.onclick!();
+  view.refresh();
+  expect(configuration(data).hideCyclePanel).toBe(true);
+  expect(root.querySelector(".tasktime-cycle-panel")).toBeNull();
+});
+
+function cycleCalendar(options = {}) {
+  const fixture = cycleFixture(options);
+  const picker = fixture.root.querySelector(".tasktime-layout-picker")!.children.find(n => n.tag === "select")!;
+  expect(picker.children.map(n => n.textContent)).toEqual(["Calendar", "Grid"]);
+  picker.value = "calendar";
+  picker.onchange!();
+  fixture.view.refresh();
+  return fixture;
+}
+
+it("renders each cycle date once with shared week selection across adjacent month cards", () => {
+  const { root, cells, weeks, plugin } = cycleCalendar({ weekStartsOn: 0 });
+  expect(root.querySelectorAll(".tasktime-cycle-card")).toHaveLength(3);
+  expect(new Set(cells().map(n => n.attrs["data-cycle-date"])).size).toBe(84);
+  expect(cells()[0].attrs["data-cycle-date"]).toBe("2026-12-06");
+  expect(root.querySelectorAll(".tasktime-cycle-outside").every(n => n.tag === "span" && !n.onclick)).toBe(true);
+  const shared = () => weeks().filter(n => n.attrs["data-cycle-week"].endsWith("/2026-12-27"));
+  expect(shared()).toHaveLength(2);
+  shared()[1].onclick!();
+  expect(shared().every(n => n.attrs["aria-pressed"] === "true")).toBe(true);
+  expect(root.querySelectorAll(".tasktime-week-task-day")).toHaveLength(7);
+  expect(plugin.syncDays).toHaveBeenCalledOnce();
+});
+
+it("marks open and completed checkboxes while ignoring events on the Cycle calendar", () => {
+  const { plugin, cells, view } = cycleCalendar({ cyclePeriod: "quarter" });
+  Object.assign(plugin, {
+    getPlan: (day: string) => [{ plainBullet: true, start: 60, duration: 30, name: "Event" },
+      ...(day === "2026-10-01" ? [{ name: "Task", start: 120, duration: 30, done: false }] : [])],
+    getAllDay: (day: string) => day <= "2026-10-02" ? [{ done: true, name: "Done" }] : [],
+  });
+  view.refresh();
+  expect(cells()).toHaveLength(92);
+  expect(cells()[0].classList.contains("has-open")).toBe(true);
+  expect(cells()[0].attrs.title).toContain("1 of 2 tasks done");
+  expect(cells()[1].classList.contains("all-done")).toBe(true);
+  expect(cells()[2].attrs.title).toContain("No tasks");
+});
+
+it("remembers the Cycle layout and preserves the selected day when switching via mobile header", () => {
+  const { root, data, cells, view, plugin } = cycleCalendar({ enableMinimalBlocks: true });
+  expect(configuration(data).cycleLayout).toBe("calendar");
+  cells()[9].onclick!();
+  const context = (view as unknown as { renderContext: PlannerContext }).renderContext;
+  populateHeaderLayouts(new Menu(), context);
+  expect(menuItems.map(item => [item.title, item.checked])).toEqual([["Calendar", true], ["Grid", false]]);
+  menuItems[1].click();
+  menuItems[1].click();
+  view.refresh();
+  expect(configuration(data).cycleLayout).toBe("grid");
+  expect(root.querySelector(".tasktime-cycle-grid")).toBeTruthy();
+  expect(cells()[9].attrs["aria-pressed"]).toBe("true");
+  expect(plugin.persist).toHaveBeenCalledTimes(2);
+  expect(plugin.syncDays).toHaveBeenCalledOnce();
+});

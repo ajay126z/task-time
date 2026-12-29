@@ -9,6 +9,8 @@ import type { PlannerContext } from "./context";
 type ToolbarContext = Pick<PlannerContext, "inSidebar" | "contentEl" | "minimalBlocks" | "screen" | "displayedDays" | "mode" | "monthListJump" | "captureSpan" | "centerTimeline" | "syncVisible" | "render" | "hideAllDay" | "plugin" | "showTasks" | "date" | "weekScroll" | "focusNow" | "zoom" | "setZoom" | "selectDate">;
 
 const layouts = {
+  calendar: { name: "Calendar", icon: "calendar-days" },
+  grid: { name: "Grid", icon: "grid-3x3" },
   minimal: { name: "Minimal Blocks", icon: "minimize-2" },
   blocks: { name: "Blocks", icon: "layout-grid" },
   circle: { name: "Clock", icon: "clock" },
@@ -42,7 +44,7 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
   renderViewSwitch(context, views);
   const mobile = mobileUI(root.ownerDocument);
   if (context.plugin.data.cycleEnabled) toolbar.addClass("tasktime-four-views");
-  if (!useHeader && context.mode !== "month" && context.mode !== "cycle") renderLayout(context, views, mobile);
+  if (!useHeader && context.mode !== "month") renderLayout(context, views, mobile);
 
   const hasTimeline = hasSchedule(context);
   if (!useHeader) {
@@ -158,12 +160,11 @@ function renderLayout(context: ToolbarContext, views: HTMLElement, mobile: boole
 }
 
 export function populateHeaderLayouts(menu: Menu, context: ToolbarContext) {
-  if (context.mode === "month" || context.mode === "cycle") {
+  if (context.mode === "month") {
     // Offer the other periods at the selected date.
     menu.addItem(item => item.setTitle("Day").setIcon("calendar-days").onClick(oncePerOpening(() => switchView(context, "day"))));
     menu.addItem(item => item.setTitle("Week").setIcon("calendar-range").onClick(oncePerOpening(() => switchView(context, "week"))));
-    if (context.mode === "cycle") menu.addItem(item => item.setTitle("Month").setIcon("calendar").onClick(oncePerOpening(() => switchView(context, "month"))));
-    else if (context.plugin.data.cycleEnabled) menu.addItem(item => item.setTitle("Cycle").setIcon("calendar-range").onClick(oncePerOpening(() => switchView(context, "cycle"))));
+    if (context.plugin.data.cycleEnabled) menu.addItem(item => item.setTitle("Cycle").setIcon("calendar-range").onClick(oncePerOpening(() => switchView(context, "cycle"))));
     return;
   }
   layoutChoices(context).populate(menu);
@@ -172,13 +173,20 @@ export function populateHeaderLayouts(menu: Menu, context: ToolbarContext) {
 function layoutChoices(context: ToolbarContext, display?: (key: keyof typeof layouts) => void) {
   const data = context.plugin.data;
   const day = context.mode === "day";
-  const options: (keyof typeof layouts)[] = day ? ["circle", "vertical", "blocks"]
+  const cycle = context.mode === "cycle";
+  const options: (keyof typeof layouts)[] = cycle ? ["calendar", "grid"] : day ? ["circle", "vertical", "blocks"]
     : data.enableWeekHorizontal ? ["vertical", "horizontal", "blocks", "list"] : ["vertical", "blocks", "list"];
-  if (data.enableMinimalBlocks) options.push("minimal");
-  let selected: keyof typeof layouts = context.minimalBlocks ? "minimal" : day ? data.dayLayout
+  if (!cycle && data.enableMinimalBlocks) options.push("minimal");
+  let selected: keyof typeof layouts = cycle ? data.cycleLayout : context.minimalBlocks ? "minimal" : day ? data.dayLayout
     : data.weekLayout === "horizontal" && !data.enableWeekHorizontal ? "vertical" : data.weekLayout;
   const choose = (key: keyof typeof layouts) => {
-    if (key === selected) return;
+    if (key === selected || !options.includes(key)) return;
+    if (key === "calendar" || key === "grid") {
+      data.cycleLayout = selected = key;
+      display?.(key);
+      void context.plugin.persist();
+      return;
+    }
     if (key === "minimal") {
       context.minimalBlocks = true;
       context.render();
