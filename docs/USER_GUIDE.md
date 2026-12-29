@@ -4,7 +4,7 @@ A minimal daily, weekly, and monthly planner with timed and all-day tasks. Daily
 
 This standalone TaskTime plugin uses the `tasktime` plugin ID and `.obsidian/plugins/tasktime/` folder. Its default Daily Note heading is `TaskTime`; choose any existing heading in settings to read tasks from your current notes.
 
-**[New in 0.7.31](releases/0.7.31.md)** · [Mobile controls](#find-the-controls) · [Touch gestures](#move-resize-and-schedule) · [Blocks layout](#blocks-layout) · [Category icons](#category-icons) · [Task status](#task-status-indicators) · [Focus mode](#focus-mode)
+**[New in 0.7.32](releases/0.7.32.md)** · [Mobile controls](#find-the-controls) · [Touch gestures](#move-resize-and-schedule) · [Blocks layout](#blocks-layout) · [Category icons](#category-icons) · [Task status](#task-status-indicators) · [Focus mode](#focus-mode)
 
 [Time strip](#day-week-and-month-progress) · [Duplicate and undo](#duplicate-and-undo) · [Appearance previews](#appearance-previews) · [Drag to select a duration](#drag-to-select-a-duration) · [Choose your weekend](#weekend-days) · [Set exact day hours](#day-hours) · [Understand partial blocks](#partial-blocks)
 
@@ -281,7 +281,10 @@ Focus follows your local time, regardless of the date you’re browsing. It show
 
 #### Find the controls
 
-The toolbar stays visible as you scroll. In the main pane, tap the grid in Obsidian’s header to change layouts. From Month, the grid offers Day and Week for the selected date. Tap **•••** for actions and display options. In the sidebar, in full screen or when the header is hidden, use the planner’s layout button and **View options** (eye).
+The toolbar stays visible as you scroll. In a narrow phone pane, the first row switches between **Day**, **Week** and **Month**. The second row holds the date controls and, in layouts that support it, zoom.
+
+- **Main pane** — Tap the grid in Obsidian’s header to change layouts. From Month, the grid offers Day and Week for the selected date. Tap **•••** for actions and display options.
+- **Sidebar, full screen or hidden header** — Use **Layout** beside Day and Week, and the eye button for **View options**.
 
 | To… | Choose… |
 | --- | --- |
