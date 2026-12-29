@@ -16,7 +16,7 @@ import { drawChildItems } from "../children-view";
 import { bindEntryKeys, bindTaskContext } from "../task-actions";
 import { renderTaskTitle } from "../task-links";
 import type { PlannerContext } from "./context";
-type TaskListContext = Pick<PlannerContext, "displayedDays" | "plugin" | "date" | "mode" | "selectDate" | "hideAllDay" | "collapsedAllDay" | "expandedAllDay" | "contentEl" | "render" | "busy" | "dirty" | "priorityTags" | "childDisclosure" | "weeklyTasksCollapsed">;
+type TaskListContext = Pick<PlannerContext, "displayedDays" | "plugin" | "date" | "mode" | "selectDate" | "hideAllDay" | "collapsedSchedules" | "collapsedAllDay" | "expandedAllDay" | "contentEl" | "render" | "busy" | "dirty" | "priorityTags" | "childDisclosure" | "weeklyTasksCollapsed">;
 
 /** Daily, weekly-note, and grouped task presentation; mutations stay in the plugin API. */
 export class PlannerTaskLists {
@@ -226,7 +226,22 @@ export class PlannerTaskLists {
   }
 
   drawList(root: HTMLElement, plan: ReturnType<TaskTimePlugin["getPlan"]>, nowMin: number | null, date = this.context.date) {
-    if (this.context.mode === "day") this.drawTaskListHeader(root, date, "Tasks");
+    const side = root.closest(".tasktime-side-panel");
+    if (this.context.mode === "day") {
+      this.drawTaskListHeader(root, date, "Tasks");
+      if (side) this.drawAllDay(root, date);
+    }
+    if (side && plan.length) {
+      const section = root.createEl("details", { cls: "tasktime-panel-schedule" });
+      section.createEl("summary", { text: "Scheduled · " + plan.length });
+      const folded = this.context.collapsedSchedules;
+      section.open = !folded.has(date);
+      section.ontoggle = () => {
+        if (section.open) folded.delete(date);
+        else folded.add(date);
+      };
+      root = section;
+    }
     if (!plan.length) {
       if (this.context.mode !== "month" || !this.context.plugin.getAllDay(date).length) {
         root.createEl("p", { cls: "tasktime-hint", text: this.context.mode === "month" ? "Nothing planned. Use + to add a task for this date." : "No timed tasks. Use Add task or choose a time in the calendar." });
@@ -263,10 +278,14 @@ export class PlannerTaskLists {
       const label = li.createSpan({ cls: "tasktime-item-label" });
       if (a.repeat) label.createSpan({ cls: "tasktime-repeat-label", text: a.repeat.conflict ? "↻ ⚠" : "↻", attr: { title: a.repeat.description } });
       {
-        const handle = (mobile ? li : label).createEl("button", { cls: "clickable-icon tasktime-month-task-grip", attr: { "aria-label": `Drag ${a.name} to another day` } });
+        const reschedule = side && this.context.mode !== "month" ? {
+          duration: a.duration,
+          move: (to: string, start: number) => this.context.plugin.moveActivityToDay(date, a.id, to, start, a.duration),
+        } : undefined;
+        const handle = (mobile ? li : label).createEl("button", { cls: "clickable-icon tasktime-month-task-grip", attr: { "aria-label": reschedule ? `Drag ${a.name} to a day or time` : `Drag ${a.name} to another day` } });
         setIcon(handle, "grip-vertical");
         handle.onclick = event => event.stopPropagation();
-        bindAllDaySource(handle, { date, id: a.id, name: a.name, preserveTime: true }, busy => {
+        bindAllDaySource(handle, { date, id: a.id, name: a.name, preserveTime: true, reschedule }, busy => {
           this.context.busy = busy; if (!busy && this.context.dirty) this.context.render();
         });
       }

@@ -6,7 +6,7 @@ import { parseSlices } from "../domain/day-slices";
 import { BLOCK_DURATIONS, normalizeBlockRange, normalizeBlockDuration, HEADING_LEVELS, normalizeHeadingLevel, normalizeWeekDaysShown, WEEK_DAY_COUNTS } from "../core/config";
 import { toMinutes, toTime } from "../domain/plan";
 import { configuredHours, validHours } from "../domain/hours";
-import { App, Notice, PluginSettingTab } from "obsidian";
+import { App, Notice, Platform, PluginSettingTab } from "obsidian";
 import type { Setting, SettingDefinitionGroup, SettingDefinitionItem, SettingDefinitionPage } from "obsidian";
 import { dailyJournals, weeklyJournals } from "../integrations/journals";
 import type TaskTimePlugin from "../main";
@@ -213,8 +213,16 @@ export class TaskTimeSettingTab extends PluginSettingTab {
         await this.plugin.persist();
       }));
     });
-    group("Toolbar");
-    row("Desktop view options", "Automatic uses the dropdown in panes up to 480 px wide and individual buttons in wider panes. Mobile always uses the dropdown.", setting => {
+    group(Platform.isMobile ? "Toolbar" : "Desktop workspace");
+    if (!Platform.isMobile) row("Task panel position", "Automatic places tasks on the right at 900 px or wider. Left and Right move below the calendar under 700 px. Mobile always uses the bottom.", setting => {
+      setting.addDropdown(dd => dd.addOption("auto", "Automatic").addOption("right", "Right")
+        .addOption("left", "Left").addOption("bottom", "Bottom").setValue(d.desktopTaskPanel)
+        .onChange(async value => {
+          d.desktopTaskPanel = value === "left" || value === "right" || value === "bottom" ? value : "auto";
+          await this.plugin.persist();
+        }));
+    });
+    row("Desktop view options", "Automatic groups view controls in the eye menu below 960 px and shows individual buttons in wider panes. Mobile always uses the dropdown.", setting => {
       setting.addDropdown(dd => dd.addOption("auto", "Automatic").addOption("buttons", "Individual buttons")
         .addOption("menu", "Dropdown menu").setValue(d.desktopViewOptions).onChange(async value => {
           d.desktopViewOptions = value === "buttons" || value === "menu" ? value : "auto";

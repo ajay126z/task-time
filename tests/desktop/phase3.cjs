@@ -744,6 +744,41 @@ module.exports = class DesktopQA extends Plugin {
             body.classList.add(theme);
             await wait(350);
             assert.ok(body.classList.contains(theme), skin.name + theme);
+            const old = { activityColorsEnabled: t.data.activityColorsEnabled, activityColors: t.data.activityColors };
+            try {
+              t.data.activityColorsEnabled = true;
+              t.data.activityColors = ["Work", "Meeting", "Health"].map(name => ({ name, tag: "#task/" + name.toLowerCase(), color: "#476abc" }));
+              t.openActivityModal(day(1), { id: "draft", name: "Work #task/work", start: 240, duration: 60, done: false });
+              const form = modal.contentEl;
+              form.querySelector(".tasktime-editor-advanced").open = true;
+              const centerY = el => { const box = el.getBoundingClientRect(); return box.top + box.height / 2; };
+              const aligned = (a, b) => assert.ok(Math.abs(centerY(a) - centerY(b)) < 3,
+                [skin.name, theme, a.outerHTML.slice(0, 80), centerY(a), centerY(b)].join(" "));
+              for (const width of [520, 320]) {
+                form.style.width = width + "px";
+                form.style.maxWidth = "100%";
+                const type = form.querySelector(".tasktime-editor-identity select");
+                const toggle = form.querySelector(".tasktime-editor-identity .checkbox-container");
+                assert.ok(form.scrollWidth <= form.clientWidth + 1, skin.name + " editor overflow " + width);
+                if (form.clientWidth >= 440) {
+                  aligned(type, toggle);
+                  aligned(form.querySelector(".tasktime-editor-details select"), form.querySelector(".tasktime-category-shortcuts button"));
+                }
+                for (const row of form.querySelectorAll(".tasktime-editor-identity > .setting-item, .tasktime-editor-advanced > .setting-item")) {
+                  const control = row.querySelector("select, .checkbox-container");
+                  if (control?.isShown()) aligned(row.querySelector(".setting-item-name"), control);
+                }
+              }
+              modal.close();
+              t.openTaskFromList(day(1));
+              modal.contentEl.querySelectorAll(".tasktime-category-shortcuts button")[0].click();
+              assert.equal(modal.contentEl.querySelector(".tasktime-editor-title input").value, "Work #task/work");
+              modal.contentEl.querySelectorAll(".tasktime-category-shortcuts button")[1].click();
+              assert.equal(modal.contentEl.querySelector(".tasktime-editor-title input").value, "Meeting #task/meeting");
+            } finally {
+              modal.close();
+              Object.assign(t.data, old);
+            }
             const editor = view.contentEl;
             const active = editor.querySelector('.tasktime-mode-switch [aria-pressed="true"]');
             const inactive = editor.querySelector('.tasktime-mode-switch [aria-pressed="false"]');
@@ -853,18 +888,18 @@ module.exports = class DesktopQA extends Plugin {
           // Include the optional Undo slot even though this test has not written any notes.
           actions.prepend(addButton.cloneNode(true));
           actions.firstElementChild.classList.remove("tasktime-add");
-          for (const width of [280, 320, 400, 401, 420, 480, 481, 556, 600, 960, 1000]) {
+          for (const width of [280, 320, 400, 401, 420, 480, 481, 556, 600, 759, 760, 800, 900, 959, 960, 1000]) {
             fixturePane.style.width = width + "px";
             const rect = selector => toolbar.querySelector(selector).getBoundingClientRect();
             const tabs = rect(".tasktime-mode-switch"), add = rect(".tasktime-add"), date = rect(".tasktime-date-nav");
             assert.ok(toolbar.scrollWidth <= toolbar.clientWidth + 1, mode + " overflow at " + width);
             assert.ok(Math.abs(tabs.top - add.top) < 4, mode + " actions wrapped at " + width);
-            assert.equal(date.top >= tabs.bottom, width < 960);
+            assert.equal(date.top >= tabs.bottom, width < 760);
             const actual = [tabs.left, add.right, date.left].map(Math.round);
             if (!positions.has(width)) positions.set(width, actual);
             assert.deepEqual(actual, positions.get(width), mode + " controls moved at " + width);
             if (mode !== "month") {
-              assert.equal(rect(".tasktime-layout-name").width > 0, width > 555);
+              assert.equal(rect(".tasktime-layout-name").width > 0, width > 555 && (width < 760 || width >= 960));
               const anchors = [rect(".tasktime-layout-picker").left, rect(".tasktime-visibility-menu").right].map(Math.round);
               if (!shared.has(width)) shared.set(width, anchors);
               assert.deepEqual(anchors, shared.get(width), mode + " layout or view menu moved at " + width);
@@ -874,6 +909,45 @@ module.exports = class DesktopQA extends Plugin {
         }
       } finally { Object.assign(t.data, navSettings); fixturePane.remove(); }
       pass("Keyboard navigation and stable toolbar positions from 280 to 1000 pixels");
+      {
+        const previous = { ...t.data }, css = navRoot.style.cssText;
+        const divider = () => navRoot.querySelector(".tasktime-divider");
+        const panel = () => navRoot.querySelector(".tasktime-task-pane");
+        const bounds = () => panel().getBoundingClientRect();
+        const clock = () => navRoot.querySelector(".tasktime-clock-pane").getBoundingClientRect();
+        try {
+          Object.assign(t.data, { desktopTaskPanel: "auto", showDayTasks: true, showWeekTasks: true,
+            dayLayout: "vertical", weekLayout: "vertical", weeklyTasksEnabled: true, hideWeeklyNoteTasks: false, hideDayAllDay: false });
+          navRoot.style.minWidth = "1100px";
+          for (const mode of ["day", "week", "month"]) {
+            view.mode = mode;
+            view.refresh();
+            assert.equal(divider().getAttribute("aria-orientation"), "vertical", mode);
+            assert.ok(bounds().left >= clock().right && bounds().top === clock().top, mode + " panel on right");
+            if (mode === "week") assert.ok(panel().querySelector(".tasktime-weekly-note-tasks"));
+            if (mode === "day") assert.ok(panel().querySelector(".tasktime-all-day"));
+            divider().dispatchEvent(new MouseEvent("dblclick"));
+            navKey(divider(), "ArrowRight");
+            view.refresh();
+            assert.equal(Math.round(bounds().width), 304, mode + " width persisted");
+            divider().dispatchEvent(new MouseEvent("dblclick"));
+            assert.equal(Math.round(bounds().width), 320);
+          }
+          t.data.desktopTaskPanel = "left";
+          view.refresh();
+          assert.ok(bounds().right <= clock().left);
+          navRoot.style.minWidth = "0";
+          navRoot.style.maxWidth = "650px";
+          view.refresh();
+          assert.equal(divider().getAttribute("aria-orientation"), "horizontal");
+        } finally {
+          Object.assign(t.data, previous);
+          navRoot.style.cssText = css;
+          view.mode = "month";
+          view.refresh();
+        }
+        pass("Desktop side panels, width persistence, keyboard resizing and narrow fallback");
+      }
       report("Checking block appearance and activity highlights");
       const originalPlan = t.getPlan;
       const savedAppearance = { activityColorsEnabled: t.data.activityColorsEnabled, blockSpacing: t.data.blockSpacing,

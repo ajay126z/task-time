@@ -25,6 +25,7 @@ export interface TaskTimeData {
   focusFullScreen: boolean;
   showPlannerTooltips: boolean;
   showNotifications: boolean;
+  desktopTaskPanel: "auto" | "left" | "right" | "bottom";
   desktopViewOptions: "auto" | "buttons" | "menu";
   gridInterval: GridInterval;
   timeBlocksEnabled: boolean;

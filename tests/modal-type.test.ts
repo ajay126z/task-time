@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { configuration } from "../src/core/config";
-import { categoryShortcuts } from "../src/ui/editor-categories";
+import { categoryShortcuts, editorCategoryTitle } from "../src/ui/editor-categories";
 import { ActivityModal } from "../src/ui/modal";
 
 function editorNode() {
@@ -71,6 +71,37 @@ it.each([true, false])("synchronizes category with the title for event=%s", asyn
   await save();
   expect(plugin.saveActivityEdit).toHaveBeenCalledWith("2026-12-09", "2026-12-09",
     expect.objectContaining({ name: "Plan [[File]] #custom #personal", plainBullet: event }));
+});
+
+it.each([true, false])("uses the category title until the user types a name for event=%s", async event => {
+  const { plugin, save } = openEditor(event, "mixed", false, false, false, true);
+  const category = rows.get("Category")!, name = rows.get("Name")!;
+  name.change("  ");
+  category.change("#work");
+  expect(name.value).toBe("Work #work");
+  category.change("#health");
+  expect(name.value).toBe("Health #health");
+  category.change("");
+  expect(name.value).toBe("");
+  category.change("#work");
+  name.change("Work meeting [[Project]] #work #other ^abc");
+  category.change("#personal");
+  expect(name.value).toBe("Work meeting [[Project]] #other #personal ^abc");
+  await save();
+  expect(plugin.saveActivityEdit).toHaveBeenCalledWith("2026-12-09", "2026-12-09",
+    expect.objectContaining({ name: name.value, plainBullet: event }));
+});
+
+it("recognizes saved defaults, respects typed titles and keeps other tags and block references", () => {
+  const rules = [{ name: "Office hours", tag: "#task/work", color: "#123456" }, { tag: "#task/rest", color: "#abcdef" }];
+  const work = "Office hours #task/work";
+  expect(editorCategoryTitle("#task/work", rules).initialName).toBe(work);
+  const editor = editorCategoryTitle(work, rules);
+  expect(editor.choose(work, "#task/rest")).toBe("Rest #task/rest");
+  editor.typed();
+  expect(editor.choose("Rest #task/rest", "#task/work")).toBe("Rest #task/work");
+  expect(editor.choose("#task/work #other ^ref", "#task/rest")).toBe("Rest #other #task/rest ^ref");
+  expect(editor.choose("Rest #other #task/rest ^ref", "")).toBe("#other ^ref");
 });
 
 it("can switch a completed task to an event and warns about losing completion", async () => {

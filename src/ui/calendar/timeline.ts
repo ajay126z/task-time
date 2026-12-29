@@ -145,7 +145,7 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
     dropPreview.classList.toggle("tasktime-display-none", false); dropPreview.classList.add("tasktime-display-flex");
     place(dropPreview, span.start, span.duration);
     dropPreview.textContent = range(span.start, span.duration);
-  });
+  }, o.dayDrag?.date ?? o.date);
 
   if (o.hours?.hideOutsideHours) {
     // Clip hidden hours horizontally, leaving room for ticks and drag tooltips above the track.

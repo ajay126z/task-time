@@ -261,7 +261,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
     const end = Math.min(base + cycle, span.start + span.duration);
     dropPreview.setAttribute("d", band(span.start - base, end - span.start, cycle));
     dropPreview.setAttribute("aria-label", `Drop at ${range(span.start, span.duration)}`);
-  });
+  }, o.date);
 
   const range = (start: number, duration: number) =>
     `${formatClock(start, fmt)}–${formatClock(start + duration, fmt)} · ${formatDuration(duration)}`;

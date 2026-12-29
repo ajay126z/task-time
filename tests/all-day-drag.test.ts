@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { scrollDragPane, bindAllDaySource, bindAllDayTarget, bindAllDayTimeTarget, cancelAllDayDrag } from "../src/ui/calendar/all-day-drag";
+import { type AllDayDrag, scrollDragPane, bindAllDaySource, bindAllDayTarget, bindAllDayTimeTarget, cancelAllDayDrag } from "../src/ui/calendar/all-day-drag";
 class Events {
   listeners = new Map<string, Set<(event: any) => void>>();
   addEventListener(type: string, fn: (event: any) => void) { if (!this.listeners.has(type)) this.listeners.set(type, new Set()); this.listeners.get(type)!.add(fn); }
@@ -22,9 +22,9 @@ class Doc extends Events {
   elementFromPoint() { return this.target; }
 }
 const task = { date: "2026-12-05", id: "all-day", name: "Untimed" };
-function fixture(preserveTime = false) {
+function fixture(preserveTime = false, reschedule?: AllDayDrag["reschedule"]) {
   const doc = new Doc(), handle = new Node(doc), target = new Node(doc);
-  const busy = vi.fn(); bindAllDaySource(handle as unknown as HTMLElement, preserveTime ? { ...task, preserveTime: true } : task, busy);
+  const busy = vi.fn(); bindAllDaySource(handle as unknown as HTMLElement, preserveTime ? { ...task, preserveTime: true, reschedule } : task, busy);
   doc.target = target;
   const event = (x: number, pointerId = 1) => ({ button: 0, pointerId, clientX: x, clientY: 0, preventDefault() {}, stopPropagation() {} });
   const down = () => handle.fire("pointerdown", event(0));
@@ -159,4 +159,16 @@ it("cancels list drags on a second finger without writing", () => {
   f.up();
   expect(drop).not.toHaveBeenCalled();
   expect(f.busy.mock.calls).toEqual([[true], [false]]);
+});
+
+it("moves scheduled panel entries only when the whole duration fits", async () => {
+  const move = vi.fn(async () => true), drop = vi.fn(async () => true);
+  const f = fixture(true, { duration: 60, move });
+  const plan = [{ id: task.id, name: "Other day", start: 600, duration: 60 }];
+  bindAllDayTimeTarget(f.target as unknown as Element, plan, point => point.clientX, drop, "2026-12-06");
+  for (const x of [560, 610, 1420, 540]) {
+    f.down(); f.move(x); f.up(x); await Promise.resolve();
+  }
+  expect(move.mock.calls).toEqual([["2026-12-06", 540]]);
+  expect(drop).not.toHaveBeenCalled();
 });

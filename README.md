@@ -44,6 +44,8 @@ Prefer to start on the calendar? Drag across free time from 09:00 to 11:00 and t
 
 Open **TaskTime: Open weekly planner in main pane** for a full tab. The ribbon opens the sidebar. On a phone, swipe the date bar to navigate. In the main pane, tap the grid in the header to change layouts. In the sidebar, full screen or a pane with a hidden header, use the layout and eye buttons in the planner.
 
+On desktop, turn on **Tasks list** in Day or Week to plan beside your calendar. Drag the divider to resize the panel or drag a task onto a free time. Month uses the same layout for its agenda. Choose the panel position in **Settings → TaskTime → Appearance**. Click the zoom percentage to choose a preset.
+
 ## Make it yours
 
 | If you want to… | Try this |

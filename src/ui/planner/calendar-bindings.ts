@@ -43,7 +43,7 @@ export class PlannerCalendarBindings {
 
     const { brush, plugin, minimalBlocks } = this.context;
     const blocks = minimalBlocks || (singleDay ? plugin.data.dayLayout : plugin.data.weekLayout) === "blocks";
-    const hideAllDay = minimalBlocks || this.context.hideAllDay;
+    const hideAllDay = minimalBlocks || this.context.hideAllDay || (singleDay && !!this.context.contentEl.querySelector(".tasktime-side-panel"));
     if (!minimalBlocks) paintPalette(root, this.context, Object.values(plans).flat(), blocks);
     drawWeek(root, {
       weeklyTarget: !minimalBlocks && !singleDay && plugin.data.weeklyTasksEnabled && !plugin.data.hideWeeklyNoteTasks

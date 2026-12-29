@@ -7,7 +7,7 @@ import { mobileUI } from "../mobile";
 import { blockAppearance } from "./block-appearance";
 import { blockGestures } from "./block-gestures";
 import { bindTaskTooltip, markRepeat } from "../task-tooltip";
-import { bindAllDayTarget } from "./all-day-drag";
+import { bindAllDayTarget, scheduledDestination } from "./all-day-drag";
 import { bindRangeSelection } from "./range-selection";
 import type { WeekViewOptions } from "./week";
 
@@ -173,7 +173,9 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
         appearance.track(button);
         button.disabled = short;
         if (o.onAllDayDrop && !short) {
-          bindAllDayTarget(tile, () => ({ date: day, start, duration, label: day + " · " + range(cell) }),
+          bindAllDayTarget(tile, (_, task) => task?.reschedule
+            ? scheduledDestination(task, o.plans[day] ?? [], day, start, to)
+            : { date: day, start, duration, label: day + " · " + range(cell) },
             task => o.onAllDayDrop!(task.date, task.id, day, { start, duration }));
         }
         if (paint && !short) paintTarget(button, cell);

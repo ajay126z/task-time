@@ -15,6 +15,7 @@ import { effectivePriorityTags } from "../domain/priority";
 import { clockCornerSpace, fittedVerticalScale, horizontalZoom, weekFixedWidth } from "./calendar/fit";
 import { PlannerCalendarBindings } from "./planner/calendar-bindings";
 import type { PlannerContext } from "./planner/context";
+import { panelSide, resizeSidePanel } from "./planner/desktop-panel";
 import { resizePlannerPanes } from "./planner/pane-resize";
 import { PlannerTaskLists } from "./planner/task-lists";
 import { updatePeriodNav } from "./planner/period-nav";
@@ -56,6 +57,7 @@ export class TaskTimeView extends ItemView {
   private renderedMonthContinuous: boolean | undefined;
   private showCircleTimeline = true;
   private expandedAllDay?: string;
+  private collapsedSchedules = new Set<string>();
   private collapsedAllDay = new Set<string>();
   private get hideAllDay() {
     if (this.mode === "day") return this.plugin.data.hideDayAllDay;
@@ -133,6 +135,7 @@ export class TaskTimeView extends ItemView {
       get hideAllDay() { return view.hideAllDay; }, set hideAllDay(value) { view.hideAllDay = value; },
       get weeklyTasksCollapsed() { return view.weeklyTasksCollapsed; }, set weeklyTasksCollapsed(value) { view.weeklyTasksCollapsed = value; },
       get expandedAllDay() { return view.expandedAllDay; }, set expandedAllDay(value) { view.expandedAllDay = value; },
+      get collapsedSchedules() { return view.collapsedSchedules; },
       get collapsedAllDay() { return view.collapsedAllDay; },
       get busy() { return view.busy; }, set busy(value) { view.busy = value; },
       get dirty() { return view.dirty; }, set dirty(value) { view.dirty = value; },
@@ -369,6 +372,7 @@ export class TaskTimeView extends ItemView {
       return;
     }
 
+    const side = (this.mode === "month" || this.showTasks) && panelSide(root, this.plugin.data.desktopTaskPanel);
     if (this.mode === "month") {
       const continuous = this.plugin.data.continuousMonthAgenda;
       if (this.renderedMonthContinuous !== continuous) this.monthListJump = true;
@@ -393,6 +397,7 @@ export class TaskTimeView extends ItemView {
         busy: busy => { this.busy = busy; if (!busy && this.dirty) this.render(); } });
       const divider = split.createDiv({ cls: "tasktime-divider", attr: { role: "separator", tabindex: "0", "aria-orientation": "horizontal", "aria-label": "Resize month calendar and task list", "aria-valuemin": "20", "aria-valuemax": "80" } });
       const lower = split.createDiv({ cls: "tasktime-task-pane" });
+      this.resizePanes(split, upper, divider, lower, false);
       const groups = new Map<string, HTMLElement>();
       const agendaDays = continuous
         ? monthDays(this.date, this.plugin.data.weekStartsOn).filter(day => day.slice(0, 7) === this.date.slice(0, 7))
@@ -420,7 +425,6 @@ export class TaskTimeView extends ItemView {
         upper.scrollTop = calendarScroll;
         if (!this.plugin.data.showPlannerTooltips) this.suppressHints();
       };
-      this.resizePanes(split, upper, divider, lower, false);
       upper.scrollTop = upperScroll;
       if (this.monthListJump) {
         const selected = groups.get(this.date);
@@ -452,7 +456,8 @@ export class TaskTimeView extends ItemView {
 
 
     if (this.mode === "week") {
-      if (this.plugin.data.weeklyTasksEnabled && !this.plugin.data.hideWeeklyNoteTasks) this.drawWeeklyNoteTasks(root);
+      const weeklyTasks = this.plugin.data.weeklyTasksEnabled && !this.plugin.data.hideWeeklyNoteTasks;
+      if (weeklyTasks && (!side || this.plugin.data.weekLayout === "list")) this.drawWeeklyNoteTasks(root);
       if (this.plugin.data.weekLayout === "list") {
         const list = root.createDiv({ cls: "tasktime-task-pane tasktime-week-list-only" });
         this.drawWeekList(list, nowMin, today); list.scrollTop = listScroll;
@@ -463,8 +468,9 @@ export class TaskTimeView extends ItemView {
         if (this.showTasks) {
           const divider = split.createDiv({ cls: "tasktime-divider", attr: { role: "separator", tabindex: "0", "aria-orientation": "horizontal", "aria-label": "Resize weekly schedule and task list", "aria-valuemin": "20", "aria-valuemax": "80" } });
           const lower = split.createDiv({ cls: "tasktime-task-pane" });
-          this.drawWeekList(lower, nowMin, today);
           this.resizePanes(split, upper, divider, lower, true);
+          if (side && weeklyTasks) this.drawWeeklyNoteTasks(lower);
+          this.drawWeekList(lower, nowMin, today);
           lower.scrollTop = listScroll;
         } else {
           upper.classList.add("tasktime-fill-pane");
@@ -485,9 +491,20 @@ export class TaskTimeView extends ItemView {
 
     const split = root.createDiv({ cls: "tasktime-split" });
     const upper = split.createDiv({ cls: "tasktime-clock-pane" });
+    if (this.showTasks) {
+      const divider = split.createDiv({ cls: "tasktime-divider", attr: { role: "separator", tabindex: "0", "aria-orientation": "horizontal", "aria-label": "Resize clock and task list", "aria-valuemin": "20", "aria-valuemax": "80" } });
+      const lower = split.createDiv({ cls: "tasktime-task-pane" });
+      this.resizePanes(split, upper, divider, lower, false);
+      this.drawList(lower, plan, isToday ? nowMin : null);
+
+    } else {
+      upper.classList.add("tasktime-fill-pane");
+      if (this.plugin.data.dayLayout !== "circle") upper.addClass("tasktime-calendar-expanded");
+    }
+
     if (this.plugin.data.dayLayout === "circle") {
       paintPalette(upper, this.renderContext, plan);
-      this.drawAllDay(upper, this.date);
+      if (!side) this.drawAllDay(upper, this.date);
       const { from, to } = visibleHours(activeDayHours(this.plugin.data));
       this.clockActivities = activityLegend(upper, [this.date], { [this.date]: plan }, enabledActivityColors(this.plugin.data),
         from, to, this.blockHighlight, this.plugin.data[legendKey(root.ownerDocument)]);
@@ -502,17 +519,6 @@ export class TaskTimeView extends ItemView {
       }
     }
 
-    if (this.showTasks) {
-      const divider = split.createDiv({ cls: "tasktime-divider", attr: { role: "separator", tabindex: "0", "aria-orientation": "horizontal", "aria-label": "Resize clock and task list", "aria-valuemin": "20", "aria-valuemax": "80" } });
-      const lower = split.createDiv({ cls: "tasktime-task-pane" });
-      this.drawList(lower, plan, isToday ? nowMin : null);
-      this.resizePanes(split, upper, divider, lower, false);
-
-    } else {
-      upper.classList.add("tasktime-fill-pane");
-      if (this.plugin.data.dayLayout !== "circle") upper.addClass("tasktime-calendar-expanded");
-    }
-
     if (this.plugin.data.dayLayout !== "circle") {
       upper.addClass("tasktime-vertical-pane");
       this.renderWeek(upper, nowMin, today, true);
@@ -523,7 +529,9 @@ export class TaskTimeView extends ItemView {
   }
 
   private resizePanes(split: HTMLElement, upper: HTMLElement, divider: HTMLElement, lower: HTMLElement, weekly: boolean) {
-    resizePlannerPanes(this.renderContext, split, upper, divider, lower, weekly);
+    const side = panelSide(this.contentEl, this.plugin.data.desktopTaskPanel);
+    if (side) resizeSidePanel(this.renderContext, split, divider, side);
+    else resizePlannerPanes(this.renderContext, split, upper, divider, lower, weekly);
   }
 
   private selectDate(date: string) {

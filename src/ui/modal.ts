@@ -9,8 +9,7 @@ import { renderDurationFields } from "./duration-fields";
 import { NestedEditor } from "./nested-editor";
 import { nestedDraft } from "../notes/children";
 import { NoteLinkSuggest } from "./note-link-suggest";
-import { categoryShortcuts, renderCategories } from "./editor-categories";
-import { withCategory } from "../domain/activity-colors";
+import { categoryShortcuts, editorCategoryTitle, renderCategories } from "./editor-categories";
 import { enabledActivityColors } from "./activity-tint";
 import { priorityChoice, TASKS_EMOJIS, withPriority } from "../domain/priority";
 import { validActivityInput } from "../domain/activity-input";
@@ -100,11 +99,15 @@ export class ActivityModal extends Modal {
     let nameInput: TextComponent | null = null;
     let syncCategory: ((name: string) => void) | undefined;
     const updateName = (value: string) => { this.clearError?.(); this.name = value; syncPriority?.(); syncCategory?.(value); };
+    const rules = enabledActivityColors(this.plugin.data);
+    const categoryTitle = editorCategoryTitle(this.name, rules ?? []);
+    this.name = categoryTitle.initialName;
+    const typeName = (value: string) => { categoryTitle.typed(); updateName(value); };
     const title = contentEl.createDiv({ cls: "tasktime-editor-title" });
     new Setting(title).setName("Name").addText((t) => {
       nameInput = t;
-      t.setPlaceholder("Deep work").setValue(this.name).onChange(updateName);
-      this.noteSuggest = new NoteLinkSuggest(this.app, t.inputEl, updateName);
+      t.setPlaceholder("Deep work").setValue(this.name).onChange(typeName);
+      this.noteSuggest = new NoteLinkSuggest(this.app, t.inputEl, typeName);
       if (!mobile || !this.name) window.setTimeout(() => {
         if (t.inputEl.isConnected) t.inputEl.focus();
       }, 0);
@@ -132,11 +135,10 @@ export class ActivityModal extends Modal {
       completedSetting = new Setting(identity).setName("Completed")
         .addToggle((toggle) => toggle.setValue(this.done).onChange((done) => { this.done = done; }));
     }
-    const rules = enabledActivityColors(this.plugin.data);
     if (rules?.length) {
       const details = contentEl.createDiv({ cls: "tasktime-editor-details" });
       syncCategory = renderCategories(details, rules, categoryShortcuts(this.plugin, this.date, rules), tag => {
-        updateName(withCategory(this.name, tag, rules));
+        updateName(categoryTitle.choose(this.name, tag));
         nameInput?.setValue(this.name);
       });
       syncCategory(this.name);

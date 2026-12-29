@@ -3,6 +3,7 @@ import type { Setting, SettingDefinition, SettingDefinitionGroup, SettingDefinit
 vi.mock("../src/integrations/daily", () => ({ findDailyNote: vi.fn() }));
 vi.mock("../src/ui/confirm-action", () => ({ confirmAction: vi.fn() }));
 vi.mock("obsidian", () => ({
+  Platform: { isMobile: false },
   PluginSettingTab: class { constructor(public app: unknown) {} update = vi.fn(); },
   Notice: vi.fn(),
   AbstractInputSuggest: class { onSelect() {} },
@@ -607,4 +608,15 @@ it("saves task status, event diamonds and completed shading independently and re
   vi.mocked(confirmAction).mockResolvedValueOnce(true);
   await f.render("Reset Blocks").click();
   expect(f.plugin.data).toMatchObject({ ...defaults, showBlockTags: false, blockLabelMode: "both" });
+});
+
+it("saves desktop panel placement and falls back to automatic on unknown settings", async () => {
+  const f = fixture();
+  expect(f.plugin.data.desktopTaskPanel).toBe("auto");
+  expect(configuration({ desktopTaskPanel: "invalid" }).desktopTaskPanel).toBe("auto");
+  for (const choice of ["left", "right", "bottom", "auto"]) {
+    await f.render("Task panel position").change(choice);
+    expect(configuration(f.plugin.data).desktopTaskPanel).toBe(choice);
+  }
+  expect(f.plugin.persist).toHaveBeenCalledTimes(4);
 });

@@ -392,7 +392,7 @@ it("keeps the selected slot through zoom and view changes, then clears it", () =
   const root = new Node(); Object.assign(view, { showTasks: true, contentEl: root, date: "2026-12-09" });
   view.focusCapture("2026-12-09", 900, 30);
   expect(vi.mocked(drawDial).mock.lastCall![1]).toMatchObject({ selection: { start: 900, duration: 30 }, half: 1, zoom: 0.5 });
-  const reset = () => root.all().find(n => n.attrs["aria-label"] === "Reset zoom to 100%")!;
+  const reset = () => root.all().find(n => n.attrs["aria-label"] === "Zoom presets")!;
   expect(reset().textContent).toBe("100%");
   root.all().find((n) => n.attrs["aria-label"] === "Zoom in")!.onclick!();
   expect(vi.mocked(drawDial).mock.lastCall![1]).toMatchObject({ selection: { start: 900, duration: 30 }, zoom: 0.625 });
@@ -403,9 +403,12 @@ it("keeps the selected slot through zoom and view changes, then clears it", () =
   Object.assign(view, { mode: "day" }); view.refresh();
   expect(reset().textContent).toBe("125%");
   expect(reset().attrs["data-zoomed"]).toBe("true");
-  reset().ondblclick!();
-  expect(reset().attrs["data-zoomed"]).toBe("false");
   reset().onclick!();
+  expect(menuItems.find(i => i.checked)?.title).toBe("125%");
+  expect(menuItems.some(i => i.title === "50%")).toBe(false);
+  menuItems.find(i => i.title === "100% (Reset)")!.click();
+  menu.dismiss();
+  expect(reset().attrs["data-zoomed"]).toBe("false");
   expect(vi.mocked(drawDial).mock.lastCall![1].zoom).toBe(0.5);
   Object.assign(view, { mode: "week" }); view.refresh();
   view.focusCapture();
@@ -1613,7 +1616,7 @@ it("restores independent Day and Week zoom after a restart and saves resets with
   const display = (mode: string) => {
     Object.assign(view, { mode, contentEl: root, date: "2026-12-09" });
     view.refresh();
-    return root.all().find(n => n.attrs["aria-label"] === "Reset zoom to 100%")!.textContent;
+    return root.all().find(n => n.attrs["aria-label"] === "Zoom presets")!.textContent;
   };
   const click = (name: string) => root.all().find(n => n.attrs["aria-label"] === name)!.onclick!();
   expect(display("day")).toBe("100%");
@@ -1623,10 +1626,21 @@ it("restores independent Day and Week zoom after a restart and saves resets with
   view = open();
   expect(display("week")).toBe("80%");
   expect(display("day")).toBe("125%");
-  click("Reset zoom to 100%");
+  click("Zoom presets");
+  menuItems.find(i => i.title === "100% (Reset)")!.click();
+  menu.dismiss();
   view = open();
   expect(display("day")).toBe("100%");
   expect(display("week")).toBe("80%");
+  click("Zoom presets");
+  menuItems.find(i => i.title === "150%")!.click();
+  menu.dismiss();
+  expect(display("week")).toBe("150%");
+  Object.assign(root.ownerDocument, { body: { classList: { contains: (name: string) => name === "is-mobile" } } });
+  view.refresh();
+  expect(root.all().some(n => n.attrs["aria-label"] === "Zoom presets")).toBe(false);
+  click("Reset zoom to 100%");
+  expect(root.all().find(n => n.attrs["aria-label"] === "Reset zoom to 100%")!.textContent).toBe("100%");
   expect(storage.size).toBe(2);
   expect(persist).not.toHaveBeenCalled();
 });

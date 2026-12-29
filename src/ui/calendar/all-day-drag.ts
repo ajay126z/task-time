@@ -1,14 +1,17 @@
 import { edgeScroll } from "./edge-scroll";
 export { scrollDragPane } from "./edge-scroll";
 import { positionTouchPreview } from "./touch-hold";
-import { formatDuration, freeSlotAt, toTime } from "../../domain/plan";
+import { findOverlap, formatDuration, freeSlotAt, snap, toTime } from "../../domain/plan";
 import type { Activity } from "../../core/types";
 import type { Span } from "../../domain/plan";
-export interface AllDayDrag { date: string; id: string; name: string; preserveTime?: boolean }
+export interface AllDayDrag {
+  date: string; id: string; name: string; preserveTime?: boolean;
+  reschedule?: { duration: number; move(date: string, start: number): Promise<boolean> };
+}
 export interface AllDayDestination { date: string; label?: string; convertToAllDay?: boolean; preserveTime?: boolean; start?: number; duration?: number }
 interface Zone {
   preview?(destination: AllDayDestination | null): void;
-  resolve(point: { clientX: number; clientY: number }): AllDayDestination | null;
+  resolve(point: { clientX: number; clientY: number }, task?: AllDayDrag): AllDayDestination | null;
   drop(task: AllDayDrag, destination: AllDayDestination): Promise<boolean>;
 }
 const zones = new WeakMap<Element, Zone>();
@@ -19,12 +22,20 @@ export function cancelAllDayDrag(root: HTMLElement) {
 export function bindAllDayTarget(host: Element, resolve: Zone["resolve"], drop: Zone["drop"], preview?: Zone["preview"]) {
   zones.set(host, { resolve, drop, preview });
 }
+/** A scheduled panel item needs its entire duration, even on a single free tile. */
+export function scheduledDestination(task: AllDayDrag, plan: Activity[], date: string, start: number, end = 1440): AllDayDestination | null {
+  const duration = task.reschedule?.duration;
+  if (!duration || start + duration > end || findOverlap(plan, start, duration, task.date === date ? task.id : undefined)) return null;
+  return { date, start, duration, label: date + " · " + toTime(start) + " · " + formatDuration(duration) };
+}
+
 export function bindAllDayTimeTarget(host: Element, plan: Activity[], minuteAt: (point: { clientX: number; clientY: number }) => number,
-  drop: ((from: string, id: string, span: Span) => Promise<boolean>) | undefined, date = "", preview?: (span: Span | null) => void) {
+  drop: ((from: string, id: string, span: Span) => Promise<boolean>) | undefined, date = "", preview?: (span: Span | null) => void, scheduledDate = date) {
   if (!drop) return;
-  bindAllDayTarget(host, (point) => {
+  bindAllDayTarget(host, (point, task) => {
     const minute = minuteAt(point);
     if (!Number.isFinite(minute) || minute < 0 || minute >= 1440) return null;
+    if (task?.reschedule && scheduledDate) return scheduledDestination(task, plan, scheduledDate, snap(minute));
     const span = freeSlotAt(plan, minute);
     return span ? { date, ...span } : null;
   }, (task, destination) => drop(task.date, task.id, { start: destination.start!, duration: destination.duration! }), (destination) => preview?.(destination ? { start: destination.start!, duration: destination.duration! } : null));
@@ -45,9 +56,9 @@ export function bindAllDaySource(handle: HTMLElement, task: AllDayDrag, busy: (v
       while (node) {
         const zone = zones.get(node);
         if (zone) {
-          const destination = zone.resolve(point);
+          const destination = zone.resolve(point, task);
           // A time target rejecting an overlap must not fall through to an all-day parent.
-          return destination && (!task.preserveTime || destination.preserveTime || destination.convertToAllDay) ? { node, zone, destination } : null;
+          return destination && (!task.preserveTime || destination.preserveTime || destination.convertToAllDay || (task.reschedule && destination.start !== undefined && destination.date)) ? { node, zone, destination } : null;
         }
         node = node.parentElement;
       }
@@ -73,9 +84,9 @@ export function bindAllDaySource(handle: HTMLElement, task: AllDayDrag, busy: (v
       }
       if (target) ghost!.classList.remove("is-invalid-preview");
       else ghost!.classList.add("is-invalid-preview");
-      ghost!.textContent = target ? `${target.destination.label ?? `${target.destination.date} · ${task.preserveTime && target.destination.preserveTime ? "Keep time" : target.destination.start === undefined ? "All-day" : toTime(target.destination.start)}`} · ${task.name}` : task.preserveTime ? "Unavailable · Choose a day or all-day section" : "Unavailable · Choose a day or free time";
+      ghost!.textContent = target ? `${target.destination.label ?? `${target.destination.date} · ${task.preserveTime && target.destination.preserveTime ? "Keep time" : target.destination.start === undefined ? "All-day" : toTime(target.destination.start)}`} · ${task.name}` : task.preserveTime && !task.reschedule ? "Unavailable · Choose a day or all-day section" : "Unavailable · Choose a day or free time";
       if (event.pointerType === "touch") {
-        if (target?.destination.duration) ghost!.textContent += " · " + formatDuration(target.destination.duration);
+        if (!task.reschedule && target?.destination.duration) ghost!.textContent += " · " + formatDuration(target.destination.duration);
         positionTouchPreview(ghost!, event);
       } else {
         ghost!.style.left = `${event.clientX + 12}px`; ghost!.style.top = `${event.clientY + 12}px`;
@@ -98,7 +109,11 @@ export function bindAllDaySource(handle: HTMLElement, task: AllDayDrag, busy: (v
     const finish = async (event?: PointerEvent) => {
       const target = dragging && event ? find(event) : null;
       cleanup();
-      try { if (target) await target.zone.drop(task, target.destination); }
+      try {
+        if (task.reschedule && target?.destination.start !== undefined) {
+          await task.reschedule.move(target.destination.date, target.destination.start);
+        } else if (target) await target.zone.drop(task, target.destination);
+      }
       catch (error) { console.error("TaskTime: all-day drop failed", error); }
       finally { if (dragging) busy(false); }
     };
