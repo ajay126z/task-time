@@ -364,10 +364,11 @@ it("builds the header layout menu from the active view and restores the prior la
   expect(data.weekLayout).toBe("blocks");
   expect(context.plugin.persist).toHaveBeenCalledOnce();
   context.mode = "month";
-  expect(open()).toEqual(["Day", "Week"]);
-  menuItems[0].click();
-  expect(context.mode).toBe("day");
-  expect(context.syncVisible).toHaveBeenCalledOnce();
+  expect(open()).toEqual(["Detailed", "Compact"]);
+  menuItems[1].click();
+  expect(context.mode).toBe("month");
+  expect(data.monthLayout).toBe("compact");
+  expect(context.syncVisible).not.toHaveBeenCalled();
 });
 
 it("renders each calendar layout without legacy inbox controls", () => {
@@ -609,7 +610,7 @@ it("opens Month from the toolbar and syncs the displayed grid", () => {
   root.all().find(n => n.textContent === "Month")!.onclick!();
   expect(plugin.syncDays.mock.calls[0][0]).toHaveLength(42);
   expect(root.querySelector(".tasktime-month-grid")).not.toBeNull();
-  expect(root.all().filter(n => n.tag === "select")).toHaveLength(0);
+  expect(root.all().filter(n => n.tag === "select").map(n => n.value)).toEqual(["detailed"]);
 });
 it("keeps the Day date in navigation and today's time in the clock controls", () => {
   vi.useFakeTimers();
@@ -649,7 +650,7 @@ it("orders layout, visibility and note controls before Add task across planner m
   for (const [mode, labels] of [
     ["day", ["Schedule layout", "Hide all-day tasks", "Hide quick add", "Show tasks list", "Day hours only", "Open selected Daily Note", "Add task"]],
     ["week", ["Schedule layout", "Hide all-day tasks", "Hide quick add", "Show tasks list", "Day hours only", "Add task"]],
-    ["month", ["Open selected Daily Note", "Add task"]],
+    ["month", ["Schedule layout", "Open selected Daily Note", "Add task"]],
   ] as const) {
     Object.assign(view, { contentEl: root, date: "2026-12-09", mode });
     view.refresh();
@@ -661,13 +662,12 @@ it("orders layout, visibility and note controls before Add task across planner m
     const nav = root.querySelector(".tasktime-actions")!;
     const views = root.querySelector(".tasktime-views")!;
     expect(views.children[0]).toBe(views.querySelector(".tasktime-mode-switch"));
+    expect(views.children[1]).toBe(views.querySelector(".tasktime-action-separator"));
+    expect(views.children[2]).toBe(views.querySelector(".tasktime-layout-picker"));
     if (mode !== "month") {
-      expect(views.children[1]).toBe(views.querySelector(".tasktime-action-separator"));
-      expect(views.children[2]).toBe(views.querySelector(".tasktime-layout-picker"));
       expect(nav.children[4].attrs["aria-label"]).toBe("View options");
       expect(nav.children[5]).toBe(nav.querySelector(".tasktime-action-separator"));
     } else {
-      expect(views.querySelector(".tasktime-layout-picker")).toBeNull();
       expect(nav.querySelector(".tasktime-action-separator")).toBeNull();
     }
     expect([...views.all(), ...nav.all()].filter(n => n.tag === "select" || (n.tag === "button" && !n.classList.contains("tasktime-visibility-menu"))).map(n => n.attrs["aria-label"]).filter(Boolean)).toEqual(labels);
@@ -2037,7 +2037,7 @@ it.each(["day", "week", "month"] as const)("dispatches every %s layout choice on
     item.click();
     item.click();
     expect(persist.mock.calls.length + render.mock.calls.length, title).toBe(item.checked ? 0 : 1);
-    expect(syncVisible).toHaveBeenCalledTimes(mode === "month" ? 1 : 0);
+    expect(syncVisible).not.toHaveBeenCalled();
   }
 });
 
@@ -2124,13 +2124,19 @@ it("changes Cycle presets once, keeps the anchor and restores the chosen length 
   expect(cells()).toHaveLength(42);
   expect(root.querySelector(".tasktime-cycle-grid")!.attrs["data-density"]).toBe("medium");
   expect(plugin.persist).toHaveBeenCalledOnce();
+  choose("Calendar month");
+  expect(cells()).toHaveLength(31);
+  expect(configuration(data)).toMatchObject({ cyclePeriod: "month", cycleWeeks: 6, cycleAnchor: "2026-12-07" });
   choose("Calendar quarter");
   expect(cells()).toHaveLength(92);
   expect(configuration(data)).toMatchObject({ cycleWeeks: 6, cyclePeriod: "quarter", cycleAnchor: "2026-12-07" });
+  choose("Calendar year");
+  expect(cells()).toHaveLength(365);
+  expect(root.querySelector(".tasktime-today")!.textContent).toBe("2026");
   choose("52 weeks");
   expect(cells()).toHaveLength(364);
   expect(root.querySelector(".tasktime-cycle-grid")!.attrs["data-density"]).toBe("dense");
-  expect(plugin.persist).toHaveBeenCalledTimes(3);
+  expect(plugin.persist).toHaveBeenCalledTimes(5);
 });
 
 it("switches Cycle between overview, day and partial-week context and drills into Week", () => {
@@ -2351,7 +2357,10 @@ it("groups Cycle measures and ranks the selected week's categories by included s
   expect(values(1)).toEqual(["0m", "0%"]);
   expect(summaries()[0].querySelector(".is-remainder")!.style["--tt-weight"]).toBe("30");
   expect(summaries()[1].querySelector(".is-remainder")!.style["--tt-weight"]).toBe("180");
-  root.querySelector(".tasktime-week-legend")!.children.find(n => n.textContent === "Work")!.onclick!();
+  const legend = root.querySelector(".tasktime-week-legend")!;
+  legend.scrollLeft = 80;
+  legend.children.find(n => n.textContent === "Work")!.onclick!();
+  expect(root.querySelector(".tasktime-week-legend")?.scrollLeft).toBe(80);
   expect(values(0)).toEqual(["2h"]);
   expect(summaries()[0].querySelector(".is-remainder")).toBeNull();
   expect(panel().querySelectorAll(".tasktime-cycle-category").map(n => n.textContent)).toEqual(["Work", "Meeting"]);
@@ -2479,4 +2488,32 @@ it("keeps exact availability distinct from block counts in all four strips", () 
       expect(root.querySelector(".tasktime-block-left")?.textContent, mode).toBe(later + " available");
     }
   } finally { vi.useRealTimers(); }
+});
+
+it("uses the Month layout selector to replace previews with distinct category dots", () => {
+  vi.stubGlobal("document", { activeElement: null });
+  const date = "2026-12-07";
+  const data = configuration({ activityColorsEnabled: true, activityColors: [
+    { tag: "#work", color: "#123456" }, { tag: "#home", color: "#654321" },
+  ] });
+  const plugin = { data, persist: vi.fn(), getAllDay: () => [], getPlan: (key: string) => key === date ?
+    ["Call #work", "Plan #work", "Rest #home"].map((name, i) => ({ name, id: name, start: 600 + i * 60, duration: 30 })) : [] };
+  const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+  Object.assign(view, { contentEl: root, mode: "month", date });
+  view.refresh();
+  const picker = root.querySelector(".tasktime-layout-picker")!.children.find(n => n.tag === "select")!;
+  expect(picker.value).toBe("detailed");
+  expect(picker.children.map(n => n.textContent)).toEqual(["Detailed", "Compact"]);
+  picker.value = "compact";
+  picker.onchange!();
+  expect(configuration(data).monthLayout).toBe("compact");
+  view.refresh();
+  expect(root.querySelector(".tasktime-month-preview")).toBeNull();
+  expect(root.querySelectorAll(".tasktime-month-day")).toHaveLength(42);
+  const dots = () => root.querySelector(".is-selected")!.querySelector(".tasktime-month-colors")!.children;
+  expect(dots().map(n => n.style["--tt-tint"])).toEqual(["#123456", "#654321"]);
+  data.activityColorsEnabled = false;
+  view.refresh();
+  expect(dots()).toHaveLength(1);
+  expect(root.querySelectorAll(".tasktime-month-colors")).toHaveLength(1);
 });

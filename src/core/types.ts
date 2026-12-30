@@ -62,6 +62,7 @@ export interface TaskTimeData {
   hideWeekAllDay: boolean;
   hideWeeklyNoteTasks: boolean;
   continuousMonthAgenda: boolean;
+  monthLayout: "detailed" | "compact";
   showMonthWeeks: boolean;
   showDayTimeline: boolean;
   enableWeekHorizontal: boolean;
@@ -85,7 +86,7 @@ export interface TaskTimeData {
   cyclePanelMode: "overview" | "tasks";
   cycleLayout: "calendar" | "grid";
   hideCyclePanel: boolean;
-  cyclePeriod: "weeks" | "quarter";
+  cyclePeriod: "weeks" | "month" | "quarter" | "year";
   cycleWeeks: number;
   cycleAnchor: string;
   cycleRange: BlockRange;

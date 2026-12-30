@@ -34,6 +34,7 @@ export function drawMonth(root: HTMLElement, options: {
   excludeBlockWeekends?: boolean;
   hours?: DayHours;
   showWeeks?: boolean;
+  compact?: boolean;
   date: string; today: string; weekStartsOn: number; clockFormat: "12h" | "24h";
   priorityTags: Record<TaskPriority, string>; tasks(date: string): Activity[];
   onMenu(point: TaskMenuPoint, day: string, task: Activity): void;
@@ -45,6 +46,7 @@ export function drawMonth(root: HTMLElement, options: {
   const days = monthDays(options.date, options.weekStartsOn);
   const cells = new Map<string, HTMLButtonElement>();
   const grid = root.createDiv({ cls: "tasktime-month-grid", attr: { "aria-label": "Month calendar" } });
+  if (options.compact) grid.addClass("is-compact-month");
   if (options.showWeeks === false) grid.addClass("without-week-numbers");
   else grid.createDiv({ cls: "tasktime-month-weekday", text: "Wk" });
   const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" });
@@ -96,55 +98,60 @@ export function drawMonth(root: HTMLElement, options: {
     if (day === selected) cell.addClass("is-selected");
     const top = cell.createSpan({ cls: "tasktime-month-day-top" });
     top.createSpan({ cls: "tasktime-month-number", text: String(parseKey(day).getDate()) });
-    if (events) {
-      cell.addClass("has-events");
-      if (!tasks.slice(0, 2).some(task => task.plainBullet)) cell.addClass("has-hidden-events");
-      top.createSpan({ cls: "tasktime-month-events", attr: { title: eventCount, "aria-hidden": "true" } });
-    }
-    if (total) {
-      const count = top.createSpan({ cls: "tasktime-month-count", text: `${done}/${total}`,
-        attr: { title: `${done} of ${total} tasks complete` } });
-      if (done === total) count.addClass("is-complete");
-      const meter = cell.createSpan({ cls: "tasktime-month-meter", attr: { "aria-hidden": "true" } });
-      meter.style.setProperty("--tasktime-month-progress", `${100 * done / total}%`);
-    } else if (tasks.length) {
-      top.createSpan({ cls: "tasktime-month-count", text: String(tasks.length) });
-    }
     bindAllDayTarget(cell, () => ({ date: day, preserveTime: true }), (task, target) => options.move(task.date, task.id, target.date));
-    // Narrow calendars hide previews. Reserve a small corner for distinct activity colors.
-    if (options.activityColors?.length) {
+    // Compact places dots under the date. Narrow Detailed cells use the same colors in the corner.
+    if (tasks.length && (options.compact || options.activityColors?.length)) {
       const colors = new Set<string>();
-      for (const task of tasks) {
-        const color = activityColor(task.name, options.activityColors)?.color;
-        if (color) colors.add(color);
-        if (colors.size === 3) break;
+      if (options.activityColors?.length) {
+        for (const task of tasks) {
+          const color = activityColor(task.name, options.activityColors)?.color;
+          if (color) colors.add(color);
+          if (colors.size === 3) break;
+        }
       }
+      if (!colors.size && options.compact) colors.add("var(--text-muted)");
       if (colors.size) {
         const dots = cell.createSpan({ cls: "tasktime-month-colors", attr: { "aria-hidden": "true" } });
         for (const color of colors) dots.createSpan().style.setProperty("--tt-tint", color);
       }
     }
-    for (const task of tasks.slice(0, 2)) {
-      const name = displayTaskName(task.name, options.priorityTags, task.plainBullet, options.activityColors);
-      const time = task.allDay ? "All-day" : formatClock(task.start, options.clockFormat);
-      const preview = cell.createSpan({ cls: `tasktime-month-preview${task.done ? " is-done" : ""}${task.allDay ? " is-all-day" : ""}`,
-        // Prevent the date button's native availability tooltip from covering this preview.
-        attr: { title: "", "aria-label": `${task.plainBullet ? "Event · " : ""}${time} · ${name} — Drag to another date` } });
-      if (!task.allDay) preview.setAttribute("data-tt-slot", day + "/" + task.start);
-      tintActivity(preview, task.name, options.activityColors);
-      if (task.plainBullet) preview.addClass("is-event");
-      if (!task.allDay) preview.createSpan({ cls: "tasktime-month-start", text: time });
-      preview.createSpan({ cls: "tasktime-month-name", text: taskTitleParts(name).map(part => part.text).join("") });
-      preview.classList.toggle("is-past", taskIsPast(task, day < options.today, day === options.today ? nowMin : null));
-      const range = task.allDay ? time : time + "–" + formatClock(task.start + task.duration, options.clockFormat)
-        + " · " + formatDuration(task.duration);
-      bindTaskTooltip(preview, task, range, options.priorityTags, options.activityColors);
-      markRepeat(preview, task);
-      bindTaskContext(preview, point => options.onMenu(point, day, task),
-        event => !("pointerType" in event && event.pointerType === "touch"));
-      bindAllDaySource(preview, { date: day, id: task.id, name: task.name, preserveTime: !task.allDay }, busy => options.busy(busy));
+    if (!options.compact) {
+      if (events) {
+        cell.addClass("has-events");
+        if (!tasks.slice(0, 2).some(task => task.plainBullet)) cell.addClass("has-hidden-events");
+        top.createSpan({ cls: "tasktime-month-events", attr: { title: eventCount, "aria-hidden": "true" } });
+      }
+      if (total) {
+        const count = top.createSpan({ cls: "tasktime-month-count", text: `${done}/${total}`,
+          attr: { title: `${done} of ${total} tasks complete` } });
+        if (done === total) count.addClass("is-complete");
+        const meter = cell.createSpan({ cls: "tasktime-month-meter", attr: { "aria-hidden": "true" } });
+        meter.style.setProperty("--tasktime-month-progress", `${100 * done / total}%`);
+      } else if (tasks.length) {
+        top.createSpan({ cls: "tasktime-month-count", text: String(tasks.length) });
+      }
+      for (const task of tasks.slice(0, 2)) {
+        const name = displayTaskName(task.name, options.priorityTags, task.plainBullet, options.activityColors);
+        const time = task.allDay ? "All-day" : formatClock(task.start, options.clockFormat);
+        const preview = cell.createSpan({ cls: `tasktime-month-preview${task.done ? " is-done" : ""}${task.allDay ? " is-all-day" : ""}`,
+          // Prevent the date button's native availability tooltip from covering this preview.
+          attr: { title: "", "aria-label": `${task.plainBullet ? "Event · " : ""}${time} · ${name} — Drag to another date` } });
+        if (!task.allDay) preview.setAttribute("data-tt-slot", day + "/" + task.start);
+        tintActivity(preview, task.name, options.activityColors);
+        if (task.plainBullet) preview.addClass("is-event");
+        if (!task.allDay) preview.createSpan({ cls: "tasktime-month-start", text: time });
+        preview.createSpan({ cls: "tasktime-month-name", text: taskTitleParts(name).map(part => part.text).join("") });
+        preview.classList.toggle("is-past", taskIsPast(task, day < options.today, day === options.today ? nowMin : null));
+        const range = task.allDay ? time : time + "–" + formatClock(task.start + task.duration, options.clockFormat)
+          + " · " + formatDuration(task.duration);
+        bindTaskTooltip(preview, task, range, options.priorityTags, options.activityColors);
+        markRepeat(preview, task);
+        bindTaskContext(preview, point => options.onMenu(point, day, task),
+          event => !("pointerType" in event && event.pointerType === "touch"));
+        bindAllDaySource(preview, { date: day, id: task.id, name: task.name, preserveTime: !task.allDay }, busy => options.busy(busy));
+      }
+      if (tasks.length > 2) cell.createSpan({ cls: "tasktime-month-more", text: `+${tasks.length - 2} more` });
     }
-    if (tasks.length > 2) cell.createSpan({ cls: "tasktime-month-more", text: `+${tasks.length - 2} more` });
     cell.onclick = () => options.select(day);
     cell.onkeydown = event => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;

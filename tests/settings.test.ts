@@ -641,6 +641,8 @@ it("starts with Cycle hidden and remembers an anchor across period switches", as
   expect(f.plugin.data.cycleWeeks).toBe(12);
   await f.render("Cycle length").change("6");
   await f.render("Cycle start date").change("2027-01-04");
+  await f.render("Planning period").change("month");
+  expect(configuration(f.plugin.data).cyclePeriod).toBe("month");
   await f.render("Planning period").change("quarter");
   expect(configuration(f.plugin.data)).toMatchObject({ cycleEnabled: true, cycleAnchor: "2027-01-04", cyclePeriod: "quarter" });
   expect(f.definitions().some(d => d.name === "Cycle length")).toBe(false);
@@ -657,4 +659,37 @@ it("keeps time insights opt-in and independent of the time strip", async () => {
   await f.render("Enable Cycle view").change(true);
   await f.render("Enable time insights").change(true);
   expect(configuration(f.plugin.data)).toMatchObject({ timeInsightsEnabled: true, timeBlocksEnabled: false });
+});
+
+it("configures calendar years, Month layout and independent Cycle durations", async () => {
+  const f = fixture({ cycleEnabled: true, timeBlocksEnabled: true });
+  expect(f.plugin.data).toMatchObject({ monthLayout: "detailed", cycleBlockDuration: 60, showCycleBlocks: true });
+  await f.render("Month layout").change("compact");
+  await f.render("Planning period").change("year");
+  for (const size of [10, 15, 30, 60]) {
+    await f.render("Cycle blocks").change(String(size));
+    expect(configuration(f.plugin.data)).toMatchObject({ cyclePeriod: "year", cycleBlockDuration: size, monthLayout: "compact" });
+  }
+  await f.render("Cycle blocks").change("0");
+  expect(configuration(f.plugin.data).showCycleBlocks).toBe(false);
+});
+
+it("places the independent Cycle range under Cycle blocks and preserves it when switched off", async () => {
+  const f = fixture({ cycleEnabled: true, timeBlocksEnabled: true, dayHoursEnabled: true, cycleRange: "full-day" });
+  const names = () => f.definitions().map(item => item.name);
+  const label = "Cycle block calculation range";
+  expect(names()[names().indexOf("Cycle blocks") + 1]).toBe(label);
+  expect(names()).not.toContain("Cycle calculation range");
+  for (const value of ["calendar", "full-day", "day-hours"]) {
+    await f.render(label).change(value);
+    expect(configuration(f.plugin.data).cycleRange).toBe(value);
+  }
+  expect(f.plugin.data.timeBlockCalculationRanges).toEqual({ day: "calendar", week: "calendar", month: "calendar" });
+  await f.render("Cycle blocks").change("0");
+  expect(names()).not.toContain(label);
+  expect(names()).toContain("Cycle calculation range");
+  await f.render("Cycle blocks").change("60");
+  expect(f.plugin.data.cycleRange).toBe("day-hours");
+  await f.render("Enable day hours").change(false);
+  expect(names()).not.toContain(label);
 });

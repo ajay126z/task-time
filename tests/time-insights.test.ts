@@ -36,3 +36,18 @@ it("compares categories including those appearing only in the previous period", 
     { name: "Meeting", minutes: 30, previous: 0 }, { name: "Uncategorized", minutes: 0, previous: 30 },
   ]);
 });
+
+it("compares a leap calendar year with the full prior year", () => {
+  const period = insightPeriods("2028-02-29", configuration({ cyclePeriod: "year" }));
+  expect(period.current).toHaveLength(366);
+  expect(period.previous).toHaveLength(365);
+  expect(period.previous[0]).toBe("2027-01-01");
+  expect(period.previous.at(-1)).toBe("2027-12-31");
+});
+
+it("compares a full calendar month with its preceding month of a different length", () => {
+  const periods = insightPeriods("2028-03-31", configuration({ cyclePeriod: "month" }));
+  expect(periods.current).toHaveLength(31);
+  expect(periods.previous).toHaveLength(29);
+  expect(periods.previous.at(-1)).toBe("2028-02-29");
+});

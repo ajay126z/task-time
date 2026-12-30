@@ -19,9 +19,9 @@ export function activeDayHours(data: TaskTimeData): DayHours | undefined {
   return { startHour, startMinute, endHour, endMinute, hideOutsideHours };
 }
 /** Resolve the range for block calculations without changing the calendar's display preference. */
-export function timeBlockHours(data: TaskTimeData, mode: keyof TaskTimeData["timeBlockCalculationRanges"]): DayHours | undefined {
+export function timeBlockHours(data: TaskTimeData, mode: keyof TaskTimeData["timeBlockCalculationRanges"] | "cycle"): DayHours | undefined {
   const hours = activeDayHours(data);
-  const range = data.timeBlockCalculationRanges[mode];
+  const range = mode === "cycle" ? data.cycleRange : data.timeBlockCalculationRanges[mode];
   if (!hours || range === "full-day") return undefined;
   return range === "day-hours" ? { ...hours, hideOutsideHours: true } : hours;
 }

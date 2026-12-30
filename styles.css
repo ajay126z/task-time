@@ -2357,6 +2357,31 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
   0%, 30% { stroke: var(--interactive-accent); stroke-width: 4; }
 }
 
+/* Compact Month leaves the agenda responsible for individual activities. */
+.tasktime-month-grid.is-compact-month {
+  --tt-month-row: 36px;
+  flex-basis: calc(42px + 6 * var(--tt-month-row));
+  grid-template-rows: 22px repeat(6, minmax(var(--tt-month-row), 1fr));
+  background: var(--tt-surface); border-color: var(--tt-line); gap: 2px; padding: 3px;
+}
+.is-mobile .tasktime-month-grid.is-compact-month { --tt-month-row: 44px; }
+.is-compact-month .tasktime-month-weekday,
+.tasktime-view .is-compact-month button.tasktime-month-week-number { background: transparent; color: var(--text-muted); }
+.tasktime-view .is-compact-month button.tasktime-month-week-number:hover { color: var(--text-accent); background: var(--tt-hover); }
+.tasktime-view .is-compact-month button.tasktime-month-day {
+  align-items: center; justify-content: center; gap: 2px; padding: 1px; border-radius: var(--radius-s);
+}
+.is-compact-month .tasktime-month-day .tasktime-month-day-top { min-height: 0; margin: 0; }
+.is-compact-month .tasktime-month-number { font-size: var(--tt-body); min-width: 23px; height: 23px; }
+.is-compact-month .tasktime-month-day-top:only-child { padding-bottom: 7px; }
+.is-compact-month .tasktime-month-colors {
+  position: static; display: flex; gap: 2px; height: 5px; pointer-events: none;
+}
+.is-compact-month .tasktime-month-colors span {
+  width: 5px; height: 5px; border-radius: 50%; background: var(--tt-tint);
+}
+.is-compact-month .is-other-month .tasktime-month-colors { opacity: .55; }
+
 /* Cycle keeps the date grid usable in a sidebar and beside a desktop agenda. */
 .tasktime-cycle > .tasktime-clock-pane {
   container-type: inline-size; gap: 4px; overscroll-behavior: contain; scrollbar-gutter: auto;
@@ -2667,6 +2692,37 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
 .tasktime-cycle-card-row:nth-child(2) { min-height: 20px; }
 .is-mobile .tasktime-cycle-card-row:not(:nth-child(2)) { min-height: 44px; }
 .tasktime-cycle-card-row button[aria-pressed="true"].tasktime-cycle-week { color: var(--text-on-accent); background: var(--interactive-accent); }
+
+/* Keep the thumb targets and the selected day visible on phone-width cycles. */
+.is-mobile .tasktime-cycle .tasktime-cycle-card { padding: 4px; }
+.is-mobile .tasktime-cycle .tasktime-cycle-card h4 {
+  position: sticky; top: 0; z-index: 2; background: var(--background-secondary); padding-block: 7px;
+}
+.is-mobile .tasktime-cycle .tasktime-cycle-cell { scroll-margin-block: 36px 6px; }
+.is-mobile .tasktime-cycle .tasktime-week-legend {
+  flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin;
+}
+.is-mobile .tasktime-cycle .tasktime-week-legend button { flex: none; white-space: nowrap; }
+.is-mobile .tasktime-cycle-panel .tasktime-cycle-panel-head {
+  position: sticky; top: 0; z-index: 2; background: var(--background-primary); padding-block: 3px;
+}
+.is-mobile .tasktime-cycle-panel .tasktime-cycle-panel-head button { min-width: 40px; min-height: 40px; }
+.is-mobile .tasktime-cycle-controls .tasktime-cycle-head select { flex: 1; min-width: 0; height: 40px; }
+.is-mobile .tasktime-view .tasktime-cycle-views button { min-height: 40px; }
+.is-mobile .tasktime-cycle .tasktime-cycle-calendar-key { gap: 4px 9px; font-size: 11px; }
+@container (max-width: 455px) {
+  .is-mobile .tasktime-cycle-grid { --tt-week: 30px; --tt-cycle-gap: 2px; }
+  .is-mobile .tasktime-cycle-grid .tasktime-cycle-sum { display: none; }
+  .is-mobile .tasktime-cycle-grid :is(.tasktime-cycle-weekdays, .tasktime-cycle-row) {
+    grid-template-columns: var(--tt-week) repeat(7, minmax(0, 1fr));
+  }
+  .is-mobile .tasktime-cycle-grid.is-weekly-breakdown { --tt-week: 48px; }
+  .is-mobile .tasktime-cycle .tasktime-cycle-weekdays { padding-block: 7px; font-size: 10px; }
+  .is-mobile .tasktime-cycle-controls { gap: 4px; }
+  .is-mobile .tasktime-cycle-head { padding-block: 2px; }
+  .is-mobile .tasktime-cycle-panel .tasktime-cycle-allocation { grid-template-columns: minmax(0, 1fr) auto 3em; }
+  .is-mobile .tasktime-cycle-panel .tasktime-cycle-allocation > div { grid-column: 1 / -1; grid-row: 2; height: 4px; }
+}
 
 /* Time insights */
 .tasktime-insights {

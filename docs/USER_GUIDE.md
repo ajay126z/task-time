@@ -541,18 +541,24 @@ Week Horizontal is a single grid: one shared time axis across the top, one row p
 
 Choose **Month** in the toolbar. The six-week calendar follows your configured week start. A filled circle marks today and an outline marks the selected date. With a calendar date focused, use Left and Right to move by a day, or Up and Down to move by a week.
 
-Dates with checkbox tasks show a completed/total count. Events are excluded. Dates with only events show the number of events. Narrow panes show a progress bar below the count. Wider panes preview up to two entries, with completed tasks last, and show how many more entries remain. Tinted labels identify all-day tasks. Timed tasks have an accent line and show their start time when space permits. The toolbar’s note and add buttons follow the selected date, including when you scroll the continuous agenda.
+Choose **Detailed** (default) or **Compact** in the layout menu beside Month or in **Settings → TaskTime → Month → Month layout**. TaskTime remembers the choice. On mobile, use the layout icon in the header or toolbar.
 
-The resizable agenda panel shows the selected day’s tasks by default. Enable **Settings → TaskTime → Month → Continuous Month agenda** to scroll through all days in the displayed month. Existing explicit preferences are retained. Hide the week-number column and its Week links with **Show week numbers in Month**. The preference is saved across restarts. Click a calendar date to jump to its section. Scrolling the agenda updates the selected calendar date without rebuilding the list; date headings remain visible while scrolling. Use **Add task**, completion checkboxes, nested checklists, and task menus there. The **Open day** calendar icon switches to that date's detailed schedule. Drag a task title in a month cell, or its grip in the task pane, onto another date. Dropping onto a calendar date retains timed tasks’ time and duration; all-day tasks stay untimed. Drop a timed task onto an agenda day’s **All-day** section to remove its time and move it to that Daily Note, keeping tags and children. Tags and nested items move to the destination Daily Note, with confirmation before creating a missing note. Occupied timed destinations are rejected.
+**Compact** shows up to three distinct category colors below each date. A single neutral dot marks activity when categories are disabled or no color matches. Select a date to see the individual entries in the agenda. Drag from the agenda to any date to reschedule.
+
+**Detailed** shows a completed/total count for dates with checkbox tasks. Events are excluded. Dates with only events show the number of events. Narrow panes show a progress bar below the count. Wider panes preview up to two entries, with completed tasks last, and show how many more entries remain. Tinted labels identify all-day tasks. Timed tasks have an accent line and show their start time when space permits. The toolbar’s note and add buttons follow the selected date, including when you scroll the continuous agenda.
+
+The resizable agenda panel shows the selected day’s tasks by default. Enable **Settings → TaskTime → Month → Continuous Month agenda** to scroll through all days in the displayed month. Existing explicit preferences are retained. Hide the week-number column and its Week links with **Show week numbers in Month**. The preference is saved across restarts. Click a calendar date to jump to its section. Scrolling the agenda updates the selected calendar date without rebuilding the list; date headings remain visible while scrolling. Use **Add task**, completion checkboxes, nested checklists, and task menus there. The **Open day** calendar icon switches to that date's detailed schedule. Drag a task title from a Detailed preview or use its grip in the task pane in either layout. Dropping onto a calendar date retains timed tasks’ time and duration; all-day tasks stay untimed. Drop a timed task onto an agenda day’s **All-day** section to remove its time and move it to that Daily Note, keeping tags and children. Tags and nested items move to the destination Daily Note, with confirmation before creating a missing note. Occupied timed destinations are rejected.
 
 ## Cycle view
 
 Turn on **Settings → TaskTime → Cycle → Enable Cycle view**. Cycle is off by default. Choose **Cycle** beside Month or run **TaskTime: Open Cycle**. The planner opens the period containing the selected date. Disabling Cycle returns any active Cycle pane to Month.
 
-- **Custom weeks** lets you set **Cycle length** from 1 to 52 whole weeks. The default is 12 weeks. For example, 6 weeks shows 42 dates, and the arrows move by six weeks. Switching to calendar quarters preserves your chosen length and start date. On first use, the anchor is the beginning of the current week. Set **Cycle start date** to a date in your preferred first week. TaskTime aligns it with your configured week start. Periods extend forward and backward from that week and stay anchored as time passes.
+- **Custom weeks** lets you set **Cycle length** from 1 to 52 whole weeks. The default is 12 weeks. For example, 6 weeks shows 42 dates, and the arrows move by six weeks. Switching to calendar months, quarters or years preserves your chosen length and start date. On first use, the anchor is the beginning of the current week. Set **Cycle start date** to a date in your preferred first week. TaskTime aligns it with your configured week start. Periods extend forward and backward from that week and stay anchored as time passes.
+- **Calendar month** runs from the first through the last date of the selected month. Use Grid to compare weeks or Calendar to see a single month card. The arrows move one month at a time. Time Insights compares the selected month with the previous calendar month.
 - **Calendar quarter** shows January–March, April–June, July–September or October–December. Blank cells before and after the quarter are outside the period. Only dates in the quarter count.
-- Open **Period** beside the date picker to choose 2, 4, 6, 8, 12, 13, 26 or 52 weeks, **Custom…** for any length from 1 to 52 weeks, or **Calendar quarter**. **Set cycle start date…** switches to weeks and anchors the first week to your chosen date.
-- Use the arrows to move one period at a time. The center button shows the cycle length (such as **12w**) or calendar quarter (such as **Q1**). Press it to show today's plan. Use the **YYYY-MM-DD** picker to jump to a date. Expand the time strip to see the full date range. On mobile you can swipe the navigation bar. With a navigation button focused, use Left or Right to change periods and Home to return to today.
+- **Calendar year** covers January 1 through December 31, including February 29 in leap years. A 52-week cycle always covers 364 days. Use Calendar for all twelve months or Grid to compare weeks, including partial weeks at both ends.
+- Open **Period** beside the date picker to choose 2, 4, 6, 8, 12, 13, 26 or 52 weeks, **Custom…** for any length from 1 to 52 weeks, **Calendar month**, **Calendar quarter** or **Calendar year**. **Set cycle start date…** switches to weeks and anchors the first week to your chosen date.
+- Use the arrows to move one period at a time. The center button shows the cycle length (such as **12w**), abbreviated month, calendar quarter (such as **Q1**) or year. Press it to show today's plan. Use the **YYYY-MM-DD** picker to jump to a date. Expand the time strip to see the full date range. On mobile you can swipe the navigation bar. With a navigation button focused, use Left or Right to change periods and Home to return to today.
 - Week labels count rows within the period by default. Enable **Calendar week numbers** to use calendar numbering instead.
 
 ### Choose a Cycle layout
@@ -601,11 +607,13 @@ The Grid menu groups views by what you want to compare.
 
 Category comparisons and filters require activity colors. The cycle overview and selected week use the same calculation window and weekend preferences. Overlapping minutes count once and go to the earliest-starting activity. Percentages use the scheduled time in the selected period.
 
+On phones, Calendar stacks month cards with the month name pinned as you scroll. Grid keeps all seven days visible and puts weekly details in the panel below. Swipe the category legend horizontally in Weekly distribution. Drag the divider to adjust the mobile panel height independently of desktop.
+
 Rows become more compact for longer cycles. Short cycles show hours inside the cells when space permits. The right column shows weekly scheduled time or available time and hides in very narrow panes.
 
-Cycle excludes your configured weekend days from totals by default. They stay visible with dashed borders. Toggle **Include weekends** in the toolbar or View options to count them. **Cycle calculation range** follows calendar visibility by default. You can also count the full day or always use configured day hours. With day hours disabled, all 24 hours count.
+Cycle excludes your configured weekend days from totals by default. They stay visible with dashed borders. Toggle **Include weekends** in the toolbar or View options to count them. With Day hours and Cycle blocks enabled, **Settings → TaskTime → Time blocks → Cycle block calculation range** follows calendar visibility by default. When blocks are off, **Cycle → Cycle calculation range** still controls capacity and Time Insights. You can also count the full day or always use configured day hours. With day hours disabled, all 24 hours count.
 
-With **Time blocks** enabled, choose **Cycle blocks** in Cycle settings to add a block summary. It starts off and has an independent 10, 15, 30 or 60 minute size. Enabling it from View options uses 60 minutes initially. A partially occupied slot is reserved, and a shortened final slot contributes fractional capacity. Available blocks exclude elapsed and already-started slots. For example, 12 five-day weeks at 09:00–17:00 give 480 one-hour blocks.
+When Cycle and Time blocks are enabled, choose **Settings → TaskTime → Time blocks → Cycle blocks**. Select **10**, **15**, **30** or **60 minutes** (default), or **Off** for calendar progress. Saved durations and visibility choices are preserved. A partially occupied slot is reserved, and a shortened final slot contributes fractional capacity. Available blocks exclude elapsed and already-started slots. For example, 12 five-day weeks at 09:00–17:00 give 480 one-hour blocks.
 
 ## Choosing which days to show in Week
 
@@ -752,7 +760,7 @@ In **Settings → TaskTime → Cycle**, turn on **Enable Cycle view**, then **En
 
 Use the arrows or date picker to review earlier cycles without creating notes. Close the report with **×** to return to the selected cycle. Switching to Day, Week or Month closes the report. To compare weeks within one cycle, enable activity colors and choose **Grid → Compare categories → Weekly distribution** in Cycle.
 
-- **Selected** and **Previous** compare consecutive cycles of your configured length or two adjacent calendar quarters.
+- **Selected** and **Previous** compare consecutive cycles of your configured length or adjacent calendar months, quarters or years.
 - **Capacity** counts the days and hours included by the view’s calculation settings. **Scheduled** counts timed tasks and events within those hours, counting overlapping minutes once. **Unplanned** includes past gaps. **Available from now** counts only time still free from now onward.
 - **Tasks done** includes all-day checkboxes on counted days and timed checkboxes that intersect counted hours. Events have no completion status. All-day tasks add no scheduled minutes.
 - **Scheduled time by category** uses your configured category tags when activity colors are enabled. Unmatched time appears under Uncategorized. Select a category to see which entries contributed minutes in either period, including categories that only appeared in the previous period.
@@ -765,8 +773,8 @@ Insights reflect the schedule in your notes and any active repeat previews. They
 
 Turn on **Settings → TaskTime → Time blocks → Enable time blocks**. This feature starts off. You can choose three things independently.
 
-1. **Duration** sets the length of one block in each view. Choose 10, 15, 30 or 60 minutes, or **Off** to hide that view’s summary.
-2. **[Calculation range](#time-block-calculation-range)** sets which hours count each day. Choose a different range for Day, Week and Month.
+1. **Duration** sets the length of one block in each view. Choose 10, 15, 30 or 60 minutes, or **Off** to disable block counts for that view.
+2. **[Calculation range](#time-block-calculation-range)** sets which hours count each day. Choose a different range for Day, Week, Month and Cycle.
 3. **Calculation scope** sets which dates count in [Week](#week-block-calculation-scope) and [Month](#month-block-calculation-scope). Day always uses the selected date.
 
 | Setting | New installation | What Off hides |
@@ -774,8 +782,9 @@ Turn on **Settings → TaskTime → Time blocks → Enable time blocks**. This f
 | Day blocks | 10 minutes | Day progress, block counts and day slices. The Clock shows planned time. |
 | Week blocks | 60 minutes | The summary in all Week layouts |
 | Month blocks | 60 minutes | Month progress, free counts and date availability tooltips |
+| Cycle blocks | 60 minutes | Block numbering and counts. Calendar progress remains visible. |
 
-If you previously used one shared duration, TaskTime keeps that duration for each view. Turning the master switch off preserves all three choices. Turning Day blocks off preserves your slice schedule. These settings leave grid lines, drag snapping and task times unchanged.
+If you previously used one shared duration, TaskTime keeps that duration for Day, Week and Month. Turning the master switch off preserves each choice. Turning Day blocks off preserves your slice schedule. These settings leave grid lines, drag snapping and task times unchanged.
 
 In full-day mode with 10-minute blocks at 14:00, the strip shows **Block 85/144**. There are **60 remaining** until midnight. If your only scheduled task runs from 15:00 to 16:00, the strip shows one hour scheduled and nine hours available. Expand it to see **54 available** blocks. At 14:01 the current block has already started, so 59 whole blocks remain and 53 are free.
 

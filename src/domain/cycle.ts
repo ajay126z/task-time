@@ -1,23 +1,29 @@
 import type { Activity, TaskTimeData } from "../core/types";
 import { activityColor, categoryLabel } from "./activity-colors";
-import { activeDayHours, visibleHours } from "./hours";
+import { timeBlockHours, visibleHours } from "./hours";
 import { addDays, dateKey, parseKey } from "./plan";
 import { periodBlocks, periodSchedule } from "./time-blocks";
 import { isWeekend, weekStart } from "./weekly";
 
 type PeriodSettings = Pick<TaskTimeData, "cyclePeriod" | "cycleWeeks" | "cycleAnchor" | "weekStartsOn">;
+const monthLabel = new Intl.DateTimeFormat(undefined, { month: "short" });
 const ordinal = (day: string) => Date.parse(day + "T00:00:00Z") / 86400000;
 
 /** Dates use local calendar days. UTC ordinals keep DST changes out of week arithmetic. */
 export function cyclePeriod(date: string, data: PeriodSettings) {
   const first = data.weekStartsOn;
   let start: string, length: number, label: string;
-  if (data.cyclePeriod === "quarter") {
+  if (data.cyclePeriod === "year") {
+    label = date.slice(0, 4);
+    start = label + "-01-01";
+    length = ordinal(label + "-12-31") - ordinal(start) + 1;
+  } else if (data.cyclePeriod === "month" || data.cyclePeriod === "quarter") {
     const value = parseKey(date);
-    const q = Math.floor(value.getMonth() / 3);
-    start = dateKey(new Date(value.getFullYear(), q * 3, 1));
-    length = ordinal(dateKey(new Date(value.getFullYear(), q * 3 + 3, 1))) - ordinal(start);
-    label = "Q" + (q + 1);
+    const span = data.cyclePeriod === "month" ? 1 : 3;
+    const index = Math.floor(value.getMonth() / span);
+    start = dateKey(new Date(value.getFullYear(), index * span, 1));
+    length = ordinal(dateKey(new Date(value.getFullYear(), (index + 1) * span, 1))) - ordinal(start);
+    label = span === 1 ? monthLabel.format(value) : "Q" + (index + 1);
   } else {
     const anchor = weekStart(data.cycleAnchor || "1970-01-05", first);
     length = data.cycleWeeks * 7;
@@ -38,9 +44,7 @@ export function shiftCycle(date: string, data: PeriodSettings, step: number) {
 export function cycleStats(days: string[], data: TaskTimeData, today: string, now: number,
   getPlan: (date: string) => readonly Activity[],
   onBooked?: (day: string, task: Activity, tag: string, minutes: number) => void) {
-  const active = activeDayHours(data);
-  const hours = !active || data.cycleRange === "full-day" ? undefined
-    : { ...active, hideOutsideHours: data.cycleRange === "day-hours" || active.hideOutsideHours };
+  const hours = timeBlockHours(data, "cycle");
   const { from, to } = visibleHours(hours);
   const duration = data.cycleBlockDuration;
   const included: string[] = [];

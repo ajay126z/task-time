@@ -1,3 +1,4 @@
+import { mobileUI } from "../mobile";
 import type { PlannerContext } from "./context";
 type PaneContext = Pick<PlannerContext, "mode" | "plugin" | "monthRatio" | "weekRatio" | "clockRatio" | "render" | "contentEl" | "busy">;
 
@@ -7,7 +8,9 @@ export function resizePlannerPanes(context: PaneContext, split: HTMLElement, upp
   const ratio = () => monthly ? context.monthRatio : weekly ? context.weekRatio : context.clockRatio;
   const setRatio = (value: number) => { if (monthly) context.monthRatio = value; else if (weekly) context.weekRatio = value; else context.clockRatio = value; };
   const storage = context.mode === "cycle" ? context.plugin.app : undefined;
-  const key = "tasktime:panel-height:cycle";
+  const mobileCycle = context.mode === "cycle" && mobileUI(context.contentEl.ownerDocument);
+  const key = mobileCycle ? "tasktime:panel-height:cycle-mobile" : "tasktime:panel-height:cycle";
+  const defaultRatio = context.mode === "month" && context.plugin.data.monthLayout === "compact" ? 50 : monthly && !mobileCycle ? 70 : 60;
   const saved: unknown = storage?.loadLocalStorage?.(key);
   if (typeof saved === "number" && saved >= 20 && saved <= 80) setRatio(saved);
   const commit = () => {
@@ -20,7 +23,7 @@ export function resizePlannerPanes(context: PaneContext, split: HTMLElement, upp
     divider.setAttribute("aria-valuenow", String(Math.round(ratio())));
   };
   applySize();
-  divider.ondblclick = () => { setRatio(monthly ? 70 : 60); commit(); };
+  divider.ondblclick = () => { setRatio(defaultRatio); commit(); };
   divider.onkeydown = (event) => {
     if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
     event.preventDefault();

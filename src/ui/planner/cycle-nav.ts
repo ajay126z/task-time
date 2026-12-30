@@ -1,5 +1,5 @@
 import { Modal, Setting, type Menu } from "obsidian";
-import { MAX_CYCLE_WEEKS } from "../../core/config";
+import { calendarPeriodLabels, CALENDAR_PERIODS, MAX_CYCLE_WEEKS } from "../../core/config";
 import { dateKey, parseKey } from "../../domain/plan";
 import { mobileUI } from "../mobile";
 import type { PlannerContext } from "./context";
@@ -9,10 +9,10 @@ type Context = Pick<PlannerContext, "plugin" | "date" | "selectDate" | "contentE
 const presets = [2, 4, 6, 8, 12, 13, 26, 52];
 const weekLabel = (weeks: number) => weeks === 1 ? "1 week" : weeks + " weeks";
 
-function changePeriod(context: Context, weeks: number | null, anchor?: string) {
+function changePeriod(context: Context, period: number | keyof typeof calendarPeriodLabels, anchor?: string) {
   const data = context.plugin.data;
-  data.cyclePeriod = weeks === null ? "quarter" : "weeks";
-  if (weeks !== null) data.cycleWeeks = weeks;
+  data.cyclePeriod = typeof period === "number" ? "weeks" : period;
+  if (typeof period === "number") data.cycleWeeks = period;
   if (anchor) data.cycleAnchor = anchor;
   context.selectDate(anchor ?? context.date);
   void context.plugin.persist();
@@ -54,18 +54,21 @@ class CycleOptions extends Modal {
 
 export function renderCyclePeriodMenu(context: Context, tools: HTMLElement) {
   const data = context.plugin.data;
-  const quarter = data.cyclePeriod === "quarter";
+  const weeksMode = data.cyclePeriod === "weeks";
   const mobile = mobileUI(tools.ownerDocument);
   const trigger = tools.createEl("button", { cls: "tasktime-cycle-period", text: "Period", attr: {
-    "aria-label": "Planning period · " + (quarter ? "Calendar quarter" : weekLabel(data.cycleWeeks)),
+    "aria-label": "Planning period · " + (data.cyclePeriod === "weeks" ? weekLabel(data.cycleWeeks) : calendarPeriodLabels[data.cyclePeriod]),
     "aria-haspopup": "menu", "aria-expanded": "false", "data-tt-nav": "period",
   } });
   const populate = (menu: Menu) => {
     for (const weeks of presets) menu.addItem(item => item.setTitle(weekLabel(weeks))
-      .setChecked(!quarter && weeks === data.cycleWeeks).onClick(oncePerOpening(() => changePeriod(context, weeks))));
+      .setChecked(weeksMode && weeks === data.cycleWeeks).onClick(oncePerOpening(() => changePeriod(context, weeks))));
     menu.addSeparator();
-    menu.addItem(item => item.setTitle("Calendar quarter").setChecked(quarter).onClick(oncePerOpening(() => changePeriod(context, null))));
-    menu.addItem(item => item.setTitle("Custom…").setChecked(!quarter && !presets.includes(data.cycleWeeks))
+    for (const period of CALENDAR_PERIODS) {
+      menu.addItem(item => item.setTitle(calendarPeriodLabels[period])
+        .setChecked(data.cyclePeriod === period).onClick(oncePerOpening(() => changePeriod(context, period))));
+    }
+    menu.addItem(item => item.setTitle("Custom…").setChecked(weeksMode && !presets.includes(data.cycleWeeks))
       .onClick(oncePerOpening(() => new CycleOptions(context, false).open())));
     menu.addItem(item => item.setTitle("Set cycle start date…").setIcon("calendar-days")
       .onClick(oncePerOpening(() => new CycleOptions(context, true).open())));

@@ -955,6 +955,24 @@ module.exports = class DesktopQA extends Plugin {
         const before = files();
         report("Checking Cycle layout and read-only navigation");
         try {
+          view.showPlanner("month");
+          const chooseMonth = async layout => {
+            const selector = navRoot.querySelector(".tasktime-layout-picker select");
+            selector.value = layout;
+            selector.dispatchEvent(new Event("change"));
+            await until(() => !!navRoot.querySelector(".is-compact-month") === (layout === "compact"));
+          };
+          await chooseMonth("compact");
+          assert.equal(navRoot.querySelectorAll(".tasktime-month-preview").length, 0);
+          assert.equal(navRoot.querySelectorAll(".tasktime-month-day").length, 42);
+          for (const width of [320, 390, 900]) {
+            navRoot.style.minWidth = navRoot.style.maxWidth = width + "px";
+            view.refresh();
+            const grid = navRoot.querySelector(".is-compact-month");
+            assert.ok(grid.scrollWidth <= grid.clientWidth + 1);
+            assert.ok(grid.querySelector(".tasktime-month-day").offsetHeight >= 36);
+          }
+          await chooseMonth("detailed");
           Object.assign(t.data, { cycleEnabled: true, cycleAnchor: day(1), cyclePeriod: "weeks",
             activityColorsEnabled: true, activityColors: [{ tag: "#work", color: "#5988aa" }],
             desktopTaskPanel: "auto", timeBlocksEnabled: true, showCycleBlocks: true });
@@ -1037,8 +1055,14 @@ module.exports = class DesktopQA extends Plugin {
           }
           body.addClass("is-mobile");
           try {
-            navRoot.style.minWidth = navRoot.style.maxWidth = "360px";
-            view.refresh();
+            for (const width of [320, 390, 430]) {
+              navRoot.style.minWidth = navRoot.style.maxWidth = width + "px";
+              view.refresh();
+              for (const el of [cycleControls(), navRoot.querySelector(".tasktime-clock-pane"), navRoot.querySelector(".tasktime-cycle-panel")]) {
+                assert.ok(el.scrollWidth <= el.clientWidth + 1, "Mobile Cycle overflow at " + width);
+              }
+              assert.ok(cycleControls().querySelector("select").offsetHeight >= 40);
+            }
             assert.equal(navRoot.querySelector(".tasktime-side-panel"), null);
             assert.ok(cells()[0].getBoundingClientRect().height >= 44);
             t.data.cycleLayout = "calendar";
@@ -1085,6 +1109,26 @@ module.exports = class DesktopQA extends Plugin {
           const boundary = cells()[41].getAttribute("data-cycle-date");
           navRoot.querySelector(".tasktime-next-period").click();
           assert.equal(view.date, moment(boundary).add(1, "day").format("YYYY-MM-DD"));
+          t.data.cyclePeriod = "month";
+          view.selectDate("2036-02-29");
+          assert.equal(cells().length, 29);
+          t.data.cycleLayout = "calendar";
+          view.refresh();
+          assert.equal(navRoot.querySelectorAll(".tasktime-cycle-card").length, 1);
+          assert.equal(cells().length, 29);
+          navRoot.querySelector(".tasktime-next-period").click();
+          assert.equal(view.date, "2036-03-01");
+          assert.equal(cells().length, 31);
+          t.data.cycleLayout = "grid";
+          t.data.cyclePeriod = "year";
+          view.selectDate("2036-02-29");
+          assert.equal(cells().length, 366);
+          assert.equal(navRoot.querySelector(".tasktime-today").textContent, "2036");
+          t.data.cycleLayout = "calendar";
+          view.refresh();
+          assert.equal(navRoot.querySelectorAll(".tasktime-cycle-card").length, 12);
+          assert.equal(cells().length, 366);
+          t.data.cycleLayout = "grid";
           t.data.cyclePeriod = "quarter";
           view.selectDate("2036-02-29");
           assert.equal(cells().length, 91);

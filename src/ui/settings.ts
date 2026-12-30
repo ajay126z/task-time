@@ -5,7 +5,7 @@ import { AppearancePreviews } from "./appearance-preview";
 import { blockSettings, activitySettings } from "./block-settings";
 import { repeatSettings } from "./repeat-settings";
 import { parseSlices } from "../domain/day-slices";
-import { MAX_CYCLE_WEEKS, normalizeCycleWeeks, BLOCK_DURATIONS, normalizeBlockRange, normalizeBlockDuration, HEADING_LEVELS, normalizeHeadingLevel, normalizeWeekDaysShown, WEEK_DAY_COUNTS } from "../core/config";
+import { calendarPeriodLabels, CALENDAR_PERIODS, normalizeCyclePeriod, MAX_CYCLE_WEEKS, normalizeCycleWeeks, BLOCK_DURATIONS, normalizeBlockRange, normalizeBlockDuration, HEADING_LEVELS, normalizeHeadingLevel, normalizeWeekDaysShown, WEEK_DAY_COUNTS } from "../core/config";
 import { toMinutes, toTime } from "../domain/plan";
 import { configuredHours, validHours } from "../domain/hours";
 import { App, Notice, Platform, PluginSettingTab } from "obsidian";
@@ -49,6 +49,21 @@ export class TaskTimeSettingTab extends PluginSettingTab {
         setting.settingEl.addClass("tasktime-setting");
         render(setting);
       } });
+    };
+    const rangeRow = (mode: "day" | "week" | "month" | "cycle", name: string) => {
+      row(name, "When day hours are disabled, all 24 hours count.", setting => {
+        setting.addDropdown(dd => dd
+          .addOption("calendar", "Follow calendar visibility")
+          .addOption("day-hours", "Always use day hours")
+          .addOption("full-day", "Always use 24 hours")
+          .setValue(mode === "cycle" ? d.cycleRange : d.timeBlockCalculationRanges[mode])
+          .onChange(async value => {
+            const range = normalizeBlockRange(value);
+            if (mode === "cycle") d.cycleRange = range;
+            else d.timeBlockCalculationRanges[mode] = range;
+            await this.plugin.persist();
+          }));
+      });
     };
     const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
     const bounds = configuredHours(d);
@@ -301,6 +316,13 @@ export class TaskTimeSettingTab extends PluginSettingTab {
 
     page(views, "Month", () => d.continuousMonthAgenda ? "Continuous" : "Selected day", "Agenda and week numbers");
     group("Calendar and agenda");
+    row("Month layout", "Detailed shows activity previews. Compact shows dates and activity dots.", setting => {
+      setting.addDropdown(dd => dd.addOption("detailed", "Detailed").addOption("compact", "Compact")
+        .setValue(d.monthLayout).onChange(async value => {
+          d.monthLayout = value === "compact" ? "compact" : "detailed";
+          await this.plugin.persist();
+        }));
+    });
     row("Continuous Month agenda", "Scroll through the month and highlight the focused date. Turn off to show only the selected day's tasks.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.continuousMonthAgenda).onChange(async value => { d.continuousMonthAgenda = value; await this.plugin.persist(); }));
     });
@@ -309,7 +331,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
     });
 
     const weekLabel = (weeks: number) => weeks === 1 ? "1 week" : weeks + " weeks";
-    page(views, "Cycle", () => d.cycleEnabled ? d.cyclePeriod === "quarter" ? "Calendar quarter" : weekLabel(d.cycleWeeks) : "Off",
+    page(views, "Cycle", () => d.cycleEnabled ? d.cyclePeriod === "weeks" ? weekLabel(d.cycleWeeks) : calendarPeriodLabels[d.cyclePeriod] : "Off",
       "Long-term planning, available time and time insights");
     group("Planning period");
     row("Enable Cycle view", "Add Cycle beside Month. Browsing a cycle reads existing notes without creating new ones.", setting => {
@@ -321,13 +343,16 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       }));
     });
     if (d.cycleEnabled) {
-      row("Planning period", "Use a custom number of weeks or calendar quarters starting in January, April, July and October.", setting => {
-        setting.addDropdown(dd => dd.addOption("weeks", "Custom weeks").addOption("quarter", "Calendar quarter")
-          .setValue(d.cyclePeriod).onChange(async value => {
-            d.cyclePeriod = value === "quarter" ? value : "weeks";
+      row("Planning period", "Choose a number of weeks or a calendar month, quarter or year.", setting => {
+        setting.addDropdown(dd => {
+          dd.addOption("weeks", "Custom weeks");
+          for (const period of CALENDAR_PERIODS) dd.addOption(period, calendarPeriodLabels[period]);
+          dd.setValue(d.cyclePeriod).onChange(async value => {
+            d.cyclePeriod = normalizeCyclePeriod(value);
             await this.plugin.persist();
             this.update();
-          }));
+          });
+        });
       });
       if (d.cyclePeriod === "weeks") {
         row("Cycle length", "Choose how many full weeks each cycle spans. Changing the length keeps your start date and notes intact.", setting => {
@@ -369,24 +394,8 @@ export class TaskTimeSettingTab extends PluginSettingTab {
           await this.plugin.persist();
         }));
       });
-      row("Cycle calculation range", "With day hours disabled, all 24 hours count.", setting => {
-        setting.addDropdown(dd => dd.addOption("calendar", "Follow calendar visibility").addOption("day-hours", "Always use day hours")
-          .addOption("full-day", "Always use 24 hours").setValue(d.cycleRange).onChange(async value => {
-            d.cycleRange = normalizeBlockRange(value);
-            await this.plugin.persist();
-          }));
-      });
-      if (d.timeBlocksEnabled) row("Cycle blocks", "Show block capacity and available slots alongside scheduled hours.", setting => {
-        setting.addDropdown(dd => {
-          dd.addOption("0", "Off");
-          for (const size of BLOCK_DURATIONS) dd.addOption(String(size), size + " minutes");
-          dd.setValue(d.showCycleBlocks ? String(d.cycleBlockDuration) : "0").onChange(async value => {
-            d.showCycleBlocks = value !== "0";
-            if (d.showCycleBlocks) d.cycleBlockDuration = normalizeBlockDuration(Number(value));
-            await this.plugin.persist();
-          });
-        });
-      });
+      // Cycle capacity and Insights still use this range without a block strip.
+      if (!d.timeBlocksEnabled || !d.showCycleBlocks) rangeRow("cycle", "Cycle calculation range");
     }
 
     page(views, "Blocks", () => d.blockShape, "Tile shape, spacing, density, labels and progress");
@@ -458,7 +467,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
 
     page(planning, "Time blocks", () => enabled(d.timeBlocksEnabled), "Durations, progress, counting rules and day slices");
     group("Progress summary");
-    row("Enable time blocks", "Show progress and free blocks in Day, Week and Month.", setting => {
+    row("Enable time blocks", "Show progress and availability in Day, Week, Month and enabled Cycle views.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.timeBlocksEnabled).onChange(async value => {
         d.timeBlocksEnabled = value;
         await this.plugin.persist();
@@ -484,18 +493,23 @@ export class TaskTimeSettingTab extends PluginSettingTab {
             });
           });
         });
-        if (d.dayHoursEnabled && d.blockDurations[mode]) {
-          row(`${label} block calculation range`, "When day hours are disabled, all 24 hours count.", setting => {
-            setting.addDropdown(dd => dd
-              .addOption("calendar", "Follow calendar visibility")
-              .addOption("day-hours", "Always use day hours")
-              .addOption("full-day", "Always use 24 hours")
-              .setValue(d.timeBlockCalculationRanges[mode]).onChange(async value => {
-                d.timeBlockCalculationRanges[mode] = normalizeBlockRange(value);
-                await this.plugin.persist();
-              }));
+        if (d.dayHoursEnabled && d.blockDurations[mode]) rangeRow(mode, label + " block calculation range");
+      }
+      if (d.cycleEnabled) {
+        row("Cycle blocks", "Choose the duration of each Cycle block. Off shows calendar progress instead.", setting => {
+          setting.addDropdown(dd => {
+            dd.addOption("0", "Off");
+            for (const size of BLOCK_DURATIONS) dd.addOption(String(size), size + " minutes");
+            dd.setValue(d.showCycleBlocks ? String(d.cycleBlockDuration) : "0").onChange(async value => {
+              const previous = d.showCycleBlocks;
+              d.showCycleBlocks = value !== "0";
+              if (d.showCycleBlocks) d.cycleBlockDuration = normalizeBlockDuration(Number(value));
+              await this.plugin.persist();
+              if (previous !== d.showCycleBlocks) this.update();
+            });
           });
-        }
+        });
+        if (d.dayHoursEnabled && d.showCycleBlocks) rangeRow("cycle", "Cycle block calculation range");
       }
       if (d.blockDurations.week || d.blockDurations.month) group("Counting rules");
       if (d.blockDurations.week) row("Week block calculation scope", "Count displayed dates, all seven days or only working days in the week containing the first displayed date.", setting => {

@@ -9,6 +9,12 @@ import { DEFAULT_PRIORITY_TAGS } from "../domain/priority";
 export const DATA_VERSION = 9;
 export const DEFAULT_GRID_INTERVAL = 30;
 export const MAX_CYCLE_WEEKS = 52;
+export const CALENDAR_PERIODS = ["month", "quarter", "year"] as const;
+export const calendarPeriodLabels = { month: "Calendar month", quarter: "Calendar quarter", year: "Calendar year" };
+
+export function normalizeCyclePeriod(value: unknown): TaskTimeData["cyclePeriod"] {
+  return CALENDAR_PERIODS.find(period => period === value) ?? "weeks";
+}
 export function normalizeCycleWeeks(value: unknown): number {
   return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= MAX_CYCLE_WEEKS ? value : 12;
 }
@@ -117,6 +123,7 @@ export function configuration(raw: unknown): TaskTimeData {
     continuousMonthAgenda: d.continuousMonthAgenda === true,
     showDayTimeline: d.showDayTimeline !== false,
     enableWeekHorizontal: d.enableWeekHorizontal !== false,
+    monthLayout: d.monthLayout === "compact" ? "compact" : "detailed",
     showMonthWeeks: d.showMonthWeeks !== false,
     repeatsEnabled: d.repeatsEnabled === true,
     showFutureRepeats: d.showFutureRepeats !== false,
@@ -145,12 +152,12 @@ export function configuration(raw: unknown): TaskTimeData {
     cyclePanelMode: d.cyclePanelMode === "tasks" ? "tasks" : "overview",
     cycleLayout: d.cycleLayout === "calendar" ? "calendar" : "grid",
     hideCyclePanel: d.hideCyclePanel === true,
-    cyclePeriod: d.cyclePeriod === "quarter" ? "quarter" : "weeks",
+    cyclePeriod: normalizeCyclePeriod(d.cyclePeriod),
     cycleWeeks: normalizeCycleWeeks(d.cycleWeeks),
     cycleAnchor: typeof d.cycleAnchor === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.cycleAnchor) && dateKey(parseKey(d.cycleAnchor)) === d.cycleAnchor ? d.cycleAnchor : "",
     cycleRange: normalizeBlockRange(d.cycleRange),
     cycleBlockDuration: BLOCK_DURATIONS.find(value => value === d.cycleBlockDuration) ?? 60,
-    showCycleBlocks: d.showCycleBlocks === true,
+    showCycleBlocks: d.showCycleBlocks !== false,
     excludeCycleWeekends: d.excludeCycleWeekends !== false,
     showCycleWeekNumbers: d.showCycleWeekNumbers === true,
     weekStartsOn: Number.isInteger(d.weekStartsOn) && d.weekStartsOn! >= 0 && d.weekStartsOn! <= 6 ? d.weekStartsOn! : 1,

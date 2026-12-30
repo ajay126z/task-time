@@ -85,3 +85,39 @@ it("compares only complete weeks and counts availability from now within day hou
   expect(weekBreakdown(stats, c.slice(0, 3), b).change).toBeUndefined();
   expect(weekBreakdown(stats, c, b.slice(2)).change).toBeUndefined();
 });
+
+it("includes every day and partial week of a calendar year independently of anchored weeks", () => {
+  const data = configuration({ cyclePeriod: "year", cycleWeeks: 52, weekStartsOn: 0 });
+  const leap = cyclePeriod("2028-02-29", data);
+  expect(leap).toMatchObject({ start: "2028-01-01", end: "2028-12-31", label: "2028", offset: 6, weeks: 54 });
+  expect(leap.days).toHaveLength(366);
+  expect(shiftCycle(leap.end, data, 1)).toBe("2029-01-01");
+  expect(shiftCycle(leap.start, data, -1)).toBe("2027-01-01");
+  expect(cyclePeriod("2027-01-01", data).days).toHaveLength(365);
+});
+
+it("uses exact calendar months across leap days, partial weeks and year boundaries", () => {
+  const data = configuration({ cyclePeriod: "month", cycleWeeks: 4, weekStartsOn: 1 });
+  expect(cyclePeriod("2028-02-12", data)).toMatchObject({ start: "2028-02-01", end: "2028-02-29", offset: 1, weeks: 5 });
+  expect(cyclePeriod("2027-02-14", data).days).toHaveLength(28);
+  expect(cyclePeriod("2026-11-01", data).weeks).toBe(6);
+  expect(shiftCycle("2027-01-31", data, -1)).toBe("2026-12-01");
+  expect(shiftCycle("2026-12-31", data, 1)).toBe("2027-01-01");
+});
+
+it("uses the Cycle range independently of the visible calendar and other views", () => {
+  const data = configuration({ dayHoursEnabled: true, startHour: 9, endHour: 17, cycleBlockDuration: 60 });
+  const day = "2026-12-07";
+  const count = () => cycleStats([day], data, day, 720, () => []).blocks.total;
+  for (const hidden of [false, true]) {
+    data.hideOutsideHours = hidden;
+    data.cycleRange = "calendar";
+    expect(count()).toBe(hidden ? 8 : 24);
+    data.cycleRange = "full-day";
+    expect(count()).toBe(24);
+    data.cycleRange = "day-hours";
+    expect(count()).toBe(8);
+  }
+  data.dayHoursEnabled = false;
+  expect(count()).toBe(24);
+});

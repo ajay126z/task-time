@@ -38,11 +38,11 @@ Prefer to start on the calendar? Drag across free time from 09:00 to 11:00 and t
 
 **Week** offers vertical and horizontal timelines, Blocks and a task list. Set the number of days separately for desktop and mobile. With [Weekly Tasks](docs/USER_GUIDE.md#checklists-bullets-and-weekly-task-lists) enabled, drag an item from your Weekly Note to the day you want to do it.
 
-**Month** shows upcoming activities and completion counts. Select a date to see its agenda, move an entry to another day, or click a week number to open the week.
+**Month** offers **Detailed** for activity previews and completion counts, and **Compact** for dates with category dots. Select a date to see its agenda, move an entry to another day, or click a week number to open the week.
 
 ![May calendar with week numbers, shaded weekends and the May 15 agenda below](docs/images/month.png)
 
-**[Cycle](docs/USER_GUIDE.md#cycle-view)** shows 1–52 weeks or a calendar quarter. It defaults to 12 weeks when enabled. Use the period menu to change the length. Choose **Calendar** for month cards or **Grid** to compare workload, free time or categories across weeks. Use **Overview** to review time and completion, then switch to **Tasks** to plan the same week or day. TaskTime remembers your mode after restart. Enable it under **Settings → TaskTime → Cycle**.
+**[Cycle](docs/USER_GUIDE.md#cycle-view)** shows 1–52 weeks or a calendar month, quarter or year. It defaults to 12 weeks when enabled. Use the period menu to change the length. Choose **Calendar** for month cards or **Grid** to compare workload, free time or categories across weeks. Use **Overview** to review time and completion, then switch to **Tasks** to plan the same week or day. TaskTime remembers your mode after restart. Enable it under **Settings → TaskTime → Cycle**.
 
 Open **TaskTime: Open weekly planner in main pane** for a full tab. The ribbon opens the sidebar. On a phone, swipe the date bar to navigate. In the main pane, tap the grid in the header to change layouts. In the sidebar, full screen or a pane with a hidden header, use the layout and eye buttons in the planner.
 

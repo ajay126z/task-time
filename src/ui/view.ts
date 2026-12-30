@@ -110,7 +110,9 @@ export class TaskTimeView extends ItemView {
   private clockRatio = 60;
   private weekRatio = 60;
   private monthRatio = 70;
+  private compactMonthRatio = 50;
   private cycleRatio = 70;
+  private mobileCycleRatio = 60;
   private busy = false; // true while a timeline or dial drag is in progress
   private dirty = false;
   private tlScroll: number | null = null;
@@ -183,8 +185,17 @@ export class TaskTimeView extends ItemView {
       get contentEl() { return view.contentEl; },
       get clockRatio() { return view.clockRatio; }, set clockRatio(value) { view.clockRatio = value; },
       get weekRatio() { return view.weekRatio; }, set weekRatio(value) { view.weekRatio = value; },
-      get monthRatio() { return view.mode === "cycle" ? view.cycleRatio : view.monthRatio; },
-      set monthRatio(value) { if (view.mode === "cycle") view.cycleRatio = value; else view.monthRatio = value; },
+      get monthRatio() {
+        if (view.mode === "cycle") return mobileUI(view.contentEl.ownerDocument) ? view.mobileCycleRatio : view.cycleRatio;
+        return view.plugin.data.monthLayout === "compact" ? view.compactMonthRatio : view.monthRatio;
+      },
+      set monthRatio(value) {
+        if (view.mode === "cycle") {
+          if (mobileUI(view.contentEl.ownerDocument)) view.mobileCycleRatio = value;
+          else view.cycleRatio = value;
+        } else if (view.plugin.data.monthLayout === "compact") view.compactMonthRatio = value;
+        else view.monthRatio = value;
+      },
       render: (...args) => view.render(...args),
       syncVisible: (...args) => view.syncVisible(...args),
       selectDate: (...args) => view.selectDate(...args),
@@ -371,6 +382,7 @@ export class TaskTimeView extends ItemView {
     const oldScroll = root.querySelector(".tasktime-week-horizontal") ?? root.querySelector(".tasktime-tl-scroll");
     if (oldScroll && !this.centerTimeline) this.tlScroll = oldScroll.scrollLeft;
     if (this.mode === "week" && oldScroll && (!mobileUI(root.ownerDocument) || oldScroll.classList.contains("tasktime-week-horizontal"))) { this.horizontalWeekScroll = oldScroll.scrollLeft; this.horizontalWeekTop = oldScroll.scrollTop; }
+    const legendScroll = this.mode === "cycle" ? root.querySelector(".tasktime-week-legend")?.scrollLeft : undefined;
     const oldWeek = root.querySelector(".tasktime-week-body");
     const layout = this.minimalBlocks ? "blocks" : this.mode === "day" ? this.plugin.data.dayLayout : this.plugin.data.weekLayout;
     const layoutKey = this.mode + "/" + (this.mode === "cycle" ? this.plugin.data.cycleLayout : this.minimalBlocks ? "minimal" : layout);
@@ -439,6 +451,10 @@ export class TaskTimeView extends ItemView {
         this.resizePanes(split, upper, divider, lower, false);
       } else upper.addClass("tasktime-fill-pane");
       const stats = drawCycle(upper, controls, context, period, today, nowMin, display);
+      if (legendScroll) {
+        const legend = upper.querySelector(".tasktime-week-legend");
+        if (legend) legend.scrollLeft = legendScroll;
+      }
       if (lower) {
         drawCyclePanel(lower, context, period, stats, display, today, nowMin);
         lower.scrollTop = display.resetPanel ? 0 : listScroll;
@@ -481,6 +497,7 @@ export class TaskTimeView extends ItemView {
       const upper = split.createDiv({ cls: "tasktime-clock-pane" });
       let repaint: (day: string, selected: string) => void;
       const monthCells = drawMonth(upper, {
+        compact: this.plugin.data.monthLayout === "compact",
         registerUpdate: update => { repaint = update; },
         activityColors: enabledActivityColors(this.plugin.data),
         hours: timeBlockHours(this.plugin.data, "month"),
