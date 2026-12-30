@@ -389,10 +389,11 @@ export class TaskTimeView extends ItemView {
     const mode = this.mode;
     if (mode !== "cycle" && !this.minimalBlocks) drawBlockSummary(root, mode, this.date, today, nowMin, this.plugin.data, day => this.plugin.getPlan(day),
       mode === "week" ? this.displayedDays : [this.date], this.blockDetails[mode], open => { this.blockDetails[mode] = open; this.render(); });
-    if (navFocus) root.querySelector<HTMLElement>('[data-tt-nav="' + navFocus + '"]')?.focus({ preventScroll: true });
+    if (navFocus && mode !== "cycle") root.querySelector<HTMLElement>('[data-tt-nav="' + navFocus + '"]')?.focus({ preventScroll: true });
     if (mode === "cycle") {
       const period = cyclePeriod(this.date, this.plugin.data);
       this.syncCycle(period);
+      const controls = root.createDiv({ cls: "tasktime-cycle-controls" });
       const split = root.createDiv({ cls: "tasktime-split tasktime-cycle" });
       const upper = split.createDiv({ cls: "tasktime-clock-pane" });
       const context = this.renderContext;
@@ -403,11 +404,12 @@ export class TaskTimeView extends ItemView {
         lower = split.createDiv({ cls: "tasktime-task-pane tasktime-cycle-panel" });
         this.resizePanes(split, upper, divider, lower, false);
       } else upper.addClass("tasktime-fill-pane");
-      const stats = drawCycle(upper, context, period, today, nowMin, display);
+      const stats = drawCycle(upper, controls, context, period, today, nowMin, display);
       if (lower) {
         drawCyclePanel(lower, context, period, stats, display, today, nowMin);
         lower.scrollTop = display.resetPanel ? 0 : listScroll;
       }
+      if (navFocus) root.querySelector<HTMLElement>('[data-tt-nav="' + navFocus + '"]')?.focus({ preventScroll: true });
       split.onkeydown = event => {
         if (event.key !== "Escape" || event.defaultPrevented || this.busy || !display.selection) return;
         event.stopPropagation();

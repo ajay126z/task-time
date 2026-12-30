@@ -2251,3 +2251,73 @@ it.each(["week", "cycle"])("folds day lists individually and together in %s with
   expect(toggles().every(b => b.attrs["aria-expanded"] === "true")).toBe(true);
   expect(plugin.syncDay).not.toHaveBeenCalled();
 });
+
+it("opens Weekly Tasks directly, changes weeks and returns to the overview without reloading", () => {
+  const { root, weeks, plugin } = cycleFixture({ hideCyclePanel: true });
+  const control = (key: string) => root.all().find(node => node.attrs["data-tt-nav"] === "cycle-" + key)!;
+  control("week").onclick!();
+  expect(root.querySelectorAll(".tasktime-week-task-day")).toHaveLength(7);
+  const picker = control("week-picker");
+  expect(picker.children).toHaveLength(12);
+  picker.value = picker.children[11].value;
+  picker.onchange!();
+  expect(weeks()[11].attrs["aria-pressed"]).toBe("true");
+  control("overview").onclick!();
+  expect(root.querySelector(".tasktime-cycle-panel-head")!.children[0].textContent).toBe("Cycle overview");
+  expect(plugin.syncDays).toHaveBeenCalledOnce();
+});
+
+it("keeps Cycle block totals in the expandable time strip", () => {
+  const { root, view } = cycleFixture({ timeBlocksEnabled: true, showCycleBlocks: true });
+  const strip = () => root.querySelector(".tasktime-cycle-stats")! as Node & { open: boolean };
+  expect(strip().open).toBe(false);
+  expect(strip().querySelector(".tasktime-cycle-blocks")!.textContent).toContain("reserved");
+  const summary = strip().querySelector(".tasktime-block-summary")!;
+  (summary.onclick as unknown as (event: { preventDefault(): void }) => void)({ preventDefault() {} });
+  view.refresh();
+  expect(strip().open).toBe(true);
+});
+
+it("filters by a secondary category and uses its exact minutes in the week total", () => {
+  const { root, view, plugin, cells } = cycleFixture({ activityColorsEnabled: true, cycleWeeks: 1 });
+  Object.assign(plugin, { getPlan: (day: string) => day === "2026-12-07" ? [
+    { name: "Plan #task/work", start: 600, duration: 120 },
+    { name: "Call #task/meeting", start: 720, duration: 30 },
+  ] : [] });
+  const metric = root.querySelector(".tasktime-cycle-metric")!;
+  metric.value = "#task/meeting";
+  metric.onchange!();
+  expect(cells()[0].attrs.title).toContain("Meeting 30m");
+  expect(root.querySelectorAll(".tasktime-cycle-sum")[1].textContent).toBe("30m");
+  view.refresh();
+  expect(root.querySelector(".tasktime-cycle-metric")!.value).toBe("#task/meeting");
+});
+
+it("groups Cycle measures and ranks the selected week's categories by included scheduled minutes", () => {
+  const { root, weeks, plugin, cells } = cycleFixture({ activityColorsEnabled: true, cycleWeeks: 2, excludeCycleWeekends: true });
+  Object.assign(plugin, { getPlan: (day: string) => {
+    const task = (name: string, start: number, duration: number) => ({ name, start, duration });
+    if (day === "2026-12-07") return [task("#task/work", 540, 90), task("#task/meeting", 600, 60)];
+    if (day === "2026-12-12") return [task("Weekend", 540, 240)];
+    if (day === "2026-12-14") return [task("Other", 540, 180)];
+    return [];
+  } });
+  const metric = () => root.querySelector(".tasktime-cycle-metric")!;
+  expect(metric().children.map(n => n.attrs.label)).toEqual(["Time", "Compare categories", "Filter by category"]);
+  metric().value = "categories";
+  metric().onchange!();
+  expect(cells()[0].attrs.title).toContain("Work 1h 30m");
+  metric().value = "weekly";
+  metric().onchange!();
+  const bars = root.querySelectorAll(".tasktime-cycle-mix");
+  expect(bars).toHaveLength(2);
+  expect(bars[0].children.map(part => part.style["--tt-weight"])).toEqual(["90", "30"]);
+  weeks()[0].onclick!();
+  const panel = () => root.querySelector(".tasktime-cycle-panel")!;
+  expect(panel().querySelectorAll(".tasktime-cycle-category").map(n => n.textContent)).toEqual(["Work", "Meeting"]);
+  expect(panel().querySelectorAll(".tasktime-cycle-share").map(n => n.textContent)).toEqual(["75%", "25%"]);
+  weeks()[1].onclick!();
+  expect(panel().querySelector(".tasktime-cycle-category")!.textContent).toBe("Uncategorized");
+  expect(panel().querySelector(".tasktime-cycle-share")!.textContent).toBe("100%");
+  expect(root.querySelector(".tasktime-cycle-stats")!.all().some(n => n.textContent === "Available")).toBe(true);
+});

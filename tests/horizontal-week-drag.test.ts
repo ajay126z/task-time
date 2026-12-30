@@ -747,6 +747,24 @@ describe("Blocks calendar", () => {
     expect(content.querySelector(".tasktime-category-icon")).toBeTruthy();
   });
 
+  it("frames the free minutes on both sides of a partial Week rectangle", () => {
+    const { col } = grid(true, [{ ...source, start: 530, duration: 30 }]);
+    const tile = col.children[0];
+    const gaps = tile.querySelectorAll(".tasktime-block-remainder");
+    expect(gaps.map(g => [g.style["--tt-from"], g.style["--tt-to"]])).toEqual([["0%", "25%"], ["75%", "100%"]]);
+    expect(parseFloat(gaps[0].style["--tt-progress"])).toBeCloseTo(100 * 10 / 15);
+    expect(gaps[1].style["--tt-progress"]).toBe("0%");
+    expect(tile.querySelector(".tasktime-paint-gap")).toBeNull();
+  });
+
+  it("keeps connected Week rectangles continuous across full rows and a cropped last hour", () => {
+    const { col } = grid(true, [{ ...source, start: 530, duration: 125 }]);
+    const gaps = col.querySelectorAll(".tasktime-block-remainder");
+    expect(gaps.map(g => [g.style["--tt-from"], g.style["--tt-to"]])).toEqual([["0%", "25%"], ["80%", "100%"]]);
+    expect(col.children[1].querySelector(".tasktime-block-remainder")).toBeNull();
+    expect(col.querySelectorAll(".joins-next")).toHaveLength(2);
+  });
+
   it("scales elapsed shading to the occupied portion without changing the current minute", () => {
     const { col } = grid(true, [{ ...source, start: 520, duration: 20 }]);
     const tile = col.children[0];

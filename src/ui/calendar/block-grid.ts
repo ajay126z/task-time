@@ -41,6 +41,7 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
   const step = size * across;
   const rows = Math.ceil((to - from) / step);
   const paint = o.paint;
+  const weekRectangles = !single && (o.blockShape ?? "rectangle") === "rectangle";
   if (paint) body.addClass("is-painting");
   const appearance = blockAppearance(wrap, o, from, to);
   const density = o.blockDensity === "compact" ? 0.8 : o.blockDensity === "roomy" ? 1.4 : 1;
@@ -206,12 +207,21 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
         if (paint) button.disabled = true;
         else gestures.bind(button, day, cell, a);
       }
-      if (paint) {
+      if (paint || weekRectangles) {
         for (const gap of tileGaps(cell, entries)) {
-          if (gap.duration < MIN_ACTIVITY) continue;
-          const slot = tile.createEl("button", { cls: "tasktime-paint-gap" });
-          positionInTile(slot, cell, gap);
-          paintTarget(slot, gap);
+          if (paint && gap.duration >= MIN_ACTIVITY) {
+            const slot = tile.createEl("button", { cls: "tasktime-paint-gap" });
+            positionInTile(slot, cell, gap);
+            paintTarget(slot, gap);
+          } else if (weekRectangles) {
+            // Restore the grid only in free minutes. Keep the existing gesture targets.
+            const rest = tile.createSpan({ cls: "tasktime-block-remainder", attr: { "aria-hidden": "true" } });
+            positionInTile(rest, cell, gap);
+            if (now !== null && now >= start && now < end && o.showBlockProgress !== false) {
+              const elapsed = Math.min(1, Math.max(0, (now - gap.start) / gap.duration));
+              rest.style.setProperty("--tt-progress", 100 * elapsed + "%");
+            }
+          }
         }
       }
     }

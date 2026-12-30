@@ -954,6 +954,7 @@ module.exports = class DesktopQA extends Plugin {
         report("Checking Cycle layout and read-only navigation");
         try {
           Object.assign(t.data, { cycleEnabled: true, cycleAnchor: day(1), cyclePeriod: "weeks",
+            activityColorsEnabled: true, activityColors: [{ tag: "#work", color: "#5988aa" }],
             desktopTaskPanel: "auto", timeBlocksEnabled: true, showCycleBlocks: true });
           view.showPlanner("cycle");
           await wait(300);
@@ -963,6 +964,23 @@ module.exports = class DesktopQA extends Plugin {
           assert.ok(navRoot.querySelectorAll(".tasktime-cycle-month").length >= 3);
           assert.equal(navRoot.querySelector(".tasktime-cycle-panel-head h4").textContent, "Cycle overview");
           assert.ok(navRoot.querySelector(".tasktime-cycle-blocks"));
+          const cycleControls = () => navRoot.querySelector(".tasktime-cycle-controls");
+          assert.ok(navRoot.querySelector(".tasktime-layout-icon svg"), "Grid icon visible");
+          const strip = () => cycleControls().querySelector(".tasktime-block-panel");
+          assert.equal(strip().open, false);
+          strip().querySelector("summary").click();
+          assert.equal(strip().open, true);
+          assert.ok(strip().querySelector(".tasktime-cycle-blocks").offsetHeight);
+          strip().querySelector("summary").click();
+          cycleControls().querySelector('[data-tt-nav="cycle-week"]').click();
+          assert.equal(navRoot.querySelector(".tasktime-cycle-week-picker").options.length, 12);
+          cycleControls().querySelector('[data-tt-nav="cycle-overview"]').click();
+          assert.equal(navRoot.querySelector(".tasktime-cycle-panel-head h4").textContent, "Cycle overview");
+          const metric = cycleControls().querySelector(".tasktime-cycle-metric");
+          metric.value = "weekly";
+          metric.dispatchEvent(new Event("change"));
+          assert.equal(navRoot.querySelectorAll(".tasktime-cycle-mix").length, 12);
+          assert.ok(navRoot.querySelector(".tasktime-cycle-mix").getBoundingClientRect().height > 0);
           const cycleLayout = async value => {
             const picker = navRoot.querySelector(".tasktime-layout-picker select");
             picker.value = value;
@@ -975,6 +993,7 @@ module.exports = class DesktopQA extends Plugin {
             const panel = navRoot.querySelector(".tasktime-clock-pane");
             const toolbar = navRoot.querySelector(".tasktime-toolbar");
             assert.ok(panel.scrollWidth <= panel.clientWidth + 1, "Cycle grid overflow " + width);
+            assert.ok(cycleControls().scrollWidth <= cycleControls().clientWidth + 1, "Cycle controls overflow " + width);
             assert.ok(toolbar.scrollWidth <= toolbar.clientWidth + 1, "Cycle toolbar overflow " + width);
             const nav = toolbar.querySelector(".tasktime-cycle-nav");
             assert.ok(nav.scrollWidth <= nav.clientWidth + 1, "Cycle nav overflow " + width);
@@ -2052,6 +2071,15 @@ module.exports = class DesktopQA extends Plugin {
         assert.ok(Math.abs((vertical ? bounds.top : bounds.left) - middle(first)) < 1, layout + " partial start");
         assert.ok(Math.abs((vertical ? bounds.bottom : bounds.right) - middle(last)) < 1,
           layout + " partial end " + JSON.stringify({ bounds, first, last, style: content.style.cssText }));
+        if (vertical) {
+          const rest = run.parentElement.querySelector(".tasktime-block-remainder");
+          assert.ok(rest && getComputedStyle(rest).boxShadow !== "none");
+          assert.equal(getComputedStyle(rest).pointerEvents, "none");
+          const free = rest.getBoundingClientRect();
+          const booked = run.querySelector(".tasktime-booking-fill").getBoundingClientRect();
+          assert.ok(Math.abs(free.top - first.top) < 1 && Math.abs(free.bottom - booked.top) < 1);
+          assert.ok(Math.abs(free.width - first.width) < 1);
+        }
         const current = preview("Block").querySelector(".tasktime-block-tile.is-current");
         assert.equal(getComputedStyle(current).outlineStyle, "none");
         assert.equal(getComputedStyle(current, "::before").pointerEvents, "none");

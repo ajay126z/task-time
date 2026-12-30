@@ -43,9 +43,9 @@ export function cycleStats(days: string[], data: TaskTimeData, today: string, no
   const { from, to } = visibleHours(hours);
   const duration = data.cycleBlockDuration;
   const included: string[] = [];
-  const allocation = new Map<string, { name: string; color?: string; minutes: number }>();
+  const allocation = new Map<string, { tag: string; name: string; color?: string; minutes: number }>();
   const plans = new Map<string, readonly Activity[]>();
-  const rows = new Map<string, { booked: number; free: number; included: boolean; count: number; color?: string; category?: string }>();
+  const rows = new Map<string, { booked: number; free: number; included: boolean; count: number; categories: ReadonlyMap<string, number>; color?: string; category?: string; categoryMinutes?: number }>();
   let scheduled = 0, futureFree = 0, reserved = 0;
   for (const day of days) {
     const plan = getPlan(day);
@@ -66,15 +66,16 @@ export function cycleStats(days: string[], data: TaskTimeData, today: string, no
       const key = rule?.tag ?? "";
       totals.set(key, (totals.get(key) ?? 0) + end - start);
       if (countDay) {
-        const bucket = allocation.get(key) ?? { name: rule ? categoryLabel(rule) : "Uncategorized", color: rule?.color, minutes: 0 };
+        const bucket = allocation.get(key) ?? { tag: key, name: rule ? categoryLabel(rule) : "Uncategorized", color: rule?.color, minutes: 0 };
         bucket.minutes += end - start;
         allocation.set(key, bucket);
       }
     }
     const dominant = [...totals].sort((a, b) => b[1] - a[1])[0]?.[0];
     const category = dominant && data.activityColors.find(rule => rule.tag === dominant);
-    rows.set(day, { booked, free, included: countDay, count: plan.length,
-      color: category ? category.color : undefined, category: category ? categoryLabel(category) : undefined });
+    rows.set(day, { booked, free, included: countDay, count: plan.length, categories: totals,
+      color: category ? category.color : undefined, category: category ? categoryLabel(category) : dominant === "" ? "Uncategorized" : undefined,
+      categoryMinutes: dominant === undefined ? undefined : totals.get(dominant) });
     if (!countDay) continue;
     included.push(day);
     plans.set(day, plan);
@@ -85,4 +86,16 @@ export function cycleStats(days: string[], data: TaskTimeData, today: string, no
   const blocks = periodBlocks(included, today, now, duration, day => plans.get(day) ?? [], hours);
   return { rows, scheduled, futureFree, capacity: blocks.minutes, unplanned: blocks.minutes - scheduled,
     blocks, reserved, from, to, allocation: [...allocation.values()].sort((a, b) => b.minutes - a.minutes) };
+}
+
+/** Preserve cycle-wide color order for comparison across weeks. */
+export function weekAllocation(stats: ReturnType<typeof cycleStats>, days: readonly string[]) {
+  const minutes = new Map<string, number>();
+  for (const day of days) {
+    const row = stats.rows.get(day);
+    if (!row?.included) continue;
+    for (const [tag, value] of row.categories) minutes.set(tag, (minutes.get(tag) ?? 0) + value);
+  }
+  return stats.allocation.filter(item => minutes.has(item.tag))
+    .map(item => ({ ...item, minutes: minutes.get(item.tag)! }));
 }
