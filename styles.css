@@ -1545,13 +1545,17 @@
   display: grid; grid-template-columns: minmax(150px, 1fr) auto; align-items: center;
   gap: var(--tt-space-1) var(--tt-space-3);
 }
-.tasktime-dialog.tasktime-editor .tasktime-editor-details > .setting-item { display: contents; }
-.tasktime-editor-details .setting-item-info { grid-column: 1 / -1; padding: 0; }
+.tasktime-dialog.tasktime-editor .tasktime-editor-details > .setting-item {
+  display: grid; grid-column: 1; grid-row: span 2; grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: subgrid; align-items: center;
+}
+.tasktime-editor-details .setting-item-info { padding: 0; }
+.tasktime-editor-details .tasktime-category-shortcuts { grid-area: 2 / 2; }
 .tasktime-editor-details .setting-item-control { padding: 0; align-items: center; }
 .tasktime-editor .tasktime-category-shortcuts button { margin: 0; min-height: var(--input-height); }
 @container (max-width: 439px) {
   .tasktime-editor .tasktime-editor-details { grid-template-columns: minmax(0, 1fr); }
-  .tasktime-editor-details .tasktime-category-shortcuts { margin-top: var(--tt-space-1); }
+  .tasktime-editor-details .tasktime-category-shortcuts { grid-area: auto; margin-top: var(--tt-space-1); }
   .tasktime-editor .tasktime-editor-identity .setting-item + .setting-item { flex-basis: 100%; }
 }
 .tasktime-editor-schedule {
@@ -2837,8 +2841,8 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
   content: ""; width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--tt-tint);
 }
 .tasktime-quick-row label span { flex: 1; min-width: 0; }
-.tasktime-quick-row label input[type="checkbox"] { flex: none; margin: 0; }
-.tasktime-quick-row label:has(input:not(:checked)) { color: var(--text-muted); }
+.tasktime-quick-row label input[type="checkbox"] { order: 1; flex: none; margin: 0; }
+.tasktime-quick-row input:not(:checked) + span { color: var(--text-muted); }
 .tasktime-quick-row:focus-within { background: var(--background-modifier-hover); }
 .is-mobile .tasktime-quick-row label { min-height: 44px; }
 .tasktime-quick-row { display: flex; align-items: center; gap: 10px; padding: 3px; overflow-wrap: anywhere; }
@@ -3027,7 +3031,7 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
   flex: var(--tt-weight) 1 0; background: var(--tt-tint, var(--text-muted));
 }
 .tasktime-cycle-panel .is-compact-distribution .tasktime-cycle-allocation {
-  grid-template-columns: minmax(0, 1fr) max-content 3.3em; column-gap: 8px; min-height: 32px; padding: 0;
+  grid-template-columns: minmax(0, 1fr) max-content 3.3em; gap: 0 8px; min-height: 32px; padding: 0;
 }
 .tasktime-cycle-panel .is-compact-distribution .tasktime-tree-label { padding: 0; }
 .tasktime-cycle-panel .is-compact-distribution .tasktime-tree-label > .tasktime-cycle-category {

@@ -161,8 +161,8 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
       grip.setAttribute("aria-label", "Reorder " + label);
       const choice = row.createEl("label");
       choice.style.setProperty("--tt-tint", rule.color);
-      choice.createSpan({ text: label });
       const check = choice.createEl("input", { type: "checkbox", attr: { "aria-label": "Show " + label + " in Quick Add" } });
+      choice.createSpan({ text: label });
       check.checked = shown.has(rule);
       checks.set(rule, check);
       check.onchange = () => {
