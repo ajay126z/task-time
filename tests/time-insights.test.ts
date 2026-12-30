@@ -1,7 +1,7 @@
 import { categoryGroups, groupMinutes } from "../src/domain/category-groups";
 import { expect, it } from "vitest";
 import { configuration } from "../src/core/config";
-import { compareCategories, insightPeriods, insightSummary } from "../src/domain/time-insights";
+import { compareCategories, insightPeriods, insightSummary, rangeError } from "../src/domain/time-insights";
 
 const data = configuration({ cycleAnchor: "2026-12-07", cycleWeeks: 4, activityColorsEnabled: true });
 const day = "2026-12-07";
@@ -95,4 +95,18 @@ it("caps progress at the shorter period and supports full, prior year and custom
   expect(insightPeriods(date, settings, date, "custom", "2025-06-21").previous[0]).toBe("2025-06-01");
   expect(insightPeriods(date, settings, date, "custom", date).previous[0]).toBe("2028-02-01");
   expect(insightPeriods(day, data, day, "year").previous[0]).toBe("2025-12-08");
+});
+
+it("compares exact inclusive ranges across leap days and year boundaries", () => {
+  const compare = (start: string, end: string) =>
+    insightPeriods(day, data, day, "range", undefined, { start, end });
+  expect(compare("2024-02-28", "2024-03-01").previous).toEqual(["2024-02-28", "2024-02-29", "2024-03-01"]);
+  expect(compare("2025-12-31", "2026-01-01").previous).toEqual(["2025-12-31", "2026-01-01"]);
+  expect(compare("2026-12-06", "2026-12-06").previous).toEqual(["2026-12-06"]);
+  expect(compare("2026-11-01", "2026-11-03").current).toEqual(insightPeriods(day, data).current);
+});
+
+it("rejects incomplete, invalid, reversed and overlapping comparison dates", () => {
+  for (const [start, end] of [["", day], ["2026-02-29", "2026-03-01"], ["2026-11-05", "2026-11-04"],
+    ["2026-11-30", day]]) expect(rangeError({ start, end }, "2026-12-06")).toBeTruthy();
 });

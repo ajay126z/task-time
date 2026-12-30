@@ -2313,6 +2313,37 @@ it("keeps full-cycle availability while comparing elapsed days and sorting by ab
   } finally { vi.useRealTimers(); }
 });
 
+it("applies a range once and compares averages across unequal counted days", async () => {
+  const { root, plugin } = cycleFixture({ cycleWeeks: 2, timeInsightsEnabled: true, excludeCycleWeekends: true, weekendDays: [0, 6] });
+  const sync = vi.fn(() => Promise.resolve());
+  Object.assign(plugin, { syncInsightDays: sync, getPlan: (date: string) => date === "2026-12-04" || date === "2026-12-07"
+    ? [{ id: "x", name: "Write", start: 540, duration: 60 }] : [] });
+  const control = (key: string) => root.all().find(n => n.attrs["data-tt-nav"] === "insight-" + key)!;
+  root.all().find(n => n.attrs["data-tt-nav"] === "insights")!.onclick!();
+  await Promise.resolve();
+  control("compare").value = "range";
+  control("compare").onchange!();
+  await Promise.resolve();
+  const apply = async (start: string, end: string) => {
+    control("start").value = start;
+    control("end").value = end;
+    control("apply").onclick!();
+    await Promise.resolve();
+  };
+  const before = sync.mock.calls.length;
+  await apply("2026-12-05", "2026-12-03");
+  expect(root.querySelector(".tasktime-insight-error")!.textContent).toContain("End date");
+  expect(sync.mock.calls.length).toBe(before);
+  await apply("2026-12-03", "2026-12-06");
+  expect(sync.mock.calls.length).toBe(before + 1);
+  const rows = () => root.querySelector(".tasktime-insight-daily")!.children.map(row => row.children.map(n => n.textContent));
+  expect(rows()[1]).toEqual(["Counted days", "10", "2"]);
+  expect(rows()[2]).toEqual(["Avg per counted day", "6m", "30m"]);
+  await apply("2026-12-05", "2026-12-06");
+  expect(rows()[1][2]).toBe("0");
+  expect(rows()[2][2]).toBe("—");
+});
+
 it("shows activity details and compares category hours, fractional blocks and shares", async () => {
   const { root, plugin } = cycleFixture({ cycleWeeks: 2, activityColorsEnabled: true, timeInsightsEnabled: true });
   Object.assign(plugin, {

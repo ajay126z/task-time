@@ -10560,7 +10560,14 @@ function weekBreakdown(stats, days, previous) {
 }
 
 // src/domain/time-insights.ts
-function insightPeriods(date, data, today, choice, custom) {
+function rangeError({ start, end }, maxDate) {
+  if (![start, end].every((day) => /^\d{4}-\d{2}-\d{2}$/.test(day) && dateKey(parseKey(day)) === day))
+    return "Enter a valid start and end date.";
+  if (start > end) return "End date must be on or after the start date.";
+  if (end > maxDate) return "Choose dates before the selected cycle.";
+  return "";
+}
+function insightPeriods(date, data, today, choice, custom, range2) {
   const cycle2 = cyclePeriod(date, data);
   const active3 = !!today && cycle2.start <= today && today <= cycle2.end;
   const mode = choice === "progress" && today && cycle2.start > today ? "full" : choice != null ? choice : active3 ? "progress" : "full";
@@ -10569,6 +10576,10 @@ function insightPeriods(date, data, today, choice, custom) {
   const customDate = custom && custom <= maxDate ? custom : prior;
   const yearStart = String(Number(cycle2.start.slice(0, 4)) - 1) + cycle2.start.slice(4);
   let previous = mode === "year" && data.cyclePeriod === "weeks" ? cycle2.days.map((day) => addDays(day, -364)) : cyclePeriod(mode === "year" ? yearStart : mode === "custom" ? customDate : prior, data).days;
+  if (mode === "range" && range2 && !rangeError(range2, maxDate)) {
+    previous = [];
+    for (let day = range2.start; day <= range2.end; day = addDays(day, 1)) previous.push(day);
+  }
   let current = cycle2.days;
   if (mode === "progress") {
     const counted = (day) => !data.excludeCycleWeekends || !isWeekend(day, data.weekendDays);
@@ -10761,6 +10772,7 @@ var TimeInsights = class {
   close() {
     this.open = false;
     this.comparison = void 0;
+    this.draftRange = void 0;
     this.highlight = void 0;
     this.request = void 0;
     this.expanded = void 0;
@@ -10772,10 +10784,10 @@ var TimeInsights = class {
     });
   }
   draw(root, context, today, now) {
-    var _a, _b, _c;
+    var _a, _b, _c, _d;
     const { date, plugin } = context;
     const data = plugin.data;
-    const periods = insightPeriods(date, data, today, this.comparison, this.custom);
+    const periods = insightPeriods(date, data, today, this.comparison, this.custom, this.appliedRange);
     const { cycle: cycle2, mode } = periods;
     const days = /* @__PURE__ */ new Set([...cycle2.days, ...periods.previous]);
     const key = [...days, data.noteSource, data.journalName, data.noteHeading, data.repeatNotePath, data.repeatsEnabled].join("|");
@@ -10799,10 +10811,12 @@ var TimeInsights = class {
     if (cycle2.start <= today) compare.createEl("option", { text: "Same progress", value: "progress" });
     compare.createEl("option", { text: "Full period", value: "full" });
     compare.createEl("option", { text: "Previous year", value: "year" });
-    compare.createEl("option", { text: "Custom period", value: "custom" });
+    compare.createEl("option", { text: "Choose cycle", value: "custom" });
+    compare.createEl("option", { text: "Custom range", value: "range" });
     compare.value = mode;
     compare.onchange = () => {
       this.comparison = compare.value;
+      this.draftRange = void 0;
       context.render();
     };
     if (mode === "custom") {
@@ -10817,6 +10831,48 @@ var TimeInsights = class {
         context.render();
       };
     }
+    if (mode === "range") {
+      const draft = (_a = this.draftRange) != null ? _a : {
+        start: periods.previous[0],
+        end: periods.previous[periods.previous.length - 1]
+      };
+      const fields3 = panel.createDiv({ cls: "tasktime-insight-dates" });
+      const field2 = (key2, text) => {
+        const label = fields3.createEl("label");
+        label.createSpan({ text });
+        const input = label.createEl("input", { type: "date", value: draft[key2], attr: {
+          max: periods.maxDate,
+          "data-tt-nav": "insight-" + key2,
+          "aria-label": "Comparison " + text.toLowerCase()
+        } });
+        input.oninput = () => {
+          draft[key2] = input.value;
+          this.draftRange = draft;
+          error.textContent = "";
+        };
+        return input;
+      };
+      const start = field2("start", "Start date"), end = field2("end", "End date");
+      const apply = fields3.createEl("button", { text: "Apply", attr: { "data-tt-nav": "insight-apply" } });
+      const error = fields3.createDiv({ cls: "tasktime-insight-error", attr: { role: "alert" } });
+      apply.onclick = () => {
+        const next = { start: start.value, end: end.value };
+        const message = rangeError(next, periods.maxDate);
+        if (message) {
+          error.textContent = message;
+          return;
+        }
+        this.appliedRange = next;
+        this.draftRange = void 0;
+        context.render();
+      };
+      fields3.onkeydown = (event) => {
+        if (event.key === "Enter" && event.target !== apply) {
+          event.preventDefault();
+          apply.click();
+        }
+      };
+    }
     if (!periods.current.length) {
       this.request = void 0;
       panel.createDiv({ cls: "tasktime-hint", text: "No matching counted days yet. Choose Full period to compare schedules." });
@@ -10824,7 +10880,7 @@ var TimeInsights = class {
     }
     panel.createDiv({ cls: "tasktime-insight-range", text: dates(periods.current) });
     panel.createDiv({ cls: "tasktime-insight-caption", text: "Compared with " + dates(periods.previous) });
-    if (((_a = this.request) == null ? void 0 : _a.key) !== key) {
+    if (((_b = this.request) == null ? void 0 : _b.key) !== key) {
       this.highlight = void 0;
       const request = { key, days, status: "loading" };
       this.request = request;
@@ -10858,8 +10914,8 @@ var TimeInsights = class {
       now,
       (day) => plugin.getPlan(day)
     ) : void 0;
-    const available = current.futureFree + ((_b = remaining == null ? void 0 : remaining.futureFree) != null ? _b : 0);
-    const capacityMinutes = current.capacity + ((_c = remaining == null ? void 0 : remaining.capacity) != null ? _c : 0);
+    const available = current.futureFree + ((_c = remaining == null ? void 0 : remaining.futureFree) != null ? _c : 0);
+    const capacityMinutes = current.capacity + ((_d = remaining == null ? void 0 : remaining.capacity) != null ? _d : 0);
     const clock = mobileUI(root.ownerDocument) ? compactHours : duration;
     const block = current.duration;
     if (!block && this.unit === "blocks") this.unit = "hours";
@@ -10913,11 +10969,20 @@ var TimeInsights = class {
       const row = host.createDiv({ cls: "tasktime-insight-pair" });
       for (const text of [name, a, b]) row.createSpan({ text });
     };
-    comparisonRow(panel, "Avg per counted day", average(current), "vs " + average(previous));
+    if (mode === "range") {
+      const comparison = panel.createDiv({ cls: "tasktime-insight-daily" });
+      comparisonRow(comparison, "Comparison", "Selected", "Previous");
+      comparisonRow(comparison, "Counted days", String(current.counted), String(previous.counted));
+      comparisonRow(comparison, "Avg per counted day", average(current), average(previous));
+      if (!previous.counted) comparison.createDiv({
+        cls: "tasktime-insight-caption",
+        text: "No days in the comparison range count under your Cycle settings."
+      });
+    } else comparisonRow(panel, "Avg per counted day", average(current), "vs " + average(previous));
     if (this.details) {
       const detail = panel.createDiv({ cls: "tasktime-insight-details" });
       comparisonRow(detail, "Metric", "Selected", "Previous");
-      comparisonRow(detail, "Counted days", String(current.counted), String(previous.counted));
+      if (mode !== "range") comparisonRow(detail, "Counted days", String(current.counted), String(previous.counted));
       comparisonRow(detail, "Capacity", duration(current.capacity), duration(previous.capacity));
       comparisonRow(detail, "Elapsed", duration(current.blocks.elapsed), duration(previous.blocks.elapsed));
       comparisonRow(detail, "Scheduled", amount(current.scheduled, current.capacity), amount(previous.scheduled, previous.capacity));

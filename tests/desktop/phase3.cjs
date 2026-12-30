@@ -1397,6 +1397,16 @@ module.exports = class DesktopQA extends Plugin {
           assert.ok(insights.scrollWidth <= insights.clientWidth + 1, "Cycle insights overflow");
           const oldRange = insights.querySelector(".tasktime-insight-range").textContent;
           const insightControl = key => navRoot.querySelector('[data-tt-nav="insight-' + key + '"]');
+          const compareWith = value => {
+            const select = insightControl("compare");
+            select.value = value;
+            select.dispatchEvent(new Event("change"));
+          };
+          compareWith("custom");
+          assert.equal(insightControl("compare").selectedOptions[0].textContent, "Choose cycle");
+          assert.ok(insightControl("date"));
+          compareWith("range");
+          assert.equal(insightControl("date"), null);
           const oldPlan = t.getPlan;
           try {
             t.getPlan = date => date.endsWith("-03") ? [
@@ -1405,16 +1415,32 @@ module.exports = class DesktopQA extends Plugin {
             ] : [];
             for (const mobile of [false, true]) {
               body.classList.toggle("is-mobile", mobile);
+              const setDate = (key, value) => {
+                const field = insightControl(key);
+                field.value = value;
+                field.dispatchEvent(new Event("input"));
+              };
+              setDate("start", "2019-12-05");
+              setDate("end", "2019-12-03");
+              insightControl("apply").click();
+              assert.ok(navRoot.querySelector(".tasktime-insight-error").textContent);
+              const first = mobile ? "2019-12-02" : "2019-12-03";
+              setDate("start", first);
+              insightControl("apply").click();
+              await until(() => navRoot.querySelector(".tasktime-insight-daily"));
               for (const width of mobile ? phoneWidths : [280, 320, 390, 540, 760, 1100]) {
                 navRoot.style.minWidth = navRoot.style.maxWidth = width + "px";
                 view.refresh();
+                assert.equal(insightControl("start").value, first);
+                assert.equal(insightControl("end").value, "2019-12-03");
+                if (mobile) assert.ok(insightControl("apply").offsetHeight >= 44);
                 assert.equal(navRoot.querySelectorAll(".tasktime-insight-cards > div").length, 3);
                 assert.equal(navRoot.querySelectorAll(".tasktime-insight-track").length, 2);
                 insightControl("capacity").click();
                 assert.ok(navRoot.querySelector(".tasktime-insight-details"));
                 insightControl("row-0").click();
                 assert.ok(navRoot.querySelector(".tasktime-insight-list"));
-                for (const el of navRoot.querySelectorAll(".tasktime-insights, .tasktime-insight-row, .tasktime-insight-heading, .tasktime-insight-cards")) {
+                for (const el of navRoot.querySelectorAll(".tasktime-insights, .tasktime-insight-row, .tasktime-insight-heading, .tasktime-insight-cards, .tasktime-insight-dates, .tasktime-insight-pair")) {
                   assert.ok(el.scrollWidth <= el.clientWidth + 1, "Insights overflow " + width + " " + el.className);
                 }
                 if (mobile) assert.ok(insightControl("row-0").offsetHeight >= 44);

@@ -814,7 +814,8 @@ Use the arrows or date picker to review earlier cycles without creating notes. C
 - **Same progress** is the default during an active cycle. It compares the first *N* counted days through today, including today’s full schedule, with the first *N* counted days of the previous cycle. If the previous cycle has fewer counted days, both sides stop at the shorter count. For example, March 31 compared with a 28-day February uses March 1–28 when all days count.
 - **Full period** compares the entire selected cycle with its predecessor, including future bookings. This is the default for past and future cycles. Use it before the first counted day of an active cycle.
 - **Previous year** compares the full calendar month, quarter or year with its counterpart one year earlier. Week-based cycles shift back 52 weeks to align weekdays.
-- **Custom period** lets you pick a date in an earlier cycle. TaskTime compares that whole cycle with the selected one using the current period settings.
+- **Choose cycle** uses one date to find an earlier cycle. Selecting June 15 in Calendar month compares the selected month with all of June.
+- **Custom range** compares the full selected cycle with the exact earlier dates you choose. Set **Start date** and **End date**, then select **Apply**. Both dates count, and they can be the same day. The range must end before the selected cycle starts. Compare **Counted days** and **Avg per counted day** side by side. Excluded weekends are skipped. A day with no scheduled time still counts if included. A dash means no days qualified.
 
 Check both date ranges above the summary. **Avg per counted day** divides scheduled time by included days so months of different lengths are easier to compare.
 

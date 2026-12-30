@@ -1,7 +1,7 @@
 import { compactHours, mobileUI } from "../mobile";
 import { cycleStats } from "../../domain/cycle";
 import { categoryGroups } from "../../domain/category-groups";
-import { compareCategories, insightPeriods, insightSummary, type Comparison, type InsightSummary } from "../../domain/time-insights";
+import { compareCategories, insightPeriods, insightSummary, rangeError, type InsightRange, type Comparison, type InsightSummary } from "../../domain/time-insights";
 import { formatDuration, parseKey, toTime } from "../../domain/plan";
 import { displayTaskName } from "../../domain/priority";
 import { formatBlocks } from "../../domain/time-blocks";
@@ -22,6 +22,8 @@ export class TimeInsights {
   private unit: Unit = "hours";
   private comparison?: Comparison;
   private custom?: string;
+  private appliedRange?: InsightRange;
+  private draftRange?: InsightRange;
   private sortChange = false;
   private details = false;
   private expanded?: string;
@@ -32,6 +34,7 @@ export class TimeInsights {
   close() {
     this.open = false;
     this.comparison = undefined;
+    this.draftRange = undefined;
     this.highlight = undefined;
     this.request = undefined;
     this.expanded = undefined;
@@ -44,7 +47,7 @@ export class TimeInsights {
   draw(root: HTMLElement, context: PlannerContext, today: string, now: number) {
     const { date, plugin } = context;
     const data = plugin.data;
-    const periods = insightPeriods(date, data, today, this.comparison, this.custom);
+    const periods = insightPeriods(date, data, today, this.comparison, this.custom, this.appliedRange);
     const { cycle, mode } = periods;
     const days = new Set([...cycle.days, ...periods.previous]);
     const key = [...days, data.noteSource, data.journalName, data.noteHeading, data.repeatNotePath, data.repeatsEnabled].join("|");
@@ -64,10 +67,12 @@ export class TimeInsights {
     if (cycle.start <= today) compare.createEl("option", { text: "Same progress", value: "progress" });
     compare.createEl("option", { text: "Full period", value: "full" });
     compare.createEl("option", { text: "Previous year", value: "year" });
-    compare.createEl("option", { text: "Custom period", value: "custom" });
+    compare.createEl("option", { text: "Choose cycle", value: "custom" });
+    compare.createEl("option", { text: "Custom range", value: "range" });
     compare.value = mode;
     compare.onchange = () => {
       this.comparison = compare.value as Comparison;
+      this.draftRange = undefined;
       context.render();
     };
     if (mode === "custom") {
@@ -78,6 +83,42 @@ export class TimeInsights {
         if (!picker.value || !picker.reportValidity()) return;
         this.custom = picker.value;
         context.render();
+      };
+    }
+    if (mode === "range") {
+      const draft = this.draftRange ?? {
+        start: periods.previous[0], end: periods.previous[periods.previous.length - 1],
+      };
+      const fields = panel.createDiv({ cls: "tasktime-insight-dates" });
+      const field = (key: keyof InsightRange, text: string) => {
+        const label = fields.createEl("label");
+        label.createSpan({ text });
+        const input = label.createEl("input", { type: "date", value: draft[key], attr: {
+          max: periods.maxDate, "data-tt-nav": "insight-" + key, "aria-label": "Comparison " + text.toLowerCase(),
+        } });
+        input.oninput = () => {
+          draft[key] = input.value;
+          this.draftRange = draft;
+          error.textContent = "";
+        };
+        return input;
+      };
+      const start = field("start", "Start date"), end = field("end", "End date");
+      const apply = fields.createEl("button", { text: "Apply", attr: { "data-tt-nav": "insight-apply" } });
+      const error = fields.createDiv({ cls: "tasktime-insight-error", attr: { role: "alert" } });
+      apply.onclick = () => {
+        const next = { start: start.value, end: end.value };
+        const message = rangeError(next, periods.maxDate);
+        if (message) { error.textContent = message; return; }
+        this.appliedRange = next;
+        this.draftRange = undefined;
+        context.render();
+      };
+      fields.onkeydown = event => {
+        if (event.key === "Enter" && event.target !== apply) {
+          event.preventDefault();
+          apply.click();
+        }
       };
     }
     if (!periods.current.length) {
@@ -164,11 +205,18 @@ export class TimeInsights {
       const row = host.createDiv({ cls: "tasktime-insight-pair" });
       for (const text of [name, a, b]) row.createSpan({ text });
     };
-    comparisonRow(panel, "Avg per counted day", average(current), "vs " + average(previous));
+    if (mode === "range") {
+      const comparison = panel.createDiv({ cls: "tasktime-insight-daily" });
+      comparisonRow(comparison, "Comparison", "Selected", "Previous");
+      comparisonRow(comparison, "Counted days", String(current.counted), String(previous.counted));
+      comparisonRow(comparison, "Avg per counted day", average(current), average(previous));
+      if (!previous.counted) comparison.createDiv({ cls: "tasktime-insight-caption",
+        text: "No days in the comparison range count under your Cycle settings." });
+    } else comparisonRow(panel, "Avg per counted day", average(current), "vs " + average(previous));
     if (this.details) {
       const detail = panel.createDiv({ cls: "tasktime-insight-details" });
       comparisonRow(detail, "Metric", "Selected", "Previous");
-      comparisonRow(detail, "Counted days", String(current.counted), String(previous.counted));
+      if (mode !== "range") comparisonRow(detail, "Counted days", String(current.counted), String(previous.counted));
       comparisonRow(detail, "Capacity", duration(current.capacity), duration(previous.capacity));
       comparisonRow(detail, "Elapsed", duration(current.blocks.elapsed), duration(previous.blocks.elapsed));
       comparisonRow(detail, "Scheduled", amount(current.scheduled, current.capacity), amount(previous.scheduled, previous.capacity));
