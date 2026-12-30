@@ -230,3 +230,7 @@ The Clock and its timeline share one activity picker. Day Vertical and both Week
 The pointer-down modifier selects copy for the whole gesture. A copy previews a second slot and keeps the source occupied. The Clock center, timeline labels and Blocks popup identify the action and proposed time. Invalid Blocks previews explain the conflict. Keyboard and touch users can duplicate from task actions and edit the proposed time.
 
 A single undo button appears when there is a schedule change to restore. The same action is available from the command palette. It leaves the editor’s native undo shortcut alone. The planner keeps no history across sessions.
+
+## Cycle on narrow screens
+
+Calendar keeps the month and weekday labels together while scrolling on phones. Grid keeps its weekday ruler and, in Weekly distribution, its horizontally scrollable legend. Date jumps account for these headers. The visualization menu wraps when space runs out so the mode buttons retain their touch targets.

@@ -9603,7 +9603,7 @@ var TaskTimeSettingTab = class extends import_obsidian21.PluginSettingTab {
       }));
     });
     if (d.cycleEnabled) {
-      row("Continuous cycle agenda", "In Tasks, scroll beyond the selected day or week through the end of the cycle. The Period button controls the same setting.", (setting) => {
+      row("Continuous cycle agenda", "In Tasks, scroll beyond the selected day or week through the end of the cycle.", (setting) => {
         setting.addToggle((toggle) => toggle.setValue(d.continuousCycleAgenda).onChange(async (value) => {
           d.continuousCycleAgenda = value;
           await this.plugin.persist();
@@ -11327,19 +11327,23 @@ var PlannerTaskLists = class {
     const header = panelHeader != null ? panelHeader : section.createDiv({ cls: "tasktime-week-list-heading" });
     if (!panelHeader) header.createEl("h3", { text: `Week ${weekNumber(displayedDays[0], plugin.data.weekStartsOn).week} tasks` });
     const rows2 = [];
-    const allFolded = () => displayedDays.every((day) => collapsedListDays.has(day));
-    const toggleAll = displayedDays.length > 1 ? iconButton(header, "chevrons-down-up", "Collapse all days", () => {
+    const weekly = !!this.context.contentEl.querySelector(".tasktime-weekly-note-tasks");
+    const allFolded = () => (!weekly || this.context.weeklyTasksCollapsed) && displayedDays.every((day) => collapsedListDays.has(day));
+    const toggleAll = displayedDays.length > 1 || weekly ? iconButton(header, "chevrons-down-up", "Collapse all days", () => {
       const expand = allFolded();
       for (const day of displayedDays) {
         if (expand) collapsedListDays.delete(day);
         else collapsedListDays.add(day);
       }
-      update();
+      if (weekly && this.context.weeklyTasksCollapsed === expand) {
+        this.context.weeklyTasksCollapsed = !expand;
+        this.context.render();
+      } else update();
     }, false) : void 0;
     function update() {
       if (toggleAll) {
         const expand = allFolded();
-        const label = expand ? "Expand all days" : "Collapse all days";
+        const label = (expand ? "Expand" : "Collapse") + (weekly ? " all tasks" : " all days");
         toggleAll.setAttribute("aria-label", label);
         toggleAll.title = label;
         (0, import_obsidian26.setIcon)(toggleAll, expand ? "chevrons-up-down" : "chevrons-down-up");
@@ -12022,7 +12026,6 @@ var heading = new Intl.DateTimeFormat(void 0, { weekday: "short", day: "numeric"
 function drawCycleAgenda(panel, upper, context, days, today, now, offset, follow) {
   panel.addClass("is-period-agenda");
   const lists = new PlannerTaskLists(context);
-  const scopes = panel.querySelector(".tasktime-cycle-scopes");
   const groups = days.map((day) => panel.createDiv({
     cls: "tasktime-month-agenda-day tasktime-cycle-agenda-day",
     attr: { "data-agenda-date": day }
@@ -12036,6 +12039,10 @@ function drawCycleAgenda(panel, upper, context, days, today, now, offset, follow
       const group = groups[i], day = days[i];
       lists.bindDayListTarget(group, day);
       lists.drawTaskListHeader(group, day, heading.format(parseKey(day)));
+      if (follow && context.plugin.data.hideCycleWeekNumbers) {
+        const header = group.querySelector(".tasktime-task-list-header");
+        iconButton(header, "calendar-range", "Show selected week", () => context.selectDate(day, "week"));
+      }
       lists.drawAllDay(group, day);
       const plan = context.plugin.getPlan(day);
       if (plan.length) lists.drawList(group, plan, day === today ? now : null, day);
@@ -12044,10 +12051,7 @@ function drawCycleAgenda(panel, upper, context, days, today, now, offset, follow
   let current = follow ? days.indexOf(context.date) : 0;
   populate(current);
   if (follow) groups[current].addClass("is-agenda-focus");
-  const top = () => {
-    var _a;
-    return (_a = scopes.getBoundingClientRect().bottom) != null ? _a : 0;
-  };
+  const top = () => panel.getBoundingClientRect().top + (panel.clientTop || 0);
   const anchor = groups[current].getBoundingClientRect();
   if (follow) panel.scrollTop = anchor.top - top() + Math.min(offset, anchor.height - 1);
   panel.onscroll = () => {
@@ -12130,30 +12134,7 @@ function drawCyclePanel(root, context, period, stats, display, today, now) {
   const data = plugin.data;
   const tasks = data.cyclePanelMode === "tasks";
   const selection = (_a = display.selection) != null ? _a : tasks ? "week" : void 0;
-  if (tasks) {
-    const scopes = root.createDiv({
-      cls: "tasktime-cycle-scopes tasktime-mode-switch",
-      attr: { role: "group", "aria-label": "Task scope" }
-    });
-    const toggle = scopes.createEl("button", { text: "Period", attr: {
-      "aria-pressed": String(data.continuousCycleAgenda),
-      "data-tt-nav": "cycle-scope-period",
-      "aria-label": "Continuous cycle agenda",
-      title: "Continuous cycle agenda"
-    } });
-    toggle.onclick = () => {
-      var _a2;
-      data.continuousCycleAgenda = !data.continuousCycleAgenda;
-      display.resetPanel = true;
-      display.scroll = (_a2 = context.contentEl.querySelector(".tasktime-clock-pane")) == null ? void 0 : _a2.scrollTop;
-      context.render();
-      void plugin.persist();
-    };
-    if (data.hideCycleWeekNumbers && selection === "day") {
-      iconButton(scopes, "calendar-range", "Show selected week", () => context.selectDate(context.date, "week"));
-    }
-    if (data.continuousCycleAgenda && selection !== "week") return;
-  }
+  if (tasks && data.continuousCycleAgenda && selection !== "week") return;
   const overview = tasks ? void 0 : root.createDiv({ cls: "tasktime-cycle-overview" });
   const summary = (_b = overview == null ? void 0 : overview.createDiv({ cls: "tasktime-cycle-summary" })) != null ? _b : root;
   const header = summary.createDiv({ cls: "tasktime-cycle-panel-head" });
@@ -12171,6 +12152,9 @@ function drawCyclePanel(root, context, period, stats, display, today, now) {
     }
     picker.onchange = () => context.selectDate(picker.value, "week");
   } else header.createEl("h4", { text: selection ? long.format(parseKey(date)) : "Cycle overview" });
+  if (tasks && data.hideCycleWeekNumbers && selection === "day") {
+    iconButton(header, "calendar-range", "Show selected week", () => context.selectDate(date, "week"));
+  }
   if (selection) {
     iconButton(header, "arrow-up-right", "Open " + selection, () => {
       context.mode = selection;
@@ -12222,7 +12206,13 @@ function drawCyclePanel(root, context, period, stats, display, today, now) {
     box.createSpan({ text: label });
     box.createEl("strong", { text: formatDuration(rows2.reduce((sum, row) => sum + row[key], 0)).replace("hr", "h") });
   }
-  const { done, total } = completionCounts(days.flatMap((day) => [...plugin.getPlan(day), ...plugin.getAllDay(day)]));
+  let done = 0, total = 0;
+  for (const day of days) {
+    const status = stats.statuses.get(day);
+    if (!status) continue;
+    done += status.done;
+    total += status.total;
+  }
   const completion = totals.createDiv({ attr: { "aria-label": done + " completed, " + (total - done) + " remaining daily tasks" } });
   completion.createSpan({ text: "Tasks done" });
   completion.createEl("strong", { text: total ? done + "/" + total : "\u2014" });
@@ -12249,9 +12239,8 @@ function drawCyclePanel(root, context, period, stats, display, today, now) {
 var monthLabel2 = new Intl.DateTimeFormat(void 0, { month: "long", year: "numeric" });
 var short3 = new Intl.DateTimeFormat(void 0, { month: "short", day: "numeric" });
 var weekday2 = new Intl.DateTimeFormat(void 0, { weekday: "short" });
-function cycleTaskStatus(plugin, day, minutes) {
+function cycleTaskStatus(plugin, entries, minutes) {
   var _a, _b, _c;
-  const entries = [...plugin.getPlan(day), ...plugin.getAllDay(day)];
   const { done, total } = completionCounts(entries);
   const { activityColorsEnabled, activityColors: activityColors2 } = plugin.data;
   const categories = /* @__PURE__ */ new Map();
@@ -12266,6 +12255,8 @@ function cycleTaskStatus(plugin, day, minutes) {
   }
   const ranked = [...categories.values()].sort((a, b) => b.minutes - a.minutes);
   return {
+    done,
+    total,
     marker: total ? done === total ? "all-done" : "has-open" : "",
     label: [
       total ? done + " of " + total + " tasks done" : "No tasks",
@@ -12280,7 +12271,7 @@ function drawCycleDots(cell, colors) {
   const dots = cell.createSpan({ cls: "tasktime-cycle-dots", attr: { "aria-hidden": "true" } });
   for (const color of colors) dots.createSpan().style.setProperty("--tt-dot", color);
 }
-function drawCycleCalendar(root, { date, plugin }, period, today, display, rows2, blockLabels, adjacent, bindWeek, bindDate) {
+function drawCycleCalendar(root, { date, plugin }, period, today, display, rows2, statuses, blockLabels, adjacent, bindWeek, bindDate) {
   var _a;
   const { data } = plugin;
   const cards = root.createDiv({ cls: "tasktime-cycle-calendar" });
@@ -12323,7 +12314,7 @@ function drawCycleCalendar(root, { date, plugin }, period, today, display, rows2
           continue;
         }
         const info = rows2.get(day);
-        const status = cycleTaskStatus(plugin, day, info.categories);
+        const status = statuses.get(day);
         const label = day + " \xB7 Week " + number + " \xB7 " + status.label + " \xB7 " + formatDuration(info.booked) + " scheduled \xB7 " + formatDuration(info.free) + " available" + ((_a = blockLabels.get(day)) != null ? _a : "") + (info.included ? "" : " \xB7 Excluded from totals");
         const cell = row.createEl("button", { cls: "tasktime-cycle-cell", text, attr: {
           title: label,
@@ -12362,7 +12353,7 @@ function drawWeekLegend(root, stats, display, context) {
     };
   }
 }
-function drawWeekBar(grid, stats, days, previous, range2, tag, selected2) {
+function drawWeekBar(grid, stats, days, previous, range2, tag, selected2, weekButton) {
   var _a, _b;
   const { items, scheduled, available, change } = weekBreakdown(stats, days, previous);
   const delta = changeLabel(change);
@@ -12385,7 +12376,8 @@ function drawWeekBar(grid, stats, days, previous, range2, tag, selected2) {
     "data-tt-nav": "week-summary-" + days[0]
   } });
   const bar = button.createSpan({ cls: "tasktime-cycle-mix" });
-  const value = button.createSpan({ cls: "tasktime-week-value" });
+  const value = (weekButton != null ? weekButton : button).createSpan({ cls: "tasktime-week-value" });
+  if (weekButton) weekButton.setAttribute("aria-label", weekButton.getAttribute("aria-label") + " \xB7 " + hours(minutes));
   if (active3) {
     if (active3.color) button.style.setProperty("--tt-tint", active3.color);
     const fill = bar.createSpan();
@@ -12414,7 +12406,14 @@ function drawCycle(root, header, context, period, today, now, display) {
   var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n;
   const { plugin, date } = context;
   const data = plugin.data;
-  const stats = cycleStats(period.days, data, today, now, (day) => plugin.getPlan(day));
+  const plans = new Map(period.days.map((day) => [day, plugin.getPlan(day)]));
+  const totals = cycleStats(period.days, data, today, now, (day) => plans.get(day));
+  const statuses = new Map(period.days.map((day) => [day, cycleTaskStatus(
+    plugin,
+    [...plans.get(day), ...plugin.getAllDay(day)],
+    totals.rows.get(day).categories
+  )]));
+  const stats = { ...totals, statuses };
   const colors = data.activityColorsEnabled && data.activityColors.length > 0;
   if (!colors && (display.metric === "categories" || display.metric === "weekly")) display.metric = "workload";
   const calendar = data.cycleLayout === "calendar";
@@ -12559,7 +12558,7 @@ function drawCycle(root, header, context, period, today, now, display) {
       row.createSpan();
       return;
     }
-    const status = cycleTaskStatus(plugin, day, /* @__PURE__ */ new Map());
+    const status = cycleTaskStatus(plugin, [...plugin.getPlan(day), ...plugin.getAllDay(day)], /* @__PURE__ */ new Map());
     const label = day + " \xB7 " + status.label + " \xB7 Outside this month";
     const cell = row.createEl("button", {
       cls: "tasktime-cycle-adjacent",
@@ -12573,7 +12572,7 @@ function drawCycle(root, header, context, period, today, now, display) {
   legend.createSpan({ cls: "has-open", text: "Open tasks" });
   legend.createSpan({ cls: "all-done", text: "All done" });
   if (calendar) {
-    drawCycleCalendar(root, context, period, today, display, stats.rows, blockLabels, adjacent, bindWeek, bindDate);
+    drawCycleCalendar(root, context, period, today, display, stats.rows, statuses, blockLabels, adjacent, bindWeek, bindDate);
     return stats;
   }
   const weekly = display.metric === "weekly";
@@ -12623,7 +12622,7 @@ function drawCycle(root, header, context, period, today, now, display) {
         continue;
       }
       const info = stats.rows.get(day);
-      const status = cycleTaskStatus(plugin, day, info.categories);
+      const status = statuses.get(day);
       const amount = filter !== void 0 ? (_k = info.categories.get(filter)) != null ? _k : 0 : display.metric === "availability" ? info.free : info.booked;
       if (info.included) total += amount;
       const tip = [
@@ -12655,7 +12654,7 @@ function drawCycle(root, header, context, period, today, now, display) {
       bindDate(cell, day, offset + col);
     }
     if (weekly) {
-      const summary2 = drawWeekBar(grid, stats, days, previous, range3, display.category, selected2);
+      const summary2 = drawWeekBar(grid, stats, days, previous, range3, display.category, selected2, data.hideCycleWeekNumbers ? void 0 : jump);
       bindWeek(summary2, first, selected2, first);
       previous = days;
     } else row.createSpan({ cls: "tasktime-cycle-sum", text: hours2(total), attr: { title: range3 + " \xB7 " + measure + " " + hours2(total) } });
@@ -13125,7 +13124,7 @@ var TaskTimeView = class extends import_obsidian30.ItemView {
     }
   }
   renderPlanner() {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u;
     const cycleDisabled = this.mode === "cycle" && !this.plugin.data.cycleEnabled;
     if (cycleDisabled) this.mode = "week";
     if (cycleDisabled || this.insights.open && (this.mode !== "cycle" || !this.plugin.data.timeInsightsEnabled)) {
@@ -13161,15 +13160,17 @@ var TaskTimeView = class extends import_obsidian30.ItemView {
       this.weekScroll = sameGrid ? oldWeek.scrollTop : null;
     }
     const oldAgenda = this.mode === "cycle" && this.plugin.data.continuousCycleAgenda && !this.cycleDisplay.resetPanel ? root.querySelector(".tasktime-cycle-agenda-day.is-agenda-focus") : null;
-    const agendaOffset = oldAgenda ? Math.max(0, ((_g = (_f = root.querySelector(".tasktime-cycle-scopes")) == null ? void 0 : _f.getBoundingClientRect().bottom) != null ? _g : 0) - oldAgenda.getBoundingClientRect().top) : 0;
-    const listScroll = this.renderedDate === this.date ? (_i = (_h = root.querySelector(".tasktime-task-pane")) == null ? void 0 : _h.scrollTop) != null ? _i : 0 : 0;
-    const upperScroll = this.renderedDate === this.date ? (_k = (_j = root.querySelector(".tasktime-clock-pane")) == null ? void 0 : _j.scrollTop) != null ? _k : 0 : 0;
+    const agendaPanel = oldAgenda == null ? void 0 : oldAgenda.parentElement;
+    const agendaOffset = oldAgenda && agendaPanel ? Math.max(0, agendaPanel.getBoundingClientRect().top + agendaPanel.clientTop - oldAgenda.getBoundingClientRect().top) : 0;
+    const listScroll = this.renderedDate === this.date ? (_g = (_f = root.querySelector(".tasktime-task-pane")) == null ? void 0 : _f.scrollTop) != null ? _g : 0 : 0;
+    const upperScroll = this.renderedDate === this.date ? (_i = (_h = root.querySelector(".tasktime-clock-pane")) == null ? void 0 : _h.scrollTop) != null ? _i : 0 : 0;
     this.renderedDate = this.date;
     const oldDial = root.querySelector(".tasktime-dial-viewport");
     if (oldDial) this.dialScroll = { left: oldDial.scrollLeft, top: oldDial.scrollTop };
     this.clockActivities = void 0;
     const active3 = root.ownerDocument.activeElement;
-    const navFocus = active3 && root.contains(active3) ? active3.getAttribute("data-tt-nav") : null;
+    const mobilePicker = active3 && mobileUI(root.ownerDocument) && (active3.tagName === "SELECT" || active3.tagName === "INPUT");
+    const navFocus = active3 && !mobilePicker && root.contains(active3) ? active3.getAttribute("data-tt-nav") : null;
     const focusedDate = this.mode === "cycle" && active3 && root.contains(active3) ? active3.getAttribute("data-cycle-date") : null;
     clearTouchSelection(root);
     const retained = this.mode === "cycle" && !this.insights.open ? root.querySelector(".tasktime-cycle-controls") : null;
@@ -13194,7 +13195,7 @@ var TaskTimeView = class extends import_obsidian30.ItemView {
       this.insights.draw(root, this.renderContext, today, nowMin);
       const pane = root.querySelector(".tasktime-insights");
       if (pane) pane.scrollTop = insightScroll;
-      if (navFocus) (_l = root.querySelector('[data-tt-nav="' + navFocus + '"]')) == null ? void 0 : _l.focus({ preventScroll: true });
+      if (navFocus) (_j = root.querySelector('[data-tt-nav="' + navFocus + '"]')) == null ? void 0 : _j.focus({ preventScroll: true });
       return;
     }
     const mode = this.mode;
@@ -13213,7 +13214,7 @@ var TaskTimeView = class extends import_obsidian30.ItemView {
         this.render();
       }
     );
-    if (navFocus && mode !== "cycle") (_m = root.querySelector('[data-tt-nav="' + navFocus + '"]')) == null ? void 0 : _m.focus({ preventScroll: true });
+    if (navFocus && mode !== "cycle") (_k = root.querySelector('[data-tt-nav="' + navFocus + '"]')) == null ? void 0 : _k.focus({ preventScroll: true });
     if (mode === "cycle") {
       const period = cyclePeriod(this.date, this.plugin.data);
       this.syncCycle(period);
@@ -13252,24 +13253,31 @@ var TaskTimeView = class extends import_obsidian30.ItemView {
           lower.scrollTop = display.resetPanel ? 0 : listScroll;
         }
       }
-      if (navFocus && !(retained == null ? void 0 : retained.contains(active3))) (_n = root.querySelector('[data-tt-nav="' + navFocus + '"]')) == null ? void 0 : _n.focus({ preventScroll: true });
-      if (focusedDate) (_o = upper2.querySelector('[data-cycle-date="' + focusedDate + '"]')) == null ? void 0 : _o.focus({ preventScroll: true });
+      if (navFocus && !(retained == null ? void 0 : retained.contains(active3))) (_l = root.querySelector('[data-tt-nav="' + navFocus + '"]')) == null ? void 0 : _l.focus({ preventScroll: true });
+      if (focusedDate) (_m = upper2.querySelector('[data-cycle-date="' + focusedDate + '"]')) == null ? void 0 : _m.focus({ preventScroll: true });
       split2.onkeydown = (event) => {
         var _a2;
-        if (event.key !== "Escape" || event.defaultPrevented || this.busy || !display.selection) return;
+        if (event.key !== "Escape" || this.busy || !display.selection) return;
+        if (event.defaultPrevented) {
+          const focused = root.ownerDocument.activeElement;
+          if (!focused || event.target !== focused || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !(focused.classList.contains("tasktime-cycle-week") || focused.classList.contains("tasktime-cycle-cell"))) return;
+        }
         event.stopPropagation();
         event.preventDefault();
         display.scroll = upper2.scrollTop;
         this.selectDate(this.date);
         (_a2 = root.querySelector('[data-cycle-date="' + this.date + '"]')) == null ? void 0 : _a2.focus({ preventScroll: true });
       };
-      upper2.scrollTop = (_p = display.scroll) != null ? _p : upperScroll;
+      upper2.scrollTop = (_n = display.scroll) != null ? _n : upperScroll;
       if (display.scroll === void 0 && (display.resetPanel || this.cycleDisplay.reveal)) {
         const cell = upper2.querySelector('[data-cycle-date="' + this.date + '"]');
         const target = cell == null ? void 0 : cell.getBoundingClientRect();
         const bounds = upper2.getBoundingClientRect();
-        if (target && (target.top < bounds.top || target.bottom > bounds.bottom)) {
-          upper2.scrollTop += target.top - bounds.top - (upper2.clientHeight - target.height) / 2;
+        const ruler = (_o = upper2.querySelector(".tasktime-cycle-ruler")) != null ? _o : upper2.querySelector(".tasktime-cycle-weekdays");
+        const card = cell == null ? void 0 : cell.closest(".tasktime-cycle-card");
+        const inset = (_t = ruler == null ? void 0 : ruler.offsetHeight) != null ? _t : (card == null ? void 0 : card.closest(".is-mobile")) ? ((_q = (_p = card.querySelector("h4")) == null ? void 0 : _p.offsetHeight) != null ? _q : 0) + ((_s = (_r = card.querySelector(".tasktime-cycle-card-row")) == null ? void 0 : _r.offsetHeight) != null ? _s : 0) : 0;
+        if (target && (target.top < bounds.top + inset || target.bottom > bounds.bottom)) {
+          upper2.scrollTop += target.top - bounds.top - inset - Math.max(0, (upper2.clientHeight - inset - target.height) / 2);
         }
       }
       display.scroll = void 0;
@@ -13342,7 +13350,7 @@ var TaskTimeView = class extends import_obsidian30.ItemView {
         this.blockHighlight,
         this.plugin.data[legendKey(root.ownerDocument)]
       );
-      const half = to <= 720 ? 0 : from >= 720 ? 1 : (_q = this.half) != null ? _q : isToday && nowMin >= 720 ? 1 : 0;
+      const half = to <= 720 ? 0 : from >= 720 ? 1 : (_u = this.half) != null ? _u : isToday && nowMin >= 720 ? 1 : 0;
       this.drawClock(upper, plan, half, isToday ? nowMin : null);
       if (isToday && plan.length) this.drawPills(upper, plan, nowMin);
       if (this.plugin.data.showDayTimeline) {

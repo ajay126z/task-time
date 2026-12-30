@@ -1,4 +1,5 @@
 import { activityColor, categoryLabel } from "../../domain/activity-colors";
+import type { Activity } from "../../core/types";
 import type { cycleStats, cyclePeriod } from "../../domain/cycle";
 import { formatDuration, parseKey } from "../../domain/plan";
 import { completionCounts } from "../../domain/task-details";
@@ -13,8 +14,7 @@ const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" });
 
 type Rows = ReturnType<typeof cycleStats>["rows"];
 
-export function cycleTaskStatus(plugin: PlannerContext["plugin"], day: string, minutes: ReadonlyMap<string, number>) {
-  const entries = [...plugin.getPlan(day), ...plugin.getAllDay(day)];
+export function cycleTaskStatus(plugin: PlannerContext["plugin"], entries: readonly Activity[], minutes: ReadonlyMap<string, number>) {
   const { done, total } = completionCounts(entries);
   const { activityColorsEnabled, activityColors } = plugin.data;
   const categories = new Map<string, { color: string; name: string; minutes: number }>();
@@ -28,6 +28,7 @@ export function cycleTaskStatus(plugin: PlannerContext["plugin"], day: string, m
   }
   const ranked = [...categories.values()].sort((a, b) => b.minutes - a.minutes);
   return {
+    done, total,
     marker: total ? done === total ? "all-done" : "has-open" : "",
     label: [total ? done + " of " + total + " tasks done" : "No tasks",
       entries.length > total ? (entries.length - total) + (entries.length - total === 1 ? " event" : " events") : "",
@@ -44,6 +45,7 @@ export function drawCycleDots(cell: HTMLElement, colors: string[]) {
 
 export function drawCycleCalendar(root: HTMLElement, { date, plugin }: PlannerContext,
   period: ReturnType<typeof cyclePeriod>, today: string, display: CycleDisplay, rows: Rows,
+  statuses: ReadonlyMap<string, ReturnType<typeof cycleTaskStatus>>,
   blockLabels: Map<string, string>,
   adjacent: (row: HTMLElement, day: string) => void,
   bindWeek: (button: HTMLElement, first: string, selected: boolean, key: string) => void,
@@ -85,7 +87,7 @@ export function drawCycleCalendar(root: HTMLElement, { date, plugin }: PlannerCo
           continue;
         }
         const info = rows.get(day)!;
-        const status = cycleTaskStatus(plugin, day, info.categories);
+        const status = statuses.get(day)!;
         const label = day + " · Week " + number + " · " + status.label
           + " · " + formatDuration(info.booked) + " scheduled · " + formatDuration(info.free) + " available"
           + (blockLabels.get(day) ?? "")

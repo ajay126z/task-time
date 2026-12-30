@@ -31,7 +31,12 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
   today: string, now: number, display: CycleDisplay) {
   const { plugin, date } = context;
   const data = plugin.data;
-  const stats = cycleStats(period.days, data, today, now, day => plugin.getPlan(day));
+  // Share one snapshot per date across the strip, date markers and Overview.
+  const plans = new Map(period.days.map(day => [day, plugin.getPlan(day)]));
+  const totals = cycleStats(period.days, data, today, now, day => plans.get(day)!);
+  const statuses = new Map(period.days.map(day => [day, cycleTaskStatus(plugin,
+    [...plans.get(day)!, ...plugin.getAllDay(day)], totals.rows.get(day)!.categories)]));
+  const stats = { ...totals, statuses };
   const colors = data.activityColorsEnabled && data.activityColors.length > 0;
   if (!colors && (display.metric === "categories" || display.metric === "weekly")) display.metric = "workload";
   const calendar = data.cycleLayout === "calendar";
@@ -178,7 +183,7 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
     + " free of " + formatBlocks(row.remaining) + " remaining " + row.duration + "-minute blocks"]));
   function adjacent(row: HTMLElement, day: string) {
     if (!monthly) { row.createSpan(); return; }
-    const status = cycleTaskStatus(plugin, day, new Map());
+    const status = cycleTaskStatus(plugin, [...plugin.getPlan(day), ...plugin.getAllDay(day)], new Map());
     const label = day + " · " + status.label + " · Outside this month";
     const cell = row.createEl("button", { cls: "tasktime-cycle-adjacent", text: String(Number(day.slice(-2))),
       attr: { title: label, "aria-label": label, tabindex: "-1" } });
@@ -189,7 +194,7 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
   legend.createSpan({ cls: "has-open", text: "Open tasks" });
   legend.createSpan({ cls: "all-done", text: "All done" });
   if (calendar) {
-    drawCycleCalendar(root, context, period, today, display, stats.rows, blockLabels, adjacent, bindWeek, bindDate);
+    drawCycleCalendar(root, context, period, today, display, stats.rows, statuses, blockLabels, adjacent, bindWeek, bindDate);
     return stats;
   }
   const weekly = display.metric === "weekly";
@@ -234,7 +239,7 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
       const day = period.days[offset + col];
       if (!day) { adjacent(row, addDays(period.start, offset + col)); continue; }
       const info = stats.rows.get(day)!;
-      const status = cycleTaskStatus(plugin, day, info.categories);
+      const status = statuses.get(day)!;
       const amount = filter !== undefined ? info.categories.get(filter) ?? 0
         : display.metric === "availability" ? info.free : info.booked;
       if (info.included) total += amount;
@@ -258,7 +263,7 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
       bindDate(cell, day, offset + col);
     }
     if (weekly) {
-      const summary = drawWeekBar(grid, stats, days, previous, range, display.category, selected);
+      const summary = drawWeekBar(grid, stats, days, previous, range, display.category, selected, data.hideCycleWeekNumbers ? undefined : jump);
       bindWeek(summary, first, selected, first);
       previous = days;
     } else row.createSpan({ cls: "tasktime-cycle-sum", text: hours(total), attr: { title: range + " · " + measure + " " + hours(total) } });

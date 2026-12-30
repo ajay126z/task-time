@@ -2376,7 +2376,17 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
 .tasktime-cycle-grid.is-weekly-breakdown :is(.tasktime-cycle-weekdays, .tasktime-cycle-row) {
   grid-template-columns: var(--tt-week) repeat(7, minmax(0, 1fr));
 }
-.is-mobile .tasktime-view button:is(.tasktime-week-summary, .tasktime-cycle-category) { min-height: 40px; }
+.is-mobile .tasktime-view button.tasktime-cycle-category { min-height: 40px; }
+.tasktime-view .tasktime-cycle-grid:not(.without-weeks) button.tasktime-week-summary {
+  height: 10px; min-height: 10px; margin: -2px 0 1px; padding: 0; align-items: start;
+}
+.tasktime-cycle-grid .tasktime-cycle-mix { height: 4px; }
+.tasktime-view .tasktime-cycle-grid.is-weekly-breakdown .tasktime-cycle-week {
+  gap: 1px; padding: 0; line-height: 1.1; white-space: normal;
+}
+.tasktime-cycle-week .tasktime-week-value { font-size: 10px; line-height: 1.1; }
+.tasktime-cycle-grid.without-weeks button.tasktime-week-summary { min-height: 24px; }
+.tasktime-cycle-grid.without-weeks .tasktime-week-value { flex-direction: row; gap: 4px; }
 /* Cycle matrix. Keep the week and total columns aligned with the sticky ruler. */
 .tasktime-cycle-grid {
   --tt-row: 36px; --tt-week: 32px; --tt-cycle-gap: 4px; --tt-total: 56px;
@@ -2577,11 +2587,20 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
 .tasktime-cycle-card-row button[aria-pressed="true"].tasktime-cycle-week { color: var(--text-on-accent); background: var(--interactive-accent); }
 
 /* Keep the thumb targets and the selected day visible on phone-width cycles. */
-.is-mobile .tasktime-cycle .tasktime-cycle-card { padding: 4px; }
+.is-mobile .tasktime-cycle .tasktime-cycle-card { padding: 4px; --tt-month-height: calc(1.4 * var(--tt-body) + 14px); }
 .is-mobile .tasktime-cycle .tasktime-cycle-card h4 {
-  position: sticky; top: 0; z-index: 2; background: var(--background-secondary); padding-block: 7px;
+  position: sticky; top: 0; z-index: 3; background: var(--background-secondary); padding-block: 7px;
+  line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.is-mobile .tasktime-cycle .tasktime-cycle-cell { scroll-margin-block: 36px 6px; }
+.is-mobile .tasktime-cycle-card .tasktime-cycle-card-row:nth-child(2) {
+  position: sticky; top: var(--tt-month-height); z-index: 2; background: var(--background-primary);
+  min-height: 24px; font-size: var(--font-smallest, 11px);
+}
+.is-mobile .tasktime-cycle .tasktime-cycle-card-row button {
+  scroll-margin-block: calc(var(--tt-month-height) + 28px) 6px;
+}
+.is-mobile .tasktime-cycle-grid .tasktime-cycle-row button { scroll-margin-block: 36px 6px; }
+.is-mobile .tasktime-cycle-grid.is-weekly-breakdown .tasktime-cycle-row button { scroll-margin-top: 84px; }
 .is-mobile .tasktime-cycle .tasktime-week-legend {
   flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin;
 }
@@ -2590,8 +2609,10 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
   position: sticky; top: 0; z-index: 2; background: var(--background-primary); padding-block: 3px;
 }
 .is-mobile .tasktime-cycle-panel .tasktime-cycle-panel-head button { min-width: 40px; min-height: 40px; }
-.is-mobile .tasktime-cycle-controls .tasktime-cycle-head select { flex: 1; min-width: 0; height: 40px; }
-.is-mobile .tasktime-view .tasktime-cycle-views button { min-height: 40px; }
+.is-mobile .tasktime-cycle-controls .tasktime-cycle-head select { flex: 1 1 12em; min-width: 0; height: 44px; }
+.is-mobile .tasktime-cycle-controls .tasktime-cycle-head { flex-wrap: wrap; }
+.is-mobile .tasktime-cycle .tasktime-week-legend button { min-height: 40px; }
+.is-mobile .tasktime-view .tasktime-cycle-views button { min-height: 44px; }
 .is-mobile .tasktime-cycle .tasktime-cycle-calendar-key { gap: 4px 9px; font-size: 11px; }
 @container (max-width: 455px) {
   .is-mobile .tasktime-cycle-grid { --tt-week: 30px; --tt-cycle-gap: 2px; }
@@ -2599,7 +2620,7 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
   .is-mobile .tasktime-cycle-grid :is(.tasktime-cycle-weekdays, .tasktime-cycle-row) {
     grid-template-columns: var(--tt-week) repeat(7, minmax(0, 1fr));
   }
-  .is-mobile .tasktime-cycle-grid.is-weekly-breakdown { --tt-week: 48px; }
+  .is-mobile .tasktime-cycle-grid.is-weekly-breakdown { --tt-week: 50px; }
   .is-mobile .tasktime-cycle .tasktime-cycle-weekdays { padding-block: 7px; font-size: 10px; }
   .is-mobile .tasktime-cycle-controls { gap: 4px; }
   .is-mobile .tasktime-cycle-head { padding-block: 2px; }
@@ -2667,21 +2688,9 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
 .tasktime-cycle-grid.without-weeks button.tasktime-week-summary { grid-template-columns: minmax(0, 1fr) auto; }
 .tasktime-cycle-grid.without-weeks .tasktime-week-value { grid-area: 1 / 2; }
 .tasktime-cycle-grid.without-weeks .tasktime-cycle-mix { grid-area: 1 / 1; }
-.tasktime-cycle-panel.is-period-agenda { overflow-anchor: none; }
-.tasktime-cycle-panel .tasktime-cycle-scopes {
-  display: flex; width: fit-content; max-width: 100%; margin: 0 auto 4px;
-}
-.tasktime-cycle-panel.is-period-agenda .tasktime-cycle-scopes {
-  position: sticky; top: 0; z-index: 4; width: 100%; height: 34px;
-  justify-content: center; background: var(--background-primary);
-}
+.tasktime-cycle-panel.is-period-agenda { overflow-anchor: none; padding-top: 0; }
 .tasktime-cycle-agenda-day { min-height: 64px; }
-.tasktime-cycle-agenda-day:last-child { min-height: calc(100% - 34px); }
-.tasktime-cycle-agenda-day > .tasktime-task-list-header { top: 34px; }
-.is-mobile .tasktime-cycle-panel .tasktime-cycle-scopes button { min-height: 40px; }
-.is-mobile .tasktime-cycle-panel.is-period-agenda .tasktime-cycle-scopes { height: 44px; }
-.is-mobile .tasktime-cycle-agenda-day > .tasktime-task-list-header { top: 44px; }
-
+.tasktime-cycle-agenda-day:last-child { min-height: 100%; }
 .tasktime-cycle-panel.is-period-agenda .tasktime-cycle-panel-head { position: static; }
 .tasktime-cycle-ruler {
   position: sticky; top: 0; z-index: 3; background: var(--background-primary);

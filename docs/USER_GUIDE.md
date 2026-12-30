@@ -539,9 +539,9 @@ Week Horizontal is a single grid: one shared time axis across the top, one row p
 
 ## Month overview
 
-Monthly planning now lives in **Cycle**. Select **Calendar month** from the toolbar’s period menu. Choose **Calendar** for a month card with category dots or **Grid** to compare weeks. In **Tasks**, select a date to see its activities or a week number to see weekly tasks. The **Period** button in the task panel switches the continuous agenda on or off.
+Monthly planning now lives in **Cycle**. Select **Calendar month** from the toolbar’s period menu. Choose **Calendar** for a month card with category dots or **Grid** to compare weeks. In **Tasks**, select a date to see its activities or a week number to see weekly tasks. Enable **Continuous cycle agenda** in Cycle settings to scroll beyond the selection.
 
-If week numbers are hidden, use **Show selected week** beside **Period** in Tasks to reach the week picker.
+If week numbers are hidden, use **Show selected week** in the date header in Tasks to reach the week picker.
 
 When upgrading from a version with Month settings and no Cycle preferences, TaskTime enables Cycle with Calendar month, Calendar and Tasks selected. Both former layouts map to Calendar. Existing Cycle choices take priority, including an explicit choice to disable Cycle. The upgrade carries over continuous scrolling, week numbers, block duration and visibility, calculation range, weekend counting and desktop panel width. It leaves notes untouched. Activity titles and drag handles are available in the task panel.
 
@@ -570,6 +570,14 @@ In Calendar and Grid, dots beneath each date show up to three distinct category 
 
 In Calendar and Grid, an orange dot means at least one open task. A green square means every task on that date is complete. These markers count timed and all-day checkboxes. Events contribute to scheduled time and have no completion status.
 
+### Cycle on a phone
+
+In **Calendar**, the month and weekdays stay visible as you scroll through each card. In **Grid**, swipe across the category legend in **Weekly distribution** to reach more categories. On narrow screens the visualization menu can move below **Overview** and **Tasks**.
+
+- Tap **Overview**, then a date to see scheduled time, availability and completion. Tap a week number for the week’s totals.
+- Switch to **Tasks** to see the same selection. For a continuous agenda, turn on **Continuous cycle agenda** in Cycle settings. Tap another date to jump to it.
+- To give dates more room, hide the week numbers or activity dots in **Settings → TaskTime → Cycle**. With week numbers hidden, use **Show selected week** in Tasks to switch from a date to its week.
+
 ### Plan from Cycle
 
 Choose **Overview** or **Tasks** just below the time strip. In Grid, the visualization picker sits beside these buttons. The selected week or day stays in place when you switch. New installations start in Overview. TaskTime remembers the mode and continuous agenda setting across restarts.
@@ -582,13 +590,13 @@ Choose **Overview** or **Tasks** just below the time strip. In Grid, the visuali
 
 **Overview** shows scheduled and available time, category distribution when enabled, and completed and remaining checkboxes. The change in scheduled time compares the selected day or full week with its immediate predecessor inside the same cycle. A selected weekend date still shows its own schedule when excluded from cycle totals. Use **Time insights** to compare whole cycles.
 
-In **Tasks**, tap a date for that day’s activities or a week number for the week’s tasks. The **Period** button in the task panel toggles **Settings → TaskTime → Cycle → Continuous cycle agenda**. This is off by default. When enabled, tapping a date jumps to its heading in the continuous agenda. Scrolling highlights the date in the calendar. Tapping a week number shows that week’s collapsible lists and optional weekly note, followed by later dates through the end of the period. Tap **Period** again to limit the panel to the selected day or week. The **Period** menu beside the date picker still changes cycle length.
+In **Tasks**, tap a date for that day’s activities or a week number for the week’s tasks. For a longer list, enable **Settings → TaskTime → Cycle → Continuous cycle agenda**. It is off by default. When enabled, tapping a date jumps to its heading in the continuous agenda. Scrolling highlights the date in the calendar. Tapping a week number shows that week’s collapsible lists and optional weekly note, followed by later dates through the end of the period. Turn the setting off to limit the panel to the selected day or week. The **Period** menu beside the date picker changes cycle length.
 
 Drag onto another day’s All-day section to remove the time, even across weeks. Double-click a week number to open Week view.
 
 **Tasks** works with Daily Notes even when weekly notes are disabled. Use the week picker in either mode to select another week. The arrow in the panel opens Week or Day. Double-clicking a date also opens Day.
 
-To reach the weekend quickly, select a week, choose **Collapse all days** in the details header, then open Saturday or Sunday. **Expand all days** restores the full week when all days are closed.
+To reach the weekend quickly, select a week, choose **Collapse all days** in the details header, then open Saturday or Sunday. **Expand all days** restores the full week when all days are closed. When Weekly Tasks is visible, **Collapse all tasks** and **Expand all tasks** include the weekly note section in both Week and Cycle. These controls leave completion unchanged.
 
 Use Left and Right to move one day and Up and Down to move seven days. Calendar month periods select the date immediately. In other periods, press Enter to select the focused date. Crossing a period boundary opens the adjacent period and selects the target date. Select the same item again, use the panel's **Clear selection** button or press Escape in the grid or panel to clear the selection without changing modes. Overview then shows the cycle. Tasks returns to the focused week or, with the continuous agenda enabled, the focused date.
 
@@ -603,7 +611,7 @@ The compact time strip shows progress through the cycle. With Cycle blocks enabl
 The Grid menu groups views by what you want to compare.
 
 - **Time** includes **Workload** for scheduled time and **Availability** for time still open from now onward.
-- **Compare categories → Weekly distribution** shows scheduled hours beneath each week number and a stacked bar beneath the seven days. The category legend stays above the weekday labels as you scroll. Each bar scrolls with its week and shows the share of scheduled minutes per category. Equal bar lengths can represent different numbers of hours.
+- **Compare categories → Weekly distribution** shows scheduled hours inside the week-number cell and a continuous category bar just below the seven dates. Tap the week number or the bar to see details. The category legend stays above the weekday labels as you scroll. Each bar scrolls with its week and shows the share of scheduled minutes per category. Equal bar lengths can represent different numbers of hours.
   - Select a category in the legend or Overview panel. Each bar now starts at the left edge and shows only that category's share. The week column shows the category's hours and percentage. Select the same category again to restore all colors.
   - In Overview, select a week number or bar for available hours, a ranked category list and the change in scheduled hours from the previous full week. Hover over the bar for a summary. For example, 15 hours after 12 hours shows **+25%**. **New** means the previous week had no scheduled time. Partial weeks at quarter boundaries have no percentage comparison.
 - **Compare categories → Dominant category** colors each date by the category with the most scheduled minutes that day. For example, a day with two hours of Work and one hour of Health uses the Work color. The weekly total still includes both categories.

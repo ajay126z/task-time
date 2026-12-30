@@ -187,19 +187,24 @@ export class PlannerTaskLists {
     const header = panelHeader ?? section.createDiv({ cls: "tasktime-week-list-heading" });
     if (!panelHeader) header.createEl("h3", { text: `Week ${weekNumber(displayedDays[0], plugin.data.weekStartsOn).week} tasks` });
     const rows: { day: string; button: HTMLElement; body: HTMLElement }[] = [];
-    const allFolded = () => displayedDays.every(day => collapsedListDays.has(day));
-    const toggleAll = displayedDays.length > 1 ? iconButton(header, "chevrons-down-up", "Collapse all days", () => {
+    const weekly = !!this.context.contentEl.querySelector(".tasktime-weekly-note-tasks");
+    const allFolded = () => (!weekly || this.context.weeklyTasksCollapsed) &&
+      displayedDays.every(day => collapsedListDays.has(day));
+    const toggleAll = displayedDays.length > 1 || weekly ? iconButton(header, "chevrons-down-up", "Collapse all days", () => {
       const expand = allFolded();
       for (const day of displayedDays) {
         if (expand) collapsedListDays.delete(day);
         else collapsedListDays.add(day);
       }
-      update();
+      if (weekly && this.context.weeklyTasksCollapsed === expand) {
+        this.context.weeklyTasksCollapsed = !expand;
+        this.context.render();
+      } else update();
     }, false) : undefined;
     function update() {
       if (toggleAll) {
         const expand = allFolded();
-        const label = expand ? "Expand all days" : "Collapse all days";
+        const label = (expand ? "Expand" : "Collapse") + (weekly ? " all tasks" : " all days");
         toggleAll.setAttribute("aria-label", label);
         toggleAll.title = label;
         setIcon(toggleAll, expand ? "chevrons-up-down" : "chevrons-down-up");

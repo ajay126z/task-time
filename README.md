@@ -40,7 +40,9 @@ Prefer to start on the calendar? Drag across free time from 09:00 to 11:00 and t
 
 **[Cycle](docs/USER_GUIDE.md#cycle-view)** covers a calendar month, quarter, year or 1–52 weeks. Enable it under **Settings → TaskTime → Cycle**. Choose **Calendar** for month cards with category dots or **Grid** to compare workload, availability and categories across weeks.
 
-For a monthly agenda, choose **Cycle → Period → Calendar month → Tasks**. Select a date or week number to see its tasks. Turn on **Period** in the task panel to scroll through the rest of the month. Existing Month hotkeys open this period in Cycle.
+On a [phone](docs/USER_GUIDE.md#cycle-on-a-phone), Calendar keeps the month and weekday labels visible while you scroll. Tap a date or week number and switch between **Overview** and **Tasks** to inspect the same selection.
+
+For a monthly agenda, choose **Cycle → Period → Calendar month → Tasks**. Select a date or week number to see its tasks. Enable **Settings → TaskTime → Cycle → Continuous cycle agenda** to scroll through the rest of the month. Existing Month hotkeys open this period in Cycle.
 
 Open **TaskTime: Open weekly planner in main pane** for a full tab. The ribbon opens the sidebar. On a phone, swipe the date bar to navigate. In the main pane, tap the grid in the header to change layouts. In the sidebar, full screen or a pane with a hidden header, use the layout and eye buttons in the planner.
 

@@ -26,7 +26,7 @@ export function drawWeekLegend(root: HTMLElement, stats: Stats, display: CycleDi
 }
 
 export function drawWeekBar(grid: HTMLElement, stats: Stats, days: string[], previous: string[], range: string,
-  tag: string | undefined, selected: boolean) {
+  tag: string | undefined, selected: boolean, weekButton?: HTMLElement) {
   const { items, scheduled, available, change } = weekBreakdown(stats, days, previous);
   const delta = changeLabel(change);
   const active = stats.allocation.find(item => item.tag === tag);
@@ -40,7 +40,8 @@ export function drawWeekBar(grid: HTMLElement, stats: Stats, days: string[], pre
     "aria-expanded": String(selected), "data-tt-nav": "week-summary-" + days[0],
   } });
   const bar = button.createSpan({ cls: "tasktime-cycle-mix" });
-  const value = button.createSpan({ cls: "tasktime-week-value" });
+  const value = (weekButton ?? button).createSpan({ cls: "tasktime-week-value" });
+  if (weekButton) weekButton.setAttribute("aria-label", weekButton.getAttribute("aria-label") + " · " + hours(minutes));
   if (active) {
     if (active.color) button.style.setProperty("--tt-tint", active.color);
     const fill = bar.createSpan();

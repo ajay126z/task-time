@@ -1,5 +1,6 @@
 import { parseKey } from "../../domain/plan";
 import type { PlannerContext } from "./context";
+import { iconButton } from "./icon-button";
 import { PlannerTaskLists } from "./task-lists";
 
 const heading = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" });
@@ -9,7 +10,6 @@ export function drawCycleAgenda(panel: HTMLElement, upper: HTMLElement, context:
   days: string[], today: string, now: number, offset: number, follow?: (day: string) => void) {
   panel.addClass("is-period-agenda");
   const lists = new PlannerTaskLists(context);
-  const scopes = panel.querySelector<HTMLElement>(".tasktime-cycle-scopes")!;
   const groups = days.map(day => panel.createDiv({ cls: "tasktime-month-agenda-day tasktime-cycle-agenda-day",
     attr: { "data-agenda-date": day } }));
 
@@ -22,6 +22,10 @@ export function drawCycleAgenda(panel: HTMLElement, upper: HTMLElement, context:
       const group = groups[i], day = days[i];
       lists.bindDayListTarget(group, day);
       lists.drawTaskListHeader(group, day, heading.format(parseKey(day)));
+      if (follow && context.plugin.data.hideCycleWeekNumbers) {
+        const header = group.querySelector<HTMLElement>(".tasktime-task-list-header")!;
+        iconButton(header, "calendar-range", "Show selected week", () => context.selectDate(day, "week"));
+      }
       lists.drawAllDay(group, day);
       const plan = context.plugin.getPlan(day);
       if (plan.length) lists.drawList(group, plan, day === today ? now : null, day);
@@ -32,7 +36,7 @@ export function drawCycleAgenda(panel: HTMLElement, upper: HTMLElement, context:
   let current = follow ? days.indexOf(context.date) : 0;
   populate(current);
   if (follow) groups[current].addClass("is-agenda-focus");
-  const top = () => scopes.getBoundingClientRect().bottom ?? 0;
+  const top = () => panel.getBoundingClientRect().top + (panel.clientTop || 0);
   const anchor = groups[current].getBoundingClientRect();
   if (follow) panel.scrollTop = anchor.top - top() + Math.min(offset, anchor.height - 1);
   panel.onscroll = () => {

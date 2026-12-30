@@ -1,9 +1,8 @@
 import { cycleStats, scheduledChange, weekAllocation, type cyclePeriod } from "../../domain/cycle";
 import { formatDuration, parseKey } from "../../domain/plan";
 import { weekNumber } from "../../domain/weekly";
-import { completionCounts } from "../../domain/task-details";
 import type { PlannerContext } from "./context";
-import type { CycleDisplay } from "./cycle";
+import type { CycleDisplay, drawCycle } from "./cycle";
 import { iconButton } from "./icon-button";
 import { PlannerTaskLists } from "./task-lists";
 
@@ -48,31 +47,13 @@ export function drawAllocation(root: HTMLElement, stats: Stats, days?: string[],
 }
 
 export function drawCyclePanel(root: HTMLElement, context: PlannerContext, period: ReturnType<typeof cyclePeriod>,
-  stats: Stats, display: CycleDisplay, today: string, now: number) {
+  stats: ReturnType<typeof drawCycle>, display: CycleDisplay, today: string, now: number) {
   const { plugin, date } = context;
   const data = plugin.data;
   const tasks = data.cyclePanelMode === "tasks";
   // The focused week is a fallback for Tasks, never an implicit selection in Overview.
   const selection = display.selection ?? (tasks ? "week" : undefined);
-  if (tasks) {
-    const scopes = root.createDiv({ cls: "tasktime-cycle-scopes tasktime-mode-switch",
-      attr: { role: "group", "aria-label": "Task scope" } });
-    const toggle = scopes.createEl("button", { text: "Period", attr: {
-      "aria-pressed": String(data.continuousCycleAgenda), "data-tt-nav": "cycle-scope-period",
-      "aria-label": "Continuous cycle agenda", title: "Continuous cycle agenda",
-    } });
-    toggle.onclick = () => {
-      data.continuousCycleAgenda = !data.continuousCycleAgenda;
-      display.resetPanel = true;
-      display.scroll = context.contentEl.querySelector(".tasktime-clock-pane")?.scrollTop;
-      context.render();
-      void plugin.persist();
-    };
-    if (data.hideCycleWeekNumbers && selection === "day") {
-      iconButton(scopes, "calendar-range", "Show selected week", () => context.selectDate(context.date, "week"));
-    }
-    if (data.continuousCycleAgenda && selection !== "week") return;
-  }
+  if (tasks && data.continuousCycleAgenda && selection !== "week") return;
   const overview = tasks ? undefined : root.createDiv({ cls: "tasktime-cycle-overview" });
   const summary = overview?.createDiv({ cls: "tasktime-cycle-summary" }) ?? root;
   const header = summary.createDiv({ cls: "tasktime-cycle-panel-head" });
@@ -89,6 +70,9 @@ export function drawCyclePanel(root: HTMLElement, context: PlannerContext, perio
     }
     picker.onchange = () => context.selectDate(picker.value, "week");
   } else header.createEl("h4", { text: selection ? long.format(parseKey(date)) : "Cycle overview" });
+  if (tasks && data.hideCycleWeekNumbers && selection === "day") {
+    iconButton(header, "calendar-range", "Show selected week", () => context.selectDate(date, "week"));
+  }
   if (selection) {
     iconButton(header, "arrow-up-right", "Open " + selection, () => {
       context.mode = selection;
@@ -141,7 +125,13 @@ export function drawCyclePanel(root: HTMLElement, context: PlannerContext, perio
     box.createSpan({ text: label });
     box.createEl("strong", { text: formatDuration(rows.reduce((sum, row) => sum + row[key], 0)).replace("hr", "h") });
   }
-  const { done, total } = completionCounts(days.flatMap(day => [...plugin.getPlan(day), ...plugin.getAllDay(day)]));
+  let done = 0, total = 0;
+  for (const day of days) {
+    const status = stats.statuses.get(day);
+    if (!status) continue;
+    done += status.done;
+    total += status.total;
+  }
   const completion = totals.createDiv({ attr: { "aria-label": done + " completed, " + (total - done) + " remaining daily tasks" } });
   completion.createSpan({ text: "Tasks done" });
   completion.createEl("strong", { text: total ? done + "/" + total : "—" });

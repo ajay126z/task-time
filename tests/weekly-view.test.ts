@@ -38,6 +38,7 @@ import { drawTimeline } from "../src/ui/calendar/timeline";
 import { drawWeek } from "../src/ui/calendar/week";
 import { configuration } from "../src/core/config";
 class Node {
+  hidden = false;
   children: Node[] = [];
   className = "";
   textContent = "";
@@ -1857,6 +1858,42 @@ function cycleFixture(options = {}) {
   return { data, plugin, view, root, cells, weeks };
 }
 
+it.each(["grid", "calendar"])("reads each date once per annual Cycle overview refresh in %s", cycleLayout => {
+  const { plugin, view, cells, root } = cycleFixture({ cycleLayout, cyclePeriod: "year", activityColorsEnabled: true });
+  const plan = Array.from({ length: 24 }, (_, hour) => ({
+    name: "Work #task/work", start: hour * 60, duration: 30, done: hour < 12,
+  }));
+  const getPlan = vi.fn(() => plan);
+  const getAllDay = vi.fn(() => [{ name: "Review", done: false }]);
+  Object.assign(plugin, { getPlan, getAllDay });
+  const start = performance.now();
+  view.refresh();
+  const elapsed = performance.now() - start;
+  expect(cells()).toHaveLength(365);
+  expect(getPlan).toHaveBeenCalledTimes(365);
+  expect(getAllDay).toHaveBeenCalledTimes(365);
+  expect(root.querySelector(".tasktime-cycle-totals")!.all().map(node => node.textContent)).toContain("4380/9125");
+  if (process.env.TASKTIME_BENCH) console.log(cycleLayout, "annual Cycle refresh (ms)", elapsed);
+  plan[0].done = false;
+  view.refresh();
+  expect(root.querySelector(".tasktime-cycle-totals")!.all().map(node => node.textContent)).toContain("4015/9125");
+});
+
+it.each(["grid", "calendar"])("clears the selected week on host-prevented Escape only on a focused Cycle button in %s", cycleLayout => {
+  const { root, weeks } = cycleFixture({ cycleLayout });
+  weeks()[0].onclick!();
+  const escape = (target: Node) => {
+    Object.assign(root.ownerDocument, { activeElement: target });
+    root.querySelector(".tasktime-cycle")!.onkeydown!({
+      key: "Escape", target, defaultPrevented: true, stopPropagation() {}, preventDefault() {},
+    });
+  };
+  escape(root.querySelector(".tasktime-cycle-week-picker")!);
+  expect(weeks()[0].attrs["aria-pressed"]).toBe("true");
+  escape(weeks()[0]);
+  expect(weeks()[0].attrs["aria-pressed"]).toBe("false");
+});
+
 it("changes Cycle presets once, keeps the anchor and restores the chosen length after a quarter", () => {
   const { root, cells, data, plugin } = cycleFixture();
   const choose = (title: string) => {
@@ -2011,6 +2048,26 @@ it.each(["week", "cycle"])("folds day lists individually and together in %s with
   expect(plugin.syncDay).not.toHaveBeenCalled();
 });
 
+it.each(["week", "cycle"])("folds the weekly note together with visible days in %s", mode => {
+  const { root, view, plugin, data } = cycleFixture({ cyclePanelMode: "tasks" });
+  Object.assign(plugin, { getWeeklyTasks: () => [], getWeeklyError: () => undefined });
+  data.weeklyTasksEnabled = true;
+  if (mode === "week") view.showPlanner("week-list");
+  else view.refresh();
+  const all = (label: string) => root.all().find(n => n.attrs["aria-label"] === label)!;
+  const weekly = () => root.querySelector(".tasktime-weekly-note-body");
+  expect(weekly()).toBeTruthy();
+  all("Collapse all tasks").onclick!();
+  expect(weekly()).toBeNull();
+  expect(root.querySelectorAll(".tasktime-list-day-body").every(n => n.hidden)).toBe(true);
+  all("Expand all tasks").onclick!();
+  expect(weekly()).toBeTruthy();
+  expect(root.querySelectorAll(".tasktime-list-day-body").every(n => !n.hidden)).toBe(true);
+  data.hideWeeklyNoteTasks = true;
+  view.refresh();
+  expect(all("Collapse all days")).toBeTruthy();
+});
+
 it("opens Weekly Tasks directly, changes weeks and returns to the overview without reloading", () => {
   const { root, weeks, plugin } = cycleFixture({ hideCyclePanel: true });
   const control = (key: string) => root.all().find(node => node.attrs["data-tt-nav"] === "cycle-" + key)!;
@@ -2092,7 +2149,7 @@ it("groups Cycle measures and ranks the selected week's categories by included s
   expect(bars[0].children.map(part => part.style["--tt-weight"])).toEqual(["90", "30"]);
   const summaries = () => root.querySelectorAll(".tasktime-week-summary");
   expect(summaries()[0].attrs.title).toContain("2h scheduled");
-  const values = (i: number) => summaries()[i].querySelector(".tasktime-week-value")!.children.map(n => n.textContent);
+  const values = (i: number) => weeks()[i].querySelector(".tasktime-week-value")!.children.map(n => n.textContent);
   expect(values(0)).toEqual(["2h"]);
   expect(summaries()[1].attrs.title).toContain("+50% vs previous week");
   summaries()[0].onclick!();
@@ -2268,21 +2325,23 @@ it.each(["grid", "calendar"])("uses date and week selection with an optional con
   const scope = (key: string) => root.all().find(n => n.attrs["data-tt-nav"] === "cycle-scope-" + key)!;
   expect(scope("day")).toBeUndefined();
   expect(scope("week")).toBeUndefined();
-  expect(scope("period").attrs["aria-pressed"]).toBe("false");
+  expect(scope("period")).toBeUndefined();
   cells()[10].onclick!();
   expect(root.querySelector(".tasktime-week-task-day")).toBeNull();
-  scope("period").onclick!();
+  data.continuousCycleAgenda = !data.continuousCycleAgenda;
+  view.refresh();
   expect(root.querySelectorAll(".tasktime-cycle-agenda-day")).toHaveLength(365);
   expect(root.querySelectorAll(".tasktime-task-list-header").length).toBeLessThan(30);
   cells()[0].onclick!();
-  expect(scope("period").attrs["aria-pressed"]).toBe("true");
+  expect(scope("period")).toBeUndefined();
   expect(root.querySelector(".is-agenda-focus")!.attrs["data-agenda-date"]).toBe("2026-01-01");
   weeks()[0].onclick!();
   expect(root.querySelector(".tasktime-cycle-week-picker")).toBeTruthy();
   expect(root.querySelectorAll(".tasktime-week-task-day")).toHaveLength(4);
   expect(root.querySelectorAll(".tasktime-cycle-agenda-day")).toHaveLength(361);
   expect(data.continuousCycleAgenda).toBe(true);
-  scope("period").onclick!();
+  data.continuousCycleAgenda = !data.continuousCycleAgenda;
+  view.refresh();
   expect(data.continuousCycleAgenda).toBe(false);
   expect(root.querySelector(".tasktime-cycle-agenda-day")).toBeNull();
   view.showPlanner("cycle-month");
@@ -2354,9 +2413,8 @@ it("maps retired Cycle Detailed to Calendar and routes the old Month destination
 it("restores the continuous Cycle agenda and allows cross-week all-day drops from daily plans", async () => {
   const target = vi.spyOn(taskDrag, "bindAllDayTarget");
   try {
-    const { root, plugin, data } = cycleFixture({ cyclePanelMode: "tasks", cyclePeriod: "month" });
+    const { plugin, data } = cycleFixture({ cyclePanelMode: "tasks", cyclePeriod: "month", continuousCycleAgenda: true });
     const moves = Object.assign(plugin, { moveTimedToAllDay: vi.fn(), moveTaskToDate: vi.fn() });
-    root.all().find(node => node.attrs["data-tt-nav"] === "cycle-scope-period")!.onclick!();
     const drop = [...target.mock.calls].reverse().find(call => (call[0] as unknown as Node).classList.contains("tasktime-all-day"))!;
     const dest = drop[1]({ clientX: 0, clientY: 0 })!;
     const entry = { date: "2026-12-01", id: "t", name: "Task" };
@@ -2426,7 +2484,8 @@ it.each(["grid", "calendar"])("keeps weeks reachable in monthly %s when week num
   for (const continuous of [false, true]) {
     data.continuousCycleAgenda = continuous;
     view.refresh();
-    action("Show selected week")!.onclick!();
+    const header = continuous ? root.querySelector(".is-agenda-focus")! : root;
+    header.all().find(n => n.attrs["aria-label"] === "Show selected week")!.onclick!();
     expect(root.querySelector(".tasktime-cycle-week-picker")).toBeTruthy();
     expect(root.querySelectorAll(".tasktime-week-task-day")).toHaveLength(7);
     cells()[8].onclick!();

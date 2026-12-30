@@ -379,8 +379,9 @@ export class TaskTimeView extends ItemView {
     }
     const oldAgenda = this.mode === "cycle" && this.plugin.data.continuousCycleAgenda && !this.cycleDisplay.resetPanel
       ? root.querySelector<HTMLElement>(".tasktime-cycle-agenda-day.is-agenda-focus") : null;
-    const agendaOffset = oldAgenda ? Math.max(0, (root.querySelector(".tasktime-cycle-scopes")?.getBoundingClientRect().bottom ?? 0)
-      - oldAgenda.getBoundingClientRect().top) : 0;
+    const agendaPanel = oldAgenda?.parentElement;
+    const agendaOffset = oldAgenda && agendaPanel ? Math.max(0, agendaPanel.getBoundingClientRect().top
+      + agendaPanel.clientTop - oldAgenda.getBoundingClientRect().top) : 0;
     const listScroll = this.renderedDate === this.date ? root.querySelector(".tasktime-task-pane")?.scrollTop ?? 0 : 0;
     const upperScroll = this.renderedDate === this.date ? root.querySelector(".tasktime-clock-pane")?.scrollTop ?? 0 : 0;
     this.renderedDate = this.date;
@@ -389,7 +390,10 @@ export class TaskTimeView extends ItemView {
     this.clockActivities = undefined;
     // Sync and minute ticks rebuild the toolbar. Keep keyboard navigation in this pane.
     const active = root.ownerDocument.activeElement;
-    const navFocus = active && root.contains(active) ? active.getAttribute("data-tt-nav") : null;
+    // Focusing a replacement native picker during dismissal can reopen it on mobile.
+    const mobilePicker = active && mobileUI(root.ownerDocument) &&
+      (active.tagName === "SELECT" || active.tagName === "INPUT");
+    const navFocus = active && !mobilePicker && root.contains(active) ? active.getAttribute("data-tt-nav") : null;
     const focusedDate = this.mode === "cycle" && active && root.contains(active) ? active.getAttribute("data-cycle-date") : null;
     clearTouchSelection(root);
     // Keep focused Cycle controls (including an open native picker) connected during sync.
@@ -466,7 +470,13 @@ export class TaskTimeView extends ItemView {
       if (navFocus && !retained?.contains(active)) root.querySelector<HTMLElement>('[data-tt-nav="' + navFocus + '"]')?.focus({ preventScroll: true });
       if (focusedDate) upper.querySelector<HTMLElement>('[data-cycle-date="' + focusedDate + '"]')?.focus({ preventScroll: true });
       split.onkeydown = event => {
-        if (event.key !== "Escape" || event.defaultPrevented || this.busy || !display.selection) return;
+        if (event.key !== "Escape" || this.busy || !display.selection) return;
+        // Obsidian can prevent Escape before it reaches a focused calendar button.
+        if (event.defaultPrevented) {
+          const focused = root.ownerDocument.activeElement;
+          if (!focused || event.target !== focused || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+              !(focused.classList.contains("tasktime-cycle-week") || focused.classList.contains("tasktime-cycle-cell"))) return;
+        }
         event.stopPropagation();
         event.preventDefault();
         display.scroll = upper.scrollTop;
@@ -478,8 +488,14 @@ export class TaskTimeView extends ItemView {
         const cell = upper.querySelector<HTMLElement>('[data-cycle-date="' + this.date + '"]');
         const target = cell?.getBoundingClientRect();
         const bounds = upper.getBoundingClientRect();
-        if (target && (target.top < bounds.top || target.bottom > bounds.bottom)) {
-          upper.scrollTop += target.top - bounds.top - (upper.clientHeight - target.height) / 2;
+        // Center the date in the visible area below the sticky legend or calendar headings.
+        const ruler = upper.querySelector<HTMLElement>(".tasktime-cycle-ruler") ??
+          upper.querySelector<HTMLElement>(".tasktime-cycle-weekdays");
+        const card = cell?.closest(".tasktime-cycle-card");
+        const inset = ruler?.offsetHeight ?? (card?.closest(".is-mobile")
+          ? (card.querySelector("h4")?.offsetHeight ?? 0) + (card.querySelector<HTMLElement>(".tasktime-cycle-card-row")?.offsetHeight ?? 0) : 0);
+        if (target && (target.top < bounds.top + inset || target.bottom > bounds.bottom)) {
+          upper.scrollTop += target.top - bounds.top - inset - Math.max(0, (upper.clientHeight - inset - target.height) / 2);
         }
       }
       display.scroll = undefined;

@@ -16,6 +16,12 @@ The following sample used Node 24.22.2 with an in-memory vault. It excludes disk
 
 The single edit issued one Daily Note read. An unrelated edit issued zero. A prose edit below the last task caused no planner refresh. Creating, deleting and renaming files still requires broader discovery. The service keeps visited dates in memory for the lifetime of the plugin.
 
+## Annual Cycle refresh
+
+Run `TASKTIME_BENCH=1 npm test -- --cache=false tests/weekly-view.test.ts -t "annual Cycle" --disableConsoleIntercept` to measure both Overview layouts. Each of 365 dates has 24 timed tasks and one all-day task. The test verifies one timed lookup and one all-day lookup per date, then changes completion and refreshes to check that the totals update.
+
+A sample run with 9,125 tasks took 22.7 ms in Grid and 18.0 ms in Calendar. These are single refreshes using the test DOM. They exclude note loading, browser layout, paint and device input latency. The assertions check lookup counts and results independently of elapsed time.
+
 ## Desktop checks
 
 On macOS, build the plugin and run the following with local paths to installed plugins and themes.
