@@ -103,6 +103,12 @@ flowchart TD
     Main -->|configuration only| JSON[(data.json)]
 ```
 
+## Time insights
+
+The planner owns a per-pane report in `src/ui/planner/time-insights.ts`. Only the opt-in setting persists. The report reuses planner navigation and loads the union of both date ranges through TaskService on demand. The queue checks the active request before each read. Closing the report or changing periods invalidates stale results. A failed read offers a retry and suppresses incomplete totals.
+
+`src/domain/time-insights.ts` resolves periods and adapts each view’s scope to the shared Cycle calculation. A contribution callback records the same clipped minutes used for category totals, keeping overlap handling consistent with the expandable activity lists. Completion counts are separate from scheduled minutes.
+
 ## Cycle overview
 
 Cycle is an opt-in planner mode. Its settings are allowlisted by `configuration()`. The start date anchors consecutive periods of 1–52 whole weeks (12 by default). Calendar quarters use month boundaries. `domain/cycle.ts` computes offsets in civil days so daylight saving transitions cannot shift a row. It applies the configured planning window and weekend mask before accumulating capacity. Booked minutes count interval unions, while block reservations use the existing slot calculations in `domain/time-blocks.ts`.

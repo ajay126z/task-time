@@ -73,6 +73,7 @@ export function configuration(raw: unknown): TaskTimeData {
     showNotifications: d.showNotifications !== false,
     desktopTaskPanel: d.desktopTaskPanel === "left" || d.desktopTaskPanel === "right" || d.desktopTaskPanel === "bottom" ? d.desktopTaskPanel : "auto",
     desktopViewOptions: d.desktopViewOptions === "buttons" || d.desktopViewOptions === "menu" ? d.desktopViewOptions : "auto",
+    timeInsightsEnabled: d.timeInsightsEnabled === true,
     timeBlocksEnabled: d.timeBlocksEnabled === true,
     blockDensity: d.blockDensity === "compact" || d.blockDensity === "roomy" ? d.blockDensity : "standard",
     showPaintButton: d.showPaintButton !== false,

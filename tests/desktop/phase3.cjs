@@ -1058,6 +1058,27 @@ module.exports = class DesktopQA extends Plugin {
           navRoot.querySelector(".tasktime-cycle-open").click();
           assert.equal(view.mode, "week");
           view.showPlanner("cycle");
+          t.data.timeInsightsEnabled = true;
+          view.selectDate("2020-03-15");
+          navRoot.style.minWidth = navRoot.style.maxWidth = "320px";
+          view.refresh();
+          assert.ok(navRoot.querySelector('[data-tt-nav="insights"] svg'), "Insights chart icon");
+          navRoot.querySelector('[data-tt-nav="insights"]').click();
+          for (const mode of ["cycle", "month", "week", "day"]) {
+            navRoot.querySelector('[data-tt-nav="' + mode + '"]').click();
+            await until(() => navRoot.querySelector(".tasktime-insight-cards"));
+            const panel = navRoot.querySelector(".tasktime-insights");
+            assert.ok(panel.scrollWidth <= panel.clientWidth + 1, "Insights overflow " + mode);
+            const old = panel.querySelector(".tasktime-insight-range").textContent;
+            navRoot.querySelector(".tasktime-previous-period").click();
+            await until(() => navRoot.querySelector(".tasktime-insight-cards"));
+            assert.notEqual(navRoot.querySelector(".tasktime-insight-range").textContent, old);
+          }
+          navRoot.querySelector('[data-tt-nav="insight-close"]').click();
+          assert.equal(navRoot.querySelector(".tasktime-insights"), null);
+          t.data.timeInsightsEnabled = false;
+          view.showPlanner("cycle");
+          pass("Read-only historical Time Insights in all four views");
           t.data.cycleEnabled = false;
           view.refresh();
           assert.equal(view.mode, "month");

@@ -222,6 +222,7 @@ export default class TaskTimePlugin extends Plugin {
   }
 
   async syncDay(date: string) { return this.tasks.syncDay(date); }
+  syncInsightDays(dates: Iterable<string>, isCurrent: () => boolean) { return this.tasks.syncInsightDays(dates, isCurrent); }
   syncDays(dates: Iterable<string>) { return this.tasks.syncDays(dates); }
   async syncAll() { return this.tasks.syncAll(); }
   private report(error: unknown) {

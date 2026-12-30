@@ -16,7 +16,7 @@ const fields = {
   Month: ["continuousMonthAgenda", "showMonthWeeks"],
   Blocks: ["enableMinimalBlocks", "blockDensity", "blockShape", "blockSpacing", "connectBlocks", "blockLabelMode", "blockTaskStatus", "showBlockEventDiamond", "softenCompletedBlocks", "showBlockTags", "showBlockProgress"],
   "Day hours": ["dayHoursEnabled", "hideOutsideHours", "startHour", "startMinute", "endHour", "endMinute"],
-  "Time blocks": ["timeBlocksEnabled", "blockDurations", "timeBlockCalculationRanges", "weekBlockScope",
+  "Time blocks": ["timeInsightsEnabled", "timeBlocksEnabled", "blockDurations", "timeBlockCalculationRanges", "weekBlockScope",
     "excludeMonthBlockWeekends", "daySlicesEnabled", "daySliceSchedule"],
   Categories: ["activityColorsEnabled", "activityColors", "updateCategoryNotes", "showActivityLegend", "showMobileActivityLegend", "showPaintButton"],
   Priorities: ["prioritiesEnabled", "priorityFormat", "priorityTags"],

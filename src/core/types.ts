@@ -28,6 +28,7 @@ export interface TaskTimeData {
   desktopTaskPanel: "auto" | "left" | "right" | "bottom";
   desktopViewOptions: "auto" | "buttons" | "menu";
   gridInterval: GridInterval;
+  timeInsightsEnabled: boolean;
   timeBlocksEnabled: boolean;
   blockDensity: "compact" | "standard" | "roomy";
   blockSpacing: 2 | 4 | 6;

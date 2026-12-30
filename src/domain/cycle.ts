@@ -36,7 +36,8 @@ export function shiftCycle(date: string, data: PeriodSettings, step: number) {
 }
 
 export function cycleStats(days: string[], data: TaskTimeData, today: string, now: number,
-  getPlan: (date: string) => readonly Activity[]) {
+  getPlan: (date: string) => readonly Activity[],
+  onBooked?: (day: string, task: Activity, tag: string, minutes: number) => void) {
   const active = activeDayHours(data);
   const hours = !active || data.cycleRange === "full-day" ? undefined
     : { ...active, hideOutsideHours: data.cycleRange === "day-hours" || active.hideOutsideHours };
@@ -66,6 +67,7 @@ export function cycleStats(days: string[], data: TaskTimeData, today: string, no
       const key = rule?.tag ?? "";
       totals.set(key, (totals.get(key) ?? 0) + end - start);
       if (countDay) {
+        onBooked?.(day, task, key, end - start);
         const bucket = allocation.get(key) ?? { tag: key, name: rule ? categoryLabel(rule) : "Uncategorized", color: rule?.color, minutes: 0 };
         bucket.minutes += end - start;
         allocation.set(key, bucket);

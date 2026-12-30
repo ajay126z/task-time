@@ -649,3 +649,10 @@ it("starts with Cycle hidden and remembers an anchor across period switches", as
   await f.render("Enable Cycle view").change(false);
   expect(f.definitions().some(d => d.name === "Cycle start date")).toBe(false);
 });
+
+it("keeps time insights opt-in and independent of the time strip", async () => {
+  const f = fixture({ timeBlocksEnabled: false });
+  expect(configuration(null).timeInsightsEnabled).toBe(false);
+  await f.render("Enable time insights").change(true);
+  expect(configuration(f.plugin.data)).toMatchObject({ timeInsightsEnabled: true, timeBlocksEnabled: false });
+});

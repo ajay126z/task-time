@@ -6,7 +6,7 @@ import { type Menu, setIcon } from "obsidian";
 import { weekStart } from "../../domain/weekly";
 import { renderPeriodNav } from "./period-nav";
 import type { PlannerContext } from "./context";
-type ToolbarContext = Pick<PlannerContext, "inSidebar" | "contentEl" | "minimalBlocks" | "screen" | "displayedDays" | "mode" | "monthListJump" | "captureSpan" | "centerTimeline" | "syncVisible" | "render" | "hideAllDay" | "plugin" | "showTasks" | "date" | "weekScroll" | "focusNow" | "zoom" | "setZoom" | "selectDate">;
+type ToolbarContext = Pick<PlannerContext, "insights" | "inSidebar" | "contentEl" | "minimalBlocks" | "screen" | "displayedDays" | "mode" | "monthListJump" | "captureSpan" | "centerTimeline" | "syncVisible" | "render" | "hideAllDay" | "plugin" | "showTasks" | "date" | "weekScroll" | "focusNow" | "zoom" | "setZoom" | "selectDate">;
 
 const layouts = {
   calendar: { name: "Calendar", icon: "calendar-days" },
@@ -44,7 +44,7 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
   renderViewSwitch(context, views);
   const mobile = mobileUI(root.ownerDocument);
   if (context.plugin.data.cycleEnabled) toolbar.addClass("tasktime-four-views");
-  if (!useHeader && context.mode !== "month") renderLayout(context, views, mobile);
+  if (!useHeader && !context.insights?.open && context.mode !== "month") renderLayout(context, views, mobile);
 
   const hasTimeline = hasSchedule(context);
   if (!useHeader) {
@@ -64,7 +64,7 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
 
   const tools = toolbar.createDiv({ cls: "tasktime-nav tasktime-tools-row", attr: { role: "group", "aria-label": "Date and zoom" } });
   renderPeriodNav(context, tools, selectedDate, isToday);
-  if (hasTimeline) renderZoom(context, tools);
+  if (hasTimeline && !context.insights?.open) renderZoom(context, tools);
 }
 
 function renderZoom(context: ToolbarContext, tools: HTMLElement) {
@@ -160,6 +160,11 @@ function renderLayout(context: ToolbarContext, views: HTMLElement, mobile: boole
 }
 
 export function populateHeaderLayouts(menu: Menu, context: ToolbarContext) {
+  const insights = context.insights;
+  if (insights?.open) {
+    menu.addItem(item => item.setTitle("Close time insights").setIcon("x").onClick(oncePerOpening(() => insights.toggle())));
+    return;
+  }
   if (context.mode === "month") {
     // Offer the other periods at the selected date.
     menu.addItem(item => item.setTitle("Day").setIcon("calendar-days").onClick(oncePerOpening(() => switchView(context, "day"))));

@@ -2596,3 +2596,43 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
 .tasktime-cycle-card-row:nth-child(2) { min-height: 20px; }
 .is-mobile .tasktime-cycle-card-row:not(:nth-child(2)) { min-height: 44px; }
 .tasktime-cycle-card-row button[aria-pressed="true"].tasktime-cycle-week { color: var(--text-on-accent); background: var(--interactive-accent); }
+
+/* Time insights */
+.tasktime-insights {
+  flex: 1 1 auto; min-height: 0; overflow: auto; width: 100%; max-width: 900px;
+  margin-inline: auto; padding: 4px; box-sizing: border-box; font-variant-numeric: tabular-nums;
+  font-size: var(--tt-body); container-type: inline-size;
+}
+.tasktime-insight-heading { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-block: 6px; }
+.tasktime-view .tasktime-insight-heading h3 { font-size: var(--tt-heading); margin: 0; }
+.tasktime-insight-heading select { font-size: var(--tt-caption); }
+.tasktime-insight-range { font-weight: var(--tt-strong); }
+.tasktime-insight-caption, .tasktime-insight-cards span { color: var(--text-muted); font-size: var(--tt-caption); }
+.tasktime-insight-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-block: 12px 6px; }
+.tasktime-insight-cards > div { background: var(--tt-surface); padding: 10px; border: 1px solid var(--tt-line); border-radius: var(--radius-m); }
+.tasktime-insight-cards strong { display: block; font-size: var(--tt-heading); margin-block: 4px; }
+.tasktime-insights h4 { font-size: var(--tt-body); margin: 20px 0 8px; }
+.tasktime-insights .tasktime-insight-row {
+  display: grid; grid-template-columns: 1.4fr repeat(3, minmax(0, 1fr)); gap: 4px; align-items: center;
+  width: 100%; height: auto; padding: 7px 3px; white-space: normal; overflow-wrap: anywhere; text-align: end;
+  box-sizing: border-box; font-size: var(--tt-caption); box-shadow: none;
+}
+.tasktime-insight-row span:first-child { text-align: start; }
+.tasktime-insights button.tasktime-insight-row {
+  min-height: 42px; padding-bottom: 10px; position: relative; color: var(--text-normal); background: transparent;
+}
+.tasktime-insights button.tasktime-insight-row::after {
+  position: absolute; content: ""; inset: auto 3px 2px; height: 4px; border-radius: 2px;
+  background: linear-gradient(to right, var(--tt-tint, var(--text-muted)) var(--tt-share), var(--tt-line) var(--tt-share));
+}
+.tasktime-insights button.tasktime-insight-row:hover, .tasktime-insights button.tasktime-insight-row[aria-expanded="true"] { background: var(--tt-hover); }
+.tasktime-insight-row button:focus-visible, .tasktime-insights button:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
+.tasktime-insight-list { background: var(--tt-surface); border-radius: var(--radius-m); padding: 8px; font-size: var(--tt-caption); }
+.tasktime-insight-list > div { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; padding: 5px 0; overflow-wrap: anywhere; }
+.tasktime-insight-list > div span:first-child { color: var(--text-muted); }
+.tasktime-insights > .tasktime-insight-caption:last-child { margin-top: 10px; }
+@container (max-width: 540px) {
+  .tasktime-insight-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tasktime-insight-list > div { grid-template-columns: 1fr auto; }
+  .tasktime-insight-list > div span:first-child { grid-column: 1 / -1; }
+}

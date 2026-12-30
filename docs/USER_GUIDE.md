@@ -734,6 +734,21 @@ Long lists inside vertical blocks scroll without enlarging the scheduled duratio
 
 Use the disclosure button on a checklist or bullet list to collapse its details. This works in vertical blocks, all-day tasks and task lists, including Weekly Tasks. The choice lasts for the current session.
 
+## Time insights
+
+Turn on **Settings → TaskTime → Time blocks → Enable time insights**. It starts off and works independently of the progress strip. Open **Time insights** from View options or the chart button when using individual controls. Leave Minimal Blocks first if the toolbar is hidden.
+
+Use the usual arrows or date picker to review earlier periods. Switch between Day, Week, Month and Cycle while the report is open. Cycle appears when enabled. Close the report with **×** to return to the selected period. Browsing does not create notes.
+
+- **Selected** and **Previous** compare consecutive days, week pages, calendar months or cycles. A three-day page compares with the preceding three days. Full weeks and workweeks move back seven days. Calendar quarters compare with the preceding quarter.
+- **Capacity** counts the days and hours included by the view’s calculation settings. **Scheduled** counts timed tasks and events within those hours, counting overlapping minutes once. **Unplanned** includes past gaps. **Available from now** counts only time still free from now onward.
+- **Tasks done** includes all-day checkboxes on counted days and timed checkboxes that intersect counted hours. Events have no completion status. All-day tasks add no scheduled minutes.
+- **Scheduled time by category** uses your configured category tags when activity colors are enabled. Unmatched time appears under Uncategorized. Select a category to see which entries contributed minutes in either period, including categories that only appeared in the previous period.
+
+Choose **Hours**, **Blocks** when a block length is configured, or **Percent**. A 90-minute activity counts as 1.5 one-hour blocks. Scheduled and unplanned percentages use capacity. Category percentages use scheduled time, so a change from 25% to 40% is +15 percentage points. A dash means there was no time to use as a denominator.
+
+Insights reflect the schedule in your notes and any active repeat previews. They do not measure actual time spent or store historical snapshots. Editing an old note changes its report.
+
 ## Time blocks
 
 Turn on **Settings → TaskTime → Time blocks → Enable time blocks**. This feature starts off. You can choose three things independently.

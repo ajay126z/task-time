@@ -4,7 +4,7 @@ import { viewBlockDuration } from "../../core/config";
 import type { PlannerContext } from "./context";
 import { iconButton, mobileMenuTrigger, oncePerOpening, showPlannerMenu } from "./icon-button";
 
-type VisibilityContext = Pick<PlannerContext, "inSidebar" | "date" | "displayedDays" | "minimalBlocks" | "contentEl" | "screen" | "mode" | "plugin" | "centerTimeline" | "render" | "hideAllDay" | "showTasks">;
+type VisibilityContext = Pick<PlannerContext, "insights" | "inSidebar" | "date" | "displayedDays" | "minimalBlocks" | "contentEl" | "screen" | "mode" | "plugin" | "centerTimeline" | "render" | "hideAllDay" | "showTasks">;
 
 interface Option {
   title: string;
@@ -39,6 +39,18 @@ function visibilityOptions(context: VisibilityContext, parent?: HTMLElement) {
     return button;
   }
 
+  if (data.timeInsightsEnabled && context.insights) {
+    const insights = context.insights;
+    const toggle = () => insights.toggle();
+    options.push({ title: "Time insights", icon: "chart-column", checked: insights.open, toggle });
+    if (parent) {
+      const button = iconButton(parent, "chart-column", "Time insights", toggle);
+      button.addClass("tasktime-visibility-shortcut");
+      button.setAttribute("aria-pressed", String(insights.open));
+      button.setAttribute("data-tt-nav", "insights");
+    }
+    if (insights.open) return options;
+  }
   if (mode === "cycle") {
     add("Details panel", "panel-right", !data.hideCyclePanel, () => { data.hideCyclePanel = !data.hideCyclePanel; });
     if (data.weeklyTasksEnabled) add("Weekly Tasks", "calendar-check", !data.hideWeeklyNoteTasks, () => { data.hideWeeklyNoteTasks = !data.hideWeeklyNoteTasks; });

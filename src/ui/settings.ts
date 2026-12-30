@@ -450,7 +450,14 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       });
     }
 
-    page(planning, "Time blocks", () => enabled(d.timeBlocksEnabled), "Durations, progress, counting rules and day slices");
+    page(planning, "Time blocks", () => d.timeInsightsEnabled && !d.timeBlocksEnabled ? "Insights" : enabled(d.timeBlocksEnabled), "Time insights, durations, progress, counting rules and day slices");
+    group("Time insights");
+    row("Enable time insights", "Compare scheduled time with the previous period from View options in Day, Week, Month and Cycle. Enable activity colors for category breakdowns.", setting => {
+      setting.addToggle(toggle => toggle.setValue(d.timeInsightsEnabled).onChange(async value => {
+        d.timeInsightsEnabled = value;
+        await this.plugin.persist();
+      }));
+    });
     group("Progress summary");
     row("Enable time blocks", "Show progress and free blocks in Day, Week and Month.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.timeBlocksEnabled).onChange(async value => {

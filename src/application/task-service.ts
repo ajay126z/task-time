@@ -159,8 +159,13 @@ export class TaskService {
     return this.syncBatch([...new Set(days)]);
   }
 
-  private syncBatch(days: string[], paths?: ReadonlySet<string>) {
+  syncInsightDays(dates: Iterable<string>, isCurrent: () => boolean) {
+    return this.syncBatch([...dates], undefined, isCurrent);
+  }
+
+  private syncBatch(days: string[], paths?: ReadonlySet<string>, insightActive?: () => boolean) {
     return this.enqueue(async () => {
+      if (insightActive && !insightActive()) return;
       if (paths) {
         const affected = new Set<string>();
         for (const [day, path] of this.sources) if (paths.has(path)) affected.add(day);
@@ -187,7 +192,9 @@ export class TaskService {
       }
       const rulesChanged = await this.refreshPreview();
       const changed = new Set<string>();
+      let failed = false;
       for (const day of days) {
+        if (insightActive && !insightActive()) break;
         const weekly = isWeeklyKey(day), key = endpointDate(day);
         const plans = weekly ? this.weeklyPlans : this.plans;
         const before = plans.get(key), errorBefore = this.weeklyErrors.get(key);
@@ -196,10 +203,14 @@ export class TaskService {
           const after = plans.get(key);
           const emptyFirstRead = !before && !after?.length && (weekly || !this.data.repeatsEnabled);
           if ((!emptyFirstRead && !sameEntries(before, after)) || (weekly && errorBefore !== this.weeklyErrors.get(key))) changed.add(day);
-        } catch (error) { this.report(error); }
+        } catch (error) {
+          if (insightActive) { failed = true; break; }
+          this.report(error);
+        }
       }
       if (rulesChanged) this.host.onChange();
       else if (changed.size) this.host.onChange(changed);
+      if (failed) throw new Error("Could not read all comparison notes.");
     });
   }
   async syncAll() { await this.syncDays([...this.plans.keys(), ...[...this.weeklyPlans.keys()].map(weeklyKey)]); }

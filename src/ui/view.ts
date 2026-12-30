@@ -1,3 +1,4 @@
+import { TimeInsights } from "./planner/time-insights";
 import { clearTouchSelection } from "./calendar/touch-selection";
 import { mobileMenuTrigger, oncePerOpening, plannerTooltip } from "./planner/icon-button";
 import { activityLegend, type TrackActivity } from "./calendar/activity-legend";
@@ -97,6 +98,7 @@ export class TaskTimeView extends ItemView {
     return displayedWeekDays(this.date, this.plugin.data, this.weekPageStart);
   }
   private mode: PlannerContext["mode"] = "day";
+  private readonly insights = new TimeInsights();
   private cycleDisplay: CycleDisplay = { metric: "workload", expanded: false };
   private loadedCycle = "";
   private half: 0 | 1 | null = null; // null = follow the current time (today) or AM (other days)
@@ -134,6 +136,19 @@ export class TaskTimeView extends ItemView {
     const view = this;
     return {
       screen: view.screen,
+      insights: {
+        get open() { return view.insights.open; },
+        toggle() {
+          if (view.insights.open) {
+            view.insights.close();
+            view.syncVisible();
+          } else if (view.plugin.data.timeInsightsEnabled) {
+            view.insights.open = true;
+            view.brush.open = false;
+          }
+          view.render();
+        },
+      },
       get inSidebar() { return view.inSidebar; },
       get minimalBlocks() { return view.minimalBlocks; }, set minimalBlocks(value) { view.minimalBlocks = value; },
       get plugin() { return view.plugin; },
@@ -248,7 +263,7 @@ export class TaskTimeView extends ItemView {
       updateMainPaneAction();
       this.registerEvent(this.app.workspace.on("layout-change", updateMainPaneAction));
     }
-    this.register(() => { this.disposed = true; cancelTaskDrags(this.contentEl); cancelAllDayDrag(this.contentEl); });
+    this.register(() => { this.disposed = true; this.insights.close(); cancelTaskDrags(this.contentEl); cancelAllDayDrag(this.contentEl); });
     this.register(() => this.dayTimelineObserver?.disconnect());
     this.registerDomEvent(this.contentEl, "keydown", event => {
       if (this.brush.open && event.key === "Escape" && !event.defaultPrevented && !this.busy) {
@@ -294,7 +309,7 @@ export class TaskTimeView extends ItemView {
       const visible = this.visibleDates();
       if (this.mode === "cycle") visible.push(weeklyKey(weekStart(this.date, this.plugin.data.weekStartsOn)));
       if (this.mode === "week") visible.push(weeklyKey(weekStart(this.displayedDays[0], this.plugin.data.weekStartsOn)));
-      if (!visible.some(day => changed.has(day))) return;
+      if (!this.insights.includes(changed) && !visible.some(day => changed.has(day))) return;
       if (!this.busy && this.updateMonth && !viewBlockDuration(this.plugin.data, "month")) {
         this.updateMonth(changed);
         return;
@@ -336,6 +351,10 @@ export class TaskTimeView extends ItemView {
   }
 
   private renderPlanner() {
+    if (this.insights.open && (!this.plugin.data.timeInsightsEnabled || this.minimalBlocks)) {
+      this.insights.close();
+      this.syncVisible();
+    }
     if (this.mode === "cycle" && !this.plugin.data.cycleEnabled) {
       this.mode = "month";
       this.syncVisible();
@@ -350,6 +369,7 @@ export class TaskTimeView extends ItemView {
     this.dayTimelineObserver?.disconnect();
     this.dayTimelineObserver = undefined;
     const root = this.contentEl;
+    const insightScroll = this.renderedDate === this.date ? root.querySelector(".tasktime-insights")?.scrollTop ?? 0 : 0;
     const oldScroll = root.querySelector(".tasktime-week-horizontal") ?? root.querySelector(".tasktime-tl-scroll");
     if (oldScroll && !this.centerTimeline) this.tlScroll = oldScroll.scrollLeft;
     if (this.mode === "week" && oldScroll && (!mobileUI(root.ownerDocument) || oldScroll.classList.contains("tasktime-week-horizontal"))) { this.horizontalWeekScroll = oldScroll.scrollLeft; this.horizontalWeekTop = oldScroll.scrollTop; }
@@ -386,6 +406,13 @@ export class TaskTimeView extends ItemView {
     this.renderedToday = today;
     if (this.mode !== "week" || weekStep(this.plugin.data) === 7) this.weekPageStart = undefined;
     this.drawNav(root, this.date === today);
+    if (this.insights.open) {
+      this.insights.draw(root, this.renderContext, today, nowMin);
+      const pane = root.querySelector<HTMLElement>(".tasktime-insights");
+      if (pane) pane.scrollTop = insightScroll;
+      if (navFocus) root.querySelector<HTMLElement>('[data-tt-nav="' + navFocus + '"]')?.focus({ preventScroll: true });
+      return;
+    }
     const mode = this.mode;
     if (mode !== "cycle" && !this.minimalBlocks) drawBlockSummary(root, mode, this.date, today, nowMin, this.plugin.data, day => this.plugin.getPlan(day),
       mode === "week" ? this.displayedDays : [this.date], this.blockDetails[mode], open => { this.blockDetails[mode] = open; this.render(); });
@@ -605,7 +632,7 @@ export class TaskTimeView extends ItemView {
       this.cycleDisplay.selection = selection;
       this.cycleDisplay.resetPanel = true;
       if (!selection) this.cycleDisplay.lastClick = undefined;
-      if (selection && this.plugin.data.hideCyclePanel) {
+      if (selection && !this.insights.open && this.plugin.data.hideCyclePanel) {
         this.plugin.data.hideCyclePanel = false;
         void this.plugin.persist();
       }
@@ -618,7 +645,7 @@ export class TaskTimeView extends ItemView {
     this.half = null;
     this.tlScroll = null;
     this.centerTimeline = true;
-    if (sameMonth) void this.plugin.syncDay(date); else this.syncVisible();
+    if (sameMonth && !this.insights.open) void this.plugin.syncDay(date); else this.syncVisible();
     this.render();
   }
 
@@ -644,6 +671,10 @@ export class TaskTimeView extends ItemView {
   }
 
   private syncVisible() {
+    if (this.insights.open) {
+      this.loadedCycle = "";
+      return;
+    }
     if (this.mode === "cycle") return this.syncCycle(cyclePeriod(this.date, this.plugin.data));
     if (this.mode === "day") void this.plugin.syncDay(this.date);
     else void this.plugin.syncDays(this.visibleDates());
@@ -665,6 +696,7 @@ export class TaskTimeView extends ItemView {
       return;
     }
     if (target === "today") { this.selectDate(dateKey(new Date())); return; }
+    this.insights.close();
     this.minimalBlocks = false;
     const previousDay = this.plugin.data.dayLayout, previousWeek = this.plugin.data.weekLayout;
     if (target.startsWith("day-")) {
@@ -685,6 +717,7 @@ export class TaskTimeView extends ItemView {
 
   /** Explicitly opening the clock returns to today and the current time. */
   showToday() {
+    this.insights.close();
     this.minimalBlocks = false;
     this.mode = "day"; this.centerTimeline = true;
     this.focusCapture(dateKey(new Date()));

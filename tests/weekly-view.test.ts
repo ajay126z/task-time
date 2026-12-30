@@ -2321,3 +2321,56 @@ it("groups Cycle measures and ranks the selected week's categories by included s
   expect(panel().querySelector(".tasktime-cycle-share")!.textContent).toBe("100%");
   expect(root.querySelector(".tasktime-cycle-stats")!.all().some(n => n.textContent === "Available")).toBe(true);
 });
+
+it("loads comparison notes only on demand and ignores late responses when navigating", async () => {
+  const { root, view, data, plugin } = cycleFixture({ cycleWeeks: 2 });
+  const pending: (() => void)[] = [];
+  const read = vi.fn((_dates: Iterable<string>, _active: () => boolean) => new Promise<void>(resolve => pending.push(resolve)));
+  Object.assign(plugin, { syncInsightDays: read });
+  const button = () => root.all().find(n => n.attrs["data-tt-nav"] === "insights");
+  expect(button()).toBeUndefined();
+  data.timeInsightsEnabled = true;
+  view.refresh();
+  expect(read).not.toHaveBeenCalled();
+  button()!.onclick!();
+  view.showPlanner("previous");
+  expect(pending).toHaveLength(2);
+  expect(read.mock.calls.map(([, active]) => active())).toEqual([false, true]);
+  pending[0]();
+  await Promise.resolve();
+  expect(root.querySelector(".tasktime-insight-cards")).toBeNull();
+  pending[1]();
+  await Promise.resolve();
+  expect(root.querySelector(".tasktime-insight-cards")).toBeTruthy();
+  data.timeInsightsEnabled = false;
+  view.refresh();
+  expect(root.querySelector(".tasktime-insights")).toBeNull();
+  expect(root.querySelector(".tasktime-cycle-grid")).toBeTruthy();
+});
+
+it("shows activity details and compares category hours, fractional blocks and shares", async () => {
+  const { root, plugin } = cycleFixture({ cycleWeeks: 2, activityColorsEnabled: true, timeInsightsEnabled: true });
+  Object.assign(plugin, {
+    syncInsightDays: () => Promise.resolve(),
+    getPlan: (day: string) => day === "2026-12-07" ? [
+      { id: "a", name: "Write #task/work", start: 540, duration: 90 },
+      { id: "b", name: "Walk #task/health", start: 660, duration: 30 },
+    ] : day === "2026-11-30" ? [{ id: "c", name: "Read #task/work", start: 540, duration: 30 }] : [],
+  });
+  const control = (key: string) => root.all().find(n => n.attrs["data-tt-nav"] === key)!;
+  control("insights").onclick!();
+  await Promise.resolve();
+  const row = () => control("insight-row-0");
+  const values = () => row().children.map(n => n.textContent);
+  expect(values()).toEqual(["Work", "1h 30m", "30m", "+1h"]);
+  row().onclick!();
+  const details = root.querySelector(".tasktime-insight-list")!.all().map(n => n.textContent);
+  expect(details).toEqual(expect.arrayContaining(["Write · Work", "Read · Work"]));
+  const unit = () => control("insight-unit");
+  unit().value = "blocks";
+  unit().onchange!();
+  expect(values()).toEqual(["Work", "1.5 blk", "0.5 blk", "+1 blk"]);
+  unit().value = "percent";
+  unit().onchange!();
+  expect(values()).toEqual(["Work", "75%", "100%", "−25 pp"]);
+});
