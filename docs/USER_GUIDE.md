@@ -453,6 +453,8 @@ New children follow the parent’s color and icon. Choose another color or icon 
 
 Select **Work › Meetings** in the task editor or choose **Work / Meetings** directly in Quick Add. The child tag alone is enough. If a title has both Work and Meetings tags, the more specific child wins within that group.
 
+On phones, **Cycle → Overview** shows one category strip for the cycle, selected week or selected day. The colors follow the rows below in descending order of scheduled time. Each percentage is a share of that period’s scheduled time. In **Weekly distribution**, tap the name to filter or the chevron to expand.
+
 In **Cycle → Overview**, expand Work to see each child’s hours and share of Work. **Work only** counts activities assigned directly to Work. Expand Meetings to see its share of the selected range. In the full cycle overview, this also shows its weekly average and weekly totals. The average includes partial weeks as displayed. In **Weekly distribution**, select a parent in the legend to reveal its children and filter the weekly bars. Choose Work to include all its children or Meetings to isolate it.
 
 **When changing category tags** offers two choices for individual renames.

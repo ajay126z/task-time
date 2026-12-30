@@ -2940,3 +2940,45 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
   .is-mobile .tasktime-cycle-panel .tasktime-cycle-totals strong { font-size: 12px; }
   .is-mobile .tasktime-cycle-panel .tasktime-cycle-totals > div { padding-inline: 3px; }
 }
+
+/* Mobile overview uses one strip for the selected period. Child shares stay relative to their parent. */
+.tasktime-cycle-panel .is-compact-distribution .tasktime-allocation-strip {
+  display: flex; gap: 1px; overflow: hidden; height: 6px; border-radius: var(--radius-s); margin-block: 6px;
+}
+.tasktime-allocation-strip > span {
+  flex: var(--tt-weight) 1 0; background: var(--tt-tint, var(--text-muted));
+}
+.is-mobile .tasktime-cycle-panel .is-compact-distribution .tasktime-cycle-allocation {
+  grid-template-columns: minmax(0, 1fr) max-content 3.3em; column-gap: 8px; min-height: 32px; padding: 0;
+}
+.tasktime-cycle-panel .is-compact-distribution .tasktime-tree-label { padding: 0; }
+.tasktime-cycle-panel .is-compact-distribution .tasktime-tree-label > .tasktime-cycle-category {
+  padding-inline: 0; gap: 7px; text-align: start; justify-content: flex-start;
+}
+.tasktime-cycle-panel .is-compact-distribution .tasktime-cycle-category[aria-pressed="true"] {
+  padding-inline: 4px; margin-inline-start: -4px;
+}
+.tasktime-cycle-panel .is-compact-distribution .tasktime-cycle-category > span,
+.tasktime-cycle-panel .is-compact-distribution button.tasktime-tree-toggle {
+  display: flex; align-items: center; justify-content: center; color: var(--text-muted); --icon-size: 15px;
+}
+.tasktime-cycle-panel .is-compact-distribution .tasktime-tree-body {
+  padding-inline-start: 12px; margin-block: 0 6px;
+}
+.tasktime-cycle-panel .is-compact-distribution .tasktime-tree-body .tasktime-cycle-caption {
+  overflow-wrap: anywhere; margin-bottom: 3px;
+}
+.tasktime-cycle-panel .is-compact-distribution .tasktime-cycle-duration {
+  font-weight: var(--font-medium); white-space: nowrap;
+}
+.tasktime-cycle-panel .is-compact-distribution .tasktime-cycle-share { white-space: nowrap; }
+
+.is-mobile .tasktime-cycle-overview .tasktime-cycle-panel-head { min-width: 0; }
+.is-mobile .tasktime-cycle-overview .tasktime-cycle-panel-head :is(h4, select) {
+  min-width: 0; flex: 1 1 0; overflow-wrap: anywhere;
+}
+.is-mobile .tasktime-cycle-overview .tasktime-cycle-panel-head button { flex: 0 0 44px; padding-inline: 0; }
+.is-mobile .tasktime-cycle-overview .tasktime-tree-week {
+  grid-template-columns: minmax(0, 1.5fr) minmax(12px, 1fr) auto; gap: 5px;
+}
+.is-mobile .tasktime-cycle-overview .tasktime-tree-week progress { min-width: 0; }

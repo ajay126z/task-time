@@ -1,3 +1,5 @@
+import { setIcon } from "obsidian";
+import { mobileUI } from "../mobile";
 import { categoryGroups, groupMinutes, type CategoryGroup } from "../../domain/category-groups";
 import { cycleStats, scheduledChange, weekAllocation, type cyclePeriod } from "../../domain/cycle";
 import { formatDuration, parseKey } from "../../domain/plan";
@@ -28,8 +30,20 @@ export function drawAllocation(root: HTMLElement, stats: Stats, days?: string[],
     if (days) root.createDiv({ cls: "tasktime-cycle-caption", text: "No scheduled time in the selected hours." });
     return;
   }
+  const groups = days ? categoryGroups(items, stats.rules) : stats.groups;
+  const compact = mobileUI(root.ownerDocument) && root.classList.contains("tasktime-cycle-overview");
   const section = root.createDiv({ cls: "tasktime-cycle-distribution" });
-  section.createEl("h5", { text: scope + " by category" });
+  section.createEl("h5", { text: compact ? "Categories" : scope + " by category" });
+  if (compact) {
+    section.addClass("is-compact-distribution");
+    const strip = section.createDiv({ cls: "tasktime-allocation-strip", attr: { "aria-hidden": "true" } });
+    for (const group of groups) {
+      if (!group.minutes) continue;
+      const part = strip.createSpan();
+      part.style.setProperty("--tt-weight", String(group.minutes));
+      if (group.color) part.style.setProperty("--tt-tint", group.color);
+    }
+  }
   const open = display ? display.openGroups ??= new Set<string>() : new Set<string>();
   function renderItem(host: HTMLElement, item: CategoryGroup, parent?: CategoryGroup) {
     const base = parent?.minutes ?? total;
@@ -43,8 +57,10 @@ export function drawAllocation(root: HTMLElement, stats: Stats, days?: string[],
       name.setAttribute("data-tt-nav", "week-category-" + stats.filters.findIndex(entry => entry.tag === item.tag));
       name.onclick = () => highlight.toggle(item.tag);
     }
-    const line = row.createDiv({ attr: { "aria-hidden": "true" } });
-    line.style.setProperty("--tt-share", (100 * item.minutes / base) + "%");
+    if (!compact) {
+      const line = row.createDiv({ attr: { "aria-hidden": "true" } });
+      line.style.setProperty("--tt-share", (100 * item.minutes / base) + "%");
+    }
     row.createSpan({ cls: "tasktime-cycle-duration", text: formatDuration(item.minutes).replace("hr", "h") });
     row.createSpan({ cls: "tasktime-cycle-share", text: shareLabel(item.minutes, base) });
     if (!parent && !item.children.length) {
@@ -53,13 +69,16 @@ export function drawAllocation(root: HTMLElement, stats: Stats, days?: string[],
     }
     const key = scope + item.tag;
     const body = host.createDiv({ cls: "tasktime-tree-body" });
-    const toggle = label.createEl("button", { cls: "tasktime-tree-toggle", type: "button",
+    const combined = compact && !highlight;
+    const toggle = combined ? name : label.createEl("button", { cls: "tasktime-tree-toggle", type: "button",
       attr: { "aria-label": (parent ? "Statistics for " : "Subcategories of ") + item.name } });
-    label.prepend(toggle);
+    if (!compact) label.prepend(toggle);
+    const chevron = combined ? name.createSpan({ attr: { "aria-hidden": "true" } }) : toggle;
     const sync = () => {
       body.hidden = !open.has(key);
       toggle.setAttribute("aria-expanded", String(!body.hidden));
-      toggle.textContent = body.hidden ? "▸" : "▾";
+      if (compact) setIcon(chevron, body.hidden ? "chevron-right" : "chevron-down");
+      else toggle.textContent = body.hidden ? "▸" : "▾";
       if (!highlight) name.setAttribute("aria-expanded", String(!body.hidden));
       if (!body.hidden && !body.children.length) populate();
     };
@@ -69,7 +88,7 @@ export function drawAllocation(root: HTMLElement, stats: Stats, days?: string[],
       sync();
     };
     sync();
-    if (!highlight) name.onclick = () => toggle.click();
+    if (!highlight && !combined) name.onclick = () => toggle.click();
     function populate() {
       if (!parent) {
         body.createDiv({ cls: "tasktime-cycle-caption", text: "Share of " + item.name });
@@ -95,7 +114,7 @@ export function drawAllocation(root: HTMLElement, stats: Stats, days?: string[],
       }
     }
   }
-  for (const group of days ? categoryGroups(items, stats.rules) : stats.groups) {
+  for (const group of groups) {
     renderItem(section, group);
   }
 }
@@ -110,6 +129,8 @@ export function drawCyclePanel(root: HTMLElement, context: PlannerContext, perio
   if (tasks && data.continuousCycleAgenda && selection !== "week") return;
   const overview = tasks ? undefined : root.createDiv({ cls: "tasktime-cycle-overview" });
   const summary = overview?.createDiv({ cls: "tasktime-cycle-summary" }) ?? root;
+  const compact = !tasks && mobileUI(root.ownerDocument);
+  const dates = short.format(parseKey(period.start)) + " – " + short.format(parseKey(period.end));
   const header = summary.createDiv({ cls: "tasktime-cycle-panel-head" });
   if (selection === "week") {
     const picker = header.createEl("select", { cls: "tasktime-cycle-week-picker", attr: {
@@ -123,7 +144,7 @@ export function drawCyclePanel(root: HTMLElement, context: PlannerContext, perio
       if (date >= start && date <= end) picker.value = start;
     }
     picker.onchange = () => context.selectDate(picker.value, "week");
-  } else header.createEl("h4", { text: selection ? long.format(parseKey(date)) : "Cycle overview" });
+  } else header.createEl("h4", { text: selection ? long.format(parseKey(date)) : compact ? dates : "Cycle overview" });
   if (tasks && data.hideCycleWeekNumbers && selection === "day") {
     iconButton(header, "calendar-range", "Show selected week", () => context.selectDate(date, "week"));
   }
@@ -170,8 +191,10 @@ export function drawCyclePanel(root: HTMLElement, context: PlannerContext, perio
   } : undefined;
   const rows = days.map(day => stats.rows.get(day)!).filter(row => selection === "day" || row.included);
   if (!selection) {
-    const range = short.format(parseKey(days[0])) + " – " + short.format(parseKey(days[days.length - 1]));
-    summary.createDiv({ cls: "tasktime-cycle-caption", text: range + " · " + rows.length + " of " + days.length + " days counted" });
+    if (!compact || rows.length !== days.length) {
+      const counted = rows.length + " of " + days.length + " days counted";
+      summary.createDiv({ cls: "tasktime-cycle-caption", text: compact ? counted : dates + " · " + counted });
+    }
   } else if (selection === "day" && !rows[0].included) summary.createDiv({ cls: "tasktime-cycle-caption", text: "Excluded from cycle totals" });
   const totals = summary.createDiv({ cls: "tasktime-cycle-totals" });
   for (const [label, key] of [["Scheduled", "booked"], ["Available", "free"]] as const) {

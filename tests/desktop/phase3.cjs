@@ -1176,6 +1176,45 @@ module.exports = class DesktopQA extends Plugin {
                 t.getPlan = activePlan;
               }
               pass("Mobile Cycle filters, stacked hours and empty periods at five phone widths");
+              report("Checking mobile overview category rows");
+              t.data.activityColors = ["work", "work/calls", "health"].map(tag => ({ tag: "#task/" + tag, color: "#4789e6" }));
+              const display = view.cycleDisplay;
+              const original = { metric: display.metric, selection: display.selection };
+              display.metric = "categories";
+              for (const width of phoneWidths) {
+                navRoot.style.minWidth = navRoot.style.maxWidth = width + "px";
+                for (const selection of [undefined, "week", "day"]) {
+                  display.selection = selection;
+                  view.refresh();
+                  const overview = navRoot.querySelector(".tasktime-cycle-overview");
+                  const section = overview.querySelector(".is-compact-distribution");
+                  const rows = [...section.querySelectorAll(":scope > .tasktime-cycle-allocation")];
+                  const parts = section.querySelector(".tasktime-allocation-strip").children;
+                  assert.equal(parts.length, 2);
+                  assert.ok(Math.abs(parts[0].offsetWidth - 2 * parts[1].offsetWidth) <= 2);
+                  assert.deepEqual(rows.map(row => row.querySelector(".tasktime-cycle-share").textContent), ["67%", "33%"]);
+                  const edges = selector => rows.map(row => row.querySelector(selector).getBoundingClientRect());
+                  for (const selector of [".tasktime-cycle-category", ".tasktime-cycle-duration", ".tasktime-cycle-share"]) {
+                    const [one, two] = edges(selector);
+                    const edge = selector.endsWith("category") ? "left" : "right";
+                    assert.ok(Math.abs(one[edge] - two[edge]) < 1, "Aligned " + selector + " at " + width);
+                  }
+                  const toggle = rows[0].querySelector("button");
+                  // The earlier weekly filter test leaves Work expanded across layouts.
+                  if (toggle.getAttribute("aria-expanded") === "true") toggle.click();
+                  assert.equal(toggle.getAttribute("aria-expanded"), "false");
+                  toggle.click();
+                  assert.equal(toggle.getAttribute("aria-expanded"), "true");
+                  assert.ok(section.querySelector(".tasktime-tree-body .tasktime-cycle-category").offsetHeight >= 44);
+                  assert.ok(overview.scrollWidth <= overview.clientWidth + 1, JSON.stringify([width, selection,
+                    overview.clientWidth, overview.scrollWidth, [...overview.querySelectorAll("*")].filter(el =>
+                      el.getBoundingClientRect().right > overview.getBoundingClientRect().right + 1).slice(0, 4).map(el =>
+                      [el.tagName, el.className, el.offsetWidth, el.textContent.slice(0, 35)])]));
+                  toggle.click();
+                }
+              }
+              Object.assign(display, original);
+              pass("Cycle, week and day share aligned category totals, proportional strips and expandable children");
             } finally {
               t.data.activityColors = phoneRules;
               t.getPlan = phonePlan;
