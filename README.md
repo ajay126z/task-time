@@ -2,13 +2,17 @@
 
 Plan a day, a week or a longer cycle from your Daily Notes. Drag a task onto the calendar to give it a time, resize it when plans change, or move it back to **All-day**. TaskTime updates the Markdown in your vault.
 
-[Install](#install-or-update) · [User guide](docs/USER_GUIDE.md) · [What’s new in 1.0.0](docs/releases/1.0.0.md) · [Latest release](https://github.com/ajay126z/task-time/releases/latest)
+[Install](#install-or-update) · [User guide](docs/USER_GUIDE.md) · [What’s new in 1.0.1](docs/releases/1.0.1.md) · [Latest release](https://github.com/ajay126z/task-time/releases/latest)
 
 ![Week in Vertical layout with five days of color-coded activities and 20 hours available](docs/images/week-vertical.png)
 
 *Week view with Workweek, day hours and category colors enabled. Requires Obsidian 1.13.4 or later on desktop or mobile.*
 
-## What’s new in 1.0.0
+## What’s new in 1.0.1
+
+This patch updates CSS for the task editor, Quick Add and Cycle overview. If you already use 1.0.0, no settings changes are needed.
+
+### Upgrading from 0.7.x
 
 **Breaking change for Month users.** The standalone Month tab has moved to **Cycle → Period → Calendar month**. Choose **Tasks** for the agenda or **Overview** for totals. TaskTime imports saved Month preferences automatically. If Cycle is missing, enable it in **Settings → TaskTime → Cycle**. [Read the upgrade guide](docs/USER_GUIDE.md#upgrading-to-100).
 

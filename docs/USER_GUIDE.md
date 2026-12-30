@@ -4,11 +4,13 @@ Plan timed and all-day activities in Day, Week and Cycle. Daily Notes and option
 
 This standalone TaskTime plugin uses the `tasktime` plugin ID and `.obsidian/plugins/tasktime/` folder. Its default Daily Note heading is `TaskTime`; choose any existing heading in settings to read tasks from your current notes.
 
-**[New in 1.0.0](releases/1.0.0.md)** · [Mobile controls](#find-the-controls) · [Touch gestures](#move-resize-and-schedule) · [Blocks layout](#blocks-layout) · [Category icons](#category-icons) · [Task status](#task-status-indicators) · [Focus mode](#focus-mode)
+**[New in 1.0.1](releases/1.0.1.md)** · [Mobile controls](#find-the-controls) · [Touch gestures](#move-resize-and-schedule) · [Blocks layout](#blocks-layout) · [Category icons](#category-icons) · [Task status](#task-status-indicators) · [Focus mode](#focus-mode)
 
 [Time strip](#day-week-and-cycle-progress) · [Duplicate and undo](#duplicate-and-undo) · [Appearance previews](#appearance-previews) · [Drag to select a duration](#drag-to-select-a-duration) · [Choose your weekend](#weekend-days) · [Set exact day hours](#day-hours) · [Understand partial blocks](#partial-blocks)
 
 ## Upgrading to 1.0.0
+
+These steps also apply if you upgrade directly from 0.7.x to 1.0.1. Moving from 1.0.0 to 1.0.1 requires no settings changes.
 
 The standalone **Month** tab is gone. To open a familiar monthly agenda, choose **Cycle → Period → Calendar month**, select the **Calendar** layout and switch to **Tasks**. Select a date for its entries or a week number for the week. The task panel holds the titles and drag handles. Switch to **Overview** to inspect totals for the same selection.
 
