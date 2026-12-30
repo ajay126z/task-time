@@ -2146,12 +2146,20 @@ module.exports = class DesktopQA extends Plugin {
         quick.querySelector(".tasktime-quick-toolbar button").click();
         assert.equal(quick.querySelectorAll(".tasktime-quick-row").length, t.data.activityColors.length);
         assert.ok(!find.offsetHeight);
+        const checks = () => [...quick.querySelectorAll('.tasktime-quick-row input[type="checkbox"]')];
+        for (const width of phoneWidths) {
+          modal.containerEl.style.width = width + "px";
+          assert.ok(quick.scrollWidth <= quick.clientWidth + 1, "Visibility controls fit at " + width);
+          assert.ok(checks().every(input => input.offsetWidth > 0 && input.offsetWidth <= 44 && input.parentElement.offsetHeight >= 44));
+        }
+        checks()[0].click();
         dock.querySelector(".tasktime-quick-toolbar button:nth-child(2)").click();
         assert.equal(find.value, "project 12");
         assert.equal([...choices.children].filter(el => el.offsetHeight).length, 1);
         modal.close();
         await wait(100);
-        pass("Mobile Quick Add grid, search and pinned actions at five phone widths");
+        assert.deepEqual(t.data.hiddenQuickCategories, []);
+        pass("Mobile Quick Add grid, visibility, search and pinned actions at five phone widths");
       } finally {
         t.data.activityColors = beforeMobile;
         body.removeClass("is-mobile");
@@ -2171,19 +2179,40 @@ module.exports = class DesktopQA extends Plugin {
       const initialTags = quickTags();
       assert.ok(modal.contentEl.querySelector('[title="#task/work/calls"]').offsetWidth);
       const moveShortcut = async () => {
-        await click("Reorder");
+        await click("Customize");
         modal.contentEl.querySelectorAll(".tasktime-order-grip")[1].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp" }));
       };
       await moveShortcut();
       modal.contentEl.querySelector(".tasktime-quick-toolbar:last-child button:nth-child(2)").click();
       assert.deepEqual(quickTags(), initialTags);
       await moveShortcut();
-      await click("Save order");
+      await click("Save changes");
       await until(() => quickTags()[0] === "#task/work/calls");
       await click("Cancel");
       selectBlock();
       assert.equal(quickTags()[0], "#task/work/calls");
-      await click("Reorder");
+      const shortcutsVisible = () => [...modal.contentEl.querySelectorAll('.tasktime-quick-row input[type="checkbox"]')];
+      await click("Customize");
+      shortcutsVisible()[1].click();
+      await click("Save changes");
+      await until(() => quickTags()[0] === "#task/work/calls" && !quickTags().includes(initialTags[0]));
+      await click("Cancel");
+      selectBlock();
+      assert.deepEqual(quickTags(), ["#task/work/calls", ...initialTags.slice(2)]);
+      await click("Customize");
+      assert.equal(shortcutsVisible()[1].checked, false);
+      shortcutsVisible()[1].click();
+      await click("Hide all");
+      await click("Save changes");
+      await until(() => !quickTags().length);
+      assert.ok(button("Open full dialog"));
+      await click("Customize");
+      assert.ok(shortcutsVisible().every(input => !input.checked));
+      await click("Show all");
+      await click("Save changes");
+      await until(() => quickTags()[0] === "#task/work/calls");
+      assert.deepEqual(quickTags(), ["#task/work/calls", initialTags[0], ...initialTags.slice(2)]);
+      await click("Customize");
       await click("Use category order");
       await until(() => quickTags()[0] === initialTags[0]);
       await click("Cancel");

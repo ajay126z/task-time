@@ -64,12 +64,14 @@ export function activityColors(raw: unknown): ActivityColor[] {
 }
 
 /** An empty preference follows the category tree. Renames retain their shortcut position. */
-export function quickCategories(rules: ActivityColor[], order: string[]) {
+export function quickCategories(rules: ActivityColor[], order: string[], hidden: string[] = []) {
   const list = categoryTree(rules).flatMap(({ rule, children }) => [rule, ...children]);
   const rank = new Map(order.map((tag, index) => [tag.toLowerCase(), index]));
   const position = (rule: ActivityColor) => rank.get(rule.tag.toLowerCase()) ??
     Math.min(...(rule.aliases ?? []).map(alias => rank.get(alias.toLowerCase()) ?? Infinity));
-  return list.sort((a, b) => position(a) - position(b));
+  const excluded = new Set(hidden.map(tag => tag.toLowerCase()));
+  return list.filter(rule => ![rule.tag, ...(rule.aliases ?? [])].some(tag => excluded.has(tag.toLowerCase())))
+    .sort((a, b) => position(a) - position(b));
 }
 
 export function categoryLabel({ name, tag }: Pick<ActivityColor, "name" | "tag">) {
@@ -114,7 +116,7 @@ export function categoryBatch(rows: (ActivityColor & { original?: ActivityColor 
 }
 
 function ruleTags(rule: ActivityColor) {
-  return [rule.tag, ...rule.aliases ?? []].map(tag => tag.toLowerCase());
+  return [rule.tag, ...(rule.aliases ?? [])].map(tag => tag.toLowerCase());
 }
 
 /** Mask links, comments and inline code without moving token offsets. */

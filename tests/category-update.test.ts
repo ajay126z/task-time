@@ -141,3 +141,19 @@ it("keeps Quick Add order independent, follows aliases and appends new categorie
   expect(quickCategories(rules, [])).toEqual([work, child, other]);
   expect(rules).toEqual([work, other, child]);
 });
+
+it("hides only selected Quick Add shortcuts, retaining aliases, order and new categories", () => {
+  const color = "#345678";
+  const work = { tag: "#area/work", color };
+  const calls = { tag: "#area/work/calls", aliases: ["#task/work/calls"], color };
+  const other = { tag: "#area/home", color };
+  const rules = [work, calls, other];
+  const order = [calls.tag, work.tag];
+  const hidden = configuration({ hiddenQuickCategories: ["#TASK/work/calls", null, 3, "#TASK/work/calls"] }).hiddenQuickCategories;
+  expect(hidden).toEqual(["#TASK/work/calls"]);
+  expect(quickCategories(rules, order, hidden)).toEqual([work, other]);
+  expect(quickCategories(rules, order, [work.tag])).toEqual([calls, other]);
+  expect(quickCategories(rules, order, configuration({}).hiddenQuickCategories)).toEqual([calls, work, other]);
+  expect(quickCategories(rules, order, rules.map(rule => rule.tag))).toEqual([]);
+  expect(activityColor("Review #area/work/calls", rules)).toBe(calls);
+});

@@ -39,7 +39,7 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
   });
   const toolbar = root.createDiv({ cls: "tasktime-quick-toolbar" });
   const hint = toolbar.createSpan({ cls: "tasktime-hint" });
-  const arrange = toolbar.createEl("button", { text: "Reorder", type: "button" });
+  const arrange = toolbar.createEl("button", { text: "Customize", type: "button" });
   const parents = new Map(categoryTree(rules).flatMap(({ rule, children }) =>
     children.map(child => [child, categoryLabel(rule)] as const)));
   const search = rules.length > 12 ? toolbar.createEl("input", { type: "search", placeholder: "Find category",
@@ -47,7 +47,7 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
   const list = root.createDiv({ cls: "tasktime-category-picker" });
   const empty = search && root.createDiv({ cls: "tasktime-hint", text: "No matching categories", attr: { role: "status" } });
   function filter() {
-    if (!search || !empty) return;
+    if (!search || search.hidden || !empty) return;
     const query = search.value.trim().toLowerCase();
     let count = 0;
     list.querySelectorAll("button").forEach(button => {
@@ -102,14 +102,17 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
   const dock = mobile ? root.createDiv({ cls: "tasktime-quick-dock" }) : root;
   const actions = dock.createDiv();
   const draw = () => {
-    hint.setText(mobile ? "Tap to save" : "Choose a category to save immediately.");
-    hint.hidden = !!search;
-    if (search) search.hidden = false;
-    arrange.hidden = rules.length < 2;
+    const visible = quickCategories(rules, plugin.data.quickCategoryOrder, plugin.data.hiddenQuickCategories);
+    hint.setText(!visible.length ? "No shortcuts shown. Choose Customize to restore them."
+      : mobile ? "Tap to save" : "Choose a category to save immediately.");
+    hint.hidden = visible.length > 12;
+    if (search) search.hidden = !hint.hidden;
+    if (empty) empty.hidden = true;
+    arrange.hidden = false;
     actions.hidden = false;
     list.empty();
     list.removeClass("is-ordering");
-    for (const rule of quickCategories(rules, plugin.data.quickCategoryOrder)) option(list, rule);
+    for (const rule of visible) option(list, rule);
     filter();
   };
   arrange.onclick = () => {
@@ -118,11 +121,31 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
     if (search) search.hidden = true;
     if (empty) empty.hidden = true;
     if (mobile) root.addClass("is-arranging");
-    hint.setText("Drag to reorder Quick Add. Your category list stays unchanged.");
+    hint.setText("Check shortcuts to show in Quick Add. Drag to reorder.");
     list.addClass("is-ordering");
     list.empty();
     const rows: HTMLElement[] = [];
     const ordered = quickCategories(rules, plugin.data.quickCategoryOrder);
+    const initialOrder = ordered.slice();
+    const shown = new Set(quickCategories(rules, [], plugin.data.hiddenQuickCategories));
+    const summary = toolbar.createDiv({ cls: "tasktime-quick-summary" });
+    const count = summary.createSpan({ attr: { role: "status" } });
+    const bulk = summary.createEl("button", { type: "button" });
+    const checks = new Map<ActivityColor, HTMLInputElement>();
+    const update = () => {
+      count.setText(shown.size + " of " + ordered.length + " shown");
+      bulk.setText(shown.size === ordered.length ? "Hide all" : "Show all");
+    };
+    bulk.onclick = () => {
+      const show = shown.size !== ordered.length;
+      for (const [rule, check] of checks) {
+        if (show) shown.add(rule);
+        else shown.delete(rule);
+        check.checked = show;
+      }
+      update();
+    };
+    update();
     for (const rule of ordered) {
       const row = list.createDiv({ cls: "tasktime-quick-row" });
       rows.push(row);
@@ -136,24 +159,44 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
         list.insertBefore(row, rows[to + 1] ?? null);
       });
       grip.setAttribute("aria-label", "Reorder " + label);
-      row.createSpan({ text: label });
+      const choice = row.createEl("label");
+      choice.style.setProperty("--tt-tint", rule.color);
+      choice.createSpan({ text: label });
+      const check = choice.createEl("input", { type: "checkbox", attr: { "aria-label": "Show " + label + " in Quick Add" } });
+      check.checked = shown.has(rule);
+      checks.set(rule, check);
+      check.onchange = () => {
+        if (check.checked) shown.add(rule);
+        else shown.delete(rule);
+        update();
+      };
     }
     const footer = dock.createDiv({ cls: "tasktime-quick-toolbar" });
-    const close = () => { footer.remove(); root.removeClass("is-arranging"); draw(); arrange.focus(); };
+    const close = () => { summary.remove(); footer.remove(); root.removeClass("is-arranging"); draw(); arrange.focus(); };
     const save = async (tags: string[]) => {
       const previous = plugin.data.quickCategoryOrder;
+      const previousHidden = plugin.data.hiddenQuickCategories;
       plugin.data.quickCategoryOrder = tags;
+      plugin.data.hiddenQuickCategories = ordered.filter(rule => !shown.has(rule)).map(rule => rule.tag);
       footer.querySelectorAll("button").forEach(button => button.disabled = true);
-      try { await plugin.persist(); close(); }
+      try {
+        await plugin.persist();
+        if (search) search.value = "";
+        close();
+      }
       catch {
         plugin.data.quickCategoryOrder = previous;
+        plugin.data.hiddenQuickCategories = previousHidden;
         footer.querySelectorAll("button").forEach(button => button.disabled = false);
-        new Notice("Could not save the Quick Add order. Please try again.");
+        new Notice("Could not save Quick Add shortcuts. Please try again.");
       }
     };
     footer.createEl("button", { text: "Use category order" }).onclick = () => void save([]);
     footer.createEl("button", { text: "Cancel" }).onclick = close;
-    footer.createEl("button", { text: "Save order", cls: "mod-cta" }).onclick = () => void save(ordered.map(rule => rule.tag));
+    footer.createEl("button", { text: "Save changes", cls: "mod-cta" }).onclick = () => {
+      const moved = ordered.some((rule, i) => rule !== initialOrder[i]);
+      void save(moved ? ordered.map(rule => rule.tag) : plugin.data.quickCategoryOrder);
+    };
   };
   draw();
   new Setting(actions).addButton(button => button.setButtonText("Cancel").onClick(() => picker.close()))

@@ -38,6 +38,10 @@ export function normalizeRepeatHeading(value: unknown): string {
 export function normalizeHeadingLevel(level: unknown): HeadingLevel {
   return HEADING_LEVELS.find(value => value === level) ?? 2;
 }
+function shortcutTags(value: unknown): string[] {
+  return Array.isArray(value) ? [...new Set(value.filter((tag: unknown): tag is string => typeof tag === "string" && tag.startsWith("#")))] : [];
+}
+
 function normalizeWeekendDays(value: unknown): number[] {
   if (!Array.isArray(value)) return [...DEFAULT_WEEKEND];
   const days = [0, 1, 2, 3, 4, 5, 6].filter(day => value.includes(day));
@@ -111,8 +115,8 @@ export function configuration(raw: unknown): TaskTimeData {
     showBlockProgress: d.showBlockProgress !== false,
     blockSpacing: d.blockSpacing === 4 || d.blockSpacing === 6 ? d.blockSpacing : 2,
     activityColorsEnabled: d.activityColorsEnabled === true,
-    quickCategoryOrder: Array.isArray(d.quickCategoryOrder)
-      ? [...new Set(d.quickCategoryOrder.filter(tag => typeof tag === "string" && tag.startsWith("#")))] : [],
+    quickCategoryOrder: shortcutTags(d.quickCategoryOrder),
+    hiddenQuickCategories: shortcutTags(d.hiddenQuickCategories),
     categoryRootTag: categoryRoot(d.categoryRootTag) || "#task",
     updateCategoryNotes: d.updateCategoryNotes === true,
     activityColors: activityColors(d.activityColors),

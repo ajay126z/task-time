@@ -445,9 +445,11 @@ On desktop, Quick Add fits two, three or four columns to the dialog width. With 
 
 In category settings, narrow panels use expandable rows. In wide panels, hover over a row or focus a field to reveal add and remove actions. Drag near a scrolling edge to reach more rows.
 
-### Quick Add order
+### Quick Add visibility and order
 
-The quick picker shows all categories and subcategories. Choose **Reorder**, move the shortcuts with their grips and choose **Save order**. This order applies only to Quick Add. Use **Reorder → Use category order** to follow the settings list again. New shortcuts appear at the end of a custom order.
+All categories and subcategories appear by default. Choose **Customize** and uncheck any shortcuts you want to hide, then choose **Save changes**. Parent and child shortcuts are independent. Hidden shortcuts stay in **Customize** so you can check them again or choose **Show all**. To build a short list, choose **Hide all**, check your favorites and save.
+
+Drag the grips to reorder shortcuts. **Use category order** saves your visibility choices and restores the order from Settings. New categories appear automatically at the end of a custom order. These choices affect only Quick Add. The full editor, Paint, notes and reports keep all categories.
 
 ### Nested categories
 

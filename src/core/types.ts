@@ -44,6 +44,7 @@ export interface TaskTimeData {
   activityColorsEnabled: boolean;
   categoryRootTag: string;
   quickCategoryOrder: string[];
+  hiddenQuickCategories: string[];
   updateCategoryNotes: boolean;
   activityColors: ActivityColor[];
   showActivityLegend: boolean;

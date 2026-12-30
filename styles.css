@@ -2825,6 +2825,22 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
 .tasktime-quick-toolbar button[hidden] { display: none; }
 .tasktime-category-picker button small { color: var(--text-muted); margin-inline-end: 4px; }
 .tasktime-category-picker.is-ordering { display: block; max-height: 42vh; overflow-y: auto; }
+.tasktime-quick-summary {
+  display: flex; flex: 1 0 100%; align-items: center; justify-content: space-between;
+  color: var(--text-muted); font-size: var(--font-ui-small);
+}
+.tasktime-quick-row label {
+  display: flex; align-items: center; flex: 1; min-width: 0; gap: 8px; cursor: pointer;
+  min-height: 36px; padding-inline-end: 6px;
+}
+.tasktime-quick-row label::before {
+  content: ""; width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--tt-tint);
+}
+.tasktime-quick-row label span { flex: 1; min-width: 0; }
+.tasktime-quick-row label input[type="checkbox"] { flex: none; margin: 0; }
+.tasktime-quick-row label:has(input:not(:checked)) { color: var(--text-muted); }
+.tasktime-quick-row:focus-within { background: var(--background-modifier-hover); }
+.is-mobile .tasktime-quick-row label { min-height: 44px; }
 .tasktime-quick-row { display: flex; align-items: center; gap: 10px; padding: 3px; overflow-wrap: anywhere; }
 .tasktime-category-picker .tasktime-quick-row button, .tasktime-category-order button.tasktime-order-grip {
   background: transparent; color: var(--text-muted); border: 0; box-shadow: none; width: 36px; min-height: 36px;
@@ -2894,7 +2910,7 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
 }
 .is-mobile .tasktime-quick-sheet .setting-item-info { margin: 0; }
 .is-mobile .tasktime-quick-sheet .setting-item-control { width: 100%; }
-.is-mobile .tasktime-quick-sheet :is(input, select) { width: 100%; min-width: 0; height: 44px; }
+.is-mobile .tasktime-quick-sheet :is(input:not([type=checkbox]), select) { width: 100%; min-width: 0; height: 44px; }
 .is-mobile .tasktime-quick-sheet .tasktime-quick-toolbar { gap: 6px; margin-block: 6px; }
 .is-mobile .tasktime-quick-sheet .tasktime-quick-toolbar input { flex: 1 1 0; }
 .is-mobile .tasktime-quick-sheet .tasktime-hint { text-align: start; }
