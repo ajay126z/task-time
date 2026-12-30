@@ -5,7 +5,8 @@ import { formatDuration, parseKey, toTime } from "../../domain/plan";
 import { formatBlocks } from "../../domain/time-blocks";
 import { isWeekend, weekNumber } from "../../domain/weekly";
 import { bindAllDayTarget } from "../calendar/all-day-drag";
-import { drawAllocation, drawWeekBar } from "./cycle-panel";
+import { drawAllocation } from "./cycle-panel";
+import { drawWeekBar, drawWeekLegend } from "./cycle-weekly";
 import type { PlannerContext } from "./context";
 
 export interface CycleDisplay {
@@ -118,7 +119,8 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
       display.scroll = root.scrollTop;
       display.lastClick = undefined;
       context.selectDate(selected ? date : first, selected ? undefined : "week");
-      context.contentEl.querySelector<HTMLElement>('[data-cycle-week="' + key + '"]')?.focus({ preventScroll: true });
+      const target = jump.getAttribute("data-tt-nav");
+      context.contentEl.querySelector<HTMLElement>(target ? '[data-tt-nav="' + target + '"]' : '[data-cycle-week="' + key + '"]')?.focus({ preventScroll: true });
     };
   }
   function bindDate(cell: HTMLElement, day: string, index: number) {
@@ -154,20 +156,24 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
     drawCycleCalendar(root, context, period, today, display, bindWeek, bindDate);
     return stats;
   }
-  if (display.metric === "weekly" || (display.metric === "categories" && filter === undefined)) {
-    root.createDiv({ cls: "tasktime-cycle-caption", text: display.metric === "weekly"
-      ? "Bars show each category’s share of scheduled time. Select a week for details."
-      : "Each date uses the color of the category with the most scheduled time." });
+  const weekly = display.metric === "weekly";
+  if (weekly) {
+    if (!stats.allocation.some(item => item.tag === display.category)) display.category = undefined;
+    drawWeekLegend(root, stats, display, context);
+  } else if (display.metric === "categories" && filter === undefined) {
+    root.createDiv({ cls: "tasktime-cycle-caption", text: "Each date uses the color of the category with the most scheduled time." });
   }
   const grid = root.createDiv({ cls: "tasktime-cycle-grid" });
+  if (weekly) grid.addClass("is-weekly-breakdown");
   const density = period.weeks <= 4 ? "large" : period.weeks <= 8 ? "medium" : period.weeks <= 13 ? "compact" : "dense";
   grid.setAttribute("data-density", density);
   const labels = grid.createDiv({ cls: "tasktime-cycle-weekdays" });
   labels.createSpan({ text: "Wk" });
   const firstFull = period.offset ? 7 - period.offset : 0;
   for (let i = 0; i < 7; i++) labels.createSpan({ text: weekday.format(parseKey(period.days[firstFull + i])) });
-  labels.createSpan({ text: filter !== undefined ? "Hours" : display.metric === "availability" ? "Free" : "Booked", cls: "tasktime-cycle-sum" });
+  if (!weekly) labels.createSpan({ text: filter !== undefined ? "Hours" : display.metric === "availability" ? "Free" : "Booked", cls: "tasktime-cycle-sum" });
   let month = "";
+  let previous: string[] = [];
   for (let week = 0; week < period.weeks; week++) {
     const offset = week * 7 - period.offset;
     const days = period.days.slice(Math.max(0, offset), offset + 7);
@@ -215,8 +221,11 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
       if (status.marker) cell.createSpan({ cls: "tasktime-cycle-count " + status.marker });
       bindDate(cell, day, offset + col);
     }
-    if (display.metric === "weekly") drawWeekBar(grid, stats, days, range);
-    row.createSpan({ cls: "tasktime-cycle-sum", text: hours(total), attr: { title: range + " · " + measure + " " + hours(total) } });
+    if (weekly) {
+      const summary = drawWeekBar(grid, stats, days, previous, range, display.category, selected);
+      bindWeek(summary, first, selected, first);
+      previous = days;
+    } else row.createSpan({ cls: "tasktime-cycle-sum", text: hours(total), attr: { title: range + " · " + measure + " " + hours(total) } });
   }
   return stats;
 }

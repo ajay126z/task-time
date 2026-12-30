@@ -101,3 +101,23 @@ export function weekAllocation(stats: ReturnType<typeof cycleStats>, days: reado
   return stats.allocation.filter(item => minutes.has(item.tag))
     .map(item => ({ ...item, minutes: minutes.get(item.tag)! }));
 }
+
+/** Compare only adjacent complete weeks inside the displayed cycle. */
+export function weekBreakdown(stats: ReturnType<typeof cycleStats>, days: readonly string[], previous: readonly string[]) {
+  function totals(dates: readonly string[]) {
+    let scheduled = 0, available = 0;
+    for (const date of dates) {
+      const row = stats.rows.get(date);
+      if (!row?.included) continue;
+      scheduled += row.booked;
+      available += row.free;
+    }
+    return { scheduled, available };
+  }
+  const { scheduled, available } = totals(days);
+  const prior = days.length === 7 && previous.length === 7 ? totals(previous).scheduled : undefined;
+  let change: number | "new" | undefined;
+  if (prior) change = Math.round((scheduled - prior) * 1000 / prior) / 10;
+  else if (prior === 0 && scheduled) change = "new";
+  return { scheduled, available, change, items: weekAllocation(stats, days) };
+}

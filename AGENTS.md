@@ -13,6 +13,7 @@ TaskTime is a minimal weekly planner with timed and all-day tasks for Obsidian. 
 - Minimum supported Obsidian is 1.13.4. Settings must use searchable definitions; persist through the plugin configuration allowlist.
 - Run `npm run lint` with zero warnings, `npm run build` (TypeScript including tests, then production esbuild) and `npm test -- --cache=false` before delivery.
 - Never hand-edit generated `main.js`. Keep it in sync with source.
+- After every TaskTime code or stylesheet update, once the build and validation pass, copy only `manifest.json`, `main.js` and `styles.css` to `/Users/ajayz/Documents/TaskTime Test Vault/.obsidian/plugins/tasktime/`. Verify each copy byte-for-byte against the repository. Preserve `data.json`, notes and all other vault files. Report any sync failure.
 - Keep versions consistent in `package.json`, `package-lock.json`, `manifest.json`, and `versions.json`.
 - Install packages contain `tasktime/main.js`, `tasktime/manifest.json`, `tasktime/styles.css`, `tasktime/LICENSE` and `tasktime/THIRD_PARTY_LICENSES.md`.
 

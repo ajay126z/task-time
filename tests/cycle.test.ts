@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { configuration } from "../src/core/config";
-import { cyclePeriod, cycleStats, shiftCycle } from "../src/domain/cycle";
+import { cyclePeriod, cycleStats, shiftCycle, weekBreakdown } from "../src/domain/cycle";
 
 it("anchors 12 weeks on the configured week start across DST and dates before the anchor", () => {
   const data = configuration({ cycleAnchor: "2026-03-11", weekStartsOn: 0 });
@@ -70,4 +70,18 @@ it("defaults missing and invalid week counts to 12", () => {
   for (const cycleWeeks of [undefined, 0, -1, 3.5, "six", 53, Infinity]) {
     expect(configuration({ cycleWeeks }).cycleWeeks).toBe(12);
   }
+});
+
+it("compares only complete weeks and counts availability from now within day hours", () => {
+  const data = configuration({ cycleWeeks: 3, cycleAnchor: "2026-12-07", dayHoursEnabled: true,
+    cycleRange: "day-hours", startHour: 9, endHour: 17, excludeCycleWeekends: true });
+  const days = cyclePeriod(data.cycleAnchor, data).days;
+  const a = days.slice(0, 7), b = days.slice(7, 14), c = days.slice(14);
+  const stats = cycleStats(days, data, b[0], 600, day => day === b[0] || day === b[6] || day === c[0]
+    ? [{ id: day, name: "Work", start: 540, duration: day === c[0] ? 90 : 120 }] : []);
+  expect(weekBreakdown(stats, a, [])).toMatchObject({ available: 0, scheduled: 0, change: undefined });
+  expect(weekBreakdown(stats, b, a)).toMatchObject({ available: 2280, scheduled: 120, change: "new" });
+  expect(weekBreakdown(stats, c, b)).toMatchObject({ available: 2310, scheduled: 90, change: -25 });
+  expect(weekBreakdown(stats, c.slice(0, 3), b).change).toBeUndefined();
+  expect(weekBreakdown(stats, c, b.slice(2)).change).toBeUndefined();
 });

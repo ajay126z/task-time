@@ -981,6 +981,12 @@ module.exports = class DesktopQA extends Plugin {
           metric.dispatchEvent(new Event("change"));
           assert.equal(navRoot.querySelectorAll(".tasktime-cycle-mix").length, 12);
           assert.ok(navRoot.querySelector(".tasktime-cycle-mix").getBoundingClientRect().height > 0);
+          const weeklySummary = () => navRoot.querySelector(".tasktime-week-summary");
+          weeklySummary().click();
+          assert.equal(weeklySummary().getAttribute("aria-expanded"), "true");
+          assert.ok(navRoot.querySelector(".tasktime-cycle-week-picker"));
+          weeklySummary().click();
+          assert.equal(weeklySummary().getAttribute("aria-expanded"), "false");
           const cycleLayout = async value => {
             const picker = navRoot.querySelector(".tasktime-layout-picker select");
             picker.value = value;

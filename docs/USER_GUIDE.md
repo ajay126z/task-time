@@ -583,7 +583,8 @@ The compact time strip shows progress through the cycle. With Cycle blocks enabl
 The Grid menu groups views by what you want to compare.
 
 - **Time** includes **Workload** for scheduled time and **Availability** for time still open from now onward.
-- **Compare categories → Weekly breakdown** shows a stacked bar below each week. Each segment represents a share of that week's scheduled minutes. Hover over a bar for its values or select the week to see categories ranked by duration, with percentages. The week picker also works in Calendar.
+- **Compare categories → Weekly breakdown** shows scheduled hours, time still available from now and a stacked bar for each week. Select a week number or its summary to open the ranked category details. Select it again to close. Choose a category in the legend or details panel to see its hours and share in every week. Choose it again to clear the highlight.
+  - The change beside scheduled hours compares the week with the preceding full week in this cycle. For example, 15 hours after 12 hours shows **+25%**. **New** means time was scheduled after a zero-hour week. A dash means both weeks were empty or a full comparison was unavailable, including partial weeks at quarter boundaries.
 - **Compare categories → Most time per day** colors each date by the category with the most scheduled minutes that day. For example, a day with two hours of Work and one hour of Health uses the Work color. The weekly total still includes both categories.
 - **Filter by category** shows the minutes for one category or **Uncategorized** in the grid and weekly totals. The details panel keeps all activities visible.
 
@@ -738,7 +739,7 @@ Use the disclosure button on a checklist or bullet list to collapse its details.
 
 In **Settings → TaskTime → Cycle**, turn on **Enable Cycle view**, then **Enable time insights**. Both are off by default. In Cycle, choose **Time insights** from View options or use the chart button when individual controls are visible.
 
-Use the arrows or date picker to review earlier cycles without creating notes. Close the report with **×** to return to the selected cycle. Switching to Day, Week or Month closes the report. To compare weeks within one cycle, enable activity colors and choose **Compare categories → Weekly breakdown** in Cycle overview.
+Use the arrows or date picker to review earlier cycles without creating notes. Close the report with **×** to return to the selected cycle. Switching to Day, Week or Month closes the report. To compare weeks within one cycle, enable activity colors and choose **Grid → Compare categories → Weekly breakdown** in Cycle.
 
 - **Selected** and **Previous** compare consecutive cycles of your configured length or two adjacent calendar quarters.
 - **Capacity** counts the days and hours included by the view’s calculation settings. **Scheduled** counts timed tasks and events within those hours, counting overlapping minutes once. **Unplanned** includes past gaps. **Available from now** counts only time still free from now onward.
