@@ -4,7 +4,6 @@ import { displayTaskName } from "../../domain/priority";
 import { formatBlocks } from "../../domain/time-blocks";
 import type { PlannerContext } from "./context";
 import { iconButton } from "./icon-button";
-import { weekStep } from "./week-display";
 
 type Unit = "hours" | "blocks" | "percent";
 const range = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
@@ -32,10 +31,10 @@ export class TimeInsights {
   }
 
   draw(root: HTMLElement, context: PlannerContext, today: string, now: number) {
-    const { date, mode, plugin } = context;
+    const { date, plugin } = context;
     const data = plugin.data;
-    const periods = insightPeriods(mode, date, data, context.displayedDays, weekStep(data));
-    const key = [mode, periods.previous[0], ...periods.current, data.noteSource, data.journalName, data.noteHeading, data.repeatNotePath, data.repeatsEnabled].join("|");
+    const periods = insightPeriods(date, data);
+    const key = [periods.previous[0], ...periods.current, data.noteSource, data.journalName, data.noteHeading, data.repeatNotePath, data.repeatsEnabled].join("|");
     const panel = root.createDiv({ cls: "tasktime-insights", attr: { role: "region", "aria-label": "Time insights" } });
     const head = panel.createDiv({ cls: "tasktime-insight-heading" });
     head.createEl("h3", { text: "Time insights" });
@@ -69,7 +68,7 @@ export class TimeInsights {
       return;
     }
 
-    const summarize = (days: string[]) => insightSummary(mode, days, data, today, now, day => plugin.getPlan(day), day => plugin.getAllDay(day));
+    const summarize = (days: string[]) => insightSummary(days, data, today, now, day => plugin.getPlan(day), day => plugin.getAllDay(day));
     const current = summarize(periods.current), previous = summarize(periods.previous);
     const block = current.duration;
     if (!block && this.unit === "blocks") this.unit = "hours";
@@ -82,8 +81,7 @@ export class TimeInsights {
       return sign(diff) + (unit === "percent" ? Math.abs(diff) + " pp" : amount(Math.abs(diff), base));
     };
     const tools = panel.createDiv({ cls: "tasktime-insight-heading" });
-    const scope = mode === "week" && data.weekBlockScope === "displayed" ? "Displayed days" : "Counted days";
-    tools.createSpan({ cls: "tasktime-insight-caption", text: scope + " · " +
+    tools.createSpan({ cls: "tasktime-insight-caption", text: "Counted days · " +
       [...current.rows.values()].filter(row => row.included).length + "/" + current.days.length + " · " +
       toTime(current.from) + "–" + (current.to === 1440 ? "24:00" : toTime(current.to)) });
     const select = tools.createEl("select", { attr: { "aria-label": "Insights units", "data-tt-nav": "insight-unit" } });

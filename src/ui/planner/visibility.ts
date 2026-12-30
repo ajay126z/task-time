@@ -39,7 +39,7 @@ function visibilityOptions(context: VisibilityContext, parent?: HTMLElement) {
     return button;
   }
 
-  if (data.timeInsightsEnabled && context.insights) {
+  if (mode === "cycle" && data.cycleEnabled && data.timeInsightsEnabled && context.insights) {
     const insights = context.insights;
     const toggle = () => insights.toggle();
     options.push({ title: "Time insights", icon: "chart-column", checked: insights.open, toggle });

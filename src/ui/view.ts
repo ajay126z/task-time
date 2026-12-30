@@ -142,7 +142,7 @@ export class TaskTimeView extends ItemView {
           if (view.insights.open) {
             view.insights.close();
             view.syncVisible();
-          } else if (view.plugin.data.timeInsightsEnabled) {
+          } else if (view.mode === "cycle" && view.plugin.data.cycleEnabled && view.plugin.data.timeInsightsEnabled) {
             view.insights.open = true;
             view.brush.open = false;
           }
@@ -351,12 +351,10 @@ export class TaskTimeView extends ItemView {
   }
 
   private renderPlanner() {
-    if (this.insights.open && (!this.plugin.data.timeInsightsEnabled || this.minimalBlocks)) {
+    const cycleDisabled = this.mode === "cycle" && !this.plugin.data.cycleEnabled;
+    if (cycleDisabled) this.mode = "month";
+    if (cycleDisabled || (this.insights.open && (this.mode !== "cycle" || !this.plugin.data.timeInsightsEnabled))) {
       this.insights.close();
-      this.syncVisible();
-    }
-    if (this.mode === "cycle" && !this.plugin.data.cycleEnabled) {
-      this.mode = "month";
       this.syncVisible();
     }
     if (this.mode !== "cycle") this.loadedCycle = "";
@@ -645,7 +643,7 @@ export class TaskTimeView extends ItemView {
     this.half = null;
     this.tlScroll = null;
     this.centerTimeline = true;
-    if (sameMonth && !this.insights.open) void this.plugin.syncDay(date); else this.syncVisible();
+    if (sameMonth) void this.plugin.syncDay(date); else this.syncVisible();
     this.render();
   }
 

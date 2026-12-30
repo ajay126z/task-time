@@ -52,7 +52,7 @@ On desktop, turn on **Tasks list** in Day or Week to plan beside your calendar. 
 
 | If you want to… | Try this |
 | --- | --- |
-| Compare this week with last week | Turn on [Time insights](docs/USER_GUIDE.md#time-insights) to review category totals and changes across days, weeks, months or cycles. |
+| Compare planning cycles | Enable [Time insights](docs/USER_GUIDE.md#time-insights) in Cycle to compare scheduled time and category totals with the previous cycle. |
 | See how much time is free | Enable [Time blocks](docs/USER_GUIDE.md#time-blocks). Count working hours while keeping the whole day visible. |
 | Color activities by project | In [Categories](docs/USER_GUIDE.md#activity-colors), give a tag like `#task/work` a name and color. Select it in the legend to highlight matching entries. |
 | Schedule recurring meetings | Enable [Repeating activities](docs/USER_GUIDE.md#repeating-tasks-and-events) and choose a rules note. Preview future dates before creating copies. |

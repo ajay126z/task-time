@@ -1064,21 +1064,27 @@ module.exports = class DesktopQA extends Plugin {
           view.refresh();
           assert.ok(navRoot.querySelector('[data-tt-nav="insights"] svg'), "Insights chart icon");
           navRoot.querySelector('[data-tt-nav="insights"]').click();
-          for (const mode of ["cycle", "month", "week", "day"]) {
-            navRoot.querySelector('[data-tt-nav="' + mode + '"]').click();
-            await until(() => navRoot.querySelector(".tasktime-insight-cards"));
-            const panel = navRoot.querySelector(".tasktime-insights");
-            assert.ok(panel.scrollWidth <= panel.clientWidth + 1, "Insights overflow " + mode);
-            const old = panel.querySelector(".tasktime-insight-range").textContent;
-            navRoot.querySelector(".tasktime-previous-period").click();
-            await until(() => navRoot.querySelector(".tasktime-insight-cards"));
-            assert.notEqual(navRoot.querySelector(".tasktime-insight-range").textContent, old);
-          }
+          await until(() => navRoot.querySelector(".tasktime-insight-cards"));
+          const insights = navRoot.querySelector(".tasktime-insights");
+          assert.ok(insights.scrollWidth <= insights.clientWidth + 1, "Cycle insights overflow");
+          const oldRange = insights.querySelector(".tasktime-insight-range").textContent;
+          navRoot.querySelector(".tasktime-previous-period").click();
+          await until(() => navRoot.querySelector(".tasktime-insight-cards"));
+          assert.notEqual(navRoot.querySelector(".tasktime-insight-range").textContent, oldRange);
           navRoot.querySelector('[data-tt-nav="insight-close"]').click();
           assert.equal(navRoot.querySelector(".tasktime-insights"), null);
+          for (const mode of ["month", "week", "day"]) {
+            navRoot.querySelector('[data-tt-nav="cycle"]').click();
+            navRoot.querySelector('[data-tt-nav="insights"]').click();
+            assert.ok(navRoot.querySelector(".tasktime-insights"));
+            navRoot.querySelector('[data-tt-nav="' + mode + '"]').click();
+            assert.equal(view.mode, mode);
+            assert.equal(navRoot.querySelector(".tasktime-insights"), null);
+            assert.equal(navRoot.querySelector('[data-tt-nav="insights"]'), null);
+          }
           t.data.timeInsightsEnabled = false;
           view.showPlanner("cycle");
-          pass("Read-only historical Time Insights in all four views");
+          pass("Read-only historical Time Insights restricted to Cycle");
           t.data.cycleEnabled = false;
           view.refresh();
           assert.equal(view.mode, "month");

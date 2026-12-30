@@ -310,7 +310,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
 
     const weekLabel = (weeks: number) => weeks === 1 ? "1 week" : weeks + " weeks";
     page(views, "Cycle", () => d.cycleEnabled ? d.cyclePeriod === "quarter" ? "Calendar quarter" : weekLabel(d.cycleWeeks) : "Off",
-      "Long-term planning and available time");
+      "Long-term planning, available time and time insights");
     group("Planning period");
     row("Enable Cycle view", "Add Cycle beside Month. Browsing a cycle reads existing notes without creating new ones.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.cycleEnabled).onChange(async value => {
@@ -360,6 +360,12 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       row("Exclude weekends from Cycle totals", "Weekend dates remain visible. Uses the weekend days in Calendar preferences.", setting => {
         setting.addToggle(toggle => toggle.setValue(d.excludeCycleWeekends).onChange(async value => {
           d.excludeCycleWeekends = value;
+          await this.plugin.persist();
+        }));
+      });
+      row("Enable time insights", "Compare this cycle with the previous cycle from View options. Enable activity colors for category breakdowns.", setting => {
+        setting.addToggle(toggle => toggle.setValue(d.timeInsightsEnabled).onChange(async value => {
+          d.timeInsightsEnabled = value;
           await this.plugin.persist();
         }));
       });
@@ -450,14 +456,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       });
     }
 
-    page(planning, "Time blocks", () => d.timeInsightsEnabled && !d.timeBlocksEnabled ? "Insights" : enabled(d.timeBlocksEnabled), "Time insights, durations, progress, counting rules and day slices");
-    group("Time insights");
-    row("Enable time insights", "Compare scheduled time with the previous period from View options in Day, Week, Month and Cycle. Enable activity colors for category breakdowns.", setting => {
-      setting.addToggle(toggle => toggle.setValue(d.timeInsightsEnabled).onChange(async value => {
-        d.timeInsightsEnabled = value;
-        await this.plugin.persist();
-      }));
-    });
+    page(planning, "Time blocks", () => enabled(d.timeBlocksEnabled), "Durations, progress, counting rules and day slices");
     group("Progress summary");
     row("Enable time blocks", "Show progress and free blocks in Day, Week and Month.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.timeBlocksEnabled).onChange(async value => {

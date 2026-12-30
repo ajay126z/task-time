@@ -736,11 +736,11 @@ Use the disclosure button on a checklist or bullet list to collapse its details.
 
 ## Time insights
 
-Turn on **Settings → TaskTime → Time blocks → Enable time insights**. It starts off and works independently of the progress strip. Open **Time insights** from View options or the chart button when using individual controls. Leave Minimal Blocks first if the toolbar is hidden.
+In **Settings → TaskTime → Cycle**, turn on **Enable Cycle view**, then **Enable time insights**. Both are off by default. In Cycle, choose **Time insights** from View options or use the chart button when individual controls are visible.
 
-Use the usual arrows or date picker to review earlier periods. Switch between Day, Week, Month and Cycle while the report is open. Cycle appears when enabled. Close the report with **×** to return to the selected period. Browsing does not create notes.
+Use the arrows or date picker to review earlier cycles without creating notes. Close the report with **×** to return to the selected cycle. Switching to Day, Week or Month closes the report. To compare weeks within one cycle, enable activity colors and choose **Compare categories → Weekly breakdown** in Cycle overview.
 
-- **Selected** and **Previous** compare consecutive days, week pages, calendar months or cycles. A three-day page compares with the preceding three days. Full weeks and workweeks move back seven days. Calendar quarters compare with the preceding quarter.
+- **Selected** and **Previous** compare consecutive cycles of your configured length or two adjacent calendar quarters.
 - **Capacity** counts the days and hours included by the view’s calculation settings. **Scheduled** counts timed tasks and events within those hours, counting overlapping minutes once. **Unplanned** includes past gaps. **Available from now** counts only time still free from now onward.
 - **Tasks done** includes all-day checkboxes on counted days and timed checkboxes that intersect counted hours. Events have no completion status. All-day tasks add no scheduled minutes.
 - **Scheduled time by category** uses your configured category tags when activity colors are enabled. Unmatched time appears under Uncategorized. Select a category to see which entries contributed minutes in either period, including categories that only appeared in the previous period.

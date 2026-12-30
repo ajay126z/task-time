@@ -105,9 +105,9 @@ flowchart TD
 
 ## Time insights
 
-The planner owns a per-pane report in `src/ui/planner/time-insights.ts`. Only the opt-in setting persists. The report reuses planner navigation and loads the union of both date ranges through TaskService on demand. The queue checks the active request before each read. Closing the report or changing periods invalidates stale results. A failed read offers a retry and suppresses incomplete totals.
+Cycle owns a per-pane report in `src/ui/planner/time-insights.ts`. Only the opt-in setting persists. The report reuses planner navigation and loads the union of both date ranges through TaskService on demand. The queue checks the active request before each read. Closing the report or changing periods invalidates stale results. A failed read offers a retry and suppresses incomplete totals.
 
-`src/domain/time-insights.ts` resolves periods and adapts each view’s scope to the shared Cycle calculation. A contribution callback records the same clipped minutes used for category totals, keeping overlap handling consistent with the expandable activity lists. Completion counts are separate from scheduled minutes.
+`src/domain/time-insights.ts` resolves consecutive cycles or quarters using the same settings as Cycle overview. A contribution callback records the same clipped minutes used for category totals, keeping overlap handling consistent with the expandable activity lists. Completion counts are separate from scheduled minutes.
 
 ## Cycle overview
 

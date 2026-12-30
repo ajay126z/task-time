@@ -10,7 +10,7 @@ import { shiftMonth } from "../calendar/month";
 import type { PlannerContext } from "./context";
 import { iconButton, plannerTooltip } from "./icon-button";
 
-type NavContext = Pick<PlannerContext, "insights" | "displayedDays" | "date" | "mode" | "plugin" | "selectDate" | "focusNow" | "weekScroll" | "contentEl">;
+type NavContext = Pick<PlannerContext, "displayedDays" | "date" | "mode" | "plugin" | "selectDate" | "focusNow" | "weekScroll" | "contentEl">;
 const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: "short" });
 const monthFormat = new Intl.DateTimeFormat(undefined, { month: "short" });
 
@@ -29,8 +29,7 @@ export function updatePeriodNav(root: HTMLElement, date: string, mode: NavContex
 export function movePeriod(context: NavContext, step: number) {
   const { mode, date } = context;
   if (mode === "cycle") return context.selectDate(shiftCycle(date, context.plugin.data, step));
-  const count = mode !== "week" ? 1 : context.insights?.open && context.plugin.data.weekBlockScope !== "displayed"
-    ? 7 : weekStep(context.plugin.data);
+  const count = mode === "week" ? weekStep(context.plugin.data) : 1;
   const anchor = mode === "week" && count < 7 ? context.displayedDays[0] : date;
   context.selectDate(mode === "month" ? shiftMonth(date, step) : addDays(anchor, step * count));
 }
@@ -39,8 +38,7 @@ export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: s
   const nav = tools.createDiv({ cls: "tasktime-date-nav", attr: { role: "group", "aria-label": "Date navigation" } });
   const { mode } = context;
   const cycle = mode === "cycle" ? cyclePeriod(date, context.plugin.data) : undefined;
-  const count = mode !== "week" ? 1 : context.insights?.open && context.plugin.data.weekBlockScope !== "displayed"
-    ? 7 : weekStep(context.plugin.data);
+  const count = mode === "week" ? weekStep(context.plugin.data) : 1;
   const shortWeek = mode === "week" && count < 7;
   const anchor = shortWeek ? context.displayedDays[0] : date;
   const period = shortWeek ? (count === 1 ? "day" : `${count} days`) : mode;
