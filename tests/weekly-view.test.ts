@@ -1755,7 +1755,8 @@ it.each(["day", "week", "cycle"] as const)("handles each mobile %s view option o
     data.weeklyTasksEnabled = false;
     data.weekLayout = "list";
     open();
-    expect(menuItems.some(i => i.title === "Open weekly note" || i.title === "Show categories")).toBe(false);
+    expect(menuItems.some(i => i.title === "Open weekly note")).toBe(false);
+    expect(menuItems.filter(i => i.title === "Show categories")).toHaveLength(1);
   } else expect(plugin.openDailyNote).toHaveBeenCalledWith("2026-12-09");
   expect(render).not.toHaveBeenCalled();
   screen.active = true;
@@ -2526,4 +2527,28 @@ it.each(["grid", "calendar"])("keeps weeks reachable in monthly %s when week num
     expect(root.querySelector(".tasktime-cycle-week-picker")).toBeNull();
     expect(root.querySelectorAll(".tasktime-cycle-agenda-day")).toHaveLength(continuous ? 31 : 0);
   }
+});
+
+it("expands parent comparisons into individual subcategories and direct bookings", async () => {
+  const { root, plugin } = cycleFixture({ cycleWeeks: 2, activityColorsEnabled: true, timeInsightsEnabled: true,
+    activityColors: [{ tag: "#task/work", color: "#123456" }, { tag: "#task/work/calls", color: "#123456" }] });
+  Object.assign(plugin, {
+    syncInsightDays: () => Promise.resolve(),
+    getPlan: (day: string) => day === "2026-12-07" ? [
+      { id: "a", name: "Write #task/work", start: 540, duration: 90 },
+      { id: "b", name: "Sync #task/work/calls", start: 660, duration: 30 },
+    ] : day === "2026-11-30" ? [{ id: "c", name: "Read #task/work", start: 540, duration: 30 }] : [],
+  });
+  const control = (key: string) => root.all().find(n => n.attrs["data-tt-nav"] === key)!;
+  control("insights").onclick!();
+  await Promise.resolve();
+  const values = (index: number) => control("insight-row-" + index).children.map(n => n.textContent);
+  expect(values(0)).toEqual(["▸ Work", "2h", "30m", "+1h 30m"]);
+  control("insight-row-0").onclick!();
+  expect(values(1)).toEqual(["Calls", "30m", "0m", "+30m"]);
+  expect(values(2)).toEqual(["Work only", "1h 30m", "30m", "+1h"]);
+  control("insight-row-1").onclick!();
+  expect(root.querySelector(".tasktime-insight-list")!.all().map(n => n.textContent)).toContain("Sync · Calls");
+  control("insight-row-0").onclick!();
+  expect(control("insight-row-1")).toBeUndefined();
 });

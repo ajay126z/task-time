@@ -110,15 +110,15 @@ export class TaskService {
     this.queue = next.catch(() => { });
     return next;
   }
-  planCategoryUpdates(rules: TaskTimeData["activityColors"]) {
+  planCategoryUpdates(rules: TaskTimeData["activityColors"], rootChanged = false) {
     const signature = this.signature();
-    return this.enqueue(async () => ({ signature, writes: await planCategoryUpdates(this.app, this.data, rules) }));
+    return this.enqueue(async () => ({ signature, rootChanged, writes: await planCategoryUpdates(this.app, this.data, rules) }));
   }
-  applyCategoryUpdates(plan: { signature: string; writes: CategoryWrite[] }, rules: TaskTimeData["activityColors"]) {
+  applyCategoryUpdates(plan: { signature: string; rootChanged?: boolean; writes: CategoryWrite[] }, rules: TaskTimeData["activityColors"]) {
     return this.enqueue(async () => {
       this.lastSchedule = undefined;
       await applyCategoryUpdates(this.app.vault, plan.writes, () => this.signature() === plan.signature &&
-        this.data.updateCategoryNotes && this.data.activityColors === rules);
+        (plan.rootChanged || this.data.updateCategoryNotes) && this.data.activityColors === rules);
     });
   }
   private async readDay(date: string) {

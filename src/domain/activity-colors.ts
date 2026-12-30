@@ -10,6 +10,18 @@ export function validActivityTag(value: string) {
   return /^#[\p{L}\p{N}_-]+(?:\/[\p{L}\p{N}_-]+)*$/u.test(value) && !/^#\d+$/.test(value);
 }
 
+/** Only a configured, exact two-part prefix owns a third-level tag. */
+export function categoryTree<T extends ActivityColor>(rules: T[]) {
+  const groups = new Map(rules.map(rule => [rule.tag.toLowerCase(), { rule, children: [] as T[] }]));
+  return [...groups.values()].filter(({ rule }) => {
+    const parts = rule.tag.toLowerCase().split("/");
+    const parent = parts.length === 3 && groups.get(parts.slice(0, 2).join("/"));
+    if (!parent) return true;
+    parent.children.push(rule);
+    return false;
+  });
+}
+
 export function activityColors(raw: unknown): ActivityColor[] {
   const result: ActivityColor[] = [];
   const seen = new Set<string>();
@@ -23,7 +35,9 @@ export function activityColors(raw: unknown): ActivityColor[] {
     const aliases: unknown[] = "aliases" in item && Array.isArray(item.aliases) ? item.aliases : [];
     const name = "name" in item && typeof item.name === "string" ? item.name.trim() : "";
     const icon = "icon" in item && typeof item.icon === "string" && /^[\w:.-]{1,128}$/.test(item.icon) ? item.icon : "";
-    result.push({ tag, color, ...(icon && { icon }), ...(name && !/[\r\n]/.test(name) ? { name } : {}), aliases: aliases.filter((a): a is string => typeof a === "string" && validActivityTag(a)) });
+    result.push({ tag, color,
+      ...("inheritColor" in item && item.inheritColor === true && { inheritColor: true }),
+      ...("inheritIcon" in item && item.inheritIcon === true && { inheritIcon: true }), ...(icon && { icon }), ...(name && !/[\r\n]/.test(name) ? { name } : {}), aliases: aliases.filter((a): a is string => typeof a === "string" && validActivityTag(a)) });
   }
   // Explicit tags take precedence when an old name is reused by another category.
   for (const rule of result) {
@@ -34,7 +48,28 @@ export function activityColors(raw: unknown): ActivityColor[] {
     });
     if (!rule.aliases?.length) delete rule.aliases;
   }
+  // Materialize inherited styles once for all renderers. Keep legacy styles explicit.
+  for (const { rule, children } of categoryTree(result)) {
+    delete rule.inheritColor;
+    delete rule.inheritIcon;
+    for (const child of children) {
+      if (child.inheritColor) child.color = rule.color;
+      if (child.inheritIcon) {
+        if (rule.icon) child.icon = rule.icon;
+        else delete child.icon;
+      }
+    }
+  }
   return result;
+}
+
+/** An empty preference follows the category tree. Renames retain their shortcut position. */
+export function quickCategories(rules: ActivityColor[], order: string[]) {
+  const list = categoryTree(rules).flatMap(({ rule, children }) => [rule, ...children]);
+  const rank = new Map(order.map((tag, index) => [tag.toLowerCase(), index]));
+  const position = (rule: ActivityColor) => rank.get(rule.tag.toLowerCase()) ??
+    Math.min(...(rule.aliases ?? []).map(alias => rank.get(alias.toLowerCase()) ?? Infinity));
+  return list.sort((a, b) => position(a) - position(b));
 }
 
 export function categoryLabel({ name, tag }: Pick<ActivityColor, "name" | "tag">) {
@@ -63,7 +98,7 @@ export function normalizeActivityTag(input: string) {
 export function categoryBatch(rows: (ActivityColor & { original?: ActivityColor })[]) {
   const seen = new Set<string>();
   const rules: ActivityColor[] = [];
-  for (const { original, name, tag: input, color, icon } of rows) {
+  for (const { original, name, tag: input, color, icon, inheritColor, inheritIcon } of rows) {
     const tag = normalizeActivityTag(input);
     if (!tag && !original && !name?.trim()) continue;
     if (name && /[\r\n]/.test(name)) return { error: "Enter a single line for the category name." };
@@ -73,7 +108,7 @@ export function categoryBatch(rows: (ActivityColor & { original?: ActivityColor 
     }
     if (seen.has(tag.toLowerCase())) return { error: "Duplicate category tag " + tag };
     seen.add(tag.toLowerCase());
-    rules.push({ tag, name, color, icon, aliases: original ? [original.tag, ...original.aliases ?? []] : [] });
+    rules.push({ tag, name, color, icon, inheritColor, inheritIcon, aliases: original ? [original.tag, ...original.aliases ?? []] : [] });
   }
   return { rules: activityColors(rules) };
 }
@@ -110,7 +145,11 @@ export function replaceCategoryTags(line: string, replacements: ReadonlyMap<stri
 /** Match whole tags in the title only. Settings order determines precedence. */
 export function activityColor(title: string, rules: ActivityColor[]) {
   const words = new Set(tagTokens(title).map(match => match[0].toLowerCase()));
-  return rules.find(rule => ruleTags(rule).some(tag => words.has(tag)));
+  const matches = (rule: ActivityColor) => ruleTags(rule).some(tag => words.has(tag));
+  const first = rules.find(matches);
+  if (!first || words.size < 2 || first.tag.split("/").length !== 2) return first;
+  const prefix = first.tag.toLowerCase() + "/";
+  return rules.find(rule => rule.tag.toLowerCase().startsWith(prefix) && rule.tag.split("/").length === 3 && matches(rule)) ?? first;
 }
 
 /** Explicit dropdown changes replace configured categories only. */

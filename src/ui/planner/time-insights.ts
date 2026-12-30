@@ -1,3 +1,4 @@
+import { categoryGroups } from "../../domain/category-groups";
 import { compareCategories, insightPeriods, insightSummary, type InsightSummary } from "../../domain/time-insights";
 import { formatDuration, parseKey, toTime } from "../../domain/plan";
 import { displayTaskName } from "../../domain/priority";
@@ -18,6 +19,7 @@ export class TimeInsights {
   open = false;
   private unit: Unit = "hours";
   private expanded?: string;
+  private groups = new Set<string>();
   private request?: { key: string; days: Set<string>; status: "loading" | "ready" | "failed" };
 
   close() {
@@ -110,7 +112,8 @@ export class TimeInsights {
       panel.createDiv({ cls: "tasktime-insight-caption", text: "Available from now · " + amount(current.futureFree, current.capacity) });
     }
     panel.createEl("h4", { text: "Scheduled time by category" });
-    const categories = compareCategories(current, previous);
+    const categories = categoryGroups(compareCategories(current, previous), current.rules)
+      .flatMap(group => this.groups.has(group.tag) ? [group, ...group.children] : [group]);
     if (!data.activityColorsEnabled || !data.activityColors.length) panel.createDiv({ cls: "tasktime-insight-caption",
       text: "Enable activity colors in Categories to group entries by tag." });
     if (!categories.length) panel.createDiv({ cls: "tasktime-hint", text: "No scheduled time in either period." });
@@ -118,22 +121,31 @@ export class TimeInsights {
       const labels = panel.createDiv({ cls: "tasktime-insight-row tasktime-insight-caption" });
       for (const text of ["Category", "Selected", "Previous", "Change"]) labels.createSpan({ text });
     }
-    for (const [i, item] of categories.entries()) {
+    for (const [index, item] of categories.entries()) {
+      const parent = categories.find(group => group.children.includes(item));
+      const grouped = item.children.length > 0;
+      const expanded = grouped ? this.groups.has(item.tag) : this.expanded === item.tag;
       const button = panel.createEl("button", { cls: "tasktime-insight-row", attr: {
-        "aria-expanded": String(this.expanded === item.tag), "data-tt-nav": "insight-row-" + i,
+        "aria-expanded": String(expanded), "data-tt-nav": "insight-row-" + index,
       } });
-      button.createSpan({ text: item.name });
+      if (parent) button.addClass("is-subcategory");
+      button.createSpan({ text: (grouped ? expanded ? "▾ " : "▸ " : "") + item.name });
       button.createSpan({ text: amount(item.minutes, current.scheduled) });
       button.createSpan({ text: amount(item.previous, previous.scheduled) });
       button.createSpan({ text: delta(item.minutes, item.previous, current.scheduled, previous.scheduled) });
       if (item.color) button.style.setProperty("--tt-tint", item.color);
       button.style.setProperty("--tt-share", pct(item.minutes, current.scheduled) + "%");
       button.onclick = () => {
-        this.expanded = this.expanded === item.tag ? undefined : item.tag;
+        if (!grouped) this.expanded = expanded ? undefined : item.tag;
+        else if (expanded) this.groups.delete(item.tag);
+        else this.groups.add(item.tag);
         context.render();
       };
-      if (this.expanded !== item.tag) continue;
+      if (grouped || !expanded) continue;
       const list = panel.createDiv({ cls: "tasktime-insight-list" });
+      if (parent) list.createEl("strong", { text: "Share of " + parent.name + " · " +
+        (parent.minutes ? pct(item.minutes, parent.minutes) + "%" : "—") + " · Previous " +
+        (parent.previous ? pct(item.previous, parent.previous) + "%" : "—") });
       const show = (summary: InsightSummary, label: string) => {
         const entries = summary.entries.get(item.tag);
         if (!entries?.length) return;

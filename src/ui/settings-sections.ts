@@ -17,7 +17,7 @@ const fields = {
   "Day hours": ["dayHoursEnabled", "hideOutsideHours", "startHour", "startMinute", "endHour", "endMinute"],
   "Time blocks": ["timeBlocksEnabled", "cycleBlockDuration", "cycleRange", "showCycleBlocks", "blockDurations", "timeBlockCalculationRanges", "weekBlockScope",
     "daySlicesEnabled", "daySliceSchedule"],
-  Categories: ["activityColorsEnabled", "activityColors", "categoryRootTag", "updateCategoryNotes", "showActivityLegend", "showMobileActivityLegend", "showPaintButton"],
+  Categories: ["activityColorsEnabled", "activityColors", "categoryRootTag", "quickCategoryOrder", "updateCategoryNotes", "showActivityLegend", "showMobileActivityLegend", "showPaintButton"],
   Priorities: ["prioritiesEnabled", "priorityFormat", "priorityTags"],
   "Repeating activities": ["repeatsEnabled", "showFutureRepeats", "autoGenerateRepeats", "generateFutureRepeats",
     "askForRepeatNote", "generateMissedRepeats", "repeatNotePath", "repeatHeading", "repeatHeadingLevel", "repeatHeadingSeparator"],

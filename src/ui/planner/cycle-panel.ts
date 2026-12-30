@@ -1,3 +1,4 @@
+import { categoryGroups, groupMinutes, type CategoryGroup } from "../../domain/category-groups";
 import { cycleStats, scheduledChange, weekAllocation, type cyclePeriod } from "../../domain/cycle";
 import { formatDuration, parseKey } from "../../domain/plan";
 import { weekNumber } from "../../domain/weekly";
@@ -20,7 +21,7 @@ export function shareLabel(minutes: number, total: number) {
   return percent === 0 ? "<1%" : percent === 100 && minutes < total ? ">99%" : percent + "%";
 }
 
-export function drawAllocation(root: HTMLElement, stats: Stats, days?: string[], highlight?: { tag?: string; toggle(tag: string): void }, scope = days ? "Week" : "Cycle") {
+export function drawAllocation(root: HTMLElement, stats: Stats, days?: string[], highlight?: { tag?: string; toggle(tag: string): void }, scope = days ? "Week" : "Cycle", display?: CycleDisplay, offset = 0) {
   const items = days ? weekAllocation(stats, days).sort((a, b) => b.minutes - a.minutes) : stats.allocation;
   const total = items.reduce((sum, item) => sum + item.minutes, 0);
   if (!total) {
@@ -29,20 +30,73 @@ export function drawAllocation(root: HTMLElement, stats: Stats, days?: string[],
   }
   const section = root.createDiv({ cls: "tasktime-cycle-distribution" });
   section.createEl("h5", { text: scope + " by category" });
-  for (const item of items) {
-    const row = section.createDiv({ cls: "tasktime-cycle-allocation" });
+  const open = display ? display.openGroups ??= new Set<string>() : new Set<string>();
+  function renderItem(host: HTMLElement, item: CategoryGroup, parent?: CategoryGroup) {
+    const base = parent?.minutes ?? total;
+    const row = host.createDiv({ cls: "tasktime-cycle-allocation" });
     if (item.color) row.style.setProperty("--tt-tint", item.color);
-    const name = row.createEl(highlight ? "button" : "span", { cls: "tasktime-cycle-category", text: item.name });
+    const label = row.createSpan({ cls: "tasktime-tree-label" });
+    const name = label.createEl(highlight || parent || item.children.length ? "button" : "span", { cls: "tasktime-cycle-category", text: item.name });
     if (highlight) {
       name.setAttribute("aria-pressed", String(highlight.tag === item.tag));
       name.setAttribute("aria-label", "Filter daily and weekly hours by " + item.name);
-      name.setAttribute("data-tt-nav", "week-category-" + stats.allocation.findIndex(entry => entry.tag === item.tag));
+      name.setAttribute("data-tt-nav", "week-category-" + stats.filters.findIndex(entry => entry.tag === item.tag));
       name.onclick = () => highlight.toggle(item.tag);
     }
     const line = row.createDiv({ attr: { "aria-hidden": "true" } });
-    line.style.setProperty("--tt-share", (100 * item.minutes / total) + "%");
+    line.style.setProperty("--tt-share", (100 * item.minutes / base) + "%");
     row.createSpan({ cls: "tasktime-cycle-duration", text: formatDuration(item.minutes).replace("hr", "h") });
-    row.createSpan({ cls: "tasktime-cycle-share", text: shareLabel(item.minutes, total) });
+    row.createSpan({ cls: "tasktime-cycle-share", text: shareLabel(item.minutes, base) });
+    if (!parent && !item.children.length) {
+      label.addClass("is-leaf");
+      return;
+    }
+    const key = scope + item.tag;
+    const body = host.createDiv({ cls: "tasktime-tree-body" });
+    const toggle = label.createEl("button", { cls: "tasktime-tree-toggle", type: "button",
+      attr: { "aria-label": (parent ? "Statistics for " : "Subcategories of ") + item.name } });
+    label.prepend(toggle);
+    const sync = () => {
+      body.hidden = !open.has(key);
+      toggle.setAttribute("aria-expanded", String(!body.hidden));
+      toggle.textContent = body.hidden ? "▸" : "▾";
+      if (!highlight) name.setAttribute("aria-expanded", String(!body.hidden));
+      if (!body.hidden && !body.children.length) populate();
+    };
+    toggle.onclick = () => {
+      if (body.hidden) open.add(key);
+      else open.delete(key);
+      sync();
+    };
+    sync();
+    if (!highlight) name.onclick = () => toggle.click();
+    function populate() {
+      if (!parent) {
+        body.createDiv({ cls: "tasktime-cycle-caption", text: "Share of " + item.name });
+        for (const child of item.children) renderItem(body, child, item);
+        return;
+      }
+      body.createDiv({ cls: "tasktime-cycle-caption", text: shareLabel(item.minutes, base) + " of " + parent.name +
+        " · " + shareLabel(item.minutes, total) + " of " + scope.toLowerCase() });
+      if (days) return;
+      const dates = [...stats.rows.keys()];
+      const weeks = Math.ceil((dates.length + offset) / 7);
+      body.createDiv({ cls: "tasktime-cycle-caption", text: "Average per displayed week · " + formatDuration(Math.round(item.minutes / weeks)) });
+      for (let start = -offset; start < dates.length; start += 7) {
+        const week = dates.slice(Math.max(0, start), start + 7);
+        const minutes = week.reduce((sum, day) => {
+          const entry = stats.rows.get(day)!;
+          return sum + (entry.included ? groupMinutes(item, entry.categories) : 0);
+        }, 0);
+        const detail = body.createDiv({ cls: "tasktime-tree-week" });
+        detail.createSpan({ text: short.format(parseKey(week[0])) + " – " + short.format(parseKey(week[week.length - 1])) });
+        detail.createEl("progress", { attr: { value: String(minutes), max: String(item.minutes) } });
+        detail.createSpan({ text: formatDuration(minutes) });
+      }
+    }
+  }
+  for (const group of days ? categoryGroups(items, stats.rules) : stats.groups) {
+    renderItem(section, group);
   }
 }
 
@@ -153,6 +207,6 @@ export function drawCyclePanel(root: HTMLElement, context: PlannerContext, perio
     // Show the selected day's own allocation even when weekends are excluded from cycle totals.
     const source = selection === "day" && !rows[0].included
       ? cycleStats(days, { ...data, excludeCycleWeekends: false }, today, now, day => plugin.getPlan(day)) : stats;
-    drawAllocation(overview ?? root, source, selection ? days : undefined, highlight, selection === "day" ? "Day" : undefined);
+    drawAllocation(overview ?? root, source, selection ? days : undefined, highlight, selection === "day" ? "Day" : undefined, display, period.offset);
   }
 }

@@ -111,6 +111,8 @@ export function configuration(raw: unknown): TaskTimeData {
     showBlockProgress: d.showBlockProgress !== false,
     blockSpacing: d.blockSpacing === 4 || d.blockSpacing === 6 ? d.blockSpacing : 2,
     activityColorsEnabled: d.activityColorsEnabled === true,
+    quickCategoryOrder: Array.isArray(d.quickCategoryOrder)
+      ? [...new Set(d.quickCategoryOrder.filter(tag => typeof tag === "string" && tag.startsWith("#")))] : [],
     categoryRootTag: categoryRoot(d.categoryRootTag) || "#task",
     updateCategoryNotes: d.updateCategoryNotes === true,
     activityColors: activityColors(d.activityColors),

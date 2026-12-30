@@ -1,3 +1,4 @@
+import { groupMinutes, legendBranch } from "../../domain/category-groups";
 import { weekBreakdown, type cycleStats } from "../../domain/cycle";
 import { formatDuration } from "../../domain/plan";
 import type { PlannerContext } from "./context";
@@ -13,10 +14,23 @@ export function drawWeekLegend(root: HTMLElement, stats: Stats, display: CycleDi
     return;
   }
   const legend = root.createDiv({ cls: "tasktime-week-legend", attr: { role: "group", "aria-label": "Filter daily and weekly hours by category" } });
-  for (const [index, item] of stats.allocation.entries()) {
+  const branch = legendBranch(stats.groups, display.category);
+  if (branch) {
+    const clear = legend.createEl("button", { cls: "tasktime-all-categories", text: "All categories",
+      attr: { "data-tt-nav": "week-legend-clear" } });
+    clear.onclick = () => { display.category = undefined; context.render(); };
+  }
+  for (const item of branch ? [branch, ...branch.children] : stats.groups) {
+    const index = stats.filters.indexOf(item);
     const button = legend.createEl("button", { cls: "tasktime-cycle-category", text: item.name, attr: {
       "aria-pressed": String(display.category === item.tag), "data-tt-nav": "week-legend-" + index,
     } });
+    if (item.children.length) {
+      button.setAttribute("aria-expanded", String(branch === item));
+      const count = item.children.filter(child => child.tag !== item.tag.slice(0, -2)).length;
+      if (!branch && count) button.createSpan({ cls: "tasktime-branch-count", text: "+" + count,
+        attr: { title: "Show subcategories" } });
+    }
     if (item.color) button.style.setProperty("--tt-tint", item.color);
     button.onclick = () => {
       display.category = display.category === item.tag ? undefined : item.tag;
@@ -29,10 +43,17 @@ export function drawWeekBar(grid: HTMLElement, stats: Stats, days: string[], pre
   tag: string | undefined, selected: boolean, weekButton?: HTMLElement) {
   const { items, scheduled, available, change } = weekBreakdown(stats, days, previous);
   const delta = changeLabel(change);
-  const active = stats.allocation.find(item => item.tag === tag);
-  const minutes = active ? items.find(item => item.tag === tag)?.minutes ?? 0 : scheduled;
+  const active = stats.filters.find(item => item.tag === tag);
+  const amounts = new Map(items.map(item => [item.tag, item.minutes]));
+  const grouped = stats.groups.map(item => ({ ...item, minutes: groupMinutes(item, amounts) })).filter(item => item.minutes);
+  const minutes = active ? groupMinutes(active, amounts) : scheduled;
   const share = !scheduled ? "—" : minutes ? shareLabel(minutes, scheduled) : "0%";
-  const description = items.filter(item => item.tag !== tag).map(item => item.name + " " + hours(item.minutes) + " (" + shareLabel(item.minutes, scheduled) + ")");
+  const description = active?.children.length
+    ? active.children.flatMap(child => {
+      const value = groupMinutes(child, amounts);
+      return value ? [child.name + " " + hours(value) + " (" + shareLabel(value, minutes) + " of " + active.name + ")"] : [];
+    })
+    : grouped.filter(item => item.tag !== tag).map(item => item.name + " " + hours(item.minutes) + " (" + shareLabel(item.minutes, scheduled) + ")");
   const label = [range, ...(active ? [active.name + " " + hours(minutes) + " · " + share] : []), hours(scheduled) + " scheduled", hours(available) + " available",
     change === undefined ? "No comparable week" : delta + " vs previous week", ...description].join(" · ");
   const button = grid.createEl("button", { cls: "tasktime-week-summary", attr: {
@@ -47,13 +68,19 @@ export function drawWeekBar(grid: HTMLElement, stats: Stats, days: string[], pre
   }
   if (active) {
     if (active.color) button.style.setProperty("--tt-tint", active.color);
-    const fill = bar.createSpan();
-    fill.style.setProperty("--tt-weight", String(minutes));
+    for (const part of active.children.length ? active.children : [active]) {
+      const value = groupMinutes(part, amounts);
+      if (!value) continue;
+      const fill = bar.createSpan();
+      fill.style.setProperty("--tt-weight", String(value));
+      if (part.color) fill.style.setProperty("--tt-tint", part.color);
+      fill.title = part.name + " · " + hours(value);
+    }
     bar.createSpan({ cls: "is-remainder" }).style.setProperty("--tt-weight", String(scheduled - minutes));
     value.createSpan({ text: hours(minutes) });
     value.createSpan({ text: share });
   } else {
-    for (const item of items) {
+    for (const item of grouped) {
       const part = bar.createSpan();
       part.style.setProperty("--tt-weight", String(item.minutes));
       if (item.color) part.style.setProperty("--tt-tint", item.color);

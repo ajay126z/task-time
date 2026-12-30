@@ -1,3 +1,4 @@
+import { groupMinutes } from "../../domain/category-groups";
 import { blockPosition, drawTimeBreakdown, stripTime } from "./time-strip";
 import { drawCycleCalendar, drawCycleDots, cycleTaskStatus } from "./cycle-calendar";
 import { cycleStats, type cyclePeriod } from "../../domain/cycle";
@@ -12,6 +13,7 @@ import type { PlannerContext } from "./context";
 export interface CycleDisplay {
   metric: "workload" | "availability" | "categories" | "weekly";
   category?: string;
+  openGroups?: Set<string>;
   expanded: boolean;
   scroll?: number;
   lastClick?: number;
@@ -124,7 +126,7 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
   }
   details.createDiv({ cls: "tasktime-block-scope", text: toTime(stats.from) + "–" + (stats.to === 1440 ? "24:00" : toTime(stats.to))
     + (data.excludeCycleWeekends ? " · Weekends excluded" : " · All days") });
-  if (colors && data.cyclePanelMode === "overview" && (data.hideCyclePanel || display.selection)) drawAllocation(details, stats);
+  if (colors && data.cyclePanelMode === "overview" && (data.hideCyclePanel || display.selection)) drawAllocation(details, stats, undefined, undefined, "Cycle", display, period.offset);
   function bindWeek(jump: HTMLElement, first: string, selected: boolean, key: string) {
     jump.onclick = event => {
       if (event?.detail && display.weekClick?.first === first && event.timeStamp - display.weekClick.time < 400) {
@@ -187,7 +189,7 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
     return stats;
   }
   const weekly = display.metric === "weekly";
-  const filter = weekly ? stats.allocation.find(item => item.tag === display.category) : undefined;
+  const filter = weekly ? stats.filters.find(item => item.tag === display.category) : undefined;
   if (!filter) display.category = undefined;
   const measure = filter?.name ?? (display.metric === "availability" ? "Available" : "Scheduled");
   const grid = root.createDiv({ cls: "tasktime-cycle-grid" });
@@ -230,7 +232,7 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
       if (!day) { adjacent(row, addDays(period.start, offset + col)); continue; }
       const info = stats.rows.get(day)!;
       const status = statuses.get(day)!;
-      const amount = filter ? info.categories.get(filter.tag) ?? 0
+      const amount = filter ? groupMinutes(filter, info.categories)
         : display.metric === "availability" ? info.free : info.booked;
       if (info.included) total += amount;
       const tip = [day, measure + " " + hours(amount), status.label,

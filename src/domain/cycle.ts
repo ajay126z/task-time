@@ -1,3 +1,4 @@
+import { categoryGroups } from "./category-groups";
 import type { Activity, TaskTimeData } from "../core/types";
 import { activityColor, categoryLabel } from "./activity-colors";
 import { timeBlockHours, visibleHours } from "./hours";
@@ -90,8 +91,11 @@ export function cycleStats(days: string[], data: TaskTimeData, today: string, no
     futureFree += free;
   }
   const blocks = periodBlocks(included, today, now, duration, day => plans.get(day) ?? [], hours);
-  return { rows, scheduled, futureFree, capacity: blocks.minutes, unplanned: blocks.minutes - scheduled,
-    blocks, reserved, from, to, allocation: [...allocation.values()].sort((a, b) => b.minutes - a.minutes) };
+  const rules = data.activityColorsEnabled ? data.activityColors : [];
+  const sorted = [...allocation.values()].sort((a, b) => b.minutes - a.minutes);
+  const groups = categoryGroups(sorted, rules);
+  return { rules, groups, filters: groups.flatMap(group => [group, ...group.children]), rows, scheduled, futureFree, capacity: blocks.minutes, unplanned: blocks.minutes - scheduled,
+    blocks, reserved, from, to, allocation: sorted };
 }
 
 /** Preserve cycle-wide color order for comparison across weeks. */

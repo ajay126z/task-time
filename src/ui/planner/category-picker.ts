@@ -1,8 +1,9 @@
 import { newEntryType } from "../../core/config";
 import { addCategoryIcon } from "../category-icon";
-import { Modal, Setting } from "obsidian";
+import { orderHandle } from "../category-order";
+import { Modal, Notice, Setting } from "obsidian";
 import type { ActivityColor } from "../../core/types";
-import { categoryLabel, withCategory } from "../../domain/activity-colors";
+import { categoryLabel, categoryTree, quickCategories, withCategory } from "../../domain/activity-colors";
 import { categoryTitle } from "../../domain/block-paint";
 import { formatClock, formatDuration } from "../../domain/plan";
 import type TaskTimePlugin from "../../main";
@@ -28,12 +29,21 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
     field.inputEl.setAttribute("aria-label", "Activity title");
     field.setPlaceholder("Use category name").onChange(value => { title = value.trim(); });
   });
-  root.createEl("p", { cls: "tasktime-hint", text: "Choose a category to save immediately. Leave the title blank to use the category name." });
+  const toolbar = root.createDiv({ cls: "tasktime-quick-toolbar" });
+  const hint = toolbar.createSpan({ cls: "tasktime-hint" });
+  const arrange = toolbar.createEl("button", { text: "Reorder", type: "button" });
+  const parents = new Map(categoryTree(rules).flatMap(({ rule, children }) =>
+    children.map(child => [child, categoryLabel(rule)] as const)));
   const list = root.createDiv({ cls: "tasktime-category-picker" });
-  for (const rule of rules) {
+  function option(host: HTMLElement, rule: ActivityColor) {
     const { tag, color } = rule;
     const defaultName = categoryTitle(rule);
-    const button = list.createEl("button", { text: categoryLabel(rule), attr: { title: tag } });
+    const button = host.createEl("button", { text: categoryLabel(rule), attr: { title: tag } });
+    const parent = parents.get(rule);
+    if (parent) {
+      button.setAttribute("aria-label", parent + " / " + categoryLabel(rule));
+      button.prepend(button.createEl("small", { text: parent + " /" }));
+    }
     addCategoryIcon(button, rule.icon);
     button.style.setProperty("--tt-tint", color);
     button.onclick = () => {
@@ -42,7 +52,56 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
       void plugin.addActivity(day, { name, start, duration, plainBullet: event });
     };
   }
-  new Setting(root).addButton(button => button.setButtonText("Cancel").onClick(() => picker.close()))
+  const actions = root.createDiv();
+  const draw = () => {
+    hint.setText("Choose a category to save immediately.");
+    arrange.hidden = rules.length < 2;
+    actions.hidden = false;
+    list.empty();
+    list.removeClass("is-ordering");
+    for (const rule of quickCategories(rules, plugin.data.quickCategoryOrder)) option(list, rule);
+  };
+  arrange.onclick = () => {
+    actions.hidden = arrange.hidden = true;
+    hint.setText("Drag to reorder Quick Add. Your category list stays unchanged.");
+    list.addClass("is-ordering");
+    list.empty();
+    const rows: HTMLElement[] = [];
+    const ordered = quickCategories(rules, plugin.data.quickCategoryOrder);
+    for (const rule of ordered) {
+      const row = list.createDiv({ cls: "tasktime-quick-row" });
+      rows.push(row);
+      const parent = parents.get(rule);
+      const label = (parent ? parent + " / " : "") + categoryLabel(rule);
+      const grip = orderHandle(row, row, () => rows, offset => {
+        const from = rows.indexOf(row), to = from + offset;
+        if (!rows[to]) return;
+        ordered.splice(to, 0, ...ordered.splice(from, 1));
+        rows.splice(to, 0, ...rows.splice(from, 1));
+        list.insertBefore(row, rows[to + 1] ?? null);
+      });
+      grip.setAttribute("aria-label", "Reorder " + label);
+      row.createSpan({ text: label });
+    }
+    const footer = root.createDiv({ cls: "tasktime-quick-toolbar" });
+    const close = () => { footer.remove(); draw(); arrange.focus(); };
+    const save = async (tags: string[]) => {
+      const previous = plugin.data.quickCategoryOrder;
+      plugin.data.quickCategoryOrder = tags;
+      footer.querySelectorAll("button").forEach(button => button.disabled = true);
+      try { await plugin.persist(); close(); }
+      catch {
+        plugin.data.quickCategoryOrder = previous;
+        footer.querySelectorAll("button").forEach(button => button.disabled = false);
+        new Notice("Could not save the Quick Add order. Please try again.");
+      }
+    };
+    footer.createEl("button", { text: "Use category order" }).onclick = () => void save([]);
+    footer.createEl("button", { text: "Cancel" }).onclick = close;
+    footer.createEl("button", { text: "Save order", cls: "mod-cta" }).onclick = () => void save(ordered.map(rule => rule.tag));
+  };
+  draw();
+  new Setting(actions).addButton(button => button.setButtonText("Cancel").onClick(() => picker.close()))
     .addButton(button => button.setButtonText("Open full dialog").onClick(() => {
       picker.close();
       openEditor(event, title);

@@ -78,12 +78,12 @@ function visibilityOptions(context: VisibilityContext, parent?: HTMLElement) {
     add(blocks ? "Paint" : "Quick add", blocks ? "paintbrush" : "zap", data.showPaintButton, () => {
       data.showPaintButton = !data.showPaintButton;
     })?.addClass("tasktime-quick-toggle");
-    if (!parent && !context.minimalBlocks && data.activityColorsEnabled && data.activityColors.length) {
-      add("Show categories", "tags", data.showMobileActivityLegend, () => {
-        data.showMobileActivityLegend = !data.showMobileActivityLegend;
-      });
-    }
     add("Tasks list", "list-checks", context.showTasks, () => { context.showTasks = !context.showTasks; });
+  }
+  if (!parent && !context.minimalBlocks && data.activityColorsEnabled && data.activityColors.length) {
+    add("Show categories", "tags", data.showMobileActivityLegend, () => {
+      data.showMobileActivityLegend = !data.showMobileActivityLegend;
+    });
   }
   if (data.dayHoursEnabled && hasTimeline) {
     const title = "Day hours only";

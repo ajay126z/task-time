@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import type { TFile, Vault } from "obsidian";
 import { configuration } from "../src/core/config";
 import { categoryTitle } from "../src/domain/block-paint";
-import { activityColor, categoryBatch, categoryDisplay, categoryParts, suggestActivityTag, withCategory } from "../src/domain/activity-colors";
+import { activityColor, categoryBatch, categoryDisplay, categoryParts, quickCategories, suggestActivityTag, withCategory } from "../src/domain/activity-colors";
 import { updateCategoryText } from "../src/notes/category-update";
 import { applyCategoryUpdates } from "../src/application/category-update";
 
@@ -104,4 +104,40 @@ it("keeps names separate from tag identities through save, reload and quick add"
   expect(categoryDisplay("Review #task/dev", rules)).toBe("Review · Product engineering");
   expect(categoryDisplay(categoryTitle(rules[0]), rules)).toBe("Product engineering");
   expect(categoryDisplay("Review #task/dev", [{ ...original, name: "" }])).toBe("Review · Dev");
+});
+
+it("resolves inherited styles independently, including after a parent change or removal", () => {
+  const work = { tag: "#area/work", color, icon: "star" };
+  const child = { tag: "#Area/Work/calls", color: "#ffffff", inheritColor: true, inheritIcon: true };
+  const fixed = { tag: "#area/work/reading", color: "#ffffff", icon: "book" };
+  const saved = categoryBatch([child, work, fixed]).rules!;
+  expect(saved[0]).toMatchObject({ color, icon: "star" });
+  expect(saved[2]).toEqual(fixed);
+  const updated = configuration({ activityColors: [{ ...saved[0], inheritIcon: false }, { ...work, color: "#abcdef", icon: "calendar" }] });
+  expect(updated.activityColors[0]).toMatchObject({ color: "#abcdef", icon: "star" });
+  expect(configuration({ activityColors: [saved[0]] }).activityColors).toEqual([{ tag: child.tag, color, icon: "star" }]);
+  expect(configuration({ activityColors: [saved[0], { tag: work.tag, color }] }).activityColors[0].icon).toBeUndefined();
+});
+
+it("prefers an explicit child over its parent while respecting unrelated category precedence", () => {
+  const work = { tag: "#task/work", color };
+  const child = { tag: "#task/work/calls", aliases: ["#sync"], color };
+  const other = { tag: "#task/home", color };
+  const name = "Team #task/work #sync #task/home";
+  expect(activityColor(name, [work, child, other])).toBe(child);
+  expect(activityColor(name, [other, work, child])).toBe(other);
+  expect(activityColor("Team #task/work/unknown", [work, child])).toBeUndefined();
+});
+
+it("keeps Quick Add order independent, follows aliases and appends new categories", () => {
+  const { quickCategoryOrder } = configuration({ quickCategoryOrder: ["#task/work/design", "#task/work/design", null, 45, "#removed"] });
+  expect(quickCategoryOrder).toEqual(["#task/work/design", "#removed"]);
+  const color = "#345678";
+  const work = { tag: "#area/work", color };
+  const child = { tag: "#area/work/design", color, aliases: ["#task/work/design"] };
+  const other = { tag: "#area/home", color };
+  const rules = [work, other, child];
+  expect(quickCategories(rules, quickCategoryOrder)).toEqual([child, work, other]);
+  expect(quickCategories(rules, [])).toEqual([work, child, other]);
+  expect(rules).toEqual([work, other, child]);
 });

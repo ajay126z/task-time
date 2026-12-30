@@ -1,3 +1,4 @@
+import { categoryMatches } from "../domain/category-groups";
 import { TimeInsights } from "./planner/time-insights";
 import { clearTouchSelection } from "./calendar/touch-selection";
 import { mobileMenuTrigger, oncePerOpening, plannerTooltip } from "./planner/icon-button";
@@ -114,7 +115,16 @@ export class TaskTimeView extends ItemView {
   private dayTimelineObserver?: ResizeObserver;
   private centerTimeline = true;
   private readonly brush = { open: false, name: "", event: false };
-  private readonly blockHighlight = {};
+  private readonly blockHighlight: import("./calendar/activity-legend").ActivityHighlight = {
+    changed: () => this.filterTaskRows(),
+  };
+
+  private filterTaskRows() {
+    if (this.mode === "cycle" || this.minimalBlocks) return;
+    for (const row of Array.from(this.contentEl.querySelectorAll<HTMLElement>(".tasktime-item, .tasktime-weekly-note-task, .tasktime-all-day-task"))) {
+      row.classList.toggle("is-category-hidden", !categoryMatches(this.blockHighlight.tag, row.getAttribute("data-tt-category") ?? undefined));
+    }
+  }
   private clockActivities?: TrackActivity;
   private weekScroll: number | null = null;
   private horizontalWeekScroll: number | null = null;
@@ -326,6 +336,7 @@ export class TaskTimeView extends ItemView {
     const offsets = samePeriod ? Array.from(this.contentEl.querySelectorAll(shelves), el => el.scrollTop) : [];
     const top = this.contentEl.scrollTop;
     this.renderPlanner();
+    this.filterTaskRows();
     if (samePeriod) {
       this.contentEl.scrollTop = top;
       if (offsets.some(Boolean)) this.contentEl.querySelectorAll(shelves).forEach((el, i) => { el.scrollTop = offsets[i] ?? 0; });
@@ -510,11 +521,21 @@ export class TaskTimeView extends ItemView {
     }
 
     const side = this.showTasks && panelSide(root, this.plugin.data.desktopTaskPanel);
+    const data = this.plugin.data;
+    const dates = this.mode === "week" ? this.displayedDays : [this.date];
+    const showLegend = data[legendKey(root.ownerDocument)];
+    this.blockHighlight.untimed = data.activityColorsEnabled && showLegend ? [
+      ...(this.hideAllDay ? [] : dates.flatMap(day => this.plugin.getAllDay(day))),
+      ...(this.mode === "week" && data.weeklyTasksEnabled && !data.hideWeeklyNoteTasks ?
+        this.plugin.getWeeklyTasks(weekStart(dates[0], data.weekStartsOn)) : []),
+    ] : [];
 
     if (this.mode === "week") {
       const weeklyTasks = this.plugin.data.weeklyTasksEnabled && !this.plugin.data.hideWeeklyNoteTasks;
       if (weeklyTasks && (!side || this.plugin.data.weekLayout === "list")) this.drawWeeklyNoteTasks(root);
       if (this.plugin.data.weekLayout === "list") {
+        activityLegend(root, dates, Object.fromEntries(dates.map(day => [day, this.plugin.getPlan(day)])),
+          enabledActivityColors(data), 0, 1440, this.blockHighlight, showLegend);
         const list = root.createDiv({ cls: "tasktime-task-pane tasktime-week-list-only" });
         this.drawWeekList(list, nowMin, today); list.scrollTop = listScroll;
       } else {

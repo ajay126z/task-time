@@ -1,3 +1,4 @@
+import { categoryGroups, groupMinutes } from "../src/domain/category-groups";
 import { expect, it } from "vitest";
 import { configuration } from "../src/core/config";
 import { compareCategories, insightPeriods, insightSummary } from "../src/domain/time-insights";
@@ -50,4 +51,23 @@ it("compares a full calendar month with its preceding month of a different lengt
   expect(periods.current).toHaveLength(31);
   expect(periods.previous).toHaveLength(29);
   expect(periods.previous.at(-1)).toBe("2028-02-29");
+});
+
+it("rolls up clipped minutes once and keeps previous-only children available for comparison", () => {
+  const settings = configuration({ ...data, activityColors: ["work", "work/calls", "work/design"].map(name => ({
+    tag: "#area/" + name, color: "#123456",
+  })) });
+  const read = (date: string) => insightSummary([date], settings, day, 0, () => date === day ? [
+    { id: "1", name: "#area/work", start: 600, duration: 60 },
+    { id: "2", name: "#area/work #area/work/calls", start: 630, duration: 60 },
+    { id: "3", name: "Other", start: 720, duration: 20 },
+  ] : [{ id: "4", name: "#area/work/design", start: 600, duration: 40 }], () => []);
+  const current = read(day), previous = read("2026-11-30");
+  expect(current.groups.reduce((sum, group) => sum + group.minutes, 0)).toBe(current.scheduled);
+  expect(groupMinutes(current.groups[0], current.rows.get(day)!.categories)).toBe(90);
+  const [group] = categoryGroups(compareCategories(current, previous), settings.activityColors);
+  expect(group).toMatchObject({ name: "Work", minutes: 90, previous: 40 });
+  expect(group.children.map(item => [item.name, item.minutes, item.previous])).toEqual([
+    ["Calls", 30, 0], ["Design", 0, 40], ["Work only", 60, 0],
+  ]);
 });

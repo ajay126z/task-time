@@ -72,5 +72,5 @@ export function categoryColorPicker(fields: HTMLElement, row: HTMLElement, initi
   });
   custom.oninput = custom.onchange = () => select(custom.value);
   sync(value);
-  return { badge, collapse };
+  return { badge, collapse, sync };
 }

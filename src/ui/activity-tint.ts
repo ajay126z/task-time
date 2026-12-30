@@ -13,7 +13,9 @@ export function enabledActivityColors(data: Pick<TaskTimeData, "activityColorsEn
 /** Apply to freshly rendered entries only. Keep theme colors for unmatched titles. */
 export function tintActivity(el: HTMLElement | SVGElement, title: string, rules?: ActivityColor[]) {
   if (!rules?.length) return;
-  return applyActivityTint(el, activityColor(title, rules));
+  const match = activityColor(title, rules);
+  el.setAttribute("data-tt-category", match?.tag ?? "");
+  return applyActivityTint(el, match);
 }
 
 export function applyActivityTint(el: HTMLElement | SVGElement, match?: ActivityColor) {

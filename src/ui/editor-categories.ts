@@ -1,7 +1,7 @@
 import { addCategoryIcon } from "./category-icon";
 import { Setting } from "obsidian";
 import type { ActivityColor } from "../core/types";
-import { activityColor, categoryLabel, compactBlockTitle, withCategory } from "../domain/activity-colors";
+import { activityColor, categoryLabel, categoryTree, compactBlockTitle, withCategory } from "../domain/activity-colors";
 import { addDays } from "../domain/plan";
 import { weekStart } from "../domain/weekly";
 import type TaskTimePlugin from "../main";
@@ -56,7 +56,10 @@ export function renderCategories(host: HTMLElement, rules: ActivityColor[], shor
   let sync: (name: string) => void = () => {};
   setting.addDropdown(dd => {
     dd.addOption("", "None");
-    for (const rule of rules) dd.addOption(rule.tag, categoryLabel(rule));
+    for (const { rule, children } of categoryTree(rules)) {
+      dd.addOption(rule.tag, categoryLabel(rule));
+      for (const child of children) dd.addOption(child.tag, categoryLabel(rule) + " › " + categoryLabel(child));
+    }
     dd.onChange(choose);
     sync = name => {
       const match = activityColor(name, rules);

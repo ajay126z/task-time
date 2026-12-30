@@ -659,6 +659,27 @@ describe("Blocks calendar", () => {
     expect(grid(weekly, [], { blockShape: "square" }).root.querySelector(".has-shaped-blocks")!.style["--tt-shaped-width"]).toBe(width);
     expect(grid(weekly).root.querySelector(".has-shaped-blocks")).toBeNull();
   });
+  it.each([true, false])("discloses child filters in parent totals and clears the filter (weekly %s)", weekly => {
+    const { root } = grid(weekly, [
+      { ...source, name: "Write #task/work", start: 515, duration: 30 },
+      { ...source, id: "call", name: "Call #task/work/calls", start: 550, duration: 15 },
+      { ...source, id: "walk", name: "Walk #task/health", start: 580, duration: 10 },
+    ], { activityColors: ["work", "work/calls", "health"].map(tag => ({ tag: "#task/" + tag, color: "#123456" })) });
+    const chips = root.querySelector(".tasktime-activity-legend")!.children;
+    const work = chips.find(chip => chip.attrs["aria-label"] === "Work · 45m")!;
+    const calls = chips.find(chip => chip.attrs["aria-label"] === "Calls · 15m")!;
+    expect(calls).toHaveProperty("hidden", true);
+    work.onclick!({});
+    expect(calls).toHaveProperty("hidden", false);
+    expect(work.attrs["aria-expanded"]).toBe("true");
+    calls.onclick!({});
+    expect(calls.attrs["aria-pressed"]).toBe("true");
+    work.onclick!({});
+    work.onclick!({});
+    expect(root.querySelector(".is-muted-activity")).toBeNull();
+    expect(calls).toHaveProperty("hidden", true);
+  });
+
   it("keeps category and duration accessible while toggling the compact legend", () => {
     const { root, col } = grid(false, [{ ...source, name: "Write #work", start: 515, duration: 30 }],
       { activityColors: [{ name: "Work", tag: "#work", color: "#123456" }] });
