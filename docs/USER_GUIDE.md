@@ -1,12 +1,25 @@
 # TaskTime user guide
 
-A minimal daily, weekly, and monthly planner with timed and all-day tasks. Daily Notes and optional Weekly Notes hold saved entries. A separate Markdown note holds repeat schedules and exceptions when enabled. `data.json` contains configuration only.
+Plan timed and all-day activities in Day, Week and Cycle. Daily Notes and optional Weekly Notes hold saved entries. A separate Markdown note holds repeat schedules and exceptions when enabled. `data.json` contains configuration only.
 
 This standalone TaskTime plugin uses the `tasktime` plugin ID and `.obsidian/plugins/tasktime/` folder. Its default Daily Note heading is `TaskTime`; choose any existing heading in settings to read tasks from your current notes.
 
-**[New in 0.7.32](releases/0.7.32.md)** · [Mobile controls](#find-the-controls) · [Touch gestures](#move-resize-and-schedule) · [Blocks layout](#blocks-layout) · [Category icons](#category-icons) · [Task status](#task-status-indicators) · [Focus mode](#focus-mode)
+**[New in 1.0.0](releases/1.0.0.md)** · [Mobile controls](#find-the-controls) · [Touch gestures](#move-resize-and-schedule) · [Blocks layout](#blocks-layout) · [Category icons](#category-icons) · [Task status](#task-status-indicators) · [Focus mode](#focus-mode)
 
 [Time strip](#day-week-and-cycle-progress) · [Duplicate and undo](#duplicate-and-undo) · [Appearance previews](#appearance-previews) · [Drag to select a duration](#drag-to-select-a-duration) · [Choose your weekend](#weekend-days) · [Set exact day hours](#day-hours) · [Understand partial blocks](#partial-blocks)
+
+## Upgrading to 1.0.0
+
+The standalone **Month** tab is gone. To open a familiar monthly agenda, choose **Cycle → Period → Calendar month**, select the **Calendar** layout and switch to **Tasks**. Select a date for its entries or a week number for the week. The task panel holds the titles and drag handles. Switch to **Overview** to inspect totals for the same selection.
+
+| Previously | In 1.0.0 |
+| --- | --- |
+| Month tab or saved Month hotkey | The hotkey opens **Calendar month** in Cycle. If the tab is missing, enable **Settings → TaskTime → Cycle → Enable Cycle view**. |
+| Continuous month agenda | **Cycle → Continuous cycle agenda** lets you scroll from your selection through the end of the period. |
+| Month block preferences | Check **Blocks → Cycle blocks** and **Cycle block calculation range**. Your imported choices also apply to longer cycles. |
+| Minimal Blocks in Day and Week | Turn on **Blocks → Enable Minimal Blocks** to restore the layout option. |
+
+TaskTime imports [saved Month preferences](#month-overview) on upgrade. New installations start with Cycle disabled. The upgrade leaves your Markdown entries and tags intact. If you might return to 0.7.32, back up `.obsidian/plugins/tasktime/data.json` before updating. The new settings file replaces the old Month keys.
 
 ## Plan your first day
 
@@ -437,11 +450,11 @@ TaskTime uses the category name in the planner, legend, task dialog and quick pi
 
 Tap a category row to edit its name, tag, color or icon and reveal its subcategories. Drag the grip to reorder within the group. Hold near the top or bottom of the list to scroll, or tap the grip for move options.
 
-The Quick Add sheet shows two buttons per row. A smaller parent name distinguishes children with similar names. With more than 12 shortcuts, search by name, parent or tag. The footer stays within reach while you scroll.
+The Quick Add sheet shows two buttons per row. A smaller parent name distinguishes children with similar names. With more than 12 visible shortcuts, search by name, parent or tag. The footer stays within reach while you scroll.
 
 Swipe the category row horizontally in Day, Week or Cycle. Tap **← All** to clear a filter. The selected category stays visible when you navigate to dates with no matching activity. In the Cycle grid, compact durations such as **30m**, **1h** and **1:30** appear below the date. **1:30** means one hour and thirty minutes.
 
-On desktop, Quick Add fits two, three or four columns to the dialog width. With more than 12 shortcuts, search by name, parent or tag. Press Down from search to focus the first match. Use the arrow keys to move, Home or End to jump to the first or last match, and Enter to save.
+On desktop, Quick Add fits two, three or four columns to the dialog width. With more than 12 visible shortcuts, search by name, parent or tag. Press Down from search to focus the first match. Use the arrow keys to move, Home or End to jump to the first or last match, and Enter to save.
 
 In category settings, narrow panels use expandable rows. In wide panels, hover over a row or focus a field to reveal add and remove actions. Drag near a scrolling edge to reach more rows.
 
@@ -1086,7 +1099,7 @@ To open a Daily Note from Week, use the task menu or open the day and use the do
 
 On upgrading from the earlier task database, TaskTime first writes **TaskTime legacy recovery.md** in the vault root (using a numbered name if necessary). It preserves the old tasks, blocks, snapshots, and category information as a one-time recovery document. Only after that succeeds is `data.json` replaced with configuration. The recovery file is not an active task store or imported automatically. Copy any plugin-only entries you still need into Daily Notes. Existing historical JSON backups are left untouched.
 
-Inbox, projects, Someday, backlog, logbook, carry-over, split/cut, categories, custom task colors, reports, planning buffers, suggestions, notifications, and separate checklist editing forms have been removed. Recurring schedules appear on the calendar without automatically creating future notes.
+The earlier database’s project lists and category records are available in the recovery document. Current categories use Markdown tags. Recurring schedules appear on the calendar without automatically creating future notes.
 
 ## Priority tags and emojis
 

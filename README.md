@@ -1,16 +1,20 @@
 # TaskTime for Obsidian
 
-Plan your day, week and month from your Daily Notes. Drag a task onto the calendar to give it a time, resize it when plans change, or move it back to **All-day**. TaskTime updates the Markdown in your vault.
+Plan a day, a week or a longer cycle from your Daily Notes. Drag a task onto the calendar to give it a time, resize it when plans change, or move it back to **All-day**. TaskTime updates the Markdown in your vault.
 
-[Install](#install-or-update) · [User guide](docs/USER_GUIDE.md) · [What’s new in 0.7.32](docs/releases/0.7.32.md) · [Latest release](https://github.com/ajay126z/task-time/releases/latest)
+[Install](#install-or-update) · [User guide](docs/USER_GUIDE.md) · [What’s new in 1.0.0](docs/releases/1.0.0.md) · [Latest release](https://github.com/ajay126z/task-time/releases/latest)
 
-![A five-day workweek in TaskTime with a color legend and separate times for work, meetings, health, breaks and personal plans](docs/images/week-vertical.png)
+![Week in Vertical layout with five days of color-coded activities and 20 hours available](docs/images/week-vertical.png)
 
 *Week view with Workweek, day hours and category colors enabled. Requires Obsidian 1.13.4 or later on desktop or mobile.*
 
-## What’s new in 0.7.32
+## What’s new in 1.0.0
 
-This maintenance update addresses a CSS compatibility warning for the [mobile toolbar](docs/USER_GUIDE.md#find-the-controls). The controls and spacing stay the same. No settings or note changes are needed.
+**Breaking change for Month users.** The standalone Month tab has moved to **Cycle → Period → Calendar month**. Choose **Tasks** for the agenda or **Overview** for totals. TaskTime imports saved Month preferences automatically. If Cycle is missing, enable it in **Settings → TaskTime → Cycle**. [Read the upgrade guide](docs/USER_GUIDE.md#upgrading-to-100).
+
+- Plan a month, quarter, year or 1–52 weeks. Select a date or week to switch between its schedule and its category totals.
+- Group categories under a parent, then use **Quick Add → Customize** to keep your most-used shortcuts within reach.
+- Enable **Time insights** in Cycle to compare periods and explore six cycles of scheduling history.
 
 ## Plan your first day
 
@@ -33,16 +37,28 @@ Prefer to start on the calendar? Drag across free time from 09:00 to 11:00 and t
 
 | [Day · Clock](docs/USER_GUIDE.md#clock-and-timeline) | [Day · Blocks](docs/USER_GUIDE.md#blocks-layout) |
 | --- | --- |
-| ![Morning clock showing a walk, a proposal and a meeting above the daily task list](docs/images/day-clock.png) | ![Dark theme with a day divided into 15-minute tiles and a free half hour after lunch](docs/images/day-blocks.png) |
+| ![Day Clock showing four planned morning hours and a task list below](docs/images/day-clock.png) | ![Day Blocks in dark mode with 15-minute intervals and a free half hour after lunch](docs/images/day-blocks.png) |
 | Switch between AM, PM and 24 hours. Expand the timeline or choose Vertical for a linear schedule. | Drag across tiles to book time. Use Paint to add the same activity in several gaps. |
 
 **Week** offers vertical and horizontal timelines, Blocks and a task list. Set the number of days separately for desktop and mobile. With [Weekly Tasks](docs/USER_GUIDE.md#checklists-bullets-and-weekly-task-lists) enabled, drag an item from your Weekly Note to the day you want to do it.
 
 **[Cycle](docs/USER_GUIDE.md#cycle-view)** covers a calendar month, quarter, year or 1–52 weeks. Enable it under **Settings → TaskTime → Cycle**. Choose **Calendar** for month cards with category dots or **Grid** to compare workload, availability and categories across weeks.
 
-On a [phone](docs/USER_GUIDE.md#cycle-on-a-phone), Calendar keeps the month and weekday labels visible while you scroll. Tap a date or week number and switch between **Overview** and **Tasks** to inspect the same selection.
+### Cycle · Calendar
 
-For a monthly agenda, choose **Cycle → Period → Calendar month → Tasks**. Select a date or week number to see its tasks. Enable **Settings → TaskTime → Cycle → Continuous cycle agenda** to scroll through the rest of the month. Existing Month hotkeys open this period in Cycle.
+For a monthly agenda, choose **Cycle → Period → Calendar month** and switch to **Tasks**. Select a date or week number to see its tasks. Enable **Settings → TaskTime → Cycle → Continuous cycle agenda** to scroll through the rest of the month. Existing Month hotkeys open this period in Cycle.
+
+![Cycle Calendar with category dots under the dates and the May 14 schedule beside the calendar](docs/images/cycle-calendar.png)
+
+### Cycle · Grid
+
+Switch to **Overview** and choose **Grid → Compare categories → Weekly distribution**. Each bar shows how the week’s scheduled time splits across categories. Select a category in the legend to see its daily hours and weekly share.
+
+![Cycle Grid in dark mode with weekly distribution bars and a monthly overview showing 100 scheduled hours across five categories](docs/images/cycle-grid.png)
+
+### Planner controls
+
+On a [phone](docs/USER_GUIDE.md#cycle-on-a-phone), Calendar keeps the month and weekday labels visible while you scroll. Tap a date or week number and switch between **Overview** and **Tasks** to inspect the same selection.
 
 Open **TaskTime: Open weekly planner in main pane** for a full tab. The ribbon opens the sidebar. On a phone, swipe the date bar to navigate. In the main pane, tap the grid in the header to change layouts. In the sidebar, full screen or a pane with a hidden header, use the layout and eye buttons in the planner.
 
@@ -52,7 +68,8 @@ On desktop, turn on **Tasks list** in Day or Week to plan beside your calendar. 
 
 | If you want to… | Try this |
 | --- | --- |
-| Compare weeks within a cycle | With activity colors enabled, choose **Cycle → Grid → Compare categories**. In **Weekly distribution**, select a category in the legend to see daily hours and weekly percentages. Select it again to restore all categories. **Dominant category** shows which category took the most time each day. |
+| Shorten the Quick Add list | Choose [Customize](docs/USER_GUIDE.md#quick-add-visibility-and-order), uncheck shortcuts and save. Recheck them anytime. |
+| Find the largest category each day | With activity colors enabled, choose **Cycle → Grid → Compare categories → Dominant category**. |
 | Organize [nested categories](docs/USER_GUIDE.md#nested-categories) | Set the shared root in Categories and choose **+** beside a parent. Review note changes with **Save all**. Children inherit color and icon independently. Expand a parent in Cycle or Time insights for individual totals. |
 | Compare planning cycles | Enable [Time insights](docs/USER_GUIDE.md#time-insights) in Cycle to compare matching days or full periods, explore six-cycle trends by category and check remaining availability. |
 | See how much time is free | Enable [Time blocks](docs/USER_GUIDE.md#time-blocks). See unscheduled minutes in Day, Week and Cycle. Expand the strip to compare total bookings with time booked ahead. |

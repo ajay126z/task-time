@@ -1,9 +1,9 @@
 {
   "id": "tasktime",
   "name": "TaskTime",
-  "version": "0.7.32",
+  "version": "1.0.0",
   "minAppVersion": "1.13.4",
-  "description": "Plan tasks from daily and weekly notes in day, week, and month calendars.",
+  "description": "Schedule tasks and events from daily and weekly notes, plan across custom cycles, and compare time by category.",
   "author": "Ajay Zapadiya",
   "isDesktopOnly": false
 }

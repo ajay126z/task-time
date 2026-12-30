@@ -181,7 +181,7 @@ export function categorySettings(plugin: TaskTimePlugin,
       }));
   });
   const initial: Draft[] = d.activityColors.map(original => ({ ...original,
-    original, segment: original.tag.split("/").at(-1)!.replace(/^#/, ""), name: categoryLabel(original), tag: original.tag, color: original.color, icon: original.icon, removed: false,
+    original, segment: original.tag.split("/").pop()!.replace(/^#/, ""), name: categoryLabel(original), tag: original.tag, color: original.color, icon: original.icon, removed: false,
   }));
   const drafts = categoryTree(initial).flatMap(({ rule, children }) => {
     for (const child of children) child.parent = rule;

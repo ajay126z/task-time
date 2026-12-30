@@ -2,7 +2,7 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "types": [],
-    "lib": ["DOM", "ES2020"],
+    "lib": ["DOM", "ES2020", "ES2021.Intl"],
     "strictBuiltinIteratorReturn": true
   },
   "include": ["src/**/*.ts"],

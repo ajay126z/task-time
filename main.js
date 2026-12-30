@@ -9261,7 +9261,7 @@ function categorySettings(plugin, row, save, preview) {
   const initial = d.activityColors.map((original) => ({
     ...original,
     original,
-    segment: original.tag.split("/").at(-1).replace(/^#/, ""),
+    segment: original.tag.split("/").pop().replace(/^#/, ""),
     name: categoryLabel(original),
     tag: original.tag,
     color: original.color,
