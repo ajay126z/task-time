@@ -566,15 +566,25 @@ In both layouts, an orange dot means at least one open task. A green square mean
 
 ### Plan from Calendar or Grid
 
-Use **Cycle overview** and **Weekly Tasks** above the calendar or grid to open the details panel directly. **Cycle overview** shows scheduled and available time, category allocation when enabled, and daily task completion. **Weekly Tasks** opens the week containing the selected date. Use the week picker in the panel to switch weeks. Daily entries are available even if weekly note integration is off. Select a week label to see that week's tasks grouped by date. Select a date to see its timed and all-day entries. The arrow in the panel opens the selection in Week or Day. Double-clicking a date also opens Day.
+Choose **Overview** or **Tasks** above Calendar or Grid. The selected week or day stays in place when you switch. TaskTime starts in Overview and remembers the last mode across restarts.
+
+| Selection | Overview | Tasks |
+| --- | --- | --- |
+| None | Whole cycle | Week containing the focused date |
+| Week number | Selected week’s time and completion | Weekly note tasks when enabled, plus collapsible daily lists |
+| Date | Selected day’s time and completion | That day’s timed and all-day entries |
+
+**Overview** shows scheduled and available time, category distribution when enabled, and completed and remaining checkboxes. The change in scheduled time compares the selected day or full week with its immediate predecessor inside the same cycle. A selected weekend date still shows its own schedule when excluded from cycle totals. Use **Time insights** to compare whole cycles.
+
+**Tasks** works with Daily Notes even when weekly notes are disabled. Use the week picker in either mode to select another week. The arrow in the panel opens Week or Day. Double-clicking a date also opens Day.
 
 To reach the weekend quickly, select a week, choose **Collapse all days** in the details header, then open Saturday or Sunday. **Expand all days** restores the full week when all days are closed.
 
-Use the arrow keys to move between dates and Enter to select. Select the same item again, use the panel's **Clear selection** button or press Escape in the grid or panel to return to the overview.
+Use the arrow keys to move between dates and Enter to select. Select the same item again, use the panel's **Clear selection** button or press Escape in the grid or panel to clear the selection without changing modes. Overview then shows the cycle and Tasks shows the focused week.
 
 The panel follows your desktop placement preference and stacks below the grid in narrow panes and on mobile. Drag the divider to resize. TaskTime remembers the size on this device. Hide the panel from the overview or toggle **Details panel** in View options. Selecting a week or date brings it back.
 
-Use **+** to add to the selected date. Drag the grip on a daily entry onto another date to keep its time or all-day status. With **Weekly Tasks** enabled and visible, the selected week's shelf also appears in the panel. Drop a weekly item onto any Cycle date to move it to that Daily Note as an all-day task. Use **Schedule** to assign a time. Drop a daily entry onto Weekly Tasks to return it to the selected week's note. TaskTime asks before creating a missing destination note. Browsing alone creates no notes.
+Use **+** to add to the selected date. Drag the grip on a daily entry onto another date to keep its time or all-day status. In Tasks mode, select a week or clear the date selection to see the weekly note shelf when **Weekly Tasks** is enabled and visible. Drop a weekly item onto any Cycle date to move it to that Daily Note as an all-day task. Use **Schedule** to assign a time. Drop a daily entry onto Weekly Tasks to return it to the selected week's note. TaskTime asks before creating a missing destination note. Browsing alone creates no notes.
 
 ### Read the overview
 
@@ -583,7 +593,7 @@ The compact time strip shows progress through the cycle. With Cycle blocks enabl
 The Grid menu groups views by what you want to compare.
 
 - **Time** includes **Workload** for scheduled time and **Availability** for time still open from now onward.
-- **Compare categories → Weekly breakdown** shows scheduled hours, time still available from now and a stacked bar for each week. Select a week number or its summary to open the ranked category details. Select it again to close. Choose a category in the legend or details panel to see its hours and share in every week. Choose it again to clear the highlight.
+- **Compare categories → Weekly breakdown** shows scheduled hours, time still available from now and a stacked bar for each week. In Overview, select a week number or its summary to open the ranked category details. Select it again to close. Choose a category in the legend or details panel to see its hours and share in every week. Choose it again to clear the highlight.
   - The change beside scheduled hours compares the week with the preceding full week in this cycle. For example, 15 hours after 12 hours shows **+25%**. **New** means time was scheduled after a zero-hour week. A dash means both weeks were empty or a full comparison was unavailable, including partial weeks at quarter boundaries.
 - **Compare categories → Most time per day** colors each date by the category with the most scheduled minutes that day. For example, a day with two hours of Work and one hour of Health uses the Work color. The weekly total still includes both categories.
 - **Filter by category** shows the minutes for one category or **Uncategorized** in the grid and weekly totals. The details panel keeps all activities visible.

@@ -35,17 +35,20 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
   const calendar = data.cycleLayout === "calendar";
   const controls = header.createDiv({ cls: "tasktime-cycle-head" });
   const views = controls.createDiv({ cls: "tasktime-cycle-views", attr: { role: "group", "aria-label": "Cycle details" } });
-  for (const [key, label] of [["overview", "Cycle overview"], ["week", "Weekly Tasks"]] as const) {
-    const active = !data.hideCyclePanel && (display.selection ?? "overview") === key;
+  for (const [key, label] of [["overview", "Overview"], ["tasks", "Tasks"]] as const) {
+    const active = !data.hideCyclePanel && data.cyclePanelMode === key;
     const button = views.createEl("button", { text: label, attr: {
       "aria-pressed": String(active), "data-tt-nav": "cycle-" + key,
     } });
     button.onclick = () => {
       if (active) return;
-      const hidden = data.hideCyclePanel;
+      data.cyclePanelMode = key;
       data.hideCyclePanel = false;
-      context.selectDate(date, key === "week" ? "week" : undefined);
-      if (hidden) void plugin.persist();
+      display.lastClick = undefined;
+      display.resetPanel = true;
+      display.scroll = root.scrollTop;
+      context.render();
+      void plugin.persist();
     };
   }
   const options = colors ? data.activityColors : [];
@@ -113,7 +116,7 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
   }
   details.createDiv({ cls: "tasktime-block-scope", text: toTime(stats.from) + "–" + (stats.to === 1440 ? "24:00" : toTime(stats.to))
     + (data.excludeCycleWeekends ? " · Weekends excluded" : " · All days") });
-  if (colors && (data.hideCyclePanel || display.selection)) drawAllocation(details, stats);
+  if (colors && data.cyclePanelMode === "overview" && (data.hideCyclePanel || display.selection)) drawAllocation(details, stats);
   function bindWeek(jump: HTMLElement, first: string, selected: boolean, key: string) {
     jump.onclick = () => {
       display.scroll = root.scrollTop;

@@ -42,7 +42,7 @@ Prefer to start on the calendar? Drag across free time from 09:00 to 11:00 and t
 
 ![May calendar with week numbers, shaded weekends and the May 15 agenda below](docs/images/month.png)
 
-**[Cycle](docs/USER_GUIDE.md#cycle-view)** shows 1–52 weeks or a calendar quarter. It defaults to 12 weeks when enabled. Use the period menu to change the length. Choose **Calendar** for month cards or **Grid** to compare workload, free time or categories across weeks. Switch between **Cycle overview** and **Weekly Tasks**, select a date to plan it, or drag an entry from the details panel to another date. Enable it under **Settings → TaskTime → Cycle**.
+**[Cycle](docs/USER_GUIDE.md#cycle-view)** shows 1–52 weeks or a calendar quarter. It defaults to 12 weeks when enabled. Use the period menu to change the length. Choose **Calendar** for month cards or **Grid** to compare workload, free time or categories across weeks. Use **Overview** to review time and completion, then switch to **Tasks** to plan the same week or day. TaskTime remembers your mode after restart. Enable it under **Settings → TaskTime → Cycle**.
 
 Open **TaskTime: Open weekly planner in main pane** for a full tab. The ribbon opens the sidebar. On a phone, swipe the date bar to navigate. In the main pane, tap the grid in the header to change layouts. In the sidebar, full screen or a pane with a hidden header, use the layout and eye buttons in the planner.
 

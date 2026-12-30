@@ -82,6 +82,7 @@ export interface TaskTimeData {
   weeklyHeadingLevel: HeadingLevel;
   weeklyHeadingSeparator: boolean;
   cycleEnabled: boolean;
+  cyclePanelMode: "overview" | "tasks";
   cycleLayout: "calendar" | "grid";
   hideCyclePanel: boolean;
   cyclePeriod: "weeks" | "quarter";

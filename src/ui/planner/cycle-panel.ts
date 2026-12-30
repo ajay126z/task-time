@@ -1,4 +1,4 @@
-import { weekAllocation, type cyclePeriod, type cycleStats } from "../../domain/cycle";
+import { cycleStats, weekAllocation, type cyclePeriod } from "../../domain/cycle";
 import { formatDuration, parseKey } from "../../domain/plan";
 import { weekNumber } from "../../domain/weekly";
 import { completionCounts } from "../../domain/task-details";
@@ -16,15 +16,15 @@ export function shareLabel(minutes: number, total: number) {
   return percent === 0 ? "<1%" : percent === 100 && minutes < total ? ">99%" : percent + "%";
 }
 
-export function drawAllocation(root: HTMLElement, stats: Stats, days?: string[], highlight?: { tag?: string; toggle(tag: string): void }) {
+export function drawAllocation(root: HTMLElement, stats: Stats, days?: string[], highlight?: { tag?: string; toggle(tag: string): void }, scope = days ? "Week" : "Cycle") {
   const items = days ? weekAllocation(stats, days).sort((a, b) => b.minutes - a.minutes) : stats.allocation;
   const total = items.reduce((sum, item) => sum + item.minutes, 0);
   if (!total) {
-    if (highlight && days) root.createDiv({ cls: "tasktime-cycle-caption", text: "No scheduled time in this week’s counted hours." });
+    if (days) root.createDiv({ cls: "tasktime-cycle-caption", text: "No scheduled time in the selected hours." });
     return;
   }
   const section = root.createDiv({ cls: "tasktime-cycle-distribution" });
-  section.createEl("h5", { text: days ? "Week by category" : "Cycle by category" });
+  section.createEl("h5", { text: scope + " by category" });
   for (const item of items) {
     const row = section.createDiv({ cls: "tasktime-cycle-allocation" });
     if (item.color) row.style.setProperty("--tt-tint", item.color);
@@ -45,8 +45,10 @@ export function drawAllocation(root: HTMLElement, stats: Stats, days?: string[],
 export function drawCyclePanel(root: HTMLElement, context: PlannerContext, period: ReturnType<typeof cyclePeriod>,
   stats: Stats, display: CycleDisplay, today: string, now: number) {
   const { plugin, date } = context;
-  const { selection } = display;
   const data = plugin.data;
+  const tasks = data.cyclePanelMode === "tasks";
+  // The focused week is a fallback for Tasks, never an implicit selection in Overview.
+  const selection = display.selection ?? (tasks ? "week" : undefined);
   const header = root.createDiv({ cls: "tasktime-cycle-panel-head" });
   if (selection === "week") {
     const picker = header.createEl("select", { cls: "tasktime-cycle-week-picker", attr: {
@@ -66,6 +68,8 @@ export function drawCyclePanel(root: HTMLElement, context: PlannerContext, perio
       context.mode = selection;
       context.selectDate(date);
     }).addClass("tasktime-cycle-open");
+  }
+  if (display.selection) {
     iconButton(header, "x", "Clear selection", () => {
       display.scroll = context.contentEl.querySelector(".tasktime-clock-pane")?.scrollTop;
       context.selectDate(date);
@@ -77,6 +81,19 @@ export function drawCyclePanel(root: HTMLElement, context: PlannerContext, perio
       void plugin.persist();
     });
   }
+  if (tasks) {
+    const lists = new PlannerTaskLists(context);
+    if (selection === "day") {
+      lists.drawTaskListHeader(root, date, "Tasks");
+      lists.drawAllDay(root, date);
+      lists.drawList(root, plugin.getPlan(date), today === date ? now : null);
+    } else {
+      if (data.weeklyTasksEnabled && !data.hideWeeklyNoteTasks) lists.drawWeeklyNoteTasks(root);
+      lists.drawWeekList(root, now, today, header);
+    }
+    return;
+  }
+
   const days = selection === "week" ? context.displayedDays : selection === "day" ? [date] : period.days;
   const highlight = display.metric === "weekly" && data.cycleLayout === "grid" ? {
     tag: display.category,
@@ -96,24 +113,26 @@ export function drawCyclePanel(root: HTMLElement, context: PlannerContext, perio
     box.createSpan({ text: label });
     box.createEl("strong", { text: formatDuration(rows.reduce((sum, row) => sum + row[key], 0)) });
   }
-  if (!selection) {
-    if (data.activityColorsEnabled) drawAllocation(root, stats, undefined, highlight);
-    const { done, total } = completionCounts(days.flatMap(day => [...plugin.getPlan(day), ...plugin.getAllDay(day)]));
-    root.createEl("h5", { text: "Daily tasks" });
-    root.createDiv({ cls: "tasktime-cycle-caption", text: total ? done + " completed · " + (total - done) + " remaining" : "No tasks in this cycle." });
-    root.createDiv({ cls: "tasktime-hint", text: "Select a week or date to plan activities." });
-    return;
+  if (selection) {
+    const start = period.days.indexOf(days[0]);
+    const length = selection === "week" ? 7 : 1;
+    if (days.length === length && start >= length) {
+      const previous = period.days.slice(start - length, start).map(day => stats.rows.get(day)!);
+      const booked = (items: typeof rows) => items.reduce((sum, row) =>
+        sum + (selection === "day" || row.included ? row.booked : 0), 0);
+      const difference = booked(rows) - booked(previous);
+      const change = difference ? formatDuration(Math.abs(difference)) + (difference > 0 ? " more" : " less") : "No change";
+      root.createDiv({ cls: "tasktime-cycle-caption", text: "Scheduled vs previous " + selection + " · " + change });
+    }
   }
-  const lists = new PlannerTaskLists(context);
-  const weekly = data.weeklyTasksEnabled && !data.hideWeeklyNoteTasks;
-  if (selection === "week") {
-    if (data.activityColorsEnabled) drawAllocation(root, stats, days, highlight);
-    if (weekly) lists.drawWeeklyNoteTasks(root);
-    lists.drawWeekList(root, now, today, header);
-  } else {
-    lists.drawTaskListHeader(root, date, "Tasks");
-    lists.drawAllDay(root, date);
-    lists.drawList(root, plugin.getPlan(date), today === date ? now : null);
-    if (weekly) lists.drawWeeklyNoteTasks(root);
+  if (data.activityColorsEnabled) {
+    // Show the selected day's own allocation even when weekends are excluded from cycle totals.
+    const source = selection === "day" && !rows[0].included
+      ? cycleStats(days, { ...data, excludeCycleWeekends: false }, today, now, day => plugin.getPlan(day)) : stats;
+    drawAllocation(root, source, selection ? days : undefined, highlight, selection === "day" ? "Day" : undefined);
   }
+  const { done, total } = completionCounts(days.flatMap(day => [...plugin.getPlan(day), ...plugin.getAllDay(day)]));
+  root.createEl("h5", { text: "Daily tasks" });
+  root.createDiv({ cls: "tasktime-cycle-caption", text: total ? done + " completed · " + (total - done) + " remaining" : "No daily tasks." });
+  if (!selection) root.createDiv({ cls: "tasktime-hint", text: "Select a week or date to see its overview." });
 }

@@ -142,6 +142,7 @@ export function configuration(raw: unknown): TaskTimeData {
     weekendDays: normalizeWeekendDays(d.weekendDays),
     shadeWeekends: d.shadeWeekends === true,
     cycleEnabled: d.cycleEnabled === true,
+    cyclePanelMode: d.cyclePanelMode === "tasks" ? "tasks" : "overview",
     cycleLayout: d.cycleLayout === "calendar" ? "calendar" : "grid",
     hideCyclePanel: d.hideCyclePanel === true,
     cyclePeriod: d.cyclePeriod === "quarter" ? "quarter" : "weeks",

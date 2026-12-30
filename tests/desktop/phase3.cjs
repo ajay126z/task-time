@@ -339,6 +339,8 @@ module.exports = class DesktopQA extends Plugin {
     const target = folder + "/" + day(6) + ".md";
     if (fs.existsSync(require("path").join(fixture.vault, "..", "restart"))) {
       report("Verifying persisted state after desktop restart");
+      assert.equal(t.data.cyclePanelMode, "tasks");
+      pass("Cycle Tasks mode survives restart");
       assert.deepEqual([t.data.startHour, t.data.startMinute, t.data.endHour, t.data.endMinute], [8, 30, 17, 7]);
       pass("Minute-level day hours survive restart");
       assert.equal(t.data.activityColorsEnabled, false);
@@ -972,7 +974,7 @@ module.exports = class DesktopQA extends Plugin {
           assert.equal(strip().open, true);
           assert.ok(strip().querySelector(".tasktime-cycle-blocks").offsetHeight);
           strip().querySelector("summary").click();
-          cycleControls().querySelector('[data-tt-nav="cycle-week"]').click();
+          cycleControls().querySelector('[data-tt-nav="cycle-tasks"]').click();
           assert.equal(navRoot.querySelector(".tasktime-cycle-week-picker").options.length, 12);
           cycleControls().querySelector('[data-tt-nav="cycle-overview"]').click();
           assert.equal(navRoot.querySelector(".tasktime-cycle-panel-head h4").textContent, "Cycle overview");
@@ -1031,10 +1033,18 @@ module.exports = class DesktopQA extends Plugin {
           view.refresh();
           cells()[10].click();
           assert.equal(cells()[10].getAttribute("aria-pressed"), "true");
+          const switchMode = name => cycleControls().querySelector('[data-tt-nav="cycle-' + name + '"]').click();
+          assert.ok(!navRoot.querySelector(".tasktime-cycle-panel .tasktime-all-day"));
+          switchMode("tasks");
+          assert.equal(cells()[10].getAttribute("aria-pressed"), "true");
           assert.ok(navRoot.querySelector(".tasktime-cycle-panel .tasktime-all-day"));
+          switchMode("overview");
           cells()[10].click();
           assert.equal(navRoot.querySelector(".tasktime-cycle-panel-head h4").textContent, "Cycle overview");
           navRoot.querySelector(".tasktime-cycle-week").click();
+          assert.equal(navRoot.querySelectorAll(".tasktime-week-task-day").length, 0);
+          switchMode("tasks");
+          assert.equal(navRoot.querySelector(".tasktime-cycle-week").getAttribute("aria-pressed"), "true");
           assert.equal(navRoot.querySelectorAll(".tasktime-week-task-day").length, 7);
           navRoot.querySelector('[aria-label="Collapse all days"]').click();
           assert.equal(navRoot.querySelectorAll(".tasktime-list-day-body[hidden]").length, 7);
@@ -1044,6 +1054,8 @@ module.exports = class DesktopQA extends Plugin {
           navRoot.querySelector('[aria-label="Expand all days"]').click();
           assert.equal(navRoot.querySelectorAll(".tasktime-list-day-body[hidden]").length, 0);
           navKey(navRoot.querySelector(".tasktime-cycle-week"), "Escape");
+          assert.equal(navRoot.querySelectorAll(".tasktime-week-task-day").length, 7);
+          switchMode("overview");
           assert.equal(navRoot.querySelector(".tasktime-cycle-panel-head h4").textContent, "Cycle overview");
           t.data.cycleWeeks = 6;
           view.refresh();
@@ -2472,7 +2484,8 @@ module.exports = class DesktopQA extends Plugin {
         view.showPlanner("cycle");
         await t.syncDays([day(6)]);
         view.refresh();
-        calendar.querySelector('[data-cycle-date="' + day(6) + '"]').click();
+        view.selectDate(day(6));
+        calendar.querySelector('[data-tt-nav="cycle-tasks"]').click();
         const grip = calendar.querySelector(".tasktime-weekly-note-task .tasktime-all-day-grip");
         drag(grip, calendar.querySelector('[data-cycle-date="' + day(6) + '"]'));
         await until(() => t.getAllDay(day(6)).some(a => a.name === "Transfer #work"));
@@ -2480,7 +2493,7 @@ module.exports = class DesktopQA extends Plugin {
         assert.ok(!(await vault.read(weekFile)).includes("Transfer #work"));
         pass("Cycle grid drop moves Weekly Tasks to Daily Notes with tags and children");
       } finally {
-        Object.assign(t.data, originalSettings);
+        Object.assign(t.data, originalSettings, { cyclePanelMode: t.data.cyclePanelMode });
         await vault.process(dayFile, () => originalDay);
         await t.persist();
       }

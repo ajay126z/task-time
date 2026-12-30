@@ -2134,10 +2134,13 @@ it("switches Cycle between overview, day and partial-week context and drills int
   const { root, weeks, cells, plugin } = cycleFixture({ cyclePeriod: "quarter" });
   expect(root.querySelector(".tasktime-cycle-panel-head")!.children[0].textContent).toBe("Cycle overview");
   cells()[0].onclick!();
-  expect(root.querySelector(".tasktime-all-day")).toBeTruthy();
+  expect(root.querySelector(".tasktime-all-day")).toBeNull();
+  expect(root.querySelector(".tasktime-cycle-panel")!.querySelector(".tasktime-cycle-totals")).toBeTruthy();
   cells()[0].onclick!();
   expect(root.querySelector(".tasktime-all-day")).toBeNull();
   weeks()[0].onclick!();
+  expect(root.querySelectorAll(".tasktime-week-task-day")).toHaveLength(0);
+  root.all().find(n => n.attrs["data-tt-nav"] === "cycle-tasks")!.onclick!();
   expect(root.querySelectorAll(".tasktime-week-task-day")).toHaveLength(4);
   expect(weeks()[0].attrs["aria-pressed"]).toBe("true");
   expect(plugin.syncDays).toHaveBeenCalledOnce();
@@ -2171,7 +2174,7 @@ function cycleCalendar(options = {}) {
 }
 
 it("renders each cycle date once with shared week selection across adjacent month cards", () => {
-  const { root, cells, weeks, plugin } = cycleCalendar({ weekStartsOn: 0 });
+  const { root, cells, weeks, plugin } = cycleCalendar({ weekStartsOn: 0, cyclePanelMode: "tasks" });
   expect(root.querySelectorAll(".tasktime-cycle-card")).toHaveLength(3);
   expect(new Set(cells().map(n => n.attrs["data-cycle-date"])).size).toBe(84);
   expect(cells()[0].attrs["data-cycle-date"]).toBe("2026-12-06");
@@ -2223,7 +2226,8 @@ it("uses the shared date controls in Cycle and keeps the period menu separate", 
   const picker = root.querySelector(".tasktime-date-picker")!;
   picker.value = "2027-04-03";
   picker.onchange!();
-  expect(root.querySelector(".tasktime-all-day")).toBeTruthy();
+  expect(root.querySelector(".tasktime-all-day")).toBeNull();
+  expect(root.querySelector(".tasktime-cycle-open")!.attrs["aria-label"]).toBe("Open day");
   data.cyclePeriod = "quarter";
   view.refresh();
   expect(root.querySelector(".tasktime-today")!.textContent).toBe("Q2");
@@ -2235,7 +2239,7 @@ it("uses the shared date controls in Cycle and keeps the period menu separate", 
 });
 
 it.each(["week", "cycle"])("folds day lists individually and together in %s without changing notes", mode => {
-  const { root, weeks, view, plugin } = cycleFixture();
+  const { root, weeks, view, plugin } = cycleFixture({ cyclePanelMode: "tasks" });
   if (mode === "week") view.showPlanner("week-list");
   else weeks()[0].onclick!();
   const toggles = () => root.querySelectorAll(".tasktime-list-day-toggle");
@@ -2255,7 +2259,7 @@ it.each(["week", "cycle"])("folds day lists individually and together in %s with
 it("opens Weekly Tasks directly, changes weeks and returns to the overview without reloading", () => {
   const { root, weeks, plugin } = cycleFixture({ hideCyclePanel: true });
   const control = (key: string) => root.all().find(node => node.attrs["data-tt-nav"] === "cycle-" + key)!;
-  control("week").onclick!();
+  control("tasks").onclick!();
   expect(root.querySelectorAll(".tasktime-week-task-day")).toHaveLength(7);
   const picker = control("week-picker");
   expect(picker.children).toHaveLength(12);
@@ -2263,6 +2267,9 @@ it("opens Weekly Tasks directly, changes weeks and returns to the overview witho
   picker.onchange!();
   expect(weeks()[11].attrs["aria-pressed"]).toBe("true");
   control("overview").onclick!();
+  expect(weeks()[11].attrs["aria-pressed"]).toBe("true");
+  expect(root.querySelector(".tasktime-week-task-day")).toBeNull();
+  weeks()[11].onclick!();
   expect(root.querySelector(".tasktime-cycle-panel-head")!.children[0].textContent).toBe("Cycle overview");
   expect(plugin.syncDays).toHaveBeenCalledOnce();
 });
@@ -2383,4 +2390,35 @@ it("shows activity details and compares category hours, fractional blocks and sh
   unit().value = "percent";
   unit().onchange!();
   expect(values()).toEqual(["Work", "75%", "100%", "−25 pp"]);
+});
+
+it.each(["grid", "calendar"])("keeps Cycle mode independent of week and day selection in %s", cycleLayout => {
+  const { root, data, weeks, cells } = cycleFixture({ cycleLayout, cycleWeeks: 2, activityColorsEnabled: true });
+  const panel = () => root.querySelector(".tasktime-cycle-panel")!;
+  const mode = (key: string) => root.all().find(n => n.attrs["data-tt-nav"] === "cycle-" + key)!;
+  expect(data.cyclePanelMode).toBe("overview");
+  expect(configuration({ cyclePanelMode: "unknown" }).cyclePanelMode).toBe("overview");
+  weeks()[1].onclick!();
+  expect(panel().querySelector(".tasktime-week-task-day")).toBeNull();
+  expect(panel().all().some(n => n.textContent.includes("Scheduled vs previous week"))).toBe(true);
+  mode("tasks").onclick!();
+  expect(weeks()[1].attrs["aria-pressed"]).toBe("true");
+  expect(panel().querySelectorAll(".tasktime-week-task-day")).toHaveLength(7);
+  expect(panel().querySelector(".tasktime-cycle-totals")).toBeNull();
+  cells()[8].onclick!();
+  expect(panel().querySelector(".tasktime-all-day")).toBeTruthy();
+  expect(panel().querySelector(".tasktime-week-task-day")).toBeNull();
+  mode("overview").onclick!();
+  expect(cells()[8].attrs["aria-pressed"]).toBe("true");
+  expect(panel().querySelector(".tasktime-all-day")).toBeNull();
+  expect(panel().all().some(n => n.textContent.includes("Scheduled vs previous day"))).toBe(true);
+  mode("tasks").onclick!();
+  expect(cells()[8].attrs["aria-pressed"]).toBe("true");
+  cells()[8].onclick!();
+  expect(mode("tasks").attrs["aria-pressed"]).toBe("true");
+  expect(panel().querySelectorAll(".tasktime-week-task-day")).toHaveLength(7);
+  const restored = cycleFixture(configuration(data));
+  expect(restored.root.querySelectorAll(".tasktime-week-task-day")).toHaveLength(7);
+  mode("overview").onclick!();
+  expect(panel().querySelector(".tasktime-cycle-week-picker")).toBeNull();
 });
