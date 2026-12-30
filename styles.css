@@ -2824,3 +2824,119 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
 
 .tasktime-activity-legend [aria-expanded="true"] .tasktime-branch-count { display: none; }
 .tasktime-view .tasktime-week-legend .tasktime-all-categories { padding: 3px 6px; height: auto; }
+
+/* Phone Quick Add shares the keyboard-aware editor sheet and its safe area. */
+.is-mobile .tasktime-quick-sheet > p { margin: 2px 0 8px; font-size: var(--font-ui-small); }
+.is-mobile .tasktime-quick-sheet .setting-item {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; padding-block: 4px;
+}
+.is-mobile .tasktime-quick-sheet .setting-item-info { margin: 0; }
+.is-mobile .tasktime-quick-sheet .setting-item-control { width: 100%; }
+.is-mobile .tasktime-quick-sheet :is(input, select) { width: 100%; min-width: 0; height: 44px; }
+.is-mobile .tasktime-quick-sheet .tasktime-quick-toolbar { gap: 6px; margin-block: 6px; }
+.is-mobile .tasktime-quick-sheet .tasktime-quick-toolbar input { flex: 1 1 0; }
+.is-mobile .tasktime-quick-sheet .tasktime-hint { text-align: start; }
+.is-mobile .tasktime-quick-sheet.is-arranging > :is(.setting-item, p) { display: none; }
+.is-mobile .tasktime-quick-sheet .tasktime-category-picker:not(.is-ordering) {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0;
+}
+.is-mobile .tasktime-quick-sheet .tasktime-category-picker.is-ordering { max-height: none; overflow: visible; }
+.is-mobile .tasktime-quick-sheet button { min-height: 44px; }
+.is-mobile .tasktime-quick-sheet .tasktime-category-picker:not(.is-ordering) button {
+  justify-content: flex-start; text-align: start; gap: 6px; padding: 6px 8px; border-radius: var(--radius-m);
+  font-size: var(--font-ui-small); line-height: 1.25; min-width: 0;
+}
+.is-mobile .tasktime-quick-sheet button span { min-width: 0; overflow-wrap: anywhere; }
+.is-mobile .tasktime-quick-sheet button small { display: block; font-size: var(--font-ui-smaller); }
+.is-mobile .tasktime-quick-sheet .tasktime-category-icon { margin: 0; flex: none; }
+.is-mobile .tasktime-quick-sheet [hidden], .is-mobile .tasktime-quick-dock [hidden] { display: none; }
+.is-mobile .tasktime-quick-dock .setting-item { padding: 0; border: 0; }
+.is-mobile .tasktime-quick-dock .setting-item-info { display: none; }
+.is-mobile .tasktime-quick-dock :is(.setting-item-control, .tasktime-quick-toolbar) {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); margin: 0; gap: 6px; width: 100%;
+}
+.is-mobile .tasktime-quick-dock button {
+  min-width: 0; height: auto; min-height: 44px; margin: 0; padding: 4px; white-space: normal; overflow-wrap: anywhere;
+}
+.is-mobile .tasktime-quick-dock .tasktime-quick-toolbar > :first-child { grid-column: 1 / -1; }
+
+/* Compact category editor. Only the grip owns drag gestures. */
+.is-mobile .tasktime-mobile-rules :is(.tasktime-category-header, .tasktime-category-fold),
+.is-mobile .tasktime-mobile-rules .tasktime-color-rule:not(.is-open) > :not(.tasktime-rule-head) { display: none; }
+.tasktime-rule-head { display: flex; align-items: center; padding: 2px 4px; }
+.tasktime-rule-head button.tasktime-rule-toggle {
+  display: flex; flex: 1; min-width: 0; min-height: 44px; height: auto; padding: 5px; gap: 8px;
+  text-align: start; background: transparent; box-shadow: none; color: var(--text-normal);
+}
+.tasktime-rule-toggle > :first-child { color: var(--tt-tint); }
+.tasktime-rule-toggle > :nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+.tasktime-rule-toggle > :nth-child(n+3) { color: var(--text-muted); font-size: var(--font-ui-small); }
+.is-mobile .tasktime-mobile-rules .tasktime-category-fields {
+  display: grid; grid-template-columns: 44px 44px minmax(0, 1fr); padding: 4px 8px 8px; gap: 6px;
+}
+.is-mobile .tasktime-mobile-rules .tasktime-color-rule:not(.is-pending-removal) .tasktime-category-field {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+}
+.is-mobile .tasktime-mobile-rules .tasktime-category-field > span {
+  display: block; flex-basis: 100%; font-size: var(--font-ui-smaller); color: var(--text-muted);
+}
+.is-mobile .tasktime-mobile-rules .tasktime-category-field input {
+  flex: 1 1 80px; height: 44px; font-size: 16px; background: var(--background-modifier-form-field);
+}
+.is-mobile .tasktime-mobile-rules .tasktime-category-fields :is(.tasktime-color-toggle, .tasktime-icon-toggle) {
+  grid-row: 3; grid-column: auto; width: 44px; height: 44px;
+}
+.is-mobile .tasktime-mobile-rules .tasktime-category-actions {
+  grid-area: 3 / 3; display: flex; flex-wrap: wrap; gap: 2px;
+}
+.is-mobile .tasktime-mobile-rules .tasktime-category-actions button {
+  grid-column: auto; width: auto; min-width: 44px; min-height: 44px; height: auto; padding: 4px; white-space: normal;
+}
+.is-mobile .tasktime-mobile-rules .tasktime-category-add { flex: 1; font-size: var(--font-ui-small); }
+.is-mobile .tasktime-mobile-rules :is(.tasktime-category-aliases, .tasktime-category-removed) { grid-column: 1 / -1; }
+.is-mobile .tasktime-mobile-rules .tasktime-swatches { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.is-mobile .tasktime-mobile-rules .tasktime-swatches button.tasktime-color-choice,
+.is-mobile .tasktime-mobile-rules .tasktime-tree-tools button,
+.is-mobile .tasktime-category-editor .setting-item-control > button,
+.is-mobile .tasktime-cycle-panel .tasktime-tree-label button,
+.is-mobile .tasktime-cycle-panel .tasktime-cycle-panel-head button { min-height: 44px; }
+.is-mobile .tasktime-mobile-rules .tasktime-custom-color input[type="color"] { width: 44px; height: 44px; }
+.is-mobile .tasktime-cycle-panel .tasktime-tree-label { --tt-disclosure: 44px; }
+.is-mobile .tasktime-cycle-panel .tasktime-cycle-panel-head button { min-width: 44px; }
+.is-mobile :is(.tasktime-rule-head, .tasktime-quick-row) button.tasktime-order-grip {
+  min-height: 44px; min-width: 44px; width: 44px; height: 44px;
+}
+.is-mobile :is(.tasktime-mobile-rules, .tasktime-quick-sheet, .tasktime-quick-dock) button:active {
+  background-color: var(--background-modifier-hover); box-shadow: inset 0 0 0 2px var(--interactive-accent);
+}
+.is-mobile :is(.tasktime-mobile-rules, .tasktime-quick-sheet, .tasktime-quick-dock) button:focus-visible {
+  outline: 2px solid var(--interactive-accent); outline-offset: -2px;
+}
+
+/* One scrollable row for mobile category filters. */
+.is-mobile .tasktime-view .tasktime-activity-legend {
+  flex-wrap: nowrap; max-height: none; overflow: auto hidden; overscroll-behavior-x: contain;
+  scrollbar-width: thin; justify-content: flex-start;
+}
+.is-mobile .tasktime-view .tasktime-activity-legend button,
+.is-mobile .tasktime-view .tasktime-cycle .tasktime-week-legend button {
+  flex: none; height: 44px; min-height: 44px; max-width: 76%; overflow: hidden; text-overflow: ellipsis;
+}
+.is-mobile .tasktime-view :is(.tasktime-activity-legend, .tasktime-week-legend) button.tasktime-all-categories {
+  position: sticky; inset-inline-start: 0; z-index: 1; background: var(--background-primary);
+  padding-inline: 8px; border-inline-end: 1px solid var(--background-modifier-border);
+}
+.is-mobile .tasktime-cycle-grid .tasktime-week-value, .is-mobile .tasktime-cycle-panel .tasktime-cycle-duration {
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.is-mobile .tasktime-cycle-grid .tasktime-cycle-row button.tasktime-cycle-cell { min-height: 44px; gap: 1px; }
+.is-mobile .tasktime-cycle-grid .tasktime-cycle-row .tasktime-cycle-compact-hours {
+  display: block; font-size: 10px; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.is-mobile .tasktime-cycle-grid .tasktime-cycle-row .tasktime-cycle-amount { display: none; }
+.is-mobile .tasktime-view .tasktime-cycle-grid.is-weekly-breakdown .tasktime-cycle-week { min-height: 44px; }
+.is-mobile .tasktime-cycle-panel .tasktime-cycle-totals strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+@container (max-width: 360px) {
+  .is-mobile .tasktime-cycle-panel .tasktime-cycle-totals strong { font-size: 12px; }
+  .is-mobile .tasktime-cycle-panel .tasktime-cycle-totals > div { padding-inline: 3px; }
+}

@@ -31,3 +31,31 @@ it("commits a grip drag only on release over a sibling and clears drop feedback"
   grip.onpointerup!(point("pointerup", 105));
   expect(move).toHaveBeenCalledExactlyOnceWith(2);
 });
+
+it("continues scrolling a mobile reorder near an edge until cancellation", () => {
+  let tick: FrameRequestCallback | undefined;
+  const win = {
+    getComputedStyle: () => ({ overflowY: "auto" }),
+    requestAnimationFrame: (callback: FrameRequestCallback) => { tick = callback; return 1; },
+    cancelAnimationFrame: () => { tick = undefined; },
+  };
+  const pane = { scrollTop: 0, scrollHeight: 900, clientHeight: 320, contains: () => true,
+    getBoundingClientRect: () => ({ top: 0, left: 0, bottom: 320, right: 320 }) };
+  const ownerDocument = { defaultView: win, body: { classList: { contains: (name: string) => name === "is-mobile" } },
+    elementFromPoint: () => null };
+  const grip = { setPointerCapture: vi.fn() } as unknown as HTMLButtonElement;
+  const row = { ownerDocument, isConnected: true, parentElement: pane, createEl: () => grip,
+    addClass: vi.fn(), removeClass: vi.fn() } as unknown as HTMLElement;
+  Object.assign(grip, { isConnected: true });
+  const move = vi.fn();
+  orderHandle(row, row, () => [row], move);
+  const point = (type: string, clientY: number) => ({ type, clientX: 10, clientY, isPrimary: true, button: 0, pointerId: 1 }) as PointerEvent;
+  grip.onpointerdown!(point("pointerdown", 60));
+  grip.onpointermove!(point("pointermove", 310));
+  tick!(0);
+  tick!(16);
+  expect(pane.scrollTop).toBeGreaterThan(6);
+  grip.onpointercancel!(point("pointercancel", 310));
+  expect(tick).toBeUndefined();
+  expect(move).not.toHaveBeenCalled();
+});

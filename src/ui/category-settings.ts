@@ -1,3 +1,4 @@
+import { mobileUI } from "./mobile";
 import { orderHandle } from "./category-order";
 import { Notice, setIcon, type Setting } from "obsidian";
 import type { ActivityColor } from "../core/types";
@@ -26,6 +27,12 @@ function isChanged(draft: Draft) {
 
 function categoryRow(plugin: TaskTimePlugin, list: HTMLElement, draft: Draft, root: () => string, updateStatus: () => void, preview: (draft?: ActivityColor) => void) {
   const row = list.createDiv({ cls: "tasktime-color-rule" });
+  const head = mobileUI(list.ownerDocument) ? row.createDiv({ cls: "tasktime-rule-head" }) : undefined;
+  const toggle = head?.createEl("button", { type: "button", cls: "tasktime-rule-toggle" });
+  const symbol = toggle?.createSpan();
+  const caption = toggle?.createSpan();
+  const count = toggle?.createSpan();
+  const arrow = toggle?.createSpan();
   const fields = row.createDiv({ cls: "tasktime-category-fields" });
   const picker = categoryColorPicker(fields, row, draft.color, color => { draft.inheritColor = false; draft.color = color; render(); });
   const icon = fields.createEl("button", { cls: "tasktime-icon-toggle", type: "button", attr: { "aria-haspopup": "dialog" } });
@@ -45,7 +52,8 @@ function categoryRow(plugin: TaskTimePlugin, list: HTMLElement, draft: Draft, ro
   const prefix = path.createEl("small");
   path.insertBefore(prefix, tag);
   const actions = fields.createDiv({ cls: "tasktime-category-actions" });
-  const order = actions.createDiv({ cls: "tasktime-category-order" });
+  const order = (head ?? actions).createDiv({ cls: "tasktime-category-order" });
+  if (head) head.prepend(order);
   const remove = actions.createEl("button", { cls: "clickable-icon tasktime-remove-category", type: "button" });
   const summary = fields.createSpan({ cls: "tasktime-category-removed" });
   const tools = row.createDiv({ cls: "tasktime-tree-tools" });
@@ -53,7 +61,8 @@ function categoryRow(plugin: TaskTimePlugin, list: HTMLElement, draft: Draft, ro
   fields.prepend(fold);
   const add = actions.createEl("button", { cls: "tasktime-category-add", type: "button", title: "Add subcategory" });
   actions.prepend(add);
-  setIcon(add, "plus");
+  if (head) add.setText("Add subcategory");
+  else setIcon(add, "plus");
   const inherit = (key: "inheritColor" | "inheritIcon", label: string) => {
     const button = tools.createEl("button", { type: "button", text: label });
     button.onclick = () => { draft[key] = !draft[key]; render(); };
@@ -95,6 +104,11 @@ function categoryRow(plugin: TaskTimePlugin, list: HTMLElement, draft: Draft, ro
     tools.hidden = draft.removed || !parent;
     const current = { name: draft.name.trim(), tag: validActivityTag(normalized) ? normalized : "#activity", color: draft.color, icon: draft.icon };
     const label = categoryLabel(current);
+    if (symbol && caption) {
+      caption.setText(label);
+      symbol.style.setProperty("--tt-tint", draft.color);
+      setIcon(symbol, draft.icon || "circle");
+    }
     icon.setAttribute("aria-label", "Choose icon for " + label + " · " + iconLabel(draft.icon));
     icon.title = icon.getAttribute("aria-label") ?? "";
     setIcon(icon, draft.icon || "image-plus");
@@ -128,7 +142,16 @@ function categoryRow(plugin: TaskTimePlugin, list: HTMLElement, draft: Draft, ro
   };
   remove.onclick = () => { picker.collapse(); draft.removed = !draft.removed; render(); };
   render(false);
-  return { row, name, tag, order, fold, add, render };
+  function disclose(open: boolean, children: number) {
+    if (!toggle || !arrow || !count) return;
+    row.toggleClass("is-open", open || draft.removed);
+    toggle.setAttribute("aria-expanded", String(open || draft.removed));
+    toggle.disabled = draft.removed;
+    count.setText(children ? String(children) : "");
+    setIcon(arrow, open ? "chevron-down" : "chevron-right");
+    if (!open) picker.collapse();
+  }
+  return { row, name, tag, order, fold, add, render, disclose, toggle };
 }
 
 export function categorySettings(plugin: TaskTimePlugin,
@@ -172,7 +195,9 @@ export function categorySettings(plugin: TaskTimePlugin,
     const status = setting.controlEl.createSpan({ cls: "tasktime-category-status", attr: { role: "status" } });
     const controls = new Map<Draft, ReturnType<typeof categoryRow>>();
     const reordered = () => drafts.some((draft, index) => draft.original && draft !== order[index]);
-    const collapsed = new Set(drafts.filter(item => drafts.some(child => child.parent === item)));
+    const phone = mobileUI(list.ownerDocument);
+    if (phone) list.addClass("tasktime-mobile-rules");
+    const collapsed = new Set(phone ? drafts : drafts.filter(item => drafts.some(child => child.parent === item)));
     const siblings = (draft: Draft) => drafts.filter(item => !item.removed && item.parent === draft.parent);
     const children = (draft: Draft) => drafts.filter(item => item.parent === draft);
     const updateStatus = () => {
@@ -189,6 +214,7 @@ export function categorySettings(plugin: TaskTimePlugin,
         buttons.row.toggleClass("is-subcategory", !!item.parent);
         buttons.row.hidden = !!item.parent && !item.parent.removed && collapsed.has(item.parent);
         buttons.render(false);
+        buttons.disclose(!closed, nested.filter(child => !child.removed).length);
       }
       header.lastElementChild?.setText(root ? "Tag · " + root : "Invalid root");
       const count = drafts.filter(isChanged).length + Number(reordered()) + Number(root !== d.categoryRootTag);
@@ -197,11 +223,13 @@ export function categorySettings(plugin: TaskTimePlugin,
     function addRow(draft: Draft) {
       const buttons = categoryRow(plugin, list, draft, () => root, updateStatus, preview);
       controls.set(draft, buttons);
-      buttons.fold.onclick = () => {
+      const expand = () => {
         if (collapsed.has(draft)) collapsed.delete(draft);
         else collapsed.add(draft);
         updateStatus();
       };
+      buttons.fold.onclick = expand;
+      if (buttons.toggle) buttons.toggle.onclick = expand;
       buttons.add.onclick = () => {
         collapsed.delete(draft);
         const child: Draft = { parent: draft, segment: "", name: "", tag: "", removed: false,
@@ -248,6 +276,7 @@ export function categorySettings(plugin: TaskTimePlugin,
         if (control.tag.getAttribute("aria-invalid") === "true" || !item.tag ||
             (item.parent && !item.parent.removed && !item.parent.segment.trim())) {
           if (item.parent) collapsed.delete(item.parent);
+          collapsed.delete(item);
           updateStatus();
           control.tag.focus();
           new Notice("Enter one tag segment without # or /. Use + for a subcategory.");

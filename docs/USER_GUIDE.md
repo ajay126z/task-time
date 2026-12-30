@@ -433,6 +433,14 @@ To change the root, enter a single tag such as `#area` and choose **Save all**. 
 
 TaskTime uses the category name in the planner, legend, task dialog and quick picker. Leaving it blank uses the last part of the tag. Changing only the display name never edits existing notes.
 
+### Categories on phones
+
+Tap a category row to edit its name, tag, color or icon and reveal its subcategories. Drag the grip to reorder within the group. Hold near the top or bottom of the list to scroll, or tap the grip for move options.
+
+The Quick Add sheet shows two buttons per row. A smaller parent name distinguishes children with similar names. With more than 12 shortcuts, search by name, parent or tag. The footer stays within reach while you scroll.
+
+Swipe the category row horizontally in Day, Week or Cycle. Tap **← All** to clear a filter. The selected category stays visible when you navigate to dates with no matching activity. In the Cycle grid, compact durations such as **30m**, **1h** and **1:30** appear below the date. **1:30** means one hour and thirty minutes.
+
 ### Quick Add order
 
 The quick picker shows all categories and subcategories. Choose **Reorder**, move the shortcuts with their grips and choose **Save order**. This order applies only to Quick Add. Use **Reorder → Use category order** to follow the settings list again. New shortcuts appear at the end of a custom order.

@@ -1,3 +1,4 @@
+import { mobileUI } from "./mobile";
 import { Menu, setIcon } from "obsidian";
 
 /** Resolve targets within a sibling list, so reordering never changes a tag path. */
@@ -37,10 +38,16 @@ export function orderHandle(host: HTMLElement, row: HTMLElement, peers: () => HT
       target = undefined;
       offset = 0;
     };
-    handle.onpointermove = event => {
-      if (event.pointerId !== e.pointerId || (!dragged && Math.abs(event.clientY - e.clientY) < 4)) return;
-      dragged = true;
-      row.addClass("is-reordering");
+    const win = row.ownerDocument.defaultView;
+    let scroller: HTMLElement | null = null;
+    if (win && mobileUI(row.ownerDocument)) {
+      scroller = row.parentElement;
+      while (scroller && (scroller.scrollHeight <= scroller.clientHeight ||
+        !/auto|scroll/.test(win.getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
+    }
+    let frame = 0;
+    let point = e;
+    const locate = (event: PointerEvent) => {
       reset();
       const rows = peers();
       const at = rows.indexOf(row);
@@ -52,8 +59,30 @@ export function orderHandle(host: HTMLElement, row: HTMLElement, peers: () => HT
       offset = index - at;
       target.addClass(offset < 0 ? "is-drop-before" : "is-drop-after");
     };
+    const scroll = () => {
+      frame = 0;
+      if (!scroller || !win || !handle.isConnected) return;
+      const rect = scroller.getBoundingClientRect();
+      const y = point.clientY;
+      const delta = y < rect.top + 40 ? -6 : y > rect.bottom - 40 ? 6 : 0;
+      if (!delta || point.clientX < rect.left || point.clientX > rect.right) return;
+      const before = scroller.scrollTop;
+      scroller.scrollTop += delta;
+      if (scroller.scrollTop === before) return;
+      locate(point);
+      frame = win.requestAnimationFrame(scroll);
+    };
+    handle.onpointermove = event => {
+      if (event.pointerId !== e.pointerId || (!dragged && Math.abs(event.clientY - e.clientY) < 4)) return;
+      dragged = true;
+      point = event;
+      row.addClass("is-reordering");
+      locate(event);
+      if (scroller && win && !frame) frame = win.requestAnimationFrame(scroll);
+    };
     const finish = (event: PointerEvent) => {
       if (event.pointerId !== e.pointerId) return;
+      if (frame) win?.cancelAnimationFrame(frame);
       const delta = offset;
       reset();
       row.removeClass("is-reordering");

@@ -35,3 +35,24 @@ export function periodSwipe(dx: number, dy: number, elapsed: number) {
   return elapsed >= 0 && elapsed < 650 && Math.abs(dx) >= 55 && Math.abs(dx) > 2 * Math.abs(dy)
     ? (dx < 0 ? 1 : -1) : 0;
 }
+
+/** Scroll the filter row only, leaving the calendar and its pane at their current offsets. */
+export function revealFilter(legend: HTMLElement) {
+  if (!mobileUI(legend.ownerDocument)) return;
+  legend.ownerDocument.defaultView?.requestAnimationFrame?.(() => {
+    if (!legend.isConnected) return;
+    const active = legend.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!active) { legend.scrollLeft = 0; return; }
+    const pinned = legend.querySelector<HTMLElement>(".tasktime-all-categories");
+    const box = legend.getBoundingClientRect(), chip = active.getBoundingClientRect();
+    const left = box.left + (pinned?.offsetWidth ?? 0) + 4;
+    if (chip.left < left) legend.scrollLeft += chip.left - left;
+    else if (chip.right > box.right) legend.scrollLeft += chip.right - box.right + 4;
+  });
+}
+
+export function compactHours(minutes: number) {
+  if (minutes < 60) return minutes + "m";
+  const hours = Math.floor(minutes / 60);
+  return minutes % 60 ? hours + ":" + String(minutes % 60).padStart(2, "0") : hours + "h";
+}

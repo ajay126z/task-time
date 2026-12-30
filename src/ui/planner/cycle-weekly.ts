@@ -1,3 +1,4 @@
+import { compactHours, mobileUI, revealFilter } from "../mobile";
 import { groupMinutes, legendBranch } from "../../domain/category-groups";
 import { weekBreakdown, type cycleStats } from "../../domain/cycle";
 import { formatDuration } from "../../domain/plan";
@@ -9,15 +10,16 @@ type Stats = ReturnType<typeof cycleStats>;
 const hours = (minutes: number) => formatDuration(minutes).replace("hr", "h");
 
 export function drawWeekLegend(root: HTMLElement, stats: Stats, display: CycleDisplay, context: PlannerContext) {
-  if (!stats.allocation.length) {
+  const phone = mobileUI(root.ownerDocument);
+  if (!stats.groups.length) {
     root.createDiv({ cls: "tasktime-cycle-caption", text: "No scheduled time in this cycle’s counted hours." });
     return;
   }
   const legend = root.createDiv({ cls: "tasktime-week-legend", attr: { role: "group", "aria-label": "Filter daily and weekly hours by category" } });
   const branch = legendBranch(stats.groups, display.category);
-  if (branch) {
-    const clear = legend.createEl("button", { cls: "tasktime-all-categories", text: "All categories",
-      attr: { "data-tt-nav": "week-legend-clear" } });
+  if (branch || (phone && display.category !== undefined)) {
+    const clear = legend.createEl("button", { cls: "tasktime-all-categories", text: phone ? "← All" : "All categories",
+      attr: { "aria-label": "All categories", "data-tt-nav": "week-legend-clear" } });
     clear.onclick = () => { display.category = undefined; context.render(); };
   }
   for (const item of branch ? [branch, ...branch.children] : stats.groups) {
@@ -37,6 +39,7 @@ export function drawWeekLegend(root: HTMLElement, stats: Stats, display: CycleDi
       context.render();
     };
   }
+  revealFilter(legend);
 }
 
 export function drawWeekBar(grid: HTMLElement, stats: Stats, days: string[], previous: string[], range: string,
@@ -61,6 +64,7 @@ export function drawWeekBar(grid: HTMLElement, stats: Stats, days: string[], pre
     "aria-expanded": String(selected), "data-tt-nav": "week-summary-" + days[0],
   } });
   const bar = button.createSpan({ cls: "tasktime-cycle-mix" });
+  const duration = mobileUI(grid.ownerDocument) ? compactHours : hours;
   const value = (weekButton ?? button).createSpan({ cls: "tasktime-week-value" });
   if (weekButton) {
     const detail = active ? active.name + " " + hours(minutes) + " · " + share : hours(minutes);
@@ -77,7 +81,7 @@ export function drawWeekBar(grid: HTMLElement, stats: Stats, days: string[], pre
       fill.title = part.name + " · " + hours(value);
     }
     bar.createSpan({ cls: "is-remainder" }).style.setProperty("--tt-weight", String(scheduled - minutes));
-    value.createSpan({ text: hours(minutes) });
+    value.createSpan({ text: duration(minutes) });
     value.createSpan({ text: share });
   } else {
     for (const item of grouped) {
@@ -85,7 +89,7 @@ export function drawWeekBar(grid: HTMLElement, stats: Stats, days: string[], pre
       part.style.setProperty("--tt-weight", String(item.minutes));
       if (item.color) part.style.setProperty("--tt-tint", item.color);
     }
-    value.createSpan({ text: hours(scheduled) });
+    value.createSpan({ text: duration(scheduled) });
   }
   return button;
 }

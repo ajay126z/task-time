@@ -1,5 +1,6 @@
 import { newEntryType } from "../../core/config";
 import { addCategoryIcon } from "../category-icon";
+import { mobileUI, presentTaskSheet } from "../mobile";
 import { orderHandle } from "../category-order";
 import { Modal, Notice, Setting } from "obsidian";
 import type { ActivityColor } from "../../core/types";
@@ -13,9 +14,12 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
   start: number, duration: number, openEditor: (event: boolean, title: string) => void, clearPreview: () => void) {
   const picker = new Modal(plugin.app);
   // Let a synchronous handoff to the full editor claim the selection first.
-  picker.onClose = () => queueMicrotask(clearPreview);
+  let release: (() => void) | undefined;
+  picker.onClose = () => { release?.(); queueMicrotask(clearPreview); };
   const root = picker.contentEl;
+  const mobile = mobileUI(root.ownerDocument);
   root.addClass("tasktime-dialog");
+  if (mobile) root.addClass("tasktime-quick-sheet");
   picker.setTitle("Choose a category");
   const clock = (minute: number) => formatClock(minute, plugin.data.clockFormat);
   root.createEl("p", { text: [day, clock(start) + "–" + clock(start + duration), formatDuration(duration)].join(" · ") });
@@ -34,15 +38,30 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
   const arrange = toolbar.createEl("button", { text: "Reorder", type: "button" });
   const parents = new Map(categoryTree(rules).flatMap(({ rule, children }) =>
     children.map(child => [child, categoryLabel(rule)] as const)));
+  const search = mobile && rules.length > 12 ? toolbar.createEl("input", { type: "search", placeholder: "Find category",
+    attr: { "aria-label": "Find category" } }) : undefined;
   const list = root.createDiv({ cls: "tasktime-category-picker" });
+  const empty = search && root.createDiv({ cls: "tasktime-hint", text: "No matching categories", attr: { role: "status" } });
+  function filter() {
+    if (!search || !empty) return;
+    const query = search.value.trim().toLowerCase();
+    let count = 0;
+    list.querySelectorAll("button").forEach(button => {
+      button.hidden = !(button.textContent + " " + button.title).toLowerCase().includes(query);
+      if (!button.hidden) count++;
+    });
+    empty.hidden = count > 0;
+  }
+  if (search) search.oninput = filter;
   function option(host: HTMLElement, rule: ActivityColor) {
     const { tag, color } = rule;
     const defaultName = categoryTitle(rule);
-    const button = host.createEl("button", { text: categoryLabel(rule), attr: { title: tag } });
+    const button = host.createEl("button", { text: mobile ? "" : categoryLabel(rule), attr: { title: tag } });
+    const label = mobile ? button.createSpan({ text: categoryLabel(rule) }) : button;
     const parent = parents.get(rule);
     if (parent) {
       button.setAttribute("aria-label", parent + " / " + categoryLabel(rule));
-      button.prepend(button.createEl("small", { text: parent + " /" }));
+      label.prepend(label.createEl("small", { text: mobile ? parent : parent + " /" }));
     }
     addCategoryIcon(button, rule.icon);
     button.style.setProperty("--tt-tint", color);
@@ -52,17 +71,25 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
       void plugin.addActivity(day, { name, start, duration, plainBullet: event });
     };
   }
-  const actions = root.createDiv();
+  const dock = mobile ? root.createDiv({ cls: "tasktime-quick-dock" }) : root;
+  const actions = dock.createDiv();
   const draw = () => {
-    hint.setText("Choose a category to save immediately.");
+    hint.setText(mobile ? "Tap to save" : "Choose a category to save immediately.");
+    hint.hidden = !!search;
+    if (search) search.hidden = false;
     arrange.hidden = rules.length < 2;
     actions.hidden = false;
     list.empty();
     list.removeClass("is-ordering");
     for (const rule of quickCategories(rules, plugin.data.quickCategoryOrder)) option(list, rule);
+    filter();
   };
   arrange.onclick = () => {
     actions.hidden = arrange.hidden = true;
+    hint.hidden = false;
+    if (search) search.hidden = true;
+    if (empty) empty.hidden = true;
+    if (mobile) root.addClass("is-arranging");
     hint.setText("Drag to reorder Quick Add. Your category list stays unchanged.");
     list.addClass("is-ordering");
     list.empty();
@@ -83,8 +110,8 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
       grip.setAttribute("aria-label", "Reorder " + label);
       row.createSpan({ text: label });
     }
-    const footer = root.createDiv({ cls: "tasktime-quick-toolbar" });
-    const close = () => { footer.remove(); draw(); arrange.focus(); };
+    const footer = dock.createDiv({ cls: "tasktime-quick-toolbar" });
+    const close = () => { footer.remove(); root.removeClass("is-arranging"); draw(); arrange.focus(); };
     const save = async (tags: string[]) => {
       const previous = plugin.data.quickCategoryOrder;
       plugin.data.quickCategoryOrder = tags;
@@ -106,5 +133,6 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
       picker.close();
       openEditor(event, title);
     }));
+  if (mobile) release = presentTaskSheet(picker, dock);
   picker.open();
 }

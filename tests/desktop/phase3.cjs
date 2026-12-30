@@ -11,6 +11,8 @@ async function until(test) {
   throw Error("Timed out waiting for " + test);
 }
 
+const phoneWidths = [320, 360, 375, 390, 430];
+
 function checkMobileBlockLegend(t, view, day) {
   const root = view.contentEl, body = root.ownerDocument.body;
   const data = { ...t.data }, getPlan = t.getPlan, width = root.style.maxWidth;
@@ -24,7 +26,7 @@ function checkMobileBlockLegend(t, view, day) {
       view.showPlanner(layout);
       view.selectDate(day);
       view.refresh();
-      for (const size of [320, 355, 390]) {
+      for (const size of phoneWidths) {
         root.style.maxWidth = size + "px";
         const legend = root.querySelector(".tasktime-activity-legend");
         const grid = root.querySelector(".tasktime-block-grid");
@@ -33,7 +35,9 @@ function checkMobileBlockLegend(t, view, day) {
         assert.ok(legend.offsetHeight > 0 && legend.getBoundingClientRect().bottom <= grid.getBoundingClientRect().top, layout);
         grid.scrollTop = grid.scrollHeight;
         assert.equal(legend.getBoundingClientRect().top, top);
-        const chip = legend.querySelector("button");
+        const chip = legend.querySelector("button[aria-pressed]");
+        assert.ok(chip.offsetHeight >= 44);
+        assert.equal(getComputedStyle(legend).flexWrap, "nowrap");
         chip.click();
         assert.equal(chip.getAttribute("aria-pressed"), "true");
         chip.click();
@@ -465,7 +469,7 @@ module.exports = class DesktopQA extends Plugin {
         assert.ok(!root.classList.contains("tasktime-mobile-main"));
         assert.ok(!fullSheet.querySelector(".modal-header")?.offsetHeight);
         assert.ok(!fullSheet.querySelector(".modal-close-button")?.offsetHeight);
-        for (const width of [320, 360, 390]) {
+        for (const width of phoneWidths) {
           root.style.maxWidth = width + "px";
           const layoutButton = root.querySelector("button.tasktime-layout-picker");
           const optionsButton = root.querySelector(".tasktime-visibility-menu");
@@ -1116,7 +1120,7 @@ module.exports = class DesktopQA extends Plugin {
           }
           body.addClass("is-mobile");
           try {
-            for (const width of [320, 390, 430]) {
+            for (const width of phoneWidths) {
               navRoot.style.minWidth = navRoot.style.maxWidth = width + "px";
               view.refresh();
               for (const el of [cycleControls(), navRoot.querySelector(".tasktime-clock-pane"), navRoot.querySelector(".tasktime-cycle-panel")]) {
@@ -1141,6 +1145,42 @@ module.exports = class DesktopQA extends Plugin {
             }
             assert.equal(navRoot.querySelector(".tasktime-side-panel"), null);
             assert.ok(cells()[0].getBoundingClientRect().height >= 44);
+            const phoneRules = t.data.activityColors;
+            const phonePlan = t.getPlan;
+            try {
+              t.data.activityColors = ["work", "work/calls", "work/meeting", "work/reading", "work/writing", "work/training"]
+                .map(tag => ({ tag: "#task/" + tag, color: "#4789e6" }));
+              t.getPlan = () => t.data.activityColors.map(({tag}, i) => ({ name: "Test " + tag, start: 480 + i * 60, duration: 30 }));
+              view.cycleDisplay.metric = "weekly";
+              for (const width of phoneWidths) {
+                navRoot.style.minWidth = navRoot.style.maxWidth = width + "px";
+                view.refresh();
+                const legend = () => navRoot.querySelector(".tasktime-week-legend");
+                legend().querySelector('[aria-expanded="false"]').click();
+                legend().querySelector("button:last-child").click();
+                await wait(60);
+                const selected = legend().querySelector('[aria-pressed="true"]');
+                const clear = legend().querySelector(".tasktime-all-categories");
+                assert.ok(clear.offsetHeight >= 44 && selected.offsetHeight >= 44);
+                assert.equal(getComputedStyle(clear).position, "sticky");
+                assert.ok(selected.getBoundingClientRect().right <= legend().getBoundingClientRect().right + 1);
+                const hours = cells()[0].querySelector(".tasktime-cycle-compact-hours");
+                assert.equal(hours.textContent, "30m");
+                assert.ok(hours.getBoundingClientRect().top >= cells()[0].firstElementChild.getBoundingClientRect().bottom);
+                assert.ok(cells()[0].scrollWidth <= cells()[0].clientWidth + 1);
+                const activePlan = t.getPlan;
+                t.getPlan = () => [];
+                view.refresh();
+                assert.ok(legend().querySelector('[aria-pressed="true"]'));
+                legend().querySelector(".tasktime-all-categories").click();
+                t.getPlan = activePlan;
+              }
+              pass("Mobile Cycle filters, stacked hours and empty periods at five phone widths");
+            } finally {
+              t.data.activityColors = phoneRules;
+              t.getPlan = phonePlan;
+              view.refresh();
+            }
             navRoot.querySelector(".tasktime-cycle-week").click();
             const weeks = navRoot.querySelector(".tasktime-cycle-week-picker");
             weeks.focus();
@@ -1915,6 +1955,47 @@ module.exports = class DesktopQA extends Plugin {
       view.refresh();
       const selectBlock = () => view.contentEl.querySelector(".tasktime-block-free").click();
       assert.ok(!view.contentEl.querySelector(".tasktime-paint"));
+      report("Mobile Quick Add with nested categories");
+      const beforeMobile = t.data.activityColors;
+      body.addClass("is-mobile");
+      try {
+        t.data.activityColors = [...beforeMobile, ...Array.from({ length: 15 }, (_, i) => ({
+          name: "Research project " + i, tag: "#task/work/research-" + i, color: "#4789e6" }))];
+        selectBlock();
+        const quick = modal.contentEl;
+        const find = quick.querySelector('input[type="search"]');
+        const choices = quick.querySelector(".tasktime-category-picker");
+        const dock = modal.modalEl.querySelector(".tasktime-quick-dock");
+        assert.ok(find && dock);
+        modal.containerEl.style.height = "480px";
+        await wait(280);
+        for (const width of phoneWidths) {
+          modal.containerEl.style.width = width + "px";
+          assert.equal(getComputedStyle(choices).gridTemplateColumns.split(" ").length, 2);
+          assert.ok([...choices.children].every(el => el.offsetHeight >= 44));
+          assert.ok(quick.scrollWidth <= quick.clientWidth + 1 && dock.scrollWidth <= dock.clientWidth + 1, "Quick picker width " + width);
+          const top = dock.getBoundingClientRect().top;
+          quick.scrollTop = quick.scrollHeight;
+          assert.equal(top, dock.getBoundingClientRect().top);
+          assert.ok(dock.getBoundingClientRect().bottom <= modal.modalEl.getBoundingClientRect().bottom + 1);
+          quick.scrollTop = 0;
+        }
+        find.value = "project 12";
+        find.dispatchEvent(new Event("input"));
+        assert.equal([...choices.children].filter(el => el.offsetHeight).length, 1);
+        quick.querySelector(".tasktime-quick-toolbar button").click();
+        assert.equal(quick.querySelectorAll(".tasktime-quick-row").length, t.data.activityColors.length);
+        assert.ok(!find.offsetHeight);
+        dock.querySelector(".tasktime-quick-toolbar button:nth-child(2)").click();
+        assert.equal(find.value, "project 12");
+        assert.equal([...choices.children].filter(el => el.offsetHeight).length, 1);
+        modal.close();
+        await wait(100);
+        pass("Mobile Quick Add grid, search and pinned actions at five phone widths");
+      } finally {
+        t.data.activityColors = beforeMobile;
+        body.removeClass("is-mobile");
+      }
       t.data.defaultEntryType = "event";
       selectBlock();
       assert.equal(modal.contentEl.querySelector("select").value, "event");
@@ -2675,6 +2756,39 @@ module.exports = class DesktopQA extends Plugin {
       assert.equal((await t.loadData()).categoryRootTag, "#area");
       await vault.process(vault.getFileByPath(target), () => originalNote);
       pass("Root change preview, cancellation and confirmed parent and child migration");
+      app.setting.close();
+      body.addClass("is-mobile");
+      try {
+        await openAppearance("Categories");
+        await until(() => settingRow("Category list")?.querySelector(".tasktime-rule-toggle"));
+        await until(() => !settingRow("Category list")?.closest(".is-sliding") && settingRow("Category list")?.clientWidth > 0);
+        const editor = settingRow("Category list").querySelector(".tasktime-category-rows");
+        const parent = categoryByTag("side-projects");
+        const child = categoryByTag("planning");
+        for (const width of phoneWidths) {
+          editor.style.maxWidth = width - 40 + "px";
+          const toggle = parent.querySelector(".tasktime-rule-toggle");
+          const grip = parent.querySelector(".tasktime-order-grip");
+          assert.ok(toggle.offsetHeight >= 44 && grip.offsetWidth >= 44,
+            "Mobile category touch size " + [width, editor.clientWidth, toggle.offsetHeight, grip.offsetWidth, grip.offsetHeight]);
+          assert.equal(toggle.getAttribute("aria-expanded"), "false");
+          assert.ok(child.hidden && !categoryTag(parent).offsetHeight);
+          toggle.click();
+          assert.ok(!child.hidden && categoryTag(parent).offsetHeight >= 44);
+          child.querySelector(".tasktime-rule-toggle").click();
+          assert.ok(categoryTag(child).offsetHeight >= 44);
+          child.querySelector(".tasktime-color-toggle").click();
+          const swatch = child.querySelector(".tasktime-color-choice");
+          assert.ok(swatch.offsetHeight >= 44 && swatch.offsetWidth >= 44);
+          child.querySelector(".tasktime-color-toggle").click();
+          assert.ok(editor.scrollWidth <= editor.clientWidth + 1, "Mobile categories fit " + width);
+          child.querySelector(".tasktime-rule-toggle").click();
+          toggle.click();
+        }
+        pass("Mobile category editor and disclosure at five phone widths");
+      } finally {
+        body.removeClass("is-mobile");
+      }
       settingRow("Enable activity colors").querySelector(".checkbox-container").click();
       await until(() => !settingRow("Category list"));
       app.setting.close();

@@ -1,4 +1,5 @@
 import { categoryGroups, categoryMatches, legendBranch } from "../../domain/category-groups";
+import { mobileUI, revealFilter } from "../mobile";
 import { addCategoryIcon } from "../category-icon";
 import type { Activity, ActivityColor } from "../../core/types";
 import { activityColor, activitySummary, categoryLabel } from "../../domain/activity-colors";
@@ -25,6 +26,12 @@ export function activityLegend(root: HTMLElement, days: string[], plans: Record<
       if (rule && !summary.totals.has(rule.tag)) summary.totals.set(rule.tag, 0);
     }
   }
+  const phone = mobileUI(root.ownerDocument);
+  if (phone && show && selection.tag) {
+    const path = selection.tag.replace("/*", "");
+    if (rules.some(rule => rule.tag === path) && !summary.totals.has(path) &&
+        !Array.from(summary.totals.keys()).some(tag => categoryMatches(selection.tag, tag))) summary.totals.set(path, 0);
+  }
   if (show && summary.totals.size) {
     const legend = root.createDiv({ cls: "tasktime-activity-legend", attr: { role: "group", "aria-label": "Filter by category" } });
     const groups = categoryGroups(rules.filter(rule => summary.totals.has(rule.tag)).map(rule => ({
@@ -32,12 +39,13 @@ export function activityLegend(root: HTMLElement, days: string[], plans: Record<
     })), rules);
     const order = rules.map(rule => rule.tag);
     groups.sort((a, b) => order.indexOf(a.tag.replace("/*", "")) - order.indexOf(b.tag.replace("/*", "")));
-    const clear = groups.some(group => group.children.length)
-      ? legend.createEl("button", { cls: "tasktime-all-categories", text: "All categories" }) : undefined;
+    const clear = phone || groups.some(group => group.children.length)
+      ? legend.createEl("button", { cls: "tasktime-all-categories", text: phone ? "← All" : "All categories", attr: { "aria-label": "All categories" } }) : undefined;
     if (clear) clear.onclick = () => {
       const parent = legendBranch(groups, selection.tag);
+      const previous = selection.tag;
       choose(undefined);
-      if (parent) chips.get(parent.tag)?.focus();
+      if (previous) chips.get(parent?.tag ?? previous)?.focus({ preventScroll: true });
     };
     function choose(tag?: string) {
       selection.tag = tag;
@@ -64,7 +72,8 @@ export function activityLegend(root: HTMLElement, days: string[], plans: Record<
     }
     function refresh() {
       const branch = legendBranch(groups, selection.tag);
-      if (clear) clear.hidden = !branch;
+      if (clear) clear.hidden = phone ? !selection.tag : !branch;
+      revealFilter(legend);
       const visible = new Set((branch ? [branch, ...branch.children] : groups).map(item => item.tag));
       for (const [key, button] of chips) {
         button.hidden = !visible.has(key);

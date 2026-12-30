@@ -1,4 +1,6 @@
-import { groupMinutes } from "../../domain/category-groups";
+import { mobileUI, compactHours } from "../mobile";
+import { categoryLabel } from "../../domain/activity-colors";
+import { categoryGroups, groupMinutes } from "../../domain/category-groups";
 import { blockPosition, drawTimeBreakdown, stripTime } from "./time-strip";
 import { drawCycleCalendar, drawCycleDots, cycleTaskStatus } from "./cycle-calendar";
 import { cycleStats, type cyclePeriod } from "../../domain/cycle";
@@ -189,6 +191,17 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
     return stats;
   }
   const weekly = display.metric === "weekly";
+  const phone = mobileUI(root.ownerDocument);
+  // Keep the selected filter reachable on a period with no matching bookings.
+  if (phone && weekly && display.category !== undefined && !stats.filters.some(item => item.tag === display.category)) {
+    const path = display.category.replace("/*", "");
+    const rule = stats.rules.find(item => item.tag === path);
+    if (rule || !path) {
+      const empty = { tag: path, name: rule ? categoryLabel(rule) : "Uncategorized", color: rule?.color, minutes: 0 };
+      stats.groups = categoryGroups([...stats.allocation, empty], stats.rules);
+      stats.filters = stats.groups.flatMap(group => [group, ...group.children]);
+    }
+  }
   const filter = weekly ? stats.filters.find(item => item.tag === display.category) : undefined;
   if (!filter) display.category = undefined;
   const measure = filter?.name ?? (display.metric === "availability" ? "Available" : "Scheduled");
@@ -249,10 +262,10 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
       cell.style.setProperty("--tt-tint", tint);
       cell.style.setProperty("--tt-share", weekly && !filter ? "0%" : percent(amount / (stats.to - stats.from)));
       cell.createSpan({ text: String(Number(day.slice(-2))) });
-      if ((filter || period.weeks <= 8) && amount > 0) {
+      if ((phone || filter || period.weeks <= 8) && amount > 0) {
         cell.createSpan({ cls: "tasktime-cycle-amount", text: hours(amount) });
-        if (filter) cell.createSpan({ cls: "tasktime-cycle-compact-hours",
-          text: Math.floor(amount / 60) + ":" + String(amount % 60).padStart(2, "0"), attr: { "aria-hidden": "true" } });
+        if (phone || filter) cell.createSpan({ cls: "tasktime-cycle-compact-hours",
+          text: phone ? compactHours(amount) : Math.floor(amount / 60) + ":" + String(amount % 60).padStart(2, "0"), attr: { "aria-hidden": "true" } });
       }
       if (status.marker) cell.createSpan({ cls: "tasktime-cycle-count " + status.marker });
       if (!filter) drawCycleDots(cell, status.colors);

@@ -554,6 +554,29 @@ function presentTaskSheet(modal, actions) {
 function periodSwipe(dx, dy, elapsed) {
   return elapsed >= 0 && elapsed < 650 && Math.abs(dx) >= 55 && Math.abs(dx) > 2 * Math.abs(dy) ? dx < 0 ? 1 : -1 : 0;
 }
+function revealFilter(legend) {
+  var _a, _b;
+  if (!mobileUI(legend.ownerDocument)) return;
+  (_b = (_a = legend.ownerDocument.defaultView) == null ? void 0 : _a.requestAnimationFrame) == null ? void 0 : _b.call(_a, () => {
+    var _a2;
+    if (!legend.isConnected) return;
+    const active3 = legend.querySelector('[aria-pressed="true"]');
+    if (!active3) {
+      legend.scrollLeft = 0;
+      return;
+    }
+    const pinned = legend.querySelector(".tasktime-all-categories");
+    const box = legend.getBoundingClientRect(), chip = active3.getBoundingClientRect();
+    const left = box.left + ((_a2 = pinned == null ? void 0 : pinned.offsetWidth) != null ? _a2 : 0) + 4;
+    if (chip.left < left) legend.scrollLeft += chip.left - left;
+    else if (chip.right > box.right) legend.scrollLeft += chip.right - box.right + 4;
+  });
+}
+function compactHours(minutes) {
+  if (minutes < 60) return minutes + "m";
+  const hours3 = Math.floor(minutes / 60);
+  return minutes % 60 ? hours3 + ":" + String(minutes % 60).padStart(2, "0") : hours3 + "h";
+}
 
 // src/domain/activity-colors.ts
 var examples = [
@@ -7048,6 +7071,11 @@ function activityLegend(root, days, plans, rules, from, to, selection = {}, show
       if (rule && !summary.totals.has(rule.tag)) summary.totals.set(rule.tag, 0);
     }
   }
+  const phone = mobileUI(root.ownerDocument);
+  if (phone && show && selection.tag) {
+    const path = selection.tag.replace("/*", "");
+    if (rules.some((rule) => rule.tag === path) && !summary.totals.has(path) && !Array.from(summary.totals.keys()).some((tag) => categoryMatches(selection.tag, tag))) summary.totals.set(path, 0);
+  }
   if (show && summary.totals.size) {
     let choose = function(tag) {
       var _a2;
@@ -7057,7 +7085,8 @@ function activityLegend(root, days, plans, rules, from, to, selection = {}, show
       (_a2 = selection.changed) == null ? void 0 : _a2.call(selection);
     }, refresh = function() {
       const branch = legendBranch(groups, selection.tag);
-      if (clear) clear.hidden = !branch;
+      if (clear) clear.hidden = phone ? !selection.tag : !branch;
+      revealFilter(legend);
       const visible = new Set((branch ? [branch, ...branch.children] : groups).map((item) => item.tag));
       for (const [key, button] of chips) {
         button.hidden = !visible.has(key);
@@ -7074,12 +7103,13 @@ function activityLegend(root, days, plans, rules, from, to, selection = {}, show
     })), rules);
     const order = rules.map((rule) => rule.tag);
     groups.sort((a, b) => order.indexOf(a.tag.replace("/*", "")) - order.indexOf(b.tag.replace("/*", "")));
-    const clear = groups.some((group) => group.children.length) ? legend.createEl("button", { cls: "tasktime-all-categories", text: "All categories" }) : void 0;
+    const clear = phone || groups.some((group) => group.children.length) ? legend.createEl("button", { cls: "tasktime-all-categories", text: phone ? "\u2190 All" : "All categories", attr: { "aria-label": "All categories" } }) : void 0;
     if (clear) clear.onclick = () => {
-      var _a2;
+      var _a2, _b;
       const parent = legendBranch(groups, selection.tag);
+      const previous = selection.tag;
       choose(void 0);
-      if (parent) (_a2 = chips.get(parent.tag)) == null ? void 0 : _a2.focus();
+      if (previous) (_b = chips.get((_a2 = parent == null ? void 0 : parent.tag) != null ? _a2 : previous)) == null ? void 0 : _b.focus({ preventScroll: true });
     };
     for (const item of groups.flatMap((group) => [group, ...group.children])) {
       const { tag, name, color, minutes } = item;
@@ -8858,11 +8888,16 @@ function orderHandle(host, row, peers, move) {
       target = void 0;
       offset = 0;
     };
-    handle.onpointermove = (event) => {
+    const win = row.ownerDocument.defaultView;
+    let scroller = null;
+    if (win && mobileUI(row.ownerDocument)) {
+      scroller = row.parentElement;
+      while (scroller && (scroller.scrollHeight <= scroller.clientHeight || !/auto|scroll/.test(win.getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
+    }
+    let frame = 0;
+    let point = e;
+    const locate = (event) => {
       var _a;
-      if (event.pointerId !== e.pointerId || !dragged && Math.abs(event.clientY - e.clientY) < 4) return;
-      dragged = true;
-      row.addClass("is-reordering");
       reset();
       const rows2 = peers();
       const at = rows2.indexOf(row);
@@ -8874,8 +8909,30 @@ function orderHandle(host, row, peers, move) {
       offset = index - at;
       target.addClass(offset < 0 ? "is-drop-before" : "is-drop-after");
     };
+    const scroll = () => {
+      frame = 0;
+      if (!scroller || !win || !handle.isConnected) return;
+      const rect = scroller.getBoundingClientRect();
+      const y = point.clientY;
+      const delta = y < rect.top + 40 ? -6 : y > rect.bottom - 40 ? 6 : 0;
+      if (!delta || point.clientX < rect.left || point.clientX > rect.right) return;
+      const before = scroller.scrollTop;
+      scroller.scrollTop += delta;
+      if (scroller.scrollTop === before) return;
+      locate(point);
+      frame = win.requestAnimationFrame(scroll);
+    };
+    handle.onpointermove = (event) => {
+      if (event.pointerId !== e.pointerId || !dragged && Math.abs(event.clientY - e.clientY) < 4) return;
+      dragged = true;
+      point = event;
+      row.addClass("is-reordering");
+      locate(event);
+      if (scroller && win && !frame) frame = win.requestAnimationFrame(scroll);
+    };
     const finish = (event) => {
       if (event.pointerId !== e.pointerId) return;
+      if (frame) win == null ? void 0 : win.cancelAnimationFrame(frame);
       const delta = offset;
       reset();
       row.removeClass("is-reordering");
@@ -9027,6 +9084,12 @@ function isChanged(draft) {
 function categoryRow(plugin, list2, draft, root, updateStatus, preview) {
   var _a;
   const row = list2.createDiv({ cls: "tasktime-color-rule" });
+  const head = mobileUI(list2.ownerDocument) ? row.createDiv({ cls: "tasktime-rule-head" }) : void 0;
+  const toggle = head == null ? void 0 : head.createEl("button", { type: "button", cls: "tasktime-rule-toggle" });
+  const symbol = toggle == null ? void 0 : toggle.createSpan();
+  const caption = toggle == null ? void 0 : toggle.createSpan();
+  const count = toggle == null ? void 0 : toggle.createSpan();
+  const arrow = toggle == null ? void 0 : toggle.createSpan();
   const fields3 = row.createDiv({ cls: "tasktime-category-fields" });
   const picker = categoryColorPicker(fields3, row, draft.color, (color) => {
     draft.inheritColor = false;
@@ -9054,7 +9117,8 @@ function categoryRow(plugin, list2, draft, root, updateStatus, preview) {
   const prefix = path.createEl("small");
   path.insertBefore(prefix, tag);
   const actions = fields3.createDiv({ cls: "tasktime-category-actions" });
-  const order = actions.createDiv({ cls: "tasktime-category-order" });
+  const order = (head != null ? head : actions).createDiv({ cls: "tasktime-category-order" });
+  if (head) head.prepend(order);
   const remove = actions.createEl("button", { cls: "clickable-icon tasktime-remove-category", type: "button" });
   const summary = fields3.createSpan({ cls: "tasktime-category-removed" });
   const tools = row.createDiv({ cls: "tasktime-tree-tools" });
@@ -9062,7 +9126,8 @@ function categoryRow(plugin, list2, draft, root, updateStatus, preview) {
   fields3.prepend(fold);
   const add = actions.createEl("button", { cls: "tasktime-category-add", type: "button", title: "Add subcategory" });
   actions.prepend(add);
-  (0, import_obsidian20.setIcon)(add, "plus");
+  if (head) add.setText("Add subcategory");
+  else (0, import_obsidian20.setIcon)(add, "plus");
   const inherit = (key, label) => {
     const button = tools.createEl("button", { type: "button", text: label });
     button.onclick = () => {
@@ -9106,6 +9171,11 @@ function categoryRow(plugin, list2, draft, root, updateStatus, preview) {
     tools.hidden = draft.removed || !parent;
     const current = { name: draft.name.trim(), tag: validActivityTag(normalized) ? normalized : "#activity", color: draft.color, icon: draft.icon };
     const label = categoryLabel(current);
+    if (symbol && caption) {
+      caption.setText(label);
+      symbol.style.setProperty("--tt-tint", draft.color);
+      (0, import_obsidian20.setIcon)(symbol, draft.icon || "circle");
+    }
     icon.setAttribute("aria-label", "Choose icon for " + label + " \xB7 " + iconLabel(draft.icon));
     icon.title = (_e = icon.getAttribute("aria-label")) != null ? _e : "";
     (0, import_obsidian20.setIcon)(icon, draft.icon || "image-plus");
@@ -9144,7 +9214,16 @@ function categoryRow(plugin, list2, draft, root, updateStatus, preview) {
     render();
   };
   render(false);
-  return { row, name, tag, order, fold, add, render };
+  function disclose(open, children) {
+    if (!toggle || !arrow || !count) return;
+    row.toggleClass("is-open", open || draft.removed);
+    toggle.setAttribute("aria-expanded", String(open || draft.removed));
+    toggle.disabled = draft.removed;
+    count.setText(children ? String(children) : "");
+    (0, import_obsidian20.setIcon)(arrow, open ? "chevron-down" : "chevron-right");
+    if (!open) picker.collapse();
+  }
+  return { row, name, tag, order, fold, add, render, disclose, toggle };
 }
 function categorySettings(plugin, row, save, preview) {
   const d = plugin.data;
@@ -9195,7 +9274,9 @@ function categorySettings(plugin, row, save, preview) {
     const status = setting.controlEl.createSpan({ cls: "tasktime-category-status", attr: { role: "status" } });
     const controls = /* @__PURE__ */ new Map();
     const reordered = () => drafts.some((draft, index) => draft.original && draft !== order[index]);
-    const collapsed = new Set(drafts.filter((item) => drafts.some((child) => child.parent === item)));
+    const phone = mobileUI(list2.ownerDocument);
+    if (phone) list2.addClass("tasktime-mobile-rules");
+    const collapsed = new Set(phone ? drafts : drafts.filter((item) => drafts.some((child) => child.parent === item)));
     const siblings = (draft) => drafts.filter((item) => !item.removed && item.parent === draft.parent);
     const children = (draft) => drafts.filter((item) => item.parent === draft);
     const updateStatus = () => {
@@ -9213,6 +9294,7 @@ function categorySettings(plugin, row, save, preview) {
         buttons.row.toggleClass("is-subcategory", !!item.parent);
         buttons.row.hidden = !!item.parent && !item.parent.removed && collapsed.has(item.parent);
         buttons.render(false);
+        buttons.disclose(!closed, nested.filter((child) => !child.removed).length);
       }
       (_a = header.lastElementChild) == null ? void 0 : _a.setText(root ? "Tag \xB7 " + root : "Invalid root");
       const count = drafts.filter(isChanged).length + Number(reordered()) + Number(root !== d.categoryRootTag);
@@ -9221,11 +9303,13 @@ function categorySettings(plugin, row, save, preview) {
     function addRow(draft) {
       const buttons = categoryRow(plugin, list2, draft, () => root, updateStatus, preview);
       controls.set(draft, buttons);
-      buttons.fold.onclick = () => {
+      const expand = () => {
         if (collapsed.has(draft)) collapsed.delete(draft);
         else collapsed.add(draft);
         updateStatus();
       };
+      buttons.fold.onclick = expand;
+      if (buttons.toggle) buttons.toggle.onclick = expand;
       buttons.add.onclick = () => {
         collapsed.delete(draft);
         const child = {
@@ -9283,6 +9367,7 @@ function categorySettings(plugin, row, save, preview) {
         const control = controls.get(item);
         if (control.tag.getAttribute("aria-invalid") === "true" || !item.tag || item.parent && !item.parent.removed && !item.parent.segment.trim()) {
           if (item.parent) collapsed.delete(item.parent);
+          collapsed.delete(item);
           updateStatus();
           control.tag.focus();
           new import_obsidian20.Notice("Enter one tag segment without # or /. Use + for a subcategory.");
@@ -11171,9 +11256,15 @@ function drawDaySlices(root, data, plan, minute, expanded, onToggle) {
 var import_obsidian26 = require("obsidian");
 function pickCategory(plugin, rules, day, start, duration2, openEditor, clearPreview) {
   const picker = new import_obsidian26.Modal(plugin.app);
-  picker.onClose = () => queueMicrotask(clearPreview);
+  let release;
+  picker.onClose = () => {
+    release == null ? void 0 : release();
+    queueMicrotask(clearPreview);
+  };
   const root = picker.contentEl;
+  const mobile = mobileUI(root.ownerDocument);
   root.addClass("tasktime-dialog");
+  if (mobile) root.addClass("tasktime-quick-sheet");
   picker.setTitle("Choose a category");
   const clock = (minute) => formatClock(minute, plugin.data.clockFormat);
   root.createEl("p", { text: [day, clock(start) + "\u2013" + clock(start + duration2), formatDuration(duration2)].join(" \xB7 ") });
@@ -11194,15 +11285,33 @@ function pickCategory(plugin, rules, day, start, duration2, openEditor, clearPre
   const hint = toolbar.createSpan({ cls: "tasktime-hint" });
   const arrange = toolbar.createEl("button", { text: "Reorder", type: "button" });
   const parents = new Map(categoryTree(rules).flatMap(({ rule, children }) => children.map((child) => [child, categoryLabel(rule)])));
+  const search = mobile && rules.length > 12 ? toolbar.createEl("input", {
+    type: "search",
+    placeholder: "Find category",
+    attr: { "aria-label": "Find category" }
+  }) : void 0;
   const list2 = root.createDiv({ cls: "tasktime-category-picker" });
+  const empty = search && root.createDiv({ cls: "tasktime-hint", text: "No matching categories", attr: { role: "status" } });
+  function filter() {
+    if (!search || !empty) return;
+    const query = search.value.trim().toLowerCase();
+    let count = 0;
+    list2.querySelectorAll("button").forEach((button) => {
+      button.hidden = !(button.textContent + " " + button.title).toLowerCase().includes(query);
+      if (!button.hidden) count++;
+    });
+    empty.hidden = count > 0;
+  }
+  if (search) search.oninput = filter;
   function option(host, rule) {
     const { tag, color } = rule;
     const defaultName = categoryTitle(rule);
-    const button = host.createEl("button", { text: categoryLabel(rule), attr: { title: tag } });
+    const button = host.createEl("button", { text: mobile ? "" : categoryLabel(rule), attr: { title: tag } });
+    const label = mobile ? button.createSpan({ text: categoryLabel(rule) }) : button;
     const parent = parents.get(rule);
     if (parent) {
       button.setAttribute("aria-label", parent + " / " + categoryLabel(rule));
-      button.prepend(button.createEl("small", { text: parent + " /" }));
+      label.prepend(label.createEl("small", { text: mobile ? parent : parent + " /" }));
     }
     addCategoryIcon(button, rule.icon);
     button.style.setProperty("--tt-tint", color);
@@ -11212,17 +11321,25 @@ function pickCategory(plugin, rules, day, start, duration2, openEditor, clearPre
       void plugin.addActivity(day, { name, start, duration: duration2, plainBullet: event });
     };
   }
-  const actions = root.createDiv();
+  const dock = mobile ? root.createDiv({ cls: "tasktime-quick-dock" }) : root;
+  const actions = dock.createDiv();
   const draw = () => {
-    hint.setText("Choose a category to save immediately.");
+    hint.setText(mobile ? "Tap to save" : "Choose a category to save immediately.");
+    hint.hidden = !!search;
+    if (search) search.hidden = false;
     arrange.hidden = rules.length < 2;
     actions.hidden = false;
     list2.empty();
     list2.removeClass("is-ordering");
     for (const rule of quickCategories(rules, plugin.data.quickCategoryOrder)) option(list2, rule);
+    filter();
   };
   arrange.onclick = () => {
     actions.hidden = arrange.hidden = true;
+    hint.hidden = false;
+    if (search) search.hidden = true;
+    if (empty) empty.hidden = true;
+    if (mobile) root.addClass("is-arranging");
     hint.setText("Drag to reorder Quick Add. Your category list stays unchanged.");
     list2.addClass("is-ordering");
     list2.empty();
@@ -11244,9 +11361,10 @@ function pickCategory(plugin, rules, day, start, duration2, openEditor, clearPre
       grip.setAttribute("aria-label", "Reorder " + label);
       row.createSpan({ text: label });
     }
-    const footer = root.createDiv({ cls: "tasktime-quick-toolbar" });
+    const footer = dock.createDiv({ cls: "tasktime-quick-toolbar" });
     const close = () => {
       footer.remove();
+      root.removeClass("is-arranging");
       draw();
       arrange.focus();
     };
@@ -11272,6 +11390,7 @@ function pickCategory(plugin, rules, day, start, duration2, openEditor, clearPre
     picker.close();
     openEditor(event, title);
   }));
+  if (mobile) release = presentTaskSheet(picker, dock);
   picker.open();
 }
 
@@ -12874,17 +12993,18 @@ function drawCycleCalendar(root, { date, plugin }, period, today, display, rows2
 // src/ui/planner/cycle-weekly.ts
 var hours = (minutes) => formatDuration(minutes).replace("hr", "h");
 function drawWeekLegend(root, stats, display, context) {
-  if (!stats.allocation.length) {
+  const phone = mobileUI(root.ownerDocument);
+  if (!stats.groups.length) {
     root.createDiv({ cls: "tasktime-cycle-caption", text: "No scheduled time in this cycle\u2019s counted hours." });
     return;
   }
   const legend = root.createDiv({ cls: "tasktime-week-legend", attr: { role: "group", "aria-label": "Filter daily and weekly hours by category" } });
   const branch = legendBranch(stats.groups, display.category);
-  if (branch) {
+  if (branch || phone && display.category !== void 0) {
     const clear = legend.createEl("button", {
       cls: "tasktime-all-categories",
-      text: "All categories",
-      attr: { "data-tt-nav": "week-legend-clear" }
+      text: phone ? "\u2190 All" : "All categories",
+      attr: { "aria-label": "All categories", "data-tt-nav": "week-legend-clear" }
     });
     clear.onclick = () => {
       display.category = void 0;
@@ -12912,6 +13032,7 @@ function drawWeekLegend(root, stats, display, context) {
       context.render();
     };
   }
+  revealFilter(legend);
 }
 function drawWeekBar(grid, stats, days, previous, range2, tag, selected2, weekButton) {
   const { items, scheduled, available, change } = weekBreakdown(stats, days, previous);
@@ -12940,6 +13061,7 @@ function drawWeekBar(grid, stats, days, previous, range2, tag, selected2, weekBu
     "data-tt-nav": "week-summary-" + days[0]
   } });
   const bar = button.createSpan({ cls: "tasktime-cycle-mix" });
+  const duration2 = mobileUI(grid.ownerDocument) ? compactHours : hours;
   const value = (weekButton != null ? weekButton : button).createSpan({ cls: "tasktime-week-value" });
   if (weekButton) {
     const detail = active3 ? active3.name + " " + hours(minutes) + " \xB7 " + share : hours(minutes);
@@ -12956,7 +13078,7 @@ function drawWeekBar(grid, stats, days, previous, range2, tag, selected2, weekBu
       fill.title = part.name + " \xB7 " + hours(value2);
     }
     bar.createSpan({ cls: "is-remainder" }).style.setProperty("--tt-weight", String(scheduled - minutes));
-    value.createSpan({ text: hours(minutes) });
+    value.createSpan({ text: duration2(minutes) });
     value.createSpan({ text: share });
   } else {
     for (const item of grouped) {
@@ -12964,7 +13086,7 @@ function drawWeekBar(grid, stats, days, previous, range2, tag, selected2, weekBu
       part.style.setProperty("--tt-weight", String(item.minutes));
       if (item.color) part.style.setProperty("--tt-tint", item.color);
     }
-    value.createSpan({ text: hours(scheduled) });
+    value.createSpan({ text: duration2(scheduled) });
   }
   return button;
 }
@@ -13140,6 +13262,16 @@ function drawCycle(root, header, context, period, today, now, display) {
     return stats;
   }
   const weekly = display.metric === "weekly";
+  const phone = mobileUI(root.ownerDocument);
+  if (phone && weekly && display.category !== void 0 && !stats.filters.some((item) => item.tag === display.category)) {
+    const path = display.category.replace("/*", "");
+    const rule = stats.rules.find((item) => item.tag === path);
+    if (rule || !path) {
+      const empty = { tag: path, name: rule ? categoryLabel(rule) : "Uncategorized", color: rule == null ? void 0 : rule.color, minutes: 0 };
+      stats.groups = categoryGroups([...stats.allocation, empty], stats.rules);
+      stats.filters = stats.groups.flatMap((group) => [group, ...group.children]);
+    }
+  }
   const filter = weekly ? stats.filters.find((item) => item.tag === display.category) : void 0;
   if (!filter) display.category = void 0;
   const measure = (_j = filter == null ? void 0 : filter.name) != null ? _j : display.metric === "availability" ? "Available" : "Scheduled";
@@ -13213,11 +13345,11 @@ function drawCycle(root, header, context, period, today, now, display) {
       cell.style.setProperty("--tt-tint", tint);
       cell.style.setProperty("--tt-share", weekly && !filter ? "0%" : percent(amount / (stats.to - stats.from)));
       cell.createSpan({ text: String(Number(day.slice(-2))) });
-      if ((filter || period.weeks <= 8) && amount > 0) {
+      if ((phone || filter || period.weeks <= 8) && amount > 0) {
         cell.createSpan({ cls: "tasktime-cycle-amount", text: hours2(amount) });
-        if (filter) cell.createSpan({
+        if (phone || filter) cell.createSpan({
           cls: "tasktime-cycle-compact-hours",
-          text: Math.floor(amount / 60) + ":" + String(amount % 60).padStart(2, "0"),
+          text: phone ? compactHours(amount) : Math.floor(amount / 60) + ":" + String(amount % 60).padStart(2, "0"),
           attr: { "aria-hidden": "true" }
         });
       }
