@@ -6,7 +6,8 @@ import { formatClock, formatDuration } from "../../domain/plan";
 import { daySlices } from "../../domain/day-slices";
 import { plannerTooltip } from "./icon-button";
 import type { Activity, TaskTimeData } from "../../core/types";
-import { formatBlocks, periodBlocks, periodSchedule } from "../../domain/time-blocks";
+import { blockPosition, drawTimeBreakdown, stripTime } from "./time-strip";
+import { availableMinutes, formatBlocks, periodBlocks, periodSchedule } from "../../domain/time-blocks";
 import { isWeekend, weekDays } from "../../domain/weekly";
 
 export function drawBlockSummary(root: HTMLElement, mode: "day" | "week" | "month", date: string, today: string,
@@ -22,23 +23,21 @@ export function drawBlockSummary(root: HTMLElement, mode: "day" | "week" | "mont
     : calendarWeek ? weekDays(displayedDays[0], data.weekStartsOn) : displayedDays;
   const days = excludeWeekends ? period.filter(day => !isWeekend(day, data.weekendDays)) : period;
   const hours = timeBlockHours(data, mode);
-  if (!days.length || period[period.length - 1] < today) return;
+  if (!days.length) return;
   const plans = new Map(days.map(day => [day, getPlan(day)]));
-  const { rows, remaining, available, elapsed, minutes, current, slots, total } =
-    periodBlocks(days, today, nowMin, duration, day => plans.get(day) ?? [], hours);
-  // The final working day may pass before the end of the calendar period.
-  if (!rows.length && !(excludeWeekends && period.includes(today))) return;
-
+  const blocks = periodBlocks(days, today, nowMin, duration, day => plans.get(day) ?? [], hours);
+  const { rows, remaining, available, elapsed, minutes, current, slots, total } = blocks;
+  const free = availableMinutes(plans, today, nowMin, hours);
   const percent = Math.floor(100 * elapsed / minutes);
   const periodLabel = { day: "Day", week: "Week", month: "Month" }[mode];
   const label = excludeWeekends ? periodLabel + " · Exclude weekends" : calendarWeek ? "Full calendar week" : periodLabel;
-  const ordinal = current === null ? `${formatBlocks(total)} blocks` : `Block ${current}/${slots}`;
+  const ordinal = blockPosition(blocks);
   const capacity = current === null || slots === total ? "" : ` · ${formatBlocks(total)} blocks of capacity`;
   const scope = mode === "week" && !calendarWeek ? "Displayed days" : label;
   const schedule = periodSchedule(plans.values(), duration, hours);
   const panel = root.createEl("details", { cls: "tasktime-block-panel" });
   const { from, to } = visibleHours(hours);
-  const left = formatDuration(minutes - elapsed) + " left";
+  const left = stripTime(free) + " available";
   panel.open = expanded;
   const group = panel.createEl("summary", { cls: "tasktime-block-summary", attr: { "data-tt-nav": "time-strip" } });
   // A pending sync can replace the panel before the browser delivers its toggle event.
@@ -51,16 +50,13 @@ export function drawBlockSummary(root: HTMLElement, mode: "day" | "week" | "mont
     max: String(minutes), value: String(elapsed), "aria-label": `${label} elapsed`, "aria-valuetext": `${percent}% elapsed`,
   } });
   group.createSpan({ cls: "tasktime-block-left", text: left });
-  const totals = panel.createDiv({ cls: "tasktime-block-totals" });
-  totals.createSpan({ cls: "tasktime-block-percent", text: `${percent}% elapsed` });
-  const scheduled = "Scheduled " + formatDuration(schedule.scheduledMinutes);
-  const free = "Available " + formatDuration(Math.round(available * duration));
-  totals.createSpan({ cls: "tasktime-block-scheduled", text: scheduled });
-  totals.createSpan({ cls: "tasktime-block-available", text: free });
-  group.setAttribute("aria-label", [scope, ordinal + capacity, left, `${percent}% elapsed`, scheduled, free, "Block details"].join(" · "));
+  group.setAttribute("aria-description", [scope, ordinal + capacity, left, String(percent) + "% elapsed"].join(" · "));
+  panel.createDiv({ cls: "tasktime-block-percent", text: String(percent) + "% elapsed" });
+  drawTimeBreakdown(panel, blocks, schedule.scheduledMinutes, free);
 
   const map = panel.createDiv({ cls: "tasktime-block-map" });
   if (expanded) drawBlockMap(map, plans, rows, today, nowMin, duration, from, to, data.clockFormat);
+  panel.createDiv({ cls: "tasktime-block-count-label", text: "Block counts" });
   const stats = panel.createDiv({ cls: "tasktime-block-stats" });
   const metric = (key: string, title: string, value: string, short: string) => {
     const item = stats.createDiv();

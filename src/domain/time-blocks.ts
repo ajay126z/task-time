@@ -62,10 +62,36 @@ export function periodBlocks(days: readonly string[], today: string, nowMin: num
   const minutes = days.length * dayMinutes;
   const slotsPerDay = Math.ceil(dayMinutes / duration);
   const current = rows[0]?.current == null ? null : (days.length - rows.length) * slotsPerDay + rows[0].current;
+  // A shortened final slot still has its own number. Count it once the day ends.
+  const completedSlots = Math.floor(elapsed / dayMinutes) * slotsPerDay + Math.floor((elapsed % dayMinutes) / duration);
   return {
-    rows, remaining: remainingMinutes / duration, available: availableMinutes / duration, elapsed, minutes,
+    completedSlots, rows, remaining: remainingMinutes / duration, available: availableMinutes / duration, elapsed, minutes,
     current, slots: days.length * slotsPerDay, total: minutes / duration,
   };
+}
+
+/** Merge clipped intervals so overlapping bookings consume each minute only once. */
+function bookedMinutes(entries: readonly Activity[], from: number, to: number) {
+  let until = from, minutes = 0;
+  for (const entry of [...entries].sort((a, b) => a.start - b.start)) {
+    if (entry.allDay || entry.duration <= 0) continue;
+    const end = Math.min(to, entry.start + entry.duration);
+    minutes += Math.max(0, end - Math.max(until, entry.start));
+    until = Math.max(until, end);
+  }
+  return minutes;
+}
+
+/** Include the usable part of the current slot, even if the slot is partly booked. */
+export function availableMinutes(plans: ReadonlyMap<string, readonly Activity[]>, today: string, now: number, hours?: DayHours) {
+  const { from, to } = visibleHours(hours);
+  let free = 0;
+  for (const [day, plan] of plans) {
+    if (day < today) continue;
+    const start = day === today ? Math.max(from, now) : from;
+    if (start < to) free += to - start - bookedMinutes(plan, start, to);
+  }
+  return free;
 }
 
 /** Whole-period bookings include elapsed days. Count actual time once even for overlapping entries. */
@@ -75,11 +101,8 @@ export function periodSchedule(plans: Iterable<readonly Activity[]>, duration: B
   for (const plan of plans) {
     const entries = plan.filter(a => !a.allDay && a.duration > 0 && a.start < to && a.start + a.duration > from);
     if (!entries.length) continue;
-    let until = from;
-    for (const entry of entries.sort((a, b) => a.start - b.start)) {
-      const end = Math.min(to, entry.start + entry.duration);
-      scheduledMinutes += Math.max(0, end - Math.max(until, entry.start));
-      until = Math.max(until, end);
+    scheduledMinutes += bookedMinutes(entries, from, to);
+    for (const entry of entries) {
       if (!entry.plainBullet) {
         tasks++;
         if (entry.done) completed++;

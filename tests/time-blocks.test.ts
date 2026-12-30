@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { activeDayHours, timeBlockHours, visibleHours } from "../src/domain/hours";
 import { configuration } from "../src/core/config";
-import { bookedSlots, periodBlocks, periodSchedule, timeBlocks } from "../src/domain/time-blocks";
+import { availableMinutes, bookedSlots, periodBlocks, periodSchedule, timeBlocks } from "../src/domain/time-blocks";
 
 const task = (start: number, duration: number) => ({ id: String(start), name: "Task", start, duration });
 
@@ -166,4 +166,28 @@ it("visualizes touched blocks once, from the exact start through a partial last 
   expect([...bookedSlots(plan, 60, 510, 640)]).toEqual([1, 1, 1]);
   expect([...bookedSlots([task(510, 60), task(630, 10)], 60, 510, 640)]).toEqual([1, 0, 1]);
   expect(bookedSlots(plan, 60, 700, 640)).toHaveLength(0);
+});
+
+it("counts short final slots across inactive hours and excluded dates", () => {
+  const hours = { startHour: 8, startMinute: 30, endHour: 17, hideOutsideHours: true };
+  const days = ["2026-12-11", "2026-12-14"];
+  const count = (today: string, now: number) => periodBlocks(days, today, now, 60, () => [], hours);
+  expect(count(days[0], 509)).toMatchObject({ completedSlots: 0, current: null, slots: 18, total: 17 });
+  expect(count(days[0], 1019)).toMatchObject({ completedSlots: 8, current: 9 });
+  expect(count(days[0], 1020)).toMatchObject({ completedSlots: 9, current: null });
+  expect(count("2026-12-12", 600)).toMatchObject({ completedSlots: 9, current: null });
+  expect(count(days[1], 510)).toMatchObject({ completedSlots: 9, current: 10 });
+  expect(count("2026-12-15", 0)).toMatchObject({ completedSlots: 18, current: null });
+});
+
+it("clips future bookings to the window and ignores all-day entries and elapsed minutes", () => {
+  const hours = { startHour: 9, endHour: 17, hideOutsideHours: true };
+  const plans = new Map([
+    ["2026-12-07", [task(990, 60), task(900, 30)]],
+    ["2026-12-08", [task(530, 20), { ...task(0, 1440), allDay: true }]],
+  ]);
+  expect(availableMinutes(plans, "2026-12-06", 0, hours)).toBe(890);
+  expect(availableMinutes(plans, "2026-12-07", 980, hours)).toBe(480);
+  expect(availableMinutes(plans, "2026-12-07", 1260, hours)).toBe(470);
+  expect(availableMinutes(plans, "2026-12-09", 0, hours)).toBe(0);
 });

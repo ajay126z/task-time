@@ -392,7 +392,12 @@ export class TaskTimeView extends ItemView {
     const active = root.ownerDocument.activeElement;
     const navFocus = active && root.contains(active) ? active.getAttribute("data-tt-nav") : null;
     clearTouchSelection(root);
-    root.empty();
+    // Keep focused Cycle controls (including an open native picker) connected during sync.
+    const retained = this.mode === "cycle" && !this.insights.open
+      ? root.querySelector<HTMLElement>(".tasktime-cycle-controls") : null;
+    if (retained) {
+      for (const child of Array.from(root.children)) if (child !== retained) root.removeChild(child);
+    } else root.empty();
     root.style.setProperty("--tasktime-grid-light", String(this.plugin.data.gridLightVisibility / 100));
     root.style.setProperty("--tasktime-grid-dark", String(this.plugin.data.gridDarkVisibility / 100));
 
@@ -404,6 +409,10 @@ export class TaskTimeView extends ItemView {
     this.renderedToday = today;
     if (this.mode !== "week" || weekStep(this.plugin.data) === 7) this.weekPageStart = undefined;
     this.drawNav(root, this.date === today);
+    if (retained) {
+      const toolbar = root.querySelector(".tasktime-toolbar");
+      if (toolbar) root.prepend(toolbar);
+    }
     if (this.insights.open) {
       this.insights.draw(root, this.renderContext, today, nowMin);
       const pane = root.querySelector<HTMLElement>(".tasktime-insights");
@@ -418,7 +427,7 @@ export class TaskTimeView extends ItemView {
     if (mode === "cycle") {
       const period = cyclePeriod(this.date, this.plugin.data);
       this.syncCycle(period);
-      const controls = root.createDiv({ cls: "tasktime-cycle-controls" });
+      const controls = retained ?? root.createDiv({ cls: "tasktime-cycle-controls" });
       const split = root.createDiv({ cls: "tasktime-split tasktime-cycle" });
       const upper = split.createDiv({ cls: "tasktime-clock-pane" });
       const context = this.renderContext;
@@ -434,7 +443,7 @@ export class TaskTimeView extends ItemView {
         drawCyclePanel(lower, context, period, stats, display, today, nowMin);
         lower.scrollTop = display.resetPanel ? 0 : listScroll;
       }
-      if (navFocus) root.querySelector<HTMLElement>('[data-tt-nav="' + navFocus + '"]')?.focus({ preventScroll: true });
+      if (navFocus && !retained?.contains(active)) root.querySelector<HTMLElement>('[data-tt-nav="' + navFocus + '"]')?.focus({ preventScroll: true });
       split.onkeydown = event => {
         if (event.key !== "Escape" || event.defaultPrevented || this.busy || !display.selection) return;
         event.stopPropagation();

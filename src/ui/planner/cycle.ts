@@ -1,3 +1,4 @@
+import { blockPosition, drawTimeBreakdown, stripTime } from "./time-strip";
 import { drawCycleCalendar, cycleTaskStatus } from "./cycle-calendar";
 import { cycleStats, type cyclePeriod } from "../../domain/cycle";
 import { categoryLabel } from "../../domain/activity-colors";
@@ -33,13 +34,14 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
   const colors = data.activityColorsEnabled && data.activityColors.length > 0;
   if (!colors && (display.metric === "categories" || display.metric === "weekly")) display.metric = "workload";
   const calendar = data.cycleLayout === "calendar";
-  const controls = header.createDiv({ cls: "tasktime-cycle-head" });
-  const views = controls.createDiv({ cls: "tasktime-cycle-views", attr: { role: "group", "aria-label": "Cycle details" } });
+  const controls = header.querySelector<HTMLElement>(".tasktime-cycle-head") ?? header.createDiv({ cls: "tasktime-cycle-head" });
+  const views = controls.querySelector<HTMLElement>(".tasktime-cycle-views") ?? controls.createDiv({ cls: "tasktime-cycle-views tasktime-mode-switch", attr: { role: "group", "aria-label": "Cycle details" } });
   for (const [key, label] of [["overview", "Overview"], ["tasks", "Tasks"]] as const) {
     const active = !data.hideCyclePanel && data.cyclePanelMode === key;
-    const button = views.createEl("button", { text: label, attr: {
-      "aria-pressed": String(active), "data-tt-nav": "cycle-" + key,
-    } });
+    const cls = "tasktime-cycle-mode-" + key;
+    const button = views.querySelector<HTMLButtonElement>("." + cls) ??
+      views.createEl("button", { cls, text: label, attr: { "data-tt-nav": "cycle-" + key } });
+    button.setAttribute("aria-pressed", String(active));
     button.onclick = () => {
       if (active) return;
       data.cyclePanelMode = key;
@@ -53,22 +55,31 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
   }
   const options = colors ? data.activityColors : [];
   if (!colors || (display.category && !options.some(rule => rule.tag === display.category))) display.category = undefined;
+  const picker = controls.querySelector<HTMLSelectElement>(".tasktime-cycle-metric");
+  if (calendar && picker) controls.removeChild(picker);
   if (!calendar) {
-    const metric = controls.createEl("select", { cls: "tasktime-cycle-metric", attr: {
+    const metric = picker ?? controls.createEl("select", { cls: "tasktime-cycle-metric dropdown", attr: {
       "aria-label": "Cycle visualization", "data-tt-nav": "cycle-metric",
     } });
-    const time = colors ? metric.createEl("optgroup", { attr: { label: "Time" } }) : metric;
-    time.createEl("option", { value: "workload", text: "Workload" });
-    time.createEl("option", { value: "availability", text: "Availability" });
-    if (colors) {
-      const comparison = metric.createEl("optgroup", { attr: { label: "Compare categories" } });
-      comparison.createEl("option", { value: "weekly", text: "Weekly breakdown" });
-      comparison.createEl("option", { value: "categories", text: "Most time per day" });
-      const group = metric.createEl("optgroup", { attr: { label: "Filter by category" } });
-      for (const rule of options) group.createEl("option", { value: rule.tag, text: categoryLabel(rule) });
-      group.createEl("option", { value: "untagged", text: "Uncategorized" });
+    const choices = JSON.stringify(options.map(rule => [rule.tag, categoryLabel(rule)]));
+    if (metric.getAttribute("data-choices") !== choices) {
+      metric.setAttribute("data-choices", choices);
+      metric.empty();
+      const time = colors ? metric.createEl("optgroup", { attr: { label: "Time" } }) : metric;
+      time.createEl("option", { value: "workload", text: "Workload" });
+      time.createEl("option", { value: "availability", text: "Availability" });
+      if (colors) {
+        const comparison = metric.createEl("optgroup", { attr: { label: "Compare categories" } });
+        comparison.createEl("option", { value: "weekly", text: "Weekly distribution" });
+        comparison.createEl("option", { value: "categories", text: "Dominant category" });
+        const group = metric.createEl("optgroup", { attr: { label: "Filter by category" } });
+        for (const rule of options) group.createEl("option", { value: rule.tag, text: categoryLabel(rule) });
+        group.createEl("option", { value: "untagged", text: "Uncategorized" });
+      }
     }
-    metric.value = display.metric === "categories" ? (display.category ?? "categories") || "untagged" : display.metric;
+    const selected = display.metric === "categories" ? (display.category ?? "categories") || "untagged" : display.metric;
+    if (metric.value !== selected) metric.value = selected;
+    metric.title = selected === "categories" ? "Each date shows the category with the most scheduled time." : "";
     metric.onchange = () => {
       const value = metric.value;
       display.category = value.startsWith("#") ? value : value === "untagged" ? "" : undefined;
@@ -86,30 +97,31 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
   const blocks = data.timeBlocksEnabled && data.showCycleBlocks ? stats.blocks : undefined;
   const elapsed = blocks ? blocks.elapsed / Math.max(1, blocks.minutes)
     : current < 0 ? (today < period.start ? 0 : 1) : (current + now / 1440) / period.days.length;
-  const ordinal = blocks ? blocks.current === null ? formatBlocks(blocks.total) + " blocks" : "Block " + blocks.current + "/" + blocks.slots
+  const ordinal = blocks ? blockPosition(blocks)
     : current < 0 ? (elapsed ? "Finished" : "Upcoming") : "Week " + (1 + Math.floor((period.offset + current) / 7)) + "/" + period.weeks;
-  const left = blocks ? hours(blocks.minutes - blocks.elapsed) + " left" : hours(stats.futureFree) + " available";
-  const summary = header.createEl("details", { cls: "tasktime-block-panel tasktime-cycle-stats" });
-  summary.open = display.expanded;
-  const title = summary.createEl("summary", { cls: "tasktime-block-summary", attr: { "data-tt-nav": "time-strip" } });
+  const left = stripTime(stats.futureFree) + " available";
+  const summary = header.querySelector<HTMLDetailsElement>(".tasktime-cycle-stats") ??
+    header.createEl("details", { cls: "tasktime-block-panel tasktime-cycle-stats" });
+  if (summary.open !== display.expanded) summary.open = display.expanded;
+  const title = summary.querySelector<HTMLElement>(".tasktime-block-summary") ??
+    summary.createEl("summary", { cls: "tasktime-block-summary", attr: { "data-tt-nav": "time-strip" } });
   title.onclick = event => {
     event.preventDefault();
     display.expanded = summary.open = !summary.open;
   };
-  title.setAttribute("aria-label", [dates, ordinal, left, "Cycle details"].join(" · "));
-  title.createSpan({ cls: "tasktime-block-ordinal", text: ordinal });
-  title.createEl("progress", { cls: "tasktime-block-progress", attr: { max: "1", value: String(elapsed),
-    "aria-label": "Cycle elapsed", "aria-valuetext": percent(elapsed) + " elapsed" } });
-  title.createSpan({ cls: "tasktime-block-left", text: left });
-  const details = summary.createDiv({ cls: "tasktime-cycle-breakdown" });
+  title.setAttribute("aria-description", dates + " · " + percent(elapsed) + " elapsed");
+  const count = title.querySelector(".tasktime-block-ordinal") ?? title.createSpan({ cls: "tasktime-block-ordinal" });
+  const progress = title.querySelector(".tasktime-block-progress") ??
+    title.createEl("progress", { cls: "tasktime-block-progress", attr: { max: "1", "aria-hidden": "true" } });
+  const remaining = title.querySelector(".tasktime-block-left") ?? title.createSpan({ cls: "tasktime-block-left" });
+  if (count.textContent !== ordinal) count.textContent = ordinal;
+  if (progress.getAttribute("value") !== String(elapsed)) progress.setAttribute("value", String(elapsed));
+  if (remaining.textContent !== left) remaining.textContent = left;
+  const details = summary.querySelector<HTMLElement>(".tasktime-cycle-breakdown") ??
+    summary.createDiv({ cls: "tasktime-cycle-breakdown" });
+  details.empty();
   details.createEl("strong", { text: dates + " · " + percent(elapsed) + " elapsed" });
-  const totals = details.createDiv({ cls: "tasktime-cycle-totals" });
-  for (const [label, amount] of [["Capacity", stats.capacity], ["Scheduled", stats.scheduled],
-    ["Unplanned", stats.unplanned], ["Available", stats.futureFree]] as const) {
-    const box = totals.createDiv();
-    box.createSpan({ text: label });
-    box.createEl("strong", { text: hours(amount) });
-  }
+  drawTimeBreakdown(details, stats.blocks, stats.scheduled, stats.futureFree);
   if (blocks) {
     details.createDiv({ cls: "tasktime-cycle-blocks", text: data.cycleBlockDuration + "m blocks · " + formatBlocks(blocks.total)
       + " total · " + formatBlocks(stats.reserved) + " reserved · " + formatBlocks(blocks.available) + " available" });
@@ -163,8 +175,6 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
   if (weekly) {
     if (!stats.allocation.some(item => item.tag === display.category)) display.category = undefined;
     drawWeekLegend(root, stats, display, context);
-  } else if (display.metric === "categories" && filter === undefined) {
-    root.createDiv({ cls: "tasktime-cycle-caption", text: "Each date uses the color of the category with the most scheduled time." });
   }
   const grid = root.createDiv({ cls: "tasktime-cycle-grid" });
   if (weekly) grid.addClass("is-weekly-breakdown");
@@ -193,9 +203,8 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
     if (days.includes(today)) row.addClass("is-current-week");
     const range = short.format(parseKey(first)) + " – " + short.format(parseKey(days[days.length - 1]));
     const jump = row.createEl("button", { cls: "tasktime-cycle-week",
-      attr: { "aria-label": "Select week " + number + " · " + range, "aria-pressed": String(selected), "data-cycle-week": first } });
+      attr: { title: range, "aria-label": "Select week " + number + " · " + range, "aria-pressed": String(selected), "data-cycle-week": first } });
     jump.createSpan({ text: String(number).padStart(2, "0") });
-    jump.createSpan({ cls: "tasktime-cycle-week-date", text: short.format(parseKey(first)) });
     bindWeek(jump, first, selected, first);
     let total = 0;
     for (let col = 0; col < 7; col++) {

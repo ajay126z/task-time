@@ -52,9 +52,9 @@ On desktop, turn on **Tasks list** in Day or Week to plan beside your calendar. 
 
 | If you want to… | Try this |
 | --- | --- |
-| Compare weeks within a cycle | With activity colors enabled, choose **Cycle → Grid → Weekly breakdown** to highlight a category and see how scheduled hours changed week to week. |
+| Compare weeks within a cycle | With activity colors enabled, choose **Cycle → Grid → Compare categories**. Use **Weekly distribution** to compare time across weeks or **Dominant category** to see which category took the most time each day. |
 | Compare planning cycles | Enable [Time insights](docs/USER_GUIDE.md#time-insights) in Cycle to compare scheduled time and category totals with the previous cycle. |
-| See how much time is free | Enable [Time blocks](docs/USER_GUIDE.md#time-blocks). Count working hours while keeping the whole day visible. |
+| See how much time is free | Enable [Time blocks](docs/USER_GUIDE.md#time-blocks). See unscheduled minutes in Day, Week, Month and Cycle. Expand the strip to compare total bookings with time booked ahead. |
 | Color activities by project | In [Categories](docs/USER_GUIDE.md#activity-colors), give a tag like `#task/work` a name and color. Select it in the legend to highlight matching entries. |
 | Schedule recurring meetings | Enable [Repeating activities](docs/USER_GUIDE.md#repeating-tasks-and-events) and choose a rules note. Preview future dates before creating copies. |
 | Show [category icons](docs/USER_GUIDE.md#category-icons) | Choose an icon beside the category color, then select **Icon only** or **Icon and text** under **Blocks → Block labels**. |

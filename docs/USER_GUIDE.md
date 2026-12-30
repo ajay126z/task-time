@@ -588,14 +588,15 @@ Use **+** to add to the selected date. Drag the grip on a daily entry onto anoth
 
 ### Read the overview
 
-The compact time strip shows progress through the cycle. With Cycle blocks enabled, it uses the configured calculation hours and counted days, and shows the current block when one is active. Otherwise it follows calendar time. Click or tap the strip to compare **Capacity**, **Scheduled**, **Unplanned** and **Available**. Unplanned includes gaps in the past. Available counts only unused minutes from now onward. All-day entries and unscheduled weekly tasks consume no time.
+The compact time strip shows progress through the cycle. With Cycle blocks enabled, it uses the configured calculation hours and counted days, and shows the current block when one is active. Otherwise it follows calendar time. Expand the strip to compare capacity, elapsed time, remaining time, scheduled time across the cycle, scheduled time ahead and availability. Available counts only unused minutes from now onward. All-day entries and unscheduled weekly tasks consume no time.
 
 The Grid menu groups views by what you want to compare.
 
 - **Time** includes **Workload** for scheduled time and **Availability** for time still open from now onward.
-- **Compare categories → Weekly breakdown** shows scheduled hours, time still available from now and a stacked bar for each week. In Overview, select a week number or its summary to open the ranked category details. Select it again to close. Choose a category in the legend or details panel to see its hours and share in every week. Choose it again to clear the highlight.
-  - The change beside scheduled hours compares the week with the preceding full week in this cycle. For example, 15 hours after 12 hours shows **+25%**. **New** means time was scheduled after a zero-hour week. A dash means both weeks were empty or a full comparison was unavailable, including partial weeks at quarter boundaries.
-- **Compare categories → Most time per day** colors each date by the category with the most scheduled minutes that day. For example, a day with two hours of Work and one hour of Health uses the Work color. The weekly total still includes both categories.
+- **Compare categories → Weekly distribution** shows scheduled hours beneath each week number and a stacked bar beneath the seven days. Each color represents a share of that week's scheduled minutes. Equal bar lengths can represent different numbers of hours.
+  - Select a category in the legend or Overview panel. Each bar now starts at the left edge and shows only that category's share. The week column shows the category's hours and percentage. Select the same category again to restore all colors.
+  - In Overview, select a week number or bar for available hours, a ranked category list and the change in scheduled hours from the previous full week. Hover over the bar for a summary. For example, 15 hours after 12 hours shows **+25%**. **New** means the previous week had no scheduled time. Partial weeks at quarter boundaries have no percentage comparison.
+- **Compare categories → Dominant category** colors each date by the category with the most scheduled minutes that day. For example, a day with two hours of Work and one hour of Health uses the Work color. The weekly total still includes both categories.
 - **Filter by category** shows the minutes for one category or **Uncategorized** in the grid and weekly totals. The details panel keeps all activities visible.
 
 Category comparisons and filters require activity colors. The cycle overview and selected week use the same calculation window and weekend preferences. Overlapping minutes count once and go to the earliest-starting activity. Percentages use the scheduled time in the selected period.
@@ -749,7 +750,7 @@ Use the disclosure button on a checklist or bullet list to collapse its details.
 
 In **Settings → TaskTime → Cycle**, turn on **Enable Cycle view**, then **Enable time insights**. Both are off by default. In Cycle, choose **Time insights** from View options or use the chart button when individual controls are visible.
 
-Use the arrows or date picker to review earlier cycles without creating notes. Close the report with **×** to return to the selected cycle. Switching to Day, Week or Month closes the report. To compare weeks within one cycle, enable activity colors and choose **Grid → Compare categories → Weekly breakdown** in Cycle.
+Use the arrows or date picker to review earlier cycles without creating notes. Close the report with **×** to return to the selected cycle. Switching to Day, Week or Month closes the report. To compare weeks within one cycle, enable activity colors and choose **Grid → Compare categories → Weekly distribution** in Cycle.
 
 - **Selected** and **Previous** compare consecutive cycles of your configured length or two adjacent calendar quarters.
 - **Capacity** counts the days and hours included by the view’s calculation settings. **Scheduled** counts timed tasks and events within those hours, counting overlapping minutes once. **Unplanned** includes past gaps. **Available from now** counts only time still free from now onward.
@@ -779,7 +780,7 @@ If you previously used one shared duration, TaskTime keeps that duration for eac
 In full-day mode with 10-minute blocks at 14:00, the strip shows **Block 85/144**. There are **60 remaining** until midnight. If your only scheduled task runs from 15:00 to 16:00, the strip shows one hour scheduled and nine hours available. Expand it to see **54 available** blocks. At 14:01 the current block has already started, so 59 whole blocks remain and 53 are free.
 
 - **Remaining** counts blocks whose start is now or later. A shorter final block counts in proportion to its length. Once a block has started, it drops out of the count.
-- **Available** excludes any block touched by a timed task or event on an included date, including completed tasks. Overlapping tasks reserve a block only once. All-day tasks take no time.
+- **Available blocks** exclude any block touched by a timed task or event on an included date, including completed tasks. Overlapping tasks reserve a block only once. All-day tasks take no time.
 - Future dates use the entire planning window without a current block. Past dates have no remaining blocks. The Clock still shows scheduled time.
 
 ### Time block calculation range
@@ -826,16 +827,24 @@ Choose **View options → Time blocks** in the compact toolbar or use **Hide tim
 
 Click or tap the strip to switch appearances. With the strip focused, press Enter or Space. Day, Week and Month each start in **Compact** and remember their own choice while the pane stays open.
 
-**Compact** shows the current block, an elapsed progress line and time left in the calculation period. Time left includes the unfinished part of the current block and time already booked. For example, at 16:45 with a 17:00 day end and 30-minute blocks starting on the hour, the strip shows 15 minutes left even though there are no more whole blocks to schedule.
+**Compact** uses the same three indicators in Day, Week, Month and Cycle when blocks are enabled.
 
-**Expanded** adds scheduled and available time, an elapsed percentage, and a chart of booked and free blocks. Each row represents an included day. The accent color marks booked slots, elapsed time is faded and a red line marks now. In Week and Month, the number on the right shows free blocks still available on that date. Scroll inside the chart for other dates. In narrow panes, **Past**, **Left**, **Booked** and **Free** count blocks. **Done** shows completed tasks out of all tasks. The current block’s own time range and time left appear below the counts when applicable.
+- **Position** shows the active slot, such as **Block 4/40**. Outside planning hours and on excluded days, **8/40 blocks** means eight slots have elapsed. A future period starts at **0/40 blocks** and a finished one shows **40/40 blocks**.
+- **Progress** measures elapsed planning minutes. A short final slot counts as one position but contributes only its actual minutes.
+- **Available** shows unscheduled time from now until the end of the period. It includes free minutes in a partially booked or ongoing block. At 16:45 with a 17:00 day end, a meeting from 16:50 to 17:00 leaves **5m available**.
+
+For example, with 09:00–17:00 hours and hourly blocks, Monday at 21:00 shows **8/8 blocks** and **0h available** in Day. A Monday–Friday Week with ten hours booked ahead shows **8/40 blocks** and **22h available**.
+
+**Expanded** shows capacity, elapsed and remaining time, all scheduled time, scheduled time ahead and availability. Subtract **Scheduled ahead** from **Remaining** to get **Available**. Overlapping bookings count once. All-day tasks take no time.
+
+Day, Week and Month also show a chart of booked and free blocks. Each row represents an included day. The accent color marks booked slots, elapsed time is faded and a red line marks now. In Week and Month, the number on the right shows free blocks still available on that date. Scroll inside the chart for other dates. In narrow panes, **Past**, **Left**, **Booked** and **Free** count blocks. **Done** shows completed tasks out of all tasks. The current block’s own time range and time left appear below the counts when applicable.
 
 - **Elapsed** measures time in blocks, including the fraction of the current block that has passed.
-- **Remaining** and **Available** count upcoming blocks. Available time is their unbooked capacity.
+- **Remaining** and **Available** under **Block counts** count upcoming slots and their unbooked capacity. A partly used slot can still have free minutes even when no whole blocks are available.
 - **Scheduled** covers timed tasks and events across the whole period, including earlier dates. The scheduled time counts actual minutes inside the calculation range. The scheduled block count includes every block touched. A 15-minute event inside a 30-minute block adds 15 scheduled minutes and reserves one block. Overlaps count once.
 - **Tasks done** counts completed timed checkboxes out of all timed checkboxes in the calculation range. Events and all-day tasks are excluded.
 
-The expanded strip also shows the scope, hours, block length and total capacity. When the calculation period is in the future or the current time falls outside the planning window, the strip shows the total without a current block.
+The expanded strip also shows the scope, hours, block length and total capacity.
 
 - **Day** uses the same strip in Clock, Vertical and Blocks. The Clock center shows planned time and separate task and event counts, with temporary previews during scheduling.
 - **Week** numbers blocks from the first displayed day by default. With 60-minute blocks and a full Monday–Sunday week, Thursday at 13:00 is **Block 86/168**. A five-day workweek at the same time shows **Block 86/120**. Hover over the strip for daily availability.
@@ -858,7 +867,7 @@ For **Full calendar week** and **Exclude weekends**, the first displayed date de
 Under **Settings → TaskTime → Time blocks**, choose a Month block duration to see **Month block calculation scope**. Your previous weekend exclusion preference carries over.
 
 - **Full month** (default) counts every date, including your selected weekend days.
-- **Exclude weekends** skips the days selected under **Calendar preferences → Weekend days**. On weekends, progress pauses, the strip shows the total without a current block and weekend dates omit availability tooltips.
+- **Exclude weekends** skips the days selected under **Calendar preferences → Weekend days**. On weekends, progress pauses, the strip shows elapsed slots out of the total and weekend dates omit availability tooltips.
 
 Both options keep weekend tasks visible and editable. Use **Calendar preferences → Shade weekends** to change the background independently.
 
