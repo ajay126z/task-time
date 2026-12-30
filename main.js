@@ -11777,7 +11777,7 @@ function hasSchedule(context) {
   return context.mode === "day" || context.mode === "week" && context.plugin.data.weekLayout !== "list";
 }
 function visibilityOptions(context, parent) {
-  var _a, _b;
+  var _a, _b, _c;
   const hasTimeline = hasSchedule(context);
   const { mode, plugin } = context;
   const data = plugin.data;
@@ -11815,9 +11815,6 @@ function visibilityOptions(context, parent) {
     if (data.cyclePanelMode === "tasks" && data.weeklyTasksEnabled) add("Weekly Tasks", "calendar-check", !data.hideWeeklyNoteTasks, () => {
       data.hideWeeklyNoteTasks = !data.hideWeeklyNoteTasks;
     });
-    if (data.timeBlocksEnabled) add("Cycle blocks", "blocks", data.showCycleBlocks, () => {
-      data.showCycleBlocks = !data.showCycleBlocks;
-    });
     add(
       "Include weekends",
       "calendar-days",
@@ -11827,6 +11824,11 @@ function visibilityOptions(context, parent) {
       },
       data.excludeCycleWeekends ? "Include weekends in Cycle totals" : "Exclude weekends from Cycle totals"
     );
+    if (data.timeBlocksEnabled) {
+      (_a = add("Cycle blocks", "blocks", data.showCycleBlocks, () => {
+        data.showCycleBlocks = !data.showCycleBlocks;
+      })) == null ? void 0 : _a.addClass("tasktime-blocks-toggle");
+    }
     return options;
   }
   if (mode === "week" && data.weeklyTasksEnabled) {
@@ -11841,9 +11843,9 @@ function visibilityOptions(context, parent) {
   }
   if (hasTimeline) {
     const blocks = (mode === "day" ? data.dayLayout : data.weekLayout) === "blocks";
-    (_a = add(blocks ? "Paint" : "Quick add", blocks ? "paintbrush" : "zap", data.showPaintButton, () => {
+    (_b = add(blocks ? "Paint" : "Quick add", blocks ? "paintbrush" : "zap", data.showPaintButton, () => {
       data.showPaintButton = !data.showPaintButton;
-    })) == null ? void 0 : _a.addClass("tasktime-quick-toggle");
+    })) == null ? void 0 : _b.addClass("tasktime-quick-toggle");
     if (!parent && !context.minimalBlocks && data.activityColorsEnabled && data.activityColors.length) {
       add("Show categories", "tags", data.showMobileActivityLegend, () => {
         data.showMobileActivityLegend = !data.showMobileActivityLegend;
@@ -11866,9 +11868,9 @@ function visibilityOptions(context, parent) {
     hours3 == null ? void 0 : hours3.setAttribute("aria-pressed", String(data.hideOutsideHours));
   }
   if (data.timeBlocksEnabled && data.blockDurations[mode]) {
-    (_b = add("Time blocks", "blocks", !data.hideTimeBlocks[mode], () => {
+    (_c = add("Time blocks", "blocks", !data.hideTimeBlocks[mode], () => {
       data.hideTimeBlocks[mode] = !data.hideTimeBlocks[mode];
-    })) == null ? void 0 : _b.addClass("tasktime-blocks-toggle");
+    })) == null ? void 0 : _c.addClass("tasktime-blocks-toggle");
   }
   return options;
 }
@@ -11968,7 +11970,7 @@ function renderPlannerToolbar(context, root, isToday, useHeader = false) {
       iconButton(actions, "plus", "Add task", () => context.plugin.openTaskFromList(context.mode === "week" ? selectedDate : context.date)).addClass("tasktime-add");
     }
   }
-  const tools = toolbar.createDiv({ cls: "tasktime-nav tasktime-tools-row", attr: { role: "group", "aria-label": "Date and zoom" } });
+  const tools = toolbar.createDiv({ cls: "tasktime-nav tasktime-tools-row", attr: { role: "group", "aria-label": context.mode === "cycle" ? "Date and period" : "Date and zoom" } });
   renderPeriodNav(context, tools, selectedDate, isToday);
   if (hasTimeline) renderZoom(context, tools);
 }
@@ -12398,12 +12400,13 @@ function drawCycle(root, header, context, period, today, now, display) {
   const colors = data.activityColorsEnabled && data.activityColors.length > 0;
   if (!colors && (display.metric === "categories" || display.metric === "weekly")) display.metric = "workload";
   const calendar = data.cycleLayout === "calendar";
-  const controls = (_a = header.querySelector(".tasktime-cycle-head")) != null ? _a : header.createDiv({ cls: "tasktime-cycle-head" });
-  const views = (_b = controls.querySelector(".tasktime-cycle-views")) != null ? _b : controls.createDiv({ cls: "tasktime-cycle-views tasktime-mode-switch", attr: { role: "group", "aria-label": "Cycle details" } });
+  const summary = (_a = header.querySelector(".tasktime-cycle-stats")) != null ? _a : header.createEl("details", { cls: "tasktime-block-panel tasktime-cycle-stats" });
+  const controls = (_b = header.querySelector(".tasktime-cycle-head")) != null ? _b : header.createDiv({ cls: "tasktime-cycle-head" });
+  const views = (_c = controls.querySelector(".tasktime-cycle-views")) != null ? _c : controls.createDiv({ cls: "tasktime-cycle-views tasktime-mode-switch", attr: { role: "group", "aria-label": "Cycle details" } });
   for (const [key, label] of [["overview", "Overview"], ["tasks", "Tasks"]]) {
     const active3 = !data.hideCyclePanel && data.cyclePanelMode === key;
     const cls = "tasktime-cycle-mode-" + key;
-    const button = (_c = views.querySelector("." + cls)) != null ? _c : views.createEl("button", { cls, text: label, attr: { "data-tt-nav": "cycle-" + key } });
+    const button = (_d = views.querySelector("." + cls)) != null ? _d : views.createEl("button", { cls, text: label, attr: { "data-tt-nav": "cycle-" + key } });
     button.setAttribute("aria-pressed", String(active3));
     button.onclick = () => {
       if (active3) return;
@@ -12441,7 +12444,7 @@ function drawCycle(root, header, context, period, today, now, display) {
         group.createEl("option", { value: "untagged", text: "Uncategorized" });
       }
     }
-    const selected2 = display.metric === "categories" ? ((_d = display.category) != null ? _d : "categories") || "untagged" : display.metric;
+    const selected2 = display.metric === "categories" ? ((_e = display.category) != null ? _e : "categories") || "untagged" : display.metric;
     if (metric.value !== selected2) metric.value = selected2;
     metric.title = selected2 === "categories" ? "Each date shows the category with the most scheduled time." : "";
     metric.onchange = () => {
@@ -12461,7 +12464,6 @@ function drawCycle(root, header, context, period, today, now, display) {
   const elapsed = blocks ? blocks.elapsed / Math.max(1, blocks.minutes) : current < 0 ? today < period.start ? 0 : 1 : (current + now / 1440) / period.days.length;
   const ordinal2 = blocks ? blockPosition(blocks) : current < 0 ? elapsed ? "Finished" : "Upcoming" : "Week " + (1 + Math.floor((period.offset + current) / 7)) + "/" + period.weeks;
   const left = stripTime(stats.futureFree) + " available";
-  const summary = (_e = header.querySelector(".tasktime-cycle-stats")) != null ? _e : header.createEl("details", { cls: "tasktime-block-panel tasktime-cycle-stats" });
   if (summary.open !== display.expanded) summary.open = display.expanded;
   const title = (_f = summary.querySelector(".tasktime-block-summary")) != null ? _f : summary.createEl("summary", { cls: "tasktime-block-summary", attr: { "data-tt-nav": "time-strip" } });
   title.onclick = (event) => {

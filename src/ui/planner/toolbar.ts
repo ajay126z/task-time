@@ -62,7 +62,7 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
     }
   }
 
-  const tools = toolbar.createDiv({ cls: "tasktime-nav tasktime-tools-row", attr: { role: "group", "aria-label": "Date and zoom" } });
+  const tools = toolbar.createDiv({ cls: "tasktime-nav tasktime-tools-row", attr: { role: "group", "aria-label": context.mode === "cycle" ? "Date and period" : "Date and zoom" } });
   renderPeriodNav(context, tools, selectedDate, isToday);
   if (hasTimeline) renderZoom(context, tools);
 }

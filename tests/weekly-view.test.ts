@@ -2280,6 +2280,11 @@ it("opens Weekly Tasks directly, changes weeks and returns to the overview witho
 it("keeps Cycle block totals in the expandable time strip", () => {
   const { root, view } = cycleFixture({ timeBlocksEnabled: true, showCycleBlocks: true });
   const strip = () => root.querySelector(".tasktime-cycle-stats")! as Node & { open: boolean };
+  const controls = root.querySelector(".tasktime-cycle-controls")!;
+  expect(controls.children[0]).toBe(strip());
+  expect(controls.children[1]).toBe(root.querySelector(".tasktime-cycle-head"));
+  const shortcuts = root.querySelector(".tasktime-actions")!.querySelectorAll(".tasktime-visibility-shortcut");
+  expect(shortcuts.at(-1)?.classList.contains("tasktime-blocks-toggle")).toBe(true);
   expect(strip().open).toBe(false);
   expect(strip().querySelector(".tasktime-cycle-blocks")!.textContent).toContain("reserved");
   const summary = strip().querySelector(".tasktime-block-summary")!;

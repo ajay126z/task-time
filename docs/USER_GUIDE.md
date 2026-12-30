@@ -566,7 +566,7 @@ In both layouts, an orange dot means at least one open task. A green square mean
 
 ### Plan from Calendar or Grid
 
-Choose **Overview** or **Tasks** above Calendar or Grid. The selected week or day stays in place when you switch. TaskTime starts in Overview and remembers the last mode across restarts.
+Choose **Overview** or **Tasks** just below the time strip. In Grid, the visualization picker sits beside these buttons. The selected week or day stays in place when you switch. TaskTime starts in Overview and remembers the last mode across restarts.
 
 | Selection | Overview | Tasks |
 | --- | --- | --- |

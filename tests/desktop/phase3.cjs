@@ -971,6 +971,10 @@ module.exports = class DesktopQA extends Plugin {
           const strip = () => cycleControls().querySelector(".tasktime-block-panel");
           const cycleTitle = strip().querySelector("summary");
           const initialPosition = cycleTitle.getBoundingClientRect();
+          const cycleRect = selector => navRoot.querySelector(selector).getBoundingClientRect();
+          assert.ok(initialPosition.bottom <= cycleRect(".tasktime-cycle-head").top);
+          assert.ok(cycleRect(".tasktime-cycle-metric").left - cycleRect(".tasktime-cycle-views").right < 16);
+          assert.ok(cycleRect(".tasktime-cycle-period").left - cycleRect(".tasktime-cycle-nav").right < 16);
           assert.equal(strip().open, false);
           strip().querySelector("summary").click();
           assert.equal(strip().open, true);

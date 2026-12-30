@@ -34,6 +34,8 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
   const colors = data.activityColorsEnabled && data.activityColors.length > 0;
   if (!colors && (display.metric === "categories" || display.metric === "weekly")) display.metric = "workload";
   const calendar = data.cycleLayout === "calendar";
+  const summary = header.querySelector<HTMLDetailsElement>(".tasktime-cycle-stats") ??
+    header.createEl("details", { cls: "tasktime-block-panel tasktime-cycle-stats" });
   const controls = header.querySelector<HTMLElement>(".tasktime-cycle-head") ?? header.createDiv({ cls: "tasktime-cycle-head" });
   const views = controls.querySelector<HTMLElement>(".tasktime-cycle-views") ?? controls.createDiv({ cls: "tasktime-cycle-views tasktime-mode-switch", attr: { role: "group", "aria-label": "Cycle details" } });
   for (const [key, label] of [["overview", "Overview"], ["tasks", "Tasks"]] as const) {
@@ -100,8 +102,6 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
   const ordinal = blocks ? blockPosition(blocks)
     : current < 0 ? (elapsed ? "Finished" : "Upcoming") : "Week " + (1 + Math.floor((period.offset + current) / 7)) + "/" + period.weeks;
   const left = stripTime(stats.futureFree) + " available";
-  const summary = header.querySelector<HTMLDetailsElement>(".tasktime-cycle-stats") ??
-    header.createEl("details", { cls: "tasktime-block-panel tasktime-cycle-stats" });
   if (summary.open !== display.expanded) summary.open = display.expanded;
   const title = summary.querySelector<HTMLElement>(".tasktime-block-summary") ??
     summary.createEl("summary", { cls: "tasktime-block-summary", attr: { "data-tt-nav": "time-strip" } });
