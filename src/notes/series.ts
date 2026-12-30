@@ -43,7 +43,7 @@ export function splitSeries(edit: SeriesEdit, start: string, pattern: Pattern, t
   if (rule.stop || snapshot.rules.some(r => r.previous === rule.id)) throw new Error("Choose the current segment of the series.");
   if (start < date) throw new Error("The new schedule cannot start before " + date + ".");
   const raw = editedLines(rule.template, { ...task, done: false }, "24h", task.plainBullet ? "bullet" : "checkbox");
-  if (nested !== undefined) raw.splice(1, raw.length - 1, ...nestedLines(nested));
+  if (nested !== undefined) raw.splice(1, raw.length - 1, ...nestedLines(nested, raw));
   const id = crypto.randomUUID();
   const { block, rule: successor } = seriesBlock(pattern, { id, date: start }, raw);
   const closed = changeSchedule(snapshot.text, { id: rule.id, date }, "stop");

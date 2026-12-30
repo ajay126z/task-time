@@ -43,10 +43,15 @@ export function categoryLabel({ name, tag }: Pick<ActivityColor, "name" | "tag">
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+export function categoryRoot(value: unknown) {
+  const tag = typeof value === "string" ? normalizeActivityTag(value) : "";
+  return validActivityTag(tag) && !tag.includes("/") ? tag : "";
+}
+
 /** Suggest a nested tag only until the user takes ownership of the tag field. */
-export function suggestActivityTag(name: string) {
+export function suggestActivityTag(name: string, root = "#task") {
   const slug = name.trim().toLowerCase().replace(/[^\p{L}\p{N}_]+/gu, "-").replace(/^-|-$/g, "");
-  return slug ? "#task/" + slug : "";
+  return slug ? (categoryRoot(root) || "#task") + "/" + slug : "";
 }
 
 export function normalizeActivityTag(input: string) {
@@ -63,6 +68,9 @@ export function categoryBatch(rows: (ActivityColor & { original?: ActivityColor 
     if (!tag && !original && !name?.trim()) continue;
     if (name && /[\r\n]/.test(name)) return { error: "Enter a single line for the category name." };
     if (!validActivityTag(tag)) return { error: "Enter a single tag such as #task/work in each category." };
+    if (tag !== original?.tag && tag.split("/").length > 3) {
+      return { error: "Use at most two levels below the root, such as #task/work/meetings." };
+    }
     if (seen.has(tag.toLowerCase())) return { error: "Duplicate category tag " + tag };
     seen.add(tag.toLowerCase());
     rules.push({ tag, name, color, icon, aliases: original ? [original.tag, ...original.aliases ?? []] : [] });

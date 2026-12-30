@@ -23,6 +23,23 @@ const data = configuration({ noteHeading: "Tasks", weeklyTaskHeading: "Week" });
 const replacements = new Map([["#work", "#task/office"]]);
 const color = "#123456";
 
+it("uses a single configurable root and limits new tags to two levels below it", () => {
+  expect(data.categoryRootTag).toBe("#task");
+  const saved = configuration({ categoryRootTag: " area " });
+  expect(saved.categoryRootTag).toBe("#area");
+  expect(saved.activityColors).toEqual(data.activityColors);
+  expect(suggestActivityTag("Deep work", saved.categoryRootTag)).toBe("#area/deep-work");
+  for (const categoryRootTag of ["", "#123", "area/work", "#bad tag", null]) {
+    expect(configuration({ categoryRootTag }).categoryRootTag).toBe("#task");
+  }
+  const tag = "#area/work/meetings";
+  expect(categoryBatch([{ tag, color }]).rules).toEqual([{ tag, color }]);
+  const legacy = { tag: tag + "/daily", color };
+  expect(categoryBatch([legacy]).error).toContain("two levels");
+  expect(categoryBatch([{ ...legacy, original: legacy }]).rules).toEqual([legacy]);
+  expect(categoryBatch([{ ...legacy, original: legacy, tag: tag + "/weekly" }]).error).toContain("two levels");
+});
+
 it("saves all tags together and preserves previous colors through repeated renames and reload", () => {
   expect(data.updateCategoryNotes).toBe(false);
   const original = { tag: "#work", color, aliases: ["#job"] };

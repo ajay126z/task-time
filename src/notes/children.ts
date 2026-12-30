@@ -31,13 +31,26 @@ export function toggleChild(raw: string[], line: number, done: boolean): string[
 }
 
 /** Dialog Markdown stays inside its parent; untouched drafts are never normalized. */
-export function nestedLines(markdown: string): string[] {
+export const childIndent = "    ";
+
+// Infer the outer level once so a deeper four-space line in a legacy list
+// keeps its two-space offset relative to a two-space sibling.
+function outerIndent(raw: string[]) {
+  const children = raw.slice(1).filter(line => line.trim());
+  if (children.length && children.every(line => line.startsWith("\t"))) return "\t";
+  return children.some(line => /^ {1,3}\S/.test(line)) ? "  " : childIndent;
+}
+
+export function nestedLines(markdown: string, raw: string[] = []): string[] {
   const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
   while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
   if (!lines.some(line => line.trim())) return [];
-  return lines.map(line => line.trim() ? `  ${line}` : "");
+  const indent = outerIndent(raw);
+  return lines.map(line => line.trim() ? indent + line : "");
 }
 
 export function nestedDraft(raw: string[]): string {
-  return raw.slice(1).map(line => line.replace(/^(?: {2}|\t)/, "")).join("\n");
+  const indent = outerIndent(raw);
+  return raw.slice(1).map(line => line.startsWith(indent) ? line.slice(indent.length)
+    : line.replace(/^(?: {2}|\t)/, "")).join("\n");
 }

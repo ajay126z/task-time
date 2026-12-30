@@ -422,10 +422,12 @@ In **Settings → TaskTime → Categories**, turn on **Enable activity colors**.
 
 Cycle shows up to three category dots under each date. Select a date in **Tasks** to see its activities and category colors.
 
+**Category root tag** defaults to `#task`. Enter a single tag such as `#area` to suggest `#area/deep-work` for a new **Deep work** category. Changing the root leaves existing category tags and notes untouched. You can enter up to two levels below the root, such as `#area/work/meetings`. Each tag matches independently. Existing deeper tags still work.
+
 1. Edit any number of category rows. New configurations start with `#task/work`, `#task/meeting`, `#task/health`, `#task/personal` and `#task/break`. Existing settings stay unchanged.
 2. Choose **Add category**. Enter a **Category name** such as **Deep work**. TaskTime suggests `#task/deep-work` in **Category tag**. Edit the tag to use your own, with or without the leading `#`. Once you edit it, changing the name leaves your tag alone. Select the color dot at the start of a row. Pick one of 12 common colors in a single tap or use **Custom color** for the full color picker. A check mark identifies the selected preset. The panel shows the current color code and a preview of the category name. Press Escape to close it. The preview updates immediately and **Save all** applies your choices.
 3. Add more rows or use the trash icon to mark a category for removal. Use the undo icon to restore it before saving. An accent line marks edited rows. Check the unsaved change count and choose **Save all** once. Invalid or duplicate tags leave the entire batch available to correct. Removing a category keeps its tags in Markdown.
-4. Use a standalone tag in a title. For example, `- [ ] 09:00 - 09:30 Review proposal #task/meeting` appears as **Review proposal · Meeting**. `Meeting #task/meeting` appears as **Meeting**. TaskTime keeps the full tag in Markdown and the editable name. Matching ignores case and requires a whole tag. The first matching rule determines the color.
+4. Use a standalone tag in a title. For example, `- [ ] 09:00 - 09:30 Review proposal #task/meeting` appears as **Review proposal · Meeting**. `Meeting #task/meeting` appears as **Meeting**. TaskTime keeps the full tag in Markdown and the editable name. Matching ignores case and requires a whole tag. The first matching rule determines the color. Use the up and down arrows in **Category list** to change the order, then choose **Save all**. Reordering alone leaves note text unchanged.
 
 TaskTime uses the category name in the planner, legend, task dialog and quick picker. Leaving it blank uses the last part of the tag. Changing only the display name never edits existing notes.
 
@@ -749,10 +751,10 @@ Write indented items beneath a timed task in its Daily Note:
 
 ```markdown
 - [ ] 16:20 - 17:50 Focus #priority/medium
-  - [ ] First step
-  - [x] Finished step
-  - Reference notes
-    - Nested detail
+    - [ ] First step
+    - [x] Finished step
+    - Reference notes
+        - Nested detail
 ```
 
 Checkboxes, bullets, and numbered items retain their order and indentation. Child items are part of their parent task, not separate calendar blocks. Fenced examples are excluded.
@@ -979,7 +981,7 @@ Timed entries must be unindented list items under the first matching heading. Ma
 
 Standalone nested calendar tasks, query results, remote calendars, and tasks in other files stay outside the planner, except for the optional Weekly Note list described below.
 
-The note's date determines the calendar day. Dates in Tasks metadata remain unchanged when a task is moved. Child checklists and indented details travel with the parent entry. Add or edit their text in Markdown or in the task dialog’s **Subtasks and notes** section. Use **+ Subtask** or **+ Bullet** to append an editable row. Toggle checkboxes and type text directly. Press Enter to create the next item with the same type and indentation; text after the cursor moves into the new row. New checklist items start unchecked. Enter selects an open note suggestion first; Ctrl/Command+Enter still saves the task. Drag the grip to reorder an item with its children. Extra controls appear on row hover or focus; the handle, checkbox/bullet, and text stay visible. Touch and narrow screens keep controls accessible. Arrow buttons move items or change nesting; the type button switches between subtask and bullet. Remove items with ×, or use **Undo** to reverse a list change. Additional prose and fenced content are preserved with their item and can be edited in the note. Save writes the parent and its nested items together; Cancel leaves the note unchanged. Untouched nested content retains its original formatting. Standard child checkboxes can also be toggled in the planner.
+The note's date determines the calendar day. Dates in Tasks metadata remain unchanged when a task is moved. Child checklists and indented details travel with the parent entry. Add or edit their text in Markdown or in the task dialog’s **Subtasks and notes** section. Use **+ Subtask** or **+ Bullet** to append an editable row. New lists use four spaces per level. Existing two-space lists keep their outer indentation. Toggle checkboxes and type text directly. Press Enter to create the next item with the same type and indentation; text after the cursor moves into the new row. New checklist items start unchecked. Enter selects an open note suggestion first; Ctrl/Command+Enter still saves the task. Drag the grip to reorder an item with its children. Extra controls appear on row hover or focus; the handle, checkbox/bullet, and text stay visible. Touch and narrow screens keep controls accessible. Arrow buttons move items or change nesting; the type button switches between subtask and bullet. Remove items with ×, or use **Undo** to reverse a list change. Additional prose and fenced content are preserved with their item and can be edited in the note. Save writes the parent and its nested items together; Cancel leaves the note unchanged. Untouched nested content retains its original formatting. Standard child checkboxes can also be toggled in the planner.
 
 Reading a note never rewrites it. Editing changes only the selected entry; unrelated entries, headings, prose, and line endings are preserved. Moving, resizing, and completing preserve leading tags and trailing block references. Editing a task's title canonicalizes that entry's first line. Daily and Weekly Note copies contain no TaskTime tracking IDs. Repeat schedules and generated dates live in the separate rules note.
 

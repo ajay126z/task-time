@@ -597,9 +597,13 @@ function categoryLabel({ name, tag }) {
   const words = tag.slice(1).split("/").pop().replace(/[-_]+/g, " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
-function suggestActivityTag(name) {
+function categoryRoot(value) {
+  const tag = typeof value === "string" ? normalizeActivityTag(value) : "";
+  return validActivityTag(tag) && !tag.includes("/") ? tag : "";
+}
+function suggestActivityTag(name, root = "#task") {
   const slug = name.trim().toLowerCase().replace(/[^\p{L}\p{N}_]+/gu, "-").replace(/^-|-$/g, "");
-  return slug ? "#task/" + slug : "";
+  return slug ? (categoryRoot(root) || "#task") + "/" + slug : "";
 }
 function normalizeActivityTag(input) {
   const tag = input.trim();
@@ -614,6 +618,9 @@ function categoryBatch(rows2) {
     if (!tag && !original && !(name == null ? void 0 : name.trim())) continue;
     if (name && /[\r\n]/.test(name)) return { error: "Enter a single line for the category name." };
     if (!validActivityTag(tag)) return { error: "Enter a single tag such as #task/work in each category." };
+    if (tag !== (original == null ? void 0 : original.tag) && tag.split("/").length > 3) {
+      return { error: "Use at most two levels below the root, such as #task/work/meetings." };
+    }
     if (seen.has(tag.toLowerCase())) return { error: "Duplicate category tag " + tag };
     seen.add(tag.toLowerCase());
     rules.push({ tag, name, color, icon, aliases: original ? [original.tag, ...(_a = original.aliases) != null ? _a : []] : [] });
@@ -1157,14 +1164,22 @@ function toggleChild(raw, line, done) {
   if (!readChildItems(raw).some((item) => item.line === line && item.checked !== void 0)) throw new Error("This checklist item changed. Refresh before trying again.");
   return raw.map((text, index) => index === line ? text.replace(/^(\s+(?:[-*+]|\d+[.)])\s+\[)[ xX](\])/, `$1${done ? "x" : " "}$2`) : text);
 }
-function nestedLines(markdown) {
+var childIndent = "    ";
+function outerIndent(raw) {
+  const children = raw.slice(1).filter((line) => line.trim());
+  if (children.length && children.every((line) => line.startsWith("	"))) return "	";
+  return children.some((line) => /^ {1,3}\S/.test(line)) ? "  " : childIndent;
+}
+function nestedLines(markdown, raw = []) {
   const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
   while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
   if (!lines.some((line) => line.trim())) return [];
-  return lines.map((line) => line.trim() ? `  ${line}` : "");
+  const indent = outerIndent(raw);
+  return lines.map((line) => line.trim() ? indent + line : "");
 }
 function nestedDraft(raw) {
-  return raw.slice(1).map((line) => line.replace(/^(?: {2}|\t)/, "")).join("\n");
+  const indent = outerIndent(raw);
+  return raw.slice(1).map((line) => line.startsWith(indent) ? line.slice(indent.length) : line.replace(/^(?: {2}|\t)/, "")).join("\n");
 }
 
 // src/notes/note-store.ts
@@ -1568,7 +1583,7 @@ function splitSeries(edit, start, pattern, task, format, nested) {
   if (rule.stop || snapshot.rules.some((r) => r.previous === rule.id)) throw new Error("Choose the current segment of the series.");
   if (start < date) throw new Error("The new schedule cannot start before " + date + ".");
   const raw = editedLines(rule.template, { ...task, done: false }, "24h", task.plainBullet ? "bullet" : "checkbox");
-  if (nested !== void 0) raw.splice(1, raw.length - 1, ...nestedLines(nested));
+  if (nested !== void 0) raw.splice(1, raw.length - 1, ...nestedLines(nested, raw));
   const id = crypto.randomUUID();
   const { block, rule: successor } = seriesBlock(pattern, { id, date: start }, raw);
   const closed = changeSchedule(snapshot.text, { id: rule.id, date }, "stop");
@@ -3252,7 +3267,7 @@ ${this.data.weekStartsOn}`;
           if (conflict) throw new Error("That time is occupied. Choose another time.");
         }
         const raw = !change ? null : entry && child ? toggleChild(entry.raw, child.line, child.done) : entry ? editedLines(entry, change, clockFormat, format) : change.allDay ? [`- [${change.done ? "x" : " "}] ${change.name.replace(/\s+/g, " ").trim()}`] : [serializeNoteBlock(change, clockFormat, format)];
-        if (raw && nested !== void 0) raw.splice(1, raw.length - 1, ...nestedLines(nested));
+        if (raw && nested !== void 0) raw.splice(1, raw.length - 1, ...nestedLines(nested, raw));
         let updated;
         if (from === to && entry) {
           const section = sectionLines(splitEol(sourceText).lines, heading2);
@@ -3751,6 +3766,7 @@ function configuration(raw) {
     showBlockProgress: d.showBlockProgress !== false,
     blockSpacing: d.blockSpacing === 4 || d.blockSpacing === 6 ? d.blockSpacing : 2,
     activityColorsEnabled: d.activityColorsEnabled === true,
+    categoryRootTag: categoryRoot(d.categoryRootTag) || "#task",
     updateCategoryNotes: d.updateCategoryNotes === true,
     activityColors: activityColors(d.activityColors),
     showActivityLegend: d.showActivityLegend !== false,
@@ -4806,7 +4822,17 @@ var NestedDraft = class {
     return at;
   }
   indent(i, out = false) {
-    const delta = out ? -Math.min(2, this.depth(i)) : this.sibling(i, -1) >= 0 ? 2 : 0;
+    const depth = this.depth(i);
+    let delta;
+    if (out) {
+      let parent = i - 1;
+      while (parent >= 0 && this.depth(parent) >= depth) parent--;
+      delta = (parent < 0 ? 0 : this.depth(parent)) - depth;
+    } else {
+      const previous = this.sibling(i, -1);
+      if (previous < 0) return false;
+      delta = previous + 1 < i ? this.depth(previous + 1) - depth : childIndent.length;
+    }
     if (!delta) return false;
     this.shift(i, this.end(i), delta);
     return true;
@@ -4921,7 +4947,7 @@ var NestedEditor = class {
       }), next < 0);
       button("Indent", "\u2192", () => this.action(() => {
         this.model.indent(i);
-      }), !i);
+      }), previous < 0);
       button("Outdent", "\u2190", () => this.action(() => {
         this.model.indent(i, true);
       }), !this.model.depth(i));
@@ -5663,7 +5689,7 @@ var fields2 = {
     "daySlicesEnabled",
     "daySliceSchedule"
   ],
-  Categories: ["activityColorsEnabled", "activityColors", "updateCategoryNotes", "showActivityLegend", "showMobileActivityLegend", "showPaintButton"],
+  Categories: ["activityColorsEnabled", "activityColors", "categoryRootTag", "updateCategoryNotes", "showActivityLegend", "showMobileActivityLegend", "showPaintButton"],
   Priorities: ["prioritiesEnabled", "priorityFormat", "priorityTags"],
   "Repeating activities": [
     "repeatsEnabled",
@@ -8817,8 +8843,14 @@ function categoryRow(plugin, list2, draft, updateStatus, preview) {
     return host.createEl("input", { type: "text", value, placeholder, attr: { "aria-label": label } });
   };
   const name = field2("Category name", draft.name, "Deep work");
-  const tag = field2("Category tag", draft.tag, "#task/deep-work");
-  const remove = fields3.createEl("button", { cls: "clickable-icon tasktime-remove-category", type: "button" });
+  const tag = field2("Category tag", draft.tag, plugin.data.categoryRootTag + "/deep-work");
+  const actions = fields3.createDiv({ cls: "tasktime-category-actions" });
+  const order = actions.createDiv({ cls: "tasktime-category-order" });
+  const up = order.createEl("button", { type: "button" });
+  const down = order.createEl("button", { type: "button" });
+  (0, import_obsidian19.setIcon)(up, "chevron-up");
+  (0, import_obsidian19.setIcon)(down, "chevron-down");
+  const remove = actions.createEl("button", { cls: "clickable-icon tasktime-remove-category", type: "button" });
   const summary = fields3.createSpan({ cls: "tasktime-category-removed" });
   const aliases = (_a = draft.original) == null ? void 0 : _a.aliases;
   if (aliases == null ? void 0 : aliases.length) fields3.createSpan({ cls: "tasktime-category-aliases", text: "Also matches " + aliases.join(", ") });
@@ -8830,6 +8862,10 @@ function categoryRow(plugin, list2, draft, updateStatus, preview) {
     icon.setAttribute("aria-label", "Choose icon for " + label + " \xB7 " + iconLabel(draft.icon));
     icon.title = (_a2 = icon.getAttribute("aria-label")) != null ? _a2 : "";
     (0, import_obsidian19.setIcon)(icon, draft.icon || "image-plus");
+    up.title = "Move " + label + " up";
+    down.title = "Move " + label + " down";
+    up.setAttribute("aria-label", up.title);
+    down.setAttribute("aria-label", down.title);
     const action = draft.removed ? "Undo removal" : "Remove category";
     row.toggleClass("is-pending-removal", draft.removed);
     remove.setAttribute("aria-label", action + " \xB7 " + label);
@@ -8846,7 +8882,7 @@ function categoryRow(plugin, list2, draft, updateStatus, preview) {
   let suggest = !draft.original && !draft.tag;
   name.oninput = () => {
     draft.name = name.value;
-    if (suggest) tag.value = draft.tag = suggestActivityTag(draft.name);
+    if (suggest) tag.value = draft.tag = suggestActivityTag(draft.name, plugin.data.categoryRootTag);
     render();
   };
   tag.oninput = () => {
@@ -8860,10 +8896,26 @@ function categoryRow(plugin, list2, draft, updateStatus, preview) {
     render();
   };
   render(false);
-  return name;
+  return { row, name, up, down };
 }
 function categorySettings(plugin, row, save, preview) {
   const d = plugin.data;
+  row("Category root tag", "Used for new tag suggestions. Existing tags and notes stay unchanged. Add up to two levels below the root, such as #task/work/meetings.", (setting) => {
+    setting.addText((text) => {
+      text.setPlaceholder("#task").setValue(d.categoryRootTag);
+      text.inputEl.addEventListener("change", () => {
+        const root = categoryRoot(text.getValue());
+        text.setValue(root || d.categoryRootTag);
+        if (!root) {
+          new import_obsidian19.Notice("Enter one root tag without spaces or slashes, such as #task.");
+          return;
+        }
+        if (root === d.categoryRootTag) return;
+        d.categoryRootTag = root;
+        void plugin.persist();
+      });
+    });
+  });
   row("When changing category tags", "Aliases keep Markdown unchanged. Update tags in notes asks for confirmation before rewriting tags in Daily Notes, Weekly Notes and repeat templates.", (setting) => {
     setting.addDropdown((dd) => dd.addOption("alias", "Keep previous tags as aliases").addOption("update", "Update tags in notes").setValue(d.updateCategoryNotes ? "update" : "alias").onChange(async (value) => {
       d.updateCategoryNotes = value === "update";
@@ -8878,22 +8930,52 @@ function categorySettings(plugin, row, save, preview) {
     icon: original.icon,
     removed: false
   }));
-  row("Category list", "Choose icons and colors here. Use Blocks \u2192 Block labels to show icons on tiles. Removing a category keeps its tags in your notes.", (setting) => {
+  row("Category list", "Use the arrows to change order, then Save all. The first matching category determines the color when a title has multiple tags. Removing a category keeps its tags in your notes.", (setting) => {
     setting.settingEl.addClass("tasktime-category-editor");
     const list2 = setting.controlEl.createDiv({ cls: "tasktime-category-rows" });
     const header = list2.createDiv({ cls: "tasktime-category-header", attr: { "aria-hidden": "true" } });
     for (const text of ["Color", "Icon", "Name", "Markdown tag"]) header.createSpan({ text });
     const status = setting.controlEl.createSpan({ cls: "tasktime-category-status", attr: { role: "status" } });
+    const controls = /* @__PURE__ */ new Map();
+    const reordered = () => drafts.some((draft, index) => draft.original && draft.original !== d.activityColors[index]);
     const updateStatus = () => {
-      const count = drafts.filter(isChanged).length;
+      const count = drafts.filter(isChanged).length + Number(reordered());
       status.setText(count ? count + (count === 1 ? " unsaved change" : " unsaved changes") : "");
+      const visible = drafts.filter((item) => !item.removed);
+      for (const item of visible) {
+        const buttons = controls.get(item);
+        buttons.up.disabled = item === visible[0];
+        buttons.down.disabled = item === visible[visible.length - 1];
+      }
     };
-    for (const draft of drafts) categoryRow(plugin, list2, draft, updateStatus, preview);
+    function addRow(draft) {
+      const buttons = categoryRow(plugin, list2, draft, updateStatus, preview);
+      controls.set(draft, buttons);
+      function move(direction) {
+        var _a;
+        const from = drafts.indexOf(draft);
+        let to = from + direction;
+        while ((_a = drafts[to]) == null ? void 0 : _a.removed) to += direction;
+        if (!drafts[to]) return;
+        const target = controls.get(drafts[to]).row;
+        drafts.splice(from, 1);
+        drafts.splice(to, 0, draft);
+        list2.insertBefore(buttons.row, direction < 0 ? target : target.nextSibling);
+        updateStatus();
+        const next = direction < 0 ? buttons.up : buttons.down;
+        (next.disabled ? direction < 0 ? buttons.down : buttons.up : next).focus();
+      }
+      buttons.up.onclick = () => move(-1);
+      buttons.down.onclick = () => move(1);
+      return buttons.name;
+    }
+    drafts.forEach(addRow);
     updateStatus();
     setting.addButton((button) => button.setButtonText("Add category").onClick(() => {
       const draft = { name: "", tag: "", color: "#4789e6", removed: false };
       drafts.push(draft);
-      categoryRow(plugin, list2, draft, updateStatus, preview).focus();
+      addRow(draft).focus();
+      updateStatus();
     }));
     setting.addButton((button) => button.setButtonText("Save all").setCta().onClick(async () => {
       const batch = categoryBatch(drafts.filter((draft) => !draft.removed));
@@ -8904,7 +8986,7 @@ function categorySettings(plugin, row, save, preview) {
       button.setDisabled(true);
       try {
         const tagChanged = drafts.some((row2) => !row2.removed && row2.original && row2.original.tag !== normalizeActivityTag(row2.tag));
-        const unchanged = drafts.every((row2) => !row2.removed && row2.original && row2.original.tag === row2.tag && row2.name === categoryLabel(row2.original) && row2.color === row2.original.color && row2.icon === row2.original.icon);
+        const unchanged = !reordered() && drafts.every((row2) => !row2.removed && row2.original && row2.original.tag === row2.tag && row2.name === categoryLabel(row2.original) && row2.color === row2.original.color && row2.icon === row2.original.icon);
         const plan = d.updateCategoryNotes && (tagChanged || unchanged) ? await plugin.planCategoryUpdates(batch.rules) : void 0;
         if (plan == null ? void 0 : plan.writes.length) {
           const changes = batch.rules.flatMap((rule) => {
@@ -8920,7 +9002,7 @@ function categorySettings(plugin, row, save, preview) {
           );
           if (!approved) return;
         }
-        d.activityColors = batch.rules;
+        d.activityColors = reordered() && drafts.every((item) => item.original && !isChanged(item)) ? drafts.map((item) => item.original) : batch.rules;
         await save();
         if (plan == null ? void 0 : plan.writes.length) {
           await plugin.applyCategoryUpdates(plan, batch.rules);

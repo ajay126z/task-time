@@ -597,7 +597,7 @@ it("creates and edits nested daily tasks including a move to another note", asyn
   let task = plugin.getAllDay(sunday).find(task => task.name === "New")!;
   expect(task.children?.map(child => child.text)).toEqual(["First", "Detail", "Bullet"]);
   expect(await plugin.saveActivityEdit(sunday, saturday, task, "- [x] Updated\n- [[Project]]")).toBe(true);
-  expect(notes.get(saturday)).toContain("- [ ] New\n  - [x] Updated\n  - [[Project]]");
+  expect(notes.get(saturday)).toContain("- [ ] New\n    - [x] Updated\n    - [[Project]]");
   expect(notes.get(sunday)).not.toContain("First");
   task = plugin.getAllDay(saturday)[0];
   expect(await plugin.saveActivityEdit(saturday, saturday, task, "")).toBe(true);
@@ -608,7 +608,7 @@ it("creates and edits weekly details, keeping other tasks and sections intact", 
   expect(await plugin.addWeeklyTask(weeklyStart, "New", "- [ ] Subtask\n- Bullet")).toBe(true);
   const task = plugin.getWeeklyTasks(weeklyStart).find(task => task.name === "New")!;
   expect(await plugin.saveWeeklyTask(weeklyStart, task, "- [x] Revised\n  - Nested")).toBe(true);
-  expect(notes.get(`week:${weeklyStart}`)).toContain("- [ ] New\n  - [x] Revised\n    - Nested");
+  expect(notes.get(`week:${weeklyStart}`)).toContain("- [ ] New\n    - [x] Revised\n      - Nested");
   expect(notes.get(`week:${weeklyStart}`)).toContain("## Other\n- [ ] Leave alone");
   expect(notes.get(weeklyStart)).toBe(original);
 });
@@ -696,14 +696,14 @@ it("shows only the selected timed format and keeps bullets stateless", async () 
   const { plugin, notes } = fixture();
   plugin.data.timedTaskFormat = "bullet";
   expect(await plugin.addActivity(sunday, { name: "Read", start: 600, duration: 30 }, "- [ ] Chapter")).toBe(true);
-  expect(notes.get(sunday)).toContain("- 10:00 - 10:30 Read\n  - [ ] Chapter");
+  expect(notes.get(sunday)).toContain("- 10:00 - 10:30 Read\n    - [ ] Chapter");
   expect(plugin.getPlan(sunday)).toHaveLength(1);
   const read = () => plugin.getPlan(sunday).find(task => task.name === "Read")!;
   expect(read().plainBullet).toBe(true);
   expect(read().done).toBeUndefined();
   expect(await plugin.markBlockDone(sunday, read().id, true)).toBe(false);
   expect(await plugin.markChildDone(sunday, read().id, 1, true)).toBe(true);
-  expect(notes.get(sunday)).toContain("- 10:00 - 10:30 Read\n  - [x] Chapter");
+  expect(notes.get(sunday)).toContain("- 10:00 - 10:30 Read\n    - [x] Chapter");
   const bullet = read();
   const before = notes.get(sunday);
   plugin.data.timedTaskFormat = "checkbox";
@@ -715,7 +715,7 @@ it("shows only the selected timed format and keeps bullets stateless", async () 
   plugin.data.timedTaskFormat = "bullet";
   await plugin.syncAll();
   expect(await plugin.saveActivityEdit(sunday, sunday, { ...read(), name: "Study" })).toBe(true);
-  expect(notes.get(sunday)).toContain("- 10:00 - 10:30 Study\n  - [x] Chapter");
+  expect(notes.get(sunday)).toContain("- 10:00 - 10:30 Study\n    - [x] Chapter");
 });
 
 it("schedules all-day tasks as bullets and restores their checkbox when unscheduled", async () => {
@@ -757,13 +757,13 @@ it("plans tasks and events together in mixed mode without changing their markers
   expect(await plugin.addActivity(sunday, { name: "Write", start: 630, duration: 30 })).toBe(true);
   await plugin.syncDay(sunday);
   expect(plugin.getPlan(sunday)).toMatchObject([{ done: false }, { name: "Call", plainBullet: true }, { name: "Write", done: false }]);
-  expect(notes.get(sunday)).toContain("- 10:00 - 10:30 Call\n  - [ ] Agenda");
+  expect(notes.get(sunday)).toContain("- 10:00 - 10:30 Call\n    - [ ] Agenda");
   expect(notes.get(sunday)).toContain("- [ ] 10:30 - 11:00 Write");
   const event = plugin.getPlan(sunday)[1];
   expect(await plugin.markBlockDone(sunday, event.id)).toBe(false);
   expect(await plugin.addActivity(sunday, { name: "Conflict", start: 610, duration: 15 })).toBe(false);
   expect(await plugin.saveActivityEdit(sunday, saturday, { ...event, name: "Meeting", start: 660 })).toBe(true);
-  expect(notes.get(saturday)).toContain("- 11:00 - 11:30 Meeting\n  - [ ] Agenda");
+  expect(notes.get(saturday)).toContain("- 11:00 - 11:30 Meeting\n    - [ ] Agenda");
   expect(await plugin.markBlockDone(sunday, plugin.getPlan(sunday)[1].id)).toBe(true);
   expect(notes.get(sunday)).toContain("- [x] 10:30 - 11:00 Write");
 });
@@ -1044,7 +1044,7 @@ it("copies without overwriting the source or duplicating block IDs and resets ch
   expect(await plugin.copyActivity(sunday, id, sunday, 550)).toBe(false);
   expect(await plugin.copyActivity(sunday, id, saturday, 600)).toBe(true);
   expect(notes.get(sunday)).toBe(source);
-  expect(notes.get(saturday)).toContain("- [ ] 10:00 - 11:00 Work [[A]] #work\n  - [ ] Read\n    - Detail");
+  expect(notes.get(saturday)).toContain("- [ ] 10:00 - 11:00 Work [[A]] #work\n    - [ ] Read\n      - Detail");
   expect(await plugin.undoSchedule()).toBe(true);
   expect(notes.get(saturday)).toBe("# Created by Journals\n");
 });

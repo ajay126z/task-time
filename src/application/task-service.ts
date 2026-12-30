@@ -511,7 +511,7 @@ export class TaskService {
           : entry ? editedLines(entry, change, clockFormat, format)
           : change.allDay ? [`- [${change.done ? "x" : " "}] ${change.name.replace(/\s+/g, " ").trim()}`]
           : [serializeNoteBlock(change, clockFormat, format)];
-        if (raw && nested !== undefined) raw.splice(1, raw.length - 1, ...nestedLines(nested));
+        if (raw && nested !== undefined) raw.splice(1, raw.length - 1, ...nestedLines(nested, raw));
         let updated: string;
         if (from === to && entry) {
           const section = sectionLines(splitEol(sourceText).lines, heading);

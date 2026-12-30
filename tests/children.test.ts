@@ -25,8 +25,16 @@ it("ignores fenced examples and changes only a selected checkbox marker", () => 
 
 it("indents dialog details inside the parent and preserves deeper nesting", () => {
   const draft = "- [ ] First\n  - Nested\n- [x] Done\n\nNotes\n";
-  expect(nestedLines(draft)).toEqual(["  - [ ] First", "    - Nested", "  - [x] Done", "", "  Notes"]);
+  expect(nestedLines(draft)).toEqual(["    - [ ] First", "      - Nested", "    - [x] Done", "", "    Notes"]);
   expect(nestedLines(" \n")).toEqual([]);
-  expect(nestedLines("- One\r\n- Two")).toEqual(["  - One", "  - Two"]);
+  expect(nestedLines("- One\r\n- Two")).toEqual(["    - One", "    - Two"]);
   expect(nestedDraft(["- [ ] Parent", "  - First", "    - Nested", "\t- Tab item"])).toBe("- First\n  - Nested\n- Tab item");
+});
+
+it("round trips four-space, legacy and tabbed children without drifting", () => {
+  for (const indent of ["    ", "  ", "\t"]) {
+    const raw = ["- [ ] Task", indent + "- List", indent + indent + "- here", indent + "- End"];
+    expect(nestedDraft(raw)).toBe("- List\n" + indent + "- here\n- End");
+    expect(nestedLines(nestedDraft(raw), raw)).toEqual(raw.slice(1));
+  }
 });

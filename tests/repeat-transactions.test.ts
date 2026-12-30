@@ -454,7 +454,7 @@ it("appends the weekly team meeting block without saving the first occurrence", 
     { name: "Team meeting", plainBullet: true, start: 540, duration: 30 }, "- Review agenda");
   expect(await add()).toBe(true);
   const expected = ["```tasktime-repeat", "id: team-meeting", "start: 2026-12-14", "frequency: weekly", "interval: 1",
-    "week-start: MO", "days: MO,WE,FR", "", "- 09:00 - 09:30 Team meeting", "  - Review agenda", "```", ""].join("\r\n");
+    "week-start: MO", "days: MO,WE,FR", "", "- 09:00 - 09:30 Team meeting", "    - Review agenda", "```", ""].join("\r\n");
   expect(f.files.get(path)).toBe(template + "\r\n" + expected);
   expect(await add()).toBe(false);
   expect(f.files.get(path)).toBe(template + "\r\n" + expected);

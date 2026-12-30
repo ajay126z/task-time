@@ -1,5 +1,5 @@
 import { dateKey, parseKey } from "../domain/plan";
-import { activityColors } from "../domain/activity-colors";
+import { activityColors, categoryRoot } from "../domain/activity-colors";
 import { repeatNotePath } from "./repeat-path";
 import { DEFAULT_SLICES, parseSlices } from "../domain/day-slices";
 import { DEFAULT_WEEKEND } from "../domain/weekly";
@@ -111,6 +111,7 @@ export function configuration(raw: unknown): TaskTimeData {
     showBlockProgress: d.showBlockProgress !== false,
     blockSpacing: d.blockSpacing === 4 || d.blockSpacing === 6 ? d.blockSpacing : 2,
     activityColorsEnabled: d.activityColorsEnabled === true,
+    categoryRootTag: categoryRoot(d.categoryRootTag) || "#task",
     updateCategoryNotes: d.updateCategoryNotes === true,
     activityColors: activityColors(d.activityColors),
     showActivityLegend: d.showActivityLegend !== false,

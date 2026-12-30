@@ -1,5 +1,6 @@
 import { confirmAction } from "./confirm-action";
 import type { App } from "obsidian";
+import { childIndent } from "../notes/children";
 import { fencedLines } from "../notes/note";
 import { NoteLinkSuggest } from "./note-link-suggest";
 import { scrollDragPane } from "./calendar/all-day-drag";
@@ -52,7 +53,18 @@ export class NestedDraft {
     return at;
   }
   indent(i: number, out = false) {
-    const delta = out ? -Math.min(2, this.depth(i)) : this.sibling(i, -1) >= 0 ? 2 : 0;
+    const depth = this.depth(i);
+    let delta: number;
+    if (out) {
+      let parent = i - 1;
+      while (parent >= 0 && this.depth(parent) >= depth) parent--;
+      delta = (parent < 0 ? 0 : this.depth(parent)) - depth;
+    } else {
+      const previous = this.sibling(i, -1);
+      if (previous < 0) return false;
+      // Align with existing children when indenting under a legacy sibling.
+      delta = previous + 1 < i ? this.depth(previous + 1) - depth : childIndent.length;
+    }
     if (!delta) return false;
     this.shift(i, this.end(i), delta); return true;
   }
@@ -118,7 +130,7 @@ export class NestedEditor {
       const previous = this.model.sibling(i, -1), next = this.model.sibling(i, 1);
       button("Move up", "↑", () => this.action(() => { this.model.move(i, previous); }), previous < 0);
       button("Move down", "↓", () => this.action(() => { this.model.move(i, next, true); }), next < 0);
-      button("Indent", "→", () => this.action(() => { this.model.indent(i); }), !i);
+      button("Indent", "→", () => this.action(() => { this.model.indent(i); }), previous < 0);
       button("Outdent", "←", () => this.action(() => { this.model.indent(i, true); }), !this.model.depth(i));
       button(row.checked === undefined ? "Make subtask" : "Make bullet", row.checked === undefined ? "☑" : "•", () => this.action(() => { row.checked = row.checked === undefined ? false : undefined; row.dirty = true; }));
       button("Remove", "×", () => {

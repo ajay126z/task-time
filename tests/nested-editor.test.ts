@@ -43,3 +43,13 @@ it("Enter preserves bullet nesting and removes a selected range while splitting"
   const numbered = new NestedDraft("2. Two"); numbered.split(0, 3);
   expect(numbered.text()).toBe("2. Two\n3. ");
 });
+
+it("uses four spaces for new levels and outdents to the actual parent", () => {
+  const draft = new NestedDraft("- List\n- here\n- More");
+  draft.indent(1);
+  draft.indent(2);
+  draft.indent(2);
+  expect(draft.text()).toBe("- List\n    - here\n        - More");
+  draft.indent(2, true);
+  expect(draft.text()).toBe("- List\n    - here\n    - More");
+});
