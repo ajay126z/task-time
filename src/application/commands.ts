@@ -47,12 +47,12 @@ export function registerPlannerCommands(plugin: TaskTimePlugin, openSidebar: () 
     ["day-clock", "Open Day: Clock"], ["day-timeline", "Open Day: Timeline"], ["day-vertical", "Open Day: Vertical"],
     ["week-vertical", "Open Week: Vertical"], ["week-horizontal", "Open Week: Horizontal"], ["week-list", "Open Week: Tasks list"],
     ["previous", "Previous period"], ["next", "Next period"],
-    ["month", "Open Month"], ["cycle", "Open Cycle"], ["today", "Go to today in current view"],
+    ["month", "Open Month"], ["cycle", "Open Cycle"], ["cycle-month", "Open Cycle calendar month"], ["today", "Go to today in current view"],
   ];
   for (const [target, name] of views) plugin.addCommand({
     id: `planner-${target}`, name,
     checkCallback: (checking) => {
-      if (target === "cycle" && !plugin.data.cycleEnabled) return false;
+      if ((target === "cycle" || target === "cycle-month") && !plugin.data.cycleEnabled) return false;
       if (target === "week-horizontal" && !plugin.data.enableWeekHorizontal) return false;
       if (target === "day-timeline" && !plugin.data.showDayTimeline) return false;
       if (!checking) void plugin.openPlannerView(target);

@@ -2680,7 +2680,7 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
   content: ""; width: 6px; height: 6px; border-radius: 1px; background: var(--color-green);
 }
 .tasktime-cycle-card-row button:is(.has-open, .all-done)::after {
-  position: absolute; bottom: 2px; left: calc(50% - 3px); box-shadow: 0 0 0 1px var(--background-primary);
+  position: absolute; top: 3px; right: 3px; width: 4px; height: 4px; box-shadow: 0 0 0 1px var(--background-primary);
 }
 .tasktime-cycle-calendar-key span.has-open::before, .tasktime-cycle-card-row button.has-open::after {
   background: var(--color-orange); border-radius: 50%;
@@ -2763,3 +2763,38 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
   .tasktime-insight-list > div { grid-template-columns: 1fr auto; }
   .tasktime-insight-list > div span:first-child { grid-column: 1 / -1; }
 }
+
+/* Cycle date markers sit between the date and the capacity line. */
+.tasktime-cycle-dots {
+  display: flex; position: absolute; inset-inline: 0; bottom: 4px; justify-content: center;
+  gap: 2px; pointer-events: none;
+}
+.tasktime-cycle-dots > span {
+  width: 4px; height: 4px; border-radius: 50%; background: var(--tt-dot);
+  box-shadow: 0 0 0 1px var(--background-primary);
+}
+.tasktime-view .tasktime-cycle-card-row button.tasktime-cycle-cell { padding-bottom: 5px; }
+.tasktime-view .tasktime-cycle-grid .tasktime-cycle-row button.tasktime-cycle-cell {
+  padding-block: 1px 8px; line-height: 1.05; gap: 1px;
+}
+.tasktime-cycle-calendar.without-weeks .tasktime-cycle-card-row { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.tasktime-cycle-calendar.without-weeks .tasktime-cycle-card-row > :first-child { display: none; }
+.tasktime-cycle .tasktime-cycle-grid.without-weeks { --tt-week: 0px; }
+.tasktime-cycle-grid.without-weeks :is(.tasktime-cycle-row, .tasktime-cycle-weekdays) > :first-child { visibility: hidden; }
+.tasktime-cycle-grid.without-weeks button.tasktime-week-summary { grid-template-columns: minmax(0, 1fr) auto; }
+.tasktime-cycle-grid.without-weeks .tasktime-week-value { grid-area: 1 / 2; }
+.tasktime-cycle-grid.without-weeks .tasktime-cycle-mix { grid-area: 1 / 1; }
+.tasktime-cycle-panel.is-period-agenda { overflow-anchor: none; }
+.tasktime-cycle-panel .tasktime-cycle-scopes {
+  display: flex; width: fit-content; max-width: 100%; margin: 0 auto 4px;
+}
+.tasktime-cycle-panel.is-period-agenda .tasktime-cycle-scopes {
+  position: sticky; top: 0; z-index: 4; width: 100%; height: 34px;
+  justify-content: center; background: var(--background-primary);
+}
+.tasktime-cycle-agenda-day { min-height: 64px; }
+.tasktime-cycle-agenda-day:last-child { min-height: calc(100% - 34px); }
+.tasktime-cycle-agenda-day > .tasktime-task-list-header { top: 34px; }
+.is-mobile .tasktime-cycle-panel .tasktime-cycle-scopes button { min-height: 40px; }
+.is-mobile .tasktime-cycle-panel.is-period-agenda .tasktime-cycle-scopes { height: 44px; }
+.is-mobile .tasktime-cycle-agenda-day > .tasktime-task-list-header { top: 44px; }

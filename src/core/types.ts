@@ -94,6 +94,7 @@ export interface TaskTimeData {
   showCycleBlocks: boolean;
   excludeCycleWeekends: boolean;
   showCycleWeekNumbers: boolean;
+  hideCycleWeekNumbers: boolean;
   weekStartsOn: number;
   weekDaysShown: 1 | 2 | 3 | 4 | 5 | 6 | 7 | "workweek";
   mobileWeekDaysShown: TaskTimeData["weekDaysShown"];

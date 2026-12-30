@@ -594,11 +594,12 @@ it("registers palette destinations without opening panes during availability che
   const { plugin } = upgradeFixture(); await plugin.onload();
   const open = vi.spyOn(plugin, "openPlannerView").mockResolvedValue();
   const commands = vi.mocked(plugin.addCommand).mock.calls.map(([command]) => command).filter(command => command.id.startsWith("planner-"));
-  expect(commands).toHaveLength(13);
+  expect(commands).toHaveLength(14);
+  expect(commands.find(command => command.id === "planner-cycle-month")!.checkCallback!(false)).toBe(false);
   expect(commands.find(command => command.id === "planner-cycle")!.checkCallback!(false)).toBe(false);
   plugin.data.cycleEnabled = true;
   const ids = commands.map(command => command.id);
-  expect(new Set(ids).size).toBe(13);
+  expect(new Set(ids).size).toBe(14);
   expect(ids).toEqual(expect.arrayContaining(["planner-day-blocks", "planner-week-blocks", "planner-previous", "planner-next"]));
   for (const command of commands) expect(command.checkCallback!(true)).toBe(true);
   expect(open).not.toHaveBeenCalled();

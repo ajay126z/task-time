@@ -1,5 +1,6 @@
-import type { cyclePeriod } from "../../domain/cycle";
-import { parseKey } from "../../domain/plan";
+import { activityColor, categoryLabel } from "../../domain/activity-colors";
+import type { cycleStats, cyclePeriod } from "../../domain/cycle";
+import { formatDuration, parseKey } from "../../domain/plan";
 import { completionCounts } from "../../domain/task-details";
 import { isWeekend, weekNumber } from "../../domain/weekly";
 import { monthDays } from "../calendar/month";
@@ -10,20 +11,44 @@ const monthLabel = new Intl.DateTimeFormat(undefined, { month: "long", year: "nu
 const short = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
 const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" });
 
-export function cycleTaskStatus(plugin: PlannerContext["plugin"], day: string) {
-  const { done, total } = completionCounts([...plugin.getPlan(day), ...plugin.getAllDay(day)]);
+type Rows = ReturnType<typeof cycleStats>["rows"];
+
+export function cycleTaskStatus(plugin: PlannerContext["plugin"], day: string, minutes: ReadonlyMap<string, number>) {
+  const entries = [...plugin.getPlan(day), ...plugin.getAllDay(day)];
+  const { done, total } = completionCounts(entries);
+  const { activityColorsEnabled, activityColors } = plugin.data;
+  const categories = new Map<string, { color: string; name: string; minutes: number }>();
+  for (const entry of entries) {
+    const rule = activityColorsEnabled ? activityColor(entry.name, activityColors) : undefined;
+    const key = rule?.tag ?? "";
+    if (!categories.has(key)) categories.set(key, {
+      color: rule?.color ?? "var(--text-muted)", minutes: minutes.get(key) ?? 0,
+      name: rule ? categoryLabel(rule) : activityColorsEnabled ? "Uncategorized" : "",
+    });
+  }
+  const ranked = [...categories.values()].sort((a, b) => b.minutes - a.minutes);
   return {
     marker: total ? done === total ? "all-done" : "has-open" : "",
-    label: total ? done + " of " + total + " tasks done" : "No tasks",
+    label: [total ? done + " of " + total + " tasks done" : "No tasks",
+      entries.length > total ? (entries.length - total) + (entries.length - total === 1 ? " event" : " events") : "",
+      ...ranked.map(item => item.name)].filter(Boolean).join(" · "),
+    colors: [...new Set(ranked.map(item => item.color))].slice(0, 3),
   };
 }
 
+export function drawCycleDots(cell: HTMLElement, colors: string[]) {
+  if (!colors.length) return;
+  const dots = cell.createSpan({ cls: "tasktime-cycle-dots", attr: { "aria-hidden": "true" } });
+  for (const color of colors) dots.createSpan().style.setProperty("--tt-dot", color);
+}
+
 export function drawCycleCalendar(root: HTMLElement, { date, plugin }: PlannerContext,
-  period: ReturnType<typeof cyclePeriod>, today: string, display: CycleDisplay,
+  period: ReturnType<typeof cyclePeriod>, today: string, display: CycleDisplay, rows: Rows,
   bindWeek: (button: HTMLElement, first: string, selected: boolean, key: string) => void,
   bindDate: (button: HTMLElement, day: string, index: number) => void) {
   const { data } = plugin;
   const cards = root.createDiv({ cls: "tasktime-cycle-calendar" });
+  if (data.hideCycleWeekNumbers) cards.addClass("without-weeks");
   const indices = new Map(period.days.map((day, i) => [day, i]));
   for (const month of new Set(period.days.map(day => day.slice(0, 7)))) {
     const days = monthDays(month + "-01", data.weekStartsOn);
@@ -57,8 +82,11 @@ export function drawCycleCalendar(root: HTMLElement, { date, plugin }: PlannerCo
           row.createSpan({ cls: "tasktime-cycle-outside", text, attr: { "aria-hidden": "true" } });
           continue;
         }
-        const status = cycleTaskStatus(plugin, day);
-        const label = day + " · Week " + number + " · " + status.label;
+        const info = rows.get(day)!;
+        const status = cycleTaskStatus(plugin, day, info.categories);
+        const label = day + " · Week " + number + " · " + status.label
+          + " · " + formatDuration(info.booked) + " scheduled · " + formatDuration(info.free) + " available"
+          + (info.included ? "" : " · Excluded from totals");
         const cell = row.createEl("button", { cls: "tasktime-cycle-cell", text, attr: {
           title: label, "aria-label": label, "data-cycle-date": day, tabindex: day === date ? "0" : "-1",
           "aria-pressed": String(display.selection === "day" && date === day),
@@ -66,6 +94,7 @@ export function drawCycleCalendar(root: HTMLElement, { date, plugin }: PlannerCo
         if (day === today) cell.setAttribute("aria-current", "date");
         if (data.shadeWeekends && isWeekend(day, data.weekendDays)) cell.addClass("is-weekend");
         if (status.marker) cell.addClass(status.marker);
+        drawCycleDots(cell, status.colors);
         bindDate(cell, day, index);
       }
     }

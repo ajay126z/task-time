@@ -54,6 +54,22 @@ export function drawCyclePanel(root: HTMLElement, context: PlannerContext, perio
   const tasks = data.cyclePanelMode === "tasks";
   // The focused week is a fallback for Tasks, never an implicit selection in Overview.
   const selection = display.selection ?? (tasks ? "week" : undefined);
+  if (tasks) {
+    const scopes = root.createDiv({ cls: "tasktime-cycle-scopes tasktime-mode-switch",
+      attr: { role: "group", "aria-label": "Task scope" } });
+    for (const [key, label] of [["day", "Day"], ["week", "Week"], ["period", "Period"]] as const) {
+      const active = key === (display.periodAgenda ? "period" : selection);
+      const button = scopes.createEl("button", { text: label, attr: {
+        "aria-pressed": String(active), "data-tt-nav": "cycle-scope-" + key,
+      } });
+      button.onclick = () => {
+        if (active) return;
+        display.periodAgenda = key === "period";
+        context.selectDate(context.date, key === "week" ? "week" : "day");
+      };
+    }
+    if (display.periodAgenda) return;
+  }
   const overview = tasks ? undefined : root.createDiv({ cls: "tasktime-cycle-overview" });
   const summary = overview?.createDiv({ cls: "tasktime-cycle-summary" }) ?? root;
   const header = summary.createDiv({ cls: "tasktime-cycle-panel-head" });

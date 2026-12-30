@@ -2517,3 +2517,46 @@ it("uses the Month layout selector to replace previews with distinct category do
   expect(dots()).toHaveLength(1);
   expect(root.querySelectorAll(".tasktime-month-colors")).toHaveLength(1);
 });
+
+it.each(["grid", "calendar"])("ranks Cycle activity dots separately from checkbox status in %s", cycleLayout => {
+  const { plugin, view, cells, data } = cycleFixture({ cycleLayout, activityColorsEnabled: true, cycleWeeks: 1 });
+  Object.assign(plugin, {
+    getPlan: () => [
+      { name: "#task/meeting", plainBullet: true, start: 540, duration: 20 },
+      { name: "#task/work", plainBullet: true, start: 600, duration: 60 },
+      { name: "#task/work", plainBullet: true, start: 700, duration: 30 },
+    ],
+    getAllDay: () => [{ name: "Other", done: true }],
+  });
+  view.refresh();
+  const dots = () => cells()[0].querySelector(".tasktime-cycle-dots")!.children.map(node => node.style["--tt-dot"]);
+  expect(dots()).toEqual(["#task/work", "#task/meeting"].map(tag => data.activityColors.find(rule => rule.tag === tag)!.color).concat("var(--text-muted)"));
+  expect(cells()[0].attrs.title).toContain("1 of 1 tasks done");
+  expect(cells()[0].attrs.title).toContain("available");
+  data.activityColorsEnabled = false;
+  view.refresh();
+  expect(dots()).toEqual(["var(--text-muted)"]);
+});
+
+it.each(["grid", "calendar"])("offers Day, Week and a progressive Period agenda in %s", cycleLayout => {
+  const { root, view, cells, weeks, data } = cycleFixture({ cycleLayout, cyclePanelMode: "tasks", cyclePeriod: "year" });
+  const scope = (key: string) => root.all().find(n => n.attrs["data-tt-nav"] === "cycle-scope-" + key)!;
+  scope("day").onclick!();
+  expect(root.querySelector(".tasktime-week-task-day")).toBeNull();
+  scope("period").onclick!();
+  expect(root.querySelectorAll(".tasktime-cycle-agenda-day")).toHaveLength(365);
+  expect(root.querySelectorAll(".tasktime-task-list-header").length).toBeLessThan(30);
+  cells()[0].onclick!();
+  expect(scope("period").attrs["aria-pressed"]).toBe("true");
+  expect(root.querySelector(".is-agenda-focus")!.attrs["data-agenda-date"]).toBe("2026-01-01");
+  weeks()[0].onclick!();
+  expect(scope("week").attrs["aria-pressed"]).toBe("true");
+  view.showPlanner("cycle-month");
+  expect(data.cyclePeriod).toBe("month");
+  expect(cells()).toHaveLength(31);
+  cells()[0].onkeydown!({ key: "ArrowLeft", preventDefault() {}, stopPropagation() {} });
+  expect(cells().at(-1)!.attrs["data-cycle-date"]).toBe("2025-12-31");
+  expect(cells().at(-1)!.attrs["aria-pressed"]).toBe("true");
+  view.showPlanner("month");
+  expect(cells()).toHaveLength(0);
+});

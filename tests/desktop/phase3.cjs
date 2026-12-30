@@ -1128,6 +1128,33 @@ module.exports = class DesktopQA extends Plugin {
           view.refresh();
           assert.equal(navRoot.querySelectorAll(".tasktime-cycle-card").length, 12);
           assert.equal(cells().length, 366);
+          for (const layout of ["calendar", "grid"]) {
+            t.data.cycleLayout = layout;
+            t.data.hideCycleWeekNumbers = true;
+            view.refresh();
+            assert.equal(navRoot.querySelector(".tasktime-cycle-week").getClientRects().length === 0 ||
+              getComputedStyle(navRoot.querySelector(".tasktime-cycle-week")).visibility === "hidden", true);
+            switchMode("tasks");
+            navRoot.querySelector('[data-tt-nav="cycle-scope-period"]').click();
+            const panel = navRoot.querySelector(".tasktime-cycle-panel");
+            assert.equal(panel.querySelectorAll(".tasktime-cycle-agenda-day").length, 366);
+            assert.ok(panel.querySelectorAll(".tasktime-task-list-header").length < 100);
+            cells()[300].click();
+            const current = navRoot.querySelector(".tasktime-cycle-panel");
+            assert.equal(current.querySelector(".is-agenda-focus").dataset.agendaDate, cells()[300].dataset.cycleDate);
+            const selectedHeading = current.querySelector(".is-agenda-focus").getBoundingClientRect();
+            const scopeBar = current.querySelector(".tasktime-cycle-scopes").getBoundingClientRect();
+            assert.ok(Math.abs(selectedHeading.top - scopeBar.bottom) < 2, "Date jump aligns with the Period header");
+            current.scrollTop = 0;
+            current.dispatchEvent(new Event("scroll"));
+            assert.equal(view.date, "2036-01-01");
+            assert.equal(cells()[0].getAttribute("aria-pressed"), "true");
+            navRoot.querySelector('[data-tt-nav="cycle-scope-week"]').click();
+            assert.ok(navRoot.querySelector(".tasktime-cycle-week-picker"));
+            switchMode("overview");
+          }
+          t.data.hideCycleWeekNumbers = false;
+          pass("Cycle progressive agenda and hidden week numbers in both layouts");
           t.data.cycleLayout = "grid";
           t.data.cyclePeriod = "quarter";
           view.selectDate("2036-02-29");

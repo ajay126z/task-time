@@ -375,7 +375,14 @@ export class TaskTimeSettingTab extends PluginSettingTab {
           });
         });
       }
-      row("Calendar week numbers", "Replace week positions in the cycle with calendar week numbers.", setting => {
+      row("Hide week numbers in Cycle", "Remove the week column from Calendar and Grid. You can still choose a week in Tasks.", setting => {
+        setting.addToggle(toggle => toggle.setValue(d.hideCycleWeekNumbers).onChange(async value => {
+          d.hideCycleWeekNumbers = value;
+          await this.plugin.persist();
+          this.update();
+        }));
+      });
+      if (!d.hideCycleWeekNumbers) row("Calendar week numbers", "Replace week positions in the cycle with calendar week numbers.", setting => {
         setting.addToggle(toggle => toggle.setValue(d.showCycleWeekNumbers).onChange(async value => {
           d.showCycleWeekNumbers = value;
           await this.plugin.persist();

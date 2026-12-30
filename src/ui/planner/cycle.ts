@@ -1,8 +1,8 @@
 import { blockPosition, drawTimeBreakdown, stripTime } from "./time-strip";
-import { drawCycleCalendar, cycleTaskStatus } from "./cycle-calendar";
+import { drawCycleCalendar, drawCycleDots, cycleTaskStatus } from "./cycle-calendar";
 import { cycleStats, type cyclePeriod } from "../../domain/cycle";
 import { categoryLabel } from "../../domain/activity-colors";
-import { formatDuration, parseKey, toTime } from "../../domain/plan";
+import { addDays, formatDuration, parseKey, toTime } from "../../domain/plan";
 import { formatBlocks } from "../../domain/time-blocks";
 import { isWeekend, weekNumber } from "../../domain/weekly";
 import { bindAllDayTarget } from "../calendar/all-day-drag";
@@ -17,6 +17,7 @@ export interface CycleDisplay {
   scroll?: number;
   lastClick?: number;
   selection?: "day" | "week";
+  periodAgenda?: boolean;
   resetPanel?: boolean;
   reveal?: boolean;
 }
@@ -47,6 +48,7 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
     button.onclick = () => {
       if (active) return;
       data.cyclePanelMode = key;
+      display.periodAgenda = false;
       data.hideCyclePanel = false;
       display.lastClick = undefined;
       display.resetPanel = true;
@@ -133,6 +135,7 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
     jump.onclick = () => {
       display.scroll = root.scrollTop;
       display.lastClick = undefined;
+      display.periodAgenda = false;
       context.selectDate(selected ? date : first, selected ? undefined : "week");
       const target = jump.getAttribute("data-tt-nav");
       context.contentEl.querySelector<HTMLElement>(target ? '[data-tt-nav="' + target + '"]' : '[data-cycle-week="' + key + '"]')?.focus({ preventScroll: true });
@@ -146,18 +149,20 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
       if (!step) return;
       event.preventDefault();
       event.stopPropagation();
-      const target = period.days[index + step];
-      if (target) root.querySelector<HTMLElement>('[data-cycle-date="' + target + '"]')?.focus();
+      const inside = period.days[index + step];
+      const target = inside ?? addDays(day, step);
+      if (!inside) context.selectDate(target, "day");
+      context.contentEl.querySelector<HTMLElement>('[data-cycle-date="' + target + '"]')?.focus();
     };
     cell.onclick = event => {
-      if (day === date && display.selection === "day" && event?.detail && display.lastClick && event.timeStamp - display.lastClick < 400) {
+      if (day === context.date && display.selection === "day" && event?.detail && display.lastClick && event.timeStamp - display.lastClick < 400) {
         context.mode = "day";
         display.lastClick = undefined;
       } else {
         display.lastClick = event?.detail ? event.timeStamp : undefined;
         display.scroll = root.scrollTop;
       }
-      context.selectDate(day, display.selection === "day" && day === date ? undefined : "day");
+      context.selectDate(day, !display.periodAgenda && display.selection === "day" && day === context.date ? undefined : "day");
       context.contentEl.querySelector<HTMLElement>('[data-cycle-date="' + day + '"]')?.focus({ preventScroll: true });
     };
     bindAllDayTarget(cell, () => ({ date: day, preserveTime: true }),
@@ -168,7 +173,7 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
   legend.createSpan({ cls: "has-open", text: "Open tasks" });
   legend.createSpan({ cls: "all-done", text: "All done" });
   if (calendar) {
-    drawCycleCalendar(root, context, period, today, display, bindWeek, bindDate);
+    drawCycleCalendar(root, context, period, today, display, stats.rows, bindWeek, bindDate);
     return stats;
   }
   const weekly = display.metric === "weekly";
@@ -177,6 +182,7 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
     drawWeekLegend(root, stats, display, context);
   }
   const grid = root.createDiv({ cls: "tasktime-cycle-grid" });
+  if (data.hideCycleWeekNumbers) grid.addClass("without-weeks");
   if (weekly) grid.addClass("is-weekly-breakdown");
   const density = period.weeks <= 4 ? "large" : period.weeks <= 8 ? "medium" : period.weeks <= 13 ? "compact" : "dense";
   grid.setAttribute("data-density", density);
@@ -211,7 +217,7 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
       const day = period.days[offset + col];
       if (!day) { row.createSpan(); continue; }
       const info = stats.rows.get(day)!;
-      const status = cycleTaskStatus(plugin, day);
+      const status = cycleTaskStatus(plugin, day, info.categories);
       const amount = filter !== undefined ? info.categories.get(filter) ?? 0
         : display.metric === "availability" ? info.free : info.booked;
       if (info.included) total += amount;
@@ -231,6 +237,7 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
       cell.createSpan({ text: String(Number(day.slice(-2))) });
       if (period.weeks <= 8 && amount > 0) cell.createSpan({ cls: "tasktime-cycle-amount", text: hours(amount) });
       if (status.marker) cell.createSpan({ cls: "tasktime-cycle-count " + status.marker });
+      drawCycleDots(cell, status.colors);
       bindDate(cell, day, offset + col);
     }
     if (weekly) {

@@ -160,6 +160,7 @@ export function configuration(raw: unknown): TaskTimeData {
     showCycleBlocks: d.showCycleBlocks !== false,
     excludeCycleWeekends: d.excludeCycleWeekends !== false,
     showCycleWeekNumbers: d.showCycleWeekNumbers === true,
+    hideCycleWeekNumbers: d.hideCycleWeekNumbers === true,
     weekStartsOn: Number.isInteger(d.weekStartsOn) && d.weekStartsOn! >= 0 && d.weekStartsOn! <= 6 ? d.weekStartsOn! : 1,
     dayLayout: d.dayLayout === "blocks" || d.dayLayout === "vertical" ? d.dayLayout : "circle",
     weekLayout: d.weekLayout === "blocks" || d.weekLayout === "list" ? d.weekLayout : d.weekLayout === "horizontal" && d.enableWeekHorizontal !== false ? "horizontal" : "vertical",
