@@ -391,7 +391,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
           await this.plugin.persist();
         }));
       });
-      row("Enable time insights", "Compare this cycle with the previous cycle from View options. Enable activity colors for category breakdowns.", setting => {
+      row("Enable time insights", "Compare matching days or full cycles with an earlier period. Enable activity colors for category breakdowns.", setting => {
         setting.addToggle(toggle => toggle.setValue(d.timeInsightsEnabled).onChange(async value => {
           d.timeInsightsEnabled = value;
           await this.plugin.persist();

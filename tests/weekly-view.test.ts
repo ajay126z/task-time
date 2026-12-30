@@ -2283,6 +2283,36 @@ it("loads comparison notes only on demand and ignores late responses when naviga
   expect(root.querySelector(".tasktime-cycle-grid")).toBeTruthy();
 });
 
+it("keeps full-cycle availability while comparing elapsed days and sorting by absolute change", async () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date(2026, 11, 9, 12));
+    const { root, plugin } = cycleFixture({ cycleWeeks: 2, activityColorsEnabled: true, timeInsightsEnabled: true,
+      excludeCycleWeekends: false, dayHoursEnabled: false });
+    Object.assign(plugin, {
+      syncInsightDays: () => Promise.resolve(),
+      getPlan: (date: string) => [
+        { id: "a", name: "Write #task/work", start: 540, duration: 90 },
+        { id: "b", name: "Walk #task/health", start: 660, duration: date < "2026-12-07" ? 90 : 30 },
+      ],
+    });
+    const control = (key: string) => root.all().find(n => n.attrs["data-tt-nav"] === key)!;
+    control("insights").onclick!();
+    await Promise.resolve();
+    expect(control("insight-compare").value).toBe("progress");
+    const metrics = () => root.querySelector(".tasktime-insight-cards")!.children.map(n => n.children[1].textContent);
+    expect(metrics()).toEqual(["6h", "254h", "0%"]);
+    expect(control("insight-row-0").children[0].textContent).toBe("Work");
+    control("insight-sort").value = "change";
+    control("insight-sort").onchange!();
+    expect(control("insight-row-0").children[0].textContent).toBe("Health");
+    control("insight-compare").value = "full";
+    control("insight-compare").onchange!();
+    await Promise.resolve();
+    expect(metrics()).toEqual(["28h", "254h", "0%"]);
+  } finally { vi.useRealTimers(); }
+});
+
 it("shows activity details and compares category hours, fractional blocks and shares", async () => {
   const { root, plugin } = cycleFixture({ cycleWeeks: 2, activityColorsEnabled: true, timeInsightsEnabled: true });
   Object.assign(plugin, {
@@ -2298,6 +2328,11 @@ it("shows activity details and compares category hours, fractional blocks and sh
   const row = () => control("insight-row-0");
   const values = () => row().children.map(n => n.textContent);
   expect(values()).toEqual(["Work", "1h 30m", "30m", "+1h"]);
+  expect(root.querySelector(".tasktime-insight-cards")!.children).toHaveLength(3);
+  control("insight-capacity").onclick!();
+  expect(root.querySelector(".tasktime-insight-details")!.all().map(n => n.textContent)).toContain("Elapsed");
+  expect(root.querySelectorAll(".tasktime-insight-track").map(track => track.children.map(n => n.style["--tt-weight"])))
+    .toEqual([["90", "30"], ["30"]]);
   row().onclick!();
   const details = root.querySelector(".tasktime-insight-list")!.all().map(n => n.textContent);
   expect(details).toEqual(expect.arrayContaining(["Write · Work", "Read · Work"]));
@@ -2308,6 +2343,15 @@ it("shows activity details and compares category hours, fractional blocks and sh
   unit().value = "percent";
   unit().onchange!();
   expect(values()).toEqual(["Work", "75%", "100%", "−25 pp"]);
+  expect(root.querySelector(".tasktime-insight-track")!.children[1].classList.contains("is-muted")).toBe(true);
+  control("insight-compare").value = "custom";
+  control("insight-compare").onchange!();
+  expect(control("insight-date").attrs.max).toBe("2026-12-06");
+  control("insight-compare").value = "year";
+  control("insight-compare").onchange!();
+  await Promise.resolve();
+  expect(control("insight-compare").value).toBe("year");
+  expect(control("insight-date")).toBeUndefined();
 });
 
 it.each(["grid", "calendar"])("keeps Cycle mode independent of week and day selection in %s", cycleLayout => {

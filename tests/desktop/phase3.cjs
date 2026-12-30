@@ -1396,6 +1396,39 @@ module.exports = class DesktopQA extends Plugin {
           const insights = navRoot.querySelector(".tasktime-insights");
           assert.ok(insights.scrollWidth <= insights.clientWidth + 1, "Cycle insights overflow");
           const oldRange = insights.querySelector(".tasktime-insight-range").textContent;
+          const insightControl = key => navRoot.querySelector('[data-tt-nav="insight-' + key + '"]');
+          const oldPlan = t.getPlan;
+          try {
+            t.getPlan = date => date.endsWith("-03") ? [
+              { id: "work", name: "Write #work", start: 540, duration: 90 },
+              { id: "other", name: "Lunch", start: 750, duration: 45, plainBullet: true },
+            ] : [];
+            for (const mobile of [false, true]) {
+              body.classList.toggle("is-mobile", mobile);
+              for (const width of mobile ? phoneWidths : [280, 320, 390, 540, 760, 1100]) {
+                navRoot.style.minWidth = navRoot.style.maxWidth = width + "px";
+                view.refresh();
+                assert.equal(navRoot.querySelectorAll(".tasktime-insight-cards > div").length, 3);
+                assert.equal(navRoot.querySelectorAll(".tasktime-insight-track").length, 2);
+                insightControl("capacity").click();
+                assert.ok(navRoot.querySelector(".tasktime-insight-details"));
+                insightControl("row-0").click();
+                assert.ok(navRoot.querySelector(".tasktime-insight-list"));
+                for (const el of navRoot.querySelectorAll(".tasktime-insights, .tasktime-insight-row, .tasktime-insight-heading, .tasktime-insight-cards")) {
+                  assert.ok(el.scrollWidth <= el.clientWidth + 1, "Insights overflow " + width + " " + el.className);
+                }
+                if (mobile) assert.ok(insightControl("row-0").offsetHeight >= 44);
+                insightControl("row-0").click();
+                insightControl("capacity").click();
+              }
+            }
+            pass("Time Insights summary, strips and drill-down at six desktop and five mobile widths");
+          } finally {
+            t.getPlan = oldPlan;
+            body.removeClass("is-mobile");
+            navRoot.style.minWidth = navRoot.style.maxWidth = "320px";
+            view.refresh();
+          }
           body.addClass("is-mobile");
           try {
             for (const unit of ["percent", "blocks", "hours"]) {

@@ -1,13 +1,35 @@
 import type { Activity, TaskTimeData } from "../core/types";
+import { addDays } from "./plan";
+import { isWeekend } from "./weekly";
 import { cyclePeriod, cycleStats, shiftCycle } from "./cycle";
 
 export interface Contribution { day: string; activity: Activity; minutes: number }
 
-export function insightPeriods(date: string, data: TaskTimeData) {
-  return {
-    current: cyclePeriod(date, data).days,
-    previous: cyclePeriod(shiftCycle(date, data, -1), data).days,
-  };
+export type Comparison = "progress" | "full" | "year" | "custom";
+
+/** Keep availability scoped to the whole cycle even when comparing only elapsed dates. */
+export function insightPeriods(date: string, data: TaskTimeData, today?: string, choice?: Comparison, custom?: string) {
+  const cycle = cyclePeriod(date, data);
+  const active = !!today && cycle.start <= today && today <= cycle.end;
+  const mode = choice === "progress" && today && cycle.start > today ? "full" : choice ?? (active ? "progress" : "full");
+  const prior = shiftCycle(date, data, -1);
+  const maxDate = addDays(cycle.start, -1);
+  const customDate = custom && custom <= maxDate ? custom : prior;
+  // Week cycles retain their weekday alignment across leap years.
+  const yearStart = String(Number(cycle.start.slice(0, 4)) - 1) + cycle.start.slice(4);
+  let previous = mode === "year" && data.cyclePeriod === "weeks"
+    ? cycle.days.map(day => addDays(day, -364))
+    : cyclePeriod(mode === "year" ? yearStart : mode === "custom" ? customDate : prior, data).days;
+  let current = cycle.days;
+  if (mode === "progress") {
+    const counted = (day: string) => !data.excludeCycleWeekends || !isWeekend(day, data.weekendDays);
+    const elapsed = current.filter(day => (!today || day <= today) && counted(day));
+    const baseline = previous.filter(counted);
+    const count = Math.min(elapsed.length, baseline.length);
+    current = elapsed.slice(0, count);
+    previous = baseline.slice(0, count);
+  }
+  return { mode, active, current, previous, cycle, maxDate, customDate };
 }
 
 export function insightSummary(days: string[], data: TaskTimeData, today: string, now: number,
@@ -28,7 +50,8 @@ export function insightSummary(days: string[], data: TaskTimeData, today: string
       if (task.done) done++;
     }
   }
-  return { ...stats, days, entries, done, tasks, duration: data.cycleBlockDuration };
+  const counted = [...stats.rows.values()].filter(row => row.included).length;
+  return { ...stats, days, entries, done, tasks, counted, duration: data.cycleBlockDuration };
 }
 
 export type InsightSummary = ReturnType<typeof insightSummary>;

@@ -71,3 +71,28 @@ it("rolls up clipped minutes once and keeps previous-only children available for
     ["Calls", 30, 0], ["Design", 0, 40], ["Work only", 60, 0],
   ]);
 });
+
+it("defaults to matching counted days through today and skips configured weekends", () => {
+  const settings = configuration({ cyclePeriod: "month", excludeCycleWeekends: true, weekendDays: [0, 6] });
+  const period = insightPeriods("2028-03-31", settings, "2028-03-05");
+  expect(period.mode).toBe("progress");
+  expect(period.current).toEqual(["2028-03-01", "2028-03-02", "2028-03-03"]);
+  expect(period.previous).toEqual(["2028-02-01", "2028-02-02", "2028-02-03"]);
+  expect(period.cycle.days).toHaveLength(31);
+  expect(insightPeriods("2028-03-31", settings, "2028-04-01").mode).toBe("full");
+  expect(insightPeriods("2028-03-31", settings, "2028-02-01").mode).toBe("full");
+  expect(insightPeriods("2028-04-01", settings, "2028-04-02").current).toEqual([]);
+});
+
+it("caps progress at the shorter period and supports full, prior year and custom cycles", () => {
+  const settings = configuration({ cyclePeriod: "month", excludeCycleWeekends: false });
+  const date = "2028-03-31";
+  const progress = insightPeriods(date, settings, date);
+  expect(progress.current).toHaveLength(29);
+  expect(progress.previous).toHaveLength(29);
+  expect(insightPeriods(date, settings, date, "full").current).toHaveLength(31);
+  expect(insightPeriods("2028-02-29", settings, date, "year").previous.at(-1)).toBe("2027-02-28");
+  expect(insightPeriods(date, settings, date, "custom", "2025-06-21").previous[0]).toBe("2025-06-01");
+  expect(insightPeriods(date, settings, date, "custom", date).previous[0]).toBe("2028-02-01");
+  expect(insightPeriods(day, data, day, "year").previous[0]).toBe("2025-12-08");
+});

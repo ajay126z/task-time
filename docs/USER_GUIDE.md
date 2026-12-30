@@ -582,7 +582,7 @@ When upgrading from a version with Month settings and no Cycle preferences, Task
 Turn on **Settings → TaskTime → Cycle → Enable Cycle view**. Fresh installations start with Cycle off. Choose **Cycle** beside Week or run **TaskTime: Open Cycle**. Both **Open Month in Cycle** and **Open Cycle calendar month** select the month containing the current date selection, preserving the custom week length and anchor. Disabling Cycle returns the pane to Week.
 
 - **Custom weeks** lets you set **Cycle length** from 1 to 52 whole weeks. The default is 12 weeks. For example, 6 weeks shows 42 dates, and the arrows move by six weeks. Switching to calendar months, quarters or years preserves your chosen length and start date. On first use, the anchor is the beginning of the current week. Set **Cycle start date** to a date in your preferred first week. TaskTime aligns it with your configured week start. Periods extend forward and backward from that week and stay anchored as time passes.
-- **Calendar month** runs from the first through the last date of the selected month. Use Grid to compare weeks or Calendar to see a single month card. The arrows keep the same day of the month when possible and stop at the last day of a shorter month. Both layouts show six rows of dates. Dimmed dates from adjacent months accept clicks and drops but show no activity dots. Only the selected month contributes to totals. Time Insights compares the selected month with the previous calendar month.
+- **Calendar month** runs from the first through the last date of the selected month. Use Grid to compare weeks or Calendar to see a single month card. The arrows keep the same day of the month when possible and stop at the last day of a shorter month. Both layouts show six rows of dates. Dimmed dates from adjacent months accept clicks and drops but show no activity dots. Only the selected month contributes to totals. Time Insights can compare matching counted days or whole calendar months.
 - **Calendar quarter** shows January–March, April–June, July–September or October–December. Blank cells before and after the quarter are outside the period. Only dates in the quarter count.
 - **Calendar year** covers January 1 through December 31, including February 29 in leap years. A 52-week cycle always covers 364 days. Use Calendar for all twelve months or Grid to compare weeks, including partial weeks at both ends.
 - Open **Period** beside the date picker to choose 2, 4, 6, 8, 12, 13, 26 or 52 weeks, **Custom…** for any length from 1 to 52 weeks, **Calendar month**, **Calendar quarter** or **Calendar year**. **Set cycle start date…** switches to weeks and anchors the first week to your chosen date.
@@ -809,12 +809,27 @@ In **Settings → TaskTime → Cycle**, turn on **Enable Cycle view**, then **En
 
 Use the arrows or date picker to review earlier cycles without creating notes. Close the report with **×** to return to the selected cycle. Switching to Day or Week closes the report. To compare weeks within one cycle, enable activity colors and choose **Grid → Compare categories → Weekly distribution** in Cycle.
 
-- **Selected** and **Previous** compare consecutive cycles of your configured length or adjacent calendar months, quarters or years.
-- **Capacity** counts the days and hours included by the view’s calculation settings. **Scheduled** counts timed tasks and events within those hours, counting overlapping minutes once. **Unplanned** includes past gaps. **Available from now** counts only time still free from now onward.
-- **Tasks done** includes all-day checkboxes on counted days and timed checkboxes that intersect counted hours. Events have no completion status. All-day tasks add no scheduled minutes.
-- **Scheduled time by category** uses your configured category tags when activity colors are enabled. Unmatched time appears under Uncategorized. Expand a parent to compare its children and direct bookings. Select a child to see its share of the parent and the individual entries in both periods, including previous-only activity.
+### Choose a comparison
 
-Choose **Hours**, **Blocks** when a block length is configured, or **Percent**. A 90-minute activity counts as 1.5 one-hour blocks. Scheduled and unplanned percentages use capacity. Category percentages use scheduled time, so a change from 25% to 40% is +15 percentage points. A dash means there was no time to use as a denominator.
+- **Same progress** is the default during an active cycle. It compares the first *N* counted days through today, including today’s full schedule, with the first *N* counted days of the previous cycle. If the previous cycle has fewer counted days, both sides stop at the shorter count. For example, March 31 compared with a 28-day February uses March 1–28 when all days count.
+- **Full period** compares the entire selected cycle with its predecessor, including future bookings. This is the default for past and future cycles. Use it before the first counted day of an active cycle.
+- **Previous year** compares the full calendar month, quarter or year with its counterpart one year earlier. Week-based cycles shift back 52 weeks to align weekdays.
+- **Custom period** lets you pick a date in an earlier cycle. TaskTime compares that whole cycle with the selected one using the current period settings.
+
+Check both date ranges above the summary. **Avg per counted day** divides scheduled time by included days so months of different lengths are easier to compare.
+
+### Read the summary
+
+- **Scheduled** counts timed tasks and events in the comparison range, counting overlapping minutes once. The change is relative to the earlier period.
+- **Available** always covers free time from now through the end of the selected cycle, even when comparing only matching days. For a future cycle this includes all unbooked counted hours.
+- **Completion** counts completed checkboxes out of all eligible checkboxes. It includes all-day tasks on counted days and timed tasks that intersect counted hours. Events have no completion status.
+- Select the **capacity strip** to compare counted days, capacity, elapsed hours, scheduled and unplanned time, and task counts. Unplanned time includes past gaps. All-day tasks add no scheduled minutes.
+
+### Compare categories
+
+The two strips show each category’s share of scheduled time in the same order. Choose **Scheduled time** or **Largest change** to sort by the selected amount or the size of the difference in either direction. Select a category to highlight it in both strips. Expand a parent to compare its children and direct bookings. Select a child to see its share of the parent and individual entries from both periods. Unmatched time appears under Uncategorized.
+
+Choose **Hours**, **Blocks** when a block length is configured, or **Percent**. A 90-minute activity counts as 1.5 one-hour blocks. On mobile, **1:30** means one hour and thirty minutes. Scheduled and unplanned percentages use the comparison range’s capacity. Available uses full cycle capacity. Category percentages use scheduled time. A change from 25% to 40% is +15 percentage points (pp). A dash means there was no denominator.
 
 Insights reflect the schedule in your notes and any active repeat previews. They do not measure actual time spent or store historical snapshots. Editing an old note changes its report.
 

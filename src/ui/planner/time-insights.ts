@@ -1,5 +1,7 @@
+import { compactHours, mobileUI } from "../mobile";
+import { cycleStats } from "../../domain/cycle";
 import { categoryGroups } from "../../domain/category-groups";
-import { compareCategories, insightPeriods, insightSummary, type InsightSummary } from "../../domain/time-insights";
+import { compareCategories, insightPeriods, insightSummary, type Comparison, type InsightSummary } from "../../domain/time-insights";
 import { formatDuration, parseKey, toTime } from "../../domain/plan";
 import { displayTaskName } from "../../domain/priority";
 import { formatBlocks } from "../../domain/time-blocks";
@@ -18,12 +20,19 @@ const sign = (amount: number) => amount > 0 ? "+" : amount < 0 ? "−" : "";
 export class TimeInsights {
   open = false;
   private unit: Unit = "hours";
+  private comparison?: Comparison;
+  private custom?: string;
+  private sortChange = false;
+  private details = false;
   private expanded?: string;
+  private highlight?: string;
   private groups = new Set<string>();
   private request?: { key: string; days: Set<string>; status: "loading" | "ready" | "failed" };
 
   close() {
     this.open = false;
+    this.comparison = undefined;
+    this.highlight = undefined;
     this.request = undefined;
     this.expanded = undefined;
   }
@@ -35,23 +44,51 @@ export class TimeInsights {
   draw(root: HTMLElement, context: PlannerContext, today: string, now: number) {
     const { date, plugin } = context;
     const data = plugin.data;
-    const periods = insightPeriods(date, data);
-    const key = [periods.previous[0], ...periods.current, data.noteSource, data.journalName, data.noteHeading, data.repeatNotePath, data.repeatsEnabled].join("|");
+    const periods = insightPeriods(date, data, today, this.comparison, this.custom);
+    const { cycle, mode } = periods;
+    const days = new Set([...cycle.days, ...periods.previous]);
+    const key = [...days, data.noteSource, data.journalName, data.noteHeading, data.repeatNotePath, data.repeatsEnabled].join("|");
     const panel = root.createDiv({ cls: "tasktime-insights", attr: { role: "region", "aria-label": "Time insights" } });
     const head = panel.createDiv({ cls: "tasktime-insight-heading" });
     head.createEl("h3", { text: "Time insights" });
     const close = () => context.insights?.toggle();
     iconButton(head, "x", "Close time insights", close).setAttribute("data-tt-nav", "insight-close");
     panel.onkeydown = event => {
-      if (event.key === "Escape" && !event.defaultPrevented && event.target !== panel.querySelector("select")) {
+      if (event.key === "Escape" && !event.defaultPrevented && !(event.target as HTMLElement)?.matches?.("select, input")) {
         event.stopPropagation();
         close();
       }
     };
+    const tools = panel.createDiv({ cls: "tasktime-insight-heading tasktime-insight-tools" });
+    const compare = tools.createEl("select", { attr: { "aria-label": "Compare periods", "data-tt-nav": "insight-compare" } });
+    if (cycle.start <= today) compare.createEl("option", { text: "Same progress", value: "progress" });
+    compare.createEl("option", { text: "Full period", value: "full" });
+    compare.createEl("option", { text: "Previous year", value: "year" });
+    compare.createEl("option", { text: "Custom period", value: "custom" });
+    compare.value = mode;
+    compare.onchange = () => {
+      this.comparison = compare.value as Comparison;
+      context.render();
+    };
+    if (mode === "custom") {
+      const picker = tools.createEl("input", { type: "date", value: periods.customDate, attr: {
+        "aria-label": "Choose a date in an earlier cycle", max: periods.maxDate, "data-tt-nav": "insight-date",
+      } });
+      picker.onchange = () => {
+        if (!picker.value || !picker.reportValidity()) return;
+        this.custom = picker.value;
+        context.render();
+      };
+    }
+    if (!periods.current.length) {
+      this.request = undefined;
+      panel.createDiv({ cls: "tasktime-hint", text: "No matching counted days yet. Choose Full period to compare schedules." });
+      return;
+    }
     panel.createDiv({ cls: "tasktime-insight-range", text: dates(periods.current) });
     panel.createDiv({ cls: "tasktime-insight-caption", text: "Compared with " + dates(periods.previous) });
     if (this.request?.key !== key) {
-      const days = new Set([...periods.current, ...periods.previous]);
+      this.highlight = undefined;
       const request: NonNullable<TimeInsights["request"]> = { key, days, status: "loading" };
       this.request = request;
       this.expanded = undefined;
@@ -72,20 +109,22 @@ export class TimeInsights {
 
     const summarize = (days: string[]) => insightSummary(days, data, today, now, day => plugin.getPlan(day), day => plugin.getAllDay(day));
     const current = summarize(periods.current), previous = summarize(periods.previous);
+    // Only the remaining dates need another pass for whole-cycle availability.
+    const remaining = mode === "progress" ? cycleStats(cycle.days.filter(day => day > periods.current[periods.current.length - 1]),
+      data, today, now, day => plugin.getPlan(day)) : undefined;
+    const available = current.futureFree + (remaining?.futureFree ?? 0);
+    const capacityMinutes = current.capacity + (remaining?.capacity ?? 0);
+    const clock = mobileUI(root.ownerDocument) ? compactHours : duration;
     const block = current.duration;
     if (!block && this.unit === "blocks") this.unit = "hours";
     const unit = this.unit;
     const amount = (minutes: number, base: number) => unit === "percent" ? (base ? pct(minutes, base) + "%" : "—")
-      : unit === "blocks" && block ? formatBlocks(minutes / block) + " blk" : duration(minutes);
+      : unit === "blocks" && block ? formatBlocks(minutes / block) + " blk" : clock(minutes);
     const delta = (a: number, b: number, base: number, prior: number) => {
       if (unit === "percent" && (!base || !prior)) return "—";
       const diff = unit === "percent" ? Math.round((pct(a, base) - pct(b, prior)) * 10) / 10 : a - b;
       return sign(diff) + (unit === "percent" ? Math.abs(diff) + " pp" : amount(Math.abs(diff), base));
     };
-    const tools = panel.createDiv({ cls: "tasktime-insight-heading" });
-    tools.createSpan({ cls: "tasktime-insight-caption", text: "Counted days · " +
-      [...current.rows.values()].filter(row => row.included).length + "/" + current.days.length + " · " +
-      toTime(current.from) + "–" + (current.to === 1440 ? "24:00" : toTime(current.to)) });
     const select = tools.createEl("select", { attr: { "aria-label": "Insights units", "data-tt-nav": "insight-unit" } });
     select.createEl("option", { text: "Hours", value: "hours" });
     if (block) select.createEl("option", { text: block + "m blocks", value: "blocks" });
@@ -96,24 +135,90 @@ export class TimeInsights {
       context.render();
     };
     const cards = panel.createDiv({ cls: "tasktime-insight-cards" });
-    const card = (label: string, value: string, previousValue: string) => {
+    const card = (label: string, value: string, hint: string) => {
       const box = cards.createDiv();
       box.createSpan({ text: label });
       box.createEl("strong", { text: value });
-      box.createSpan({ text: "Previous " + previousValue });
+      box.createSpan({ text: hint });
     };
-    card("Capacity", unit === "percent" ? duration(current.capacity) : amount(current.capacity, current.capacity),
-      unit === "percent" ? duration(previous.capacity) : amount(previous.capacity, previous.capacity));
-    for (const [label, field] of [["Scheduled", "scheduled"], ["Unplanned", "unplanned"]] as const) {
-      card(label, amount(current[field], current.capacity), amount(previous[field], previous.capacity));
+    const completion = (summary: InsightSummary) => summary.tasks ? pct(summary.done, summary.tasks) + "%" : "—";
+    const average = (summary: InsightSummary) => summary.counted
+      ? duration(Math.round(summary.scheduled / summary.counted)) : "—";
+    card("Scheduled", amount(current.scheduled, current.capacity),
+      delta(current.scheduled, previous.scheduled, current.capacity, previous.capacity) + " vs prior");
+    card("Available", amount(available, capacityMinutes), cycle.end < today ? "Cycle ended" : "Through " + short.format(parseKey(cycle.end)));
+    const change = Math.round((pct(current.done, current.tasks) - pct(previous.done, previous.tasks)) * 10) / 10;
+    card("Completion", completion(current), current.tasks && previous.tasks ? sign(change) + Math.abs(change) + " pp"
+      : current.tasks ? current.done + "/" + current.tasks + " done" : "No tasks");
+
+    const capacity = panel.createEl("button", { cls: "tasktime-insight-capacity", attr: {
+      "aria-expanded": String(this.details), "data-tt-nav": "insight-capacity",
+    } });
+    const utilization = pct(current.scheduled, current.capacity);
+    capacity.createSpan({ text: current.capacity ? utilization + "% scheduled" : "No counted hours" });
+    capacity.createSpan({ cls: "tasktime-insight-meter" }).style.setProperty("--tt-share", utilization + "%");
+    capacity.createSpan({ text: duration(current.capacity) + " capacity" });
+    capacity.createSpan({ text: this.details ? "⌃" : "⌄", attr: { "aria-hidden": "true" } });
+    capacity.onclick = () => { this.details = !this.details; context.render(); };
+    const comparisonRow = (host: HTMLElement, name: string, a: string, b: string) => {
+      const row = host.createDiv({ cls: "tasktime-insight-pair" });
+      for (const text of [name, a, b]) row.createSpan({ text });
+    };
+    comparisonRow(panel, "Avg per counted day", average(current), "vs " + average(previous));
+    if (this.details) {
+      const detail = panel.createDiv({ cls: "tasktime-insight-details" });
+      comparisonRow(detail, "Metric", "Selected", "Previous");
+      comparisonRow(detail, "Counted days", String(current.counted), String(previous.counted));
+      comparisonRow(detail, "Capacity", duration(current.capacity), duration(previous.capacity));
+      comparisonRow(detail, "Elapsed", duration(current.blocks.elapsed), duration(previous.blocks.elapsed));
+      comparisonRow(detail, "Scheduled", amount(current.scheduled, current.capacity), amount(previous.scheduled, previous.capacity));
+      comparisonRow(detail, "Unplanned", amount(current.unplanned, current.capacity), amount(previous.unplanned, previous.capacity));
+      comparisonRow(detail, "Tasks done", current.done + "/" + current.tasks, previous.done + "/" + previous.tasks);
+      comparisonRow(detail, "Completion", completion(current), completion(previous));
+      detail.createDiv({ cls: "tasktime-insight-caption", text: toTime(current.from) + "–" +
+        (current.to === 1440 ? "24:00" : toTime(current.to)) + " · " +
+        (data.excludeCycleWeekends ? "Weekends excluded" : "All days") });
     }
-    card("Tasks done", current.done + "/" + current.tasks, previous.done + "/" + previous.tasks);
-    if (periods.current[periods.current.length - 1] >= today) {
-      panel.createDiv({ cls: "tasktime-insight-caption", text: "Available from now · " + amount(current.futureFree, current.capacity) });
+    const heading = panel.createDiv({ cls: "tasktime-insight-heading tasktime-insight-distribution" });
+    heading.createEl("h4", { text: "Time distribution" });
+    const groups = categoryGroups(compareCategories(current, previous), current.rules);
+    const difference = (item: typeof groups[number]) => unit === "percent"
+      ? Math.abs(pct(item.minutes, current.scheduled) - pct(item.previous, previous.scheduled))
+      : Math.abs(item.minutes - item.previous);
+    if (this.sortChange) {
+      groups.sort((a, b) => difference(b) - difference(a));
+      for (const group of groups) group.children.sort((a, b) => difference(b) - difference(a));
     }
-    panel.createEl("h4", { text: "Scheduled time by category" });
-    const categories = categoryGroups(compareCategories(current, previous), current.rules)
-      .flatMap(group => this.groups.has(group.tag) ? [group, ...group.children] : [group]);
+    if (groups.length > 1) {
+      const sort = heading.createEl("select", { attr: { "aria-label": "Sort categories", "data-tt-nav": "insight-sort" } });
+      sort.createEl("option", { text: "Scheduled time", value: "time" });
+      sort.createEl("option", { text: "Largest change", value: "change" });
+      sort.value = this.sortChange ? "change" : "time";
+      sort.onchange = () => { this.sortChange = sort.value === "change"; context.render(); };
+    }
+    const categories = groups.flatMap(group => this.groups.has(group.tag) ? [group, ...group.children] : [group]);
+    const selected = categories.find(item => item.tag === this.highlight);
+    const strip = (label: string, field: "minutes" | "previous", total: number) => {
+      const line = panel.createDiv({ cls: "tasktime-insight-strip" });
+      line.createSpan({ text: label });
+      const track = line.createDiv({ cls: "tasktime-insight-track", attr: { "aria-hidden": "true" } });
+      for (const group of groups) {
+        const parts = this.groups.has(group.tag) ? group.children : [group];
+        for (const item of parts) {
+          if (!item[field]) continue;
+          const part = track.createSpan({ attr: { title: item.name + " · " + duration(item[field]) + " · " + pct(item[field], total) + "%" } });
+          part.style.setProperty("--tt-weight", String(item[field]));
+          if (item.color) part.style.setProperty("--tt-tint", item.color);
+          if (selected && selected !== item && selected !== group) part.addClass("is-muted");
+        }
+      }
+      line.createSpan({ text: selected ? amount(selected[field], total) : unit === "blocks" ? amount(total, total) : clock(total) });
+    };
+    if (categories.length) {
+      if (selected) panel.createDiv({ cls: "tasktime-insight-caption", text: "Highlighting " + selected.name });
+      strip("Selected", "minutes", current.scheduled);
+      strip("Previous", "previous", previous.scheduled);
+    }
     if (!data.activityColorsEnabled || !data.activityColors.length) panel.createDiv({ cls: "tasktime-insight-caption",
       text: "Enable activity colors in Categories to group entries by tag." });
     if (!categories.length) panel.createDiv({ cls: "tasktime-hint", text: "No scheduled time in either period." });
@@ -129,13 +234,16 @@ export class TimeInsights {
         "aria-expanded": String(expanded), "data-tt-nav": "insight-row-" + index,
       } });
       if (parent) button.addClass("is-subcategory");
+      button.title = item.name + " · " + duration(item.minutes) + " vs " + duration(item.previous);
       button.createSpan({ text: (grouped ? expanded ? "▾ " : "▸ " : "") + item.name });
       button.createSpan({ text: amount(item.minutes, current.scheduled) });
       button.createSpan({ text: amount(item.previous, previous.scheduled) });
       button.createSpan({ text: delta(item.minutes, item.previous, current.scheduled, previous.scheduled) });
       if (item.color) button.style.setProperty("--tt-tint", item.color);
-      button.style.setProperty("--tt-share", pct(item.minutes, current.scheduled) + "%");
+      if (selected === item) button.addClass("is-highlighted");
       button.onclick = () => {
+        this.highlight = expanded ? undefined : item.tag;
+        if (grouped && expanded && item.children.some(child => child.tag === this.expanded)) this.expanded = undefined;
         if (!grouped) this.expanded = expanded ? undefined : item.tag;
         else if (expanded) this.groups.delete(item.tag);
         else this.groups.add(item.tag);
