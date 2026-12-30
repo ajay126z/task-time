@@ -47,13 +47,12 @@ export interface TaskTimeData {
   showActivityLegend: boolean;
   showMobileActivityLegend: boolean;
   blockShape: "rectangle" | "square" | "circle";
-  hideTimeBlocks: Record<"day" | "week" | "month", boolean>;
+  hideTimeBlocks: Record<"day" | "week", boolean>;
   weekBlockScope: "displayed" | "full-week" | "workweek";
-  excludeMonthBlockWeekends: boolean;
-  timeBlockCalculationRanges: Record<"day" | "week" | "month", BlockRange>;
+  timeBlockCalculationRanges: Record<"day" | "week", BlockRange>;
   daySlicesEnabled: boolean;
   daySliceSchedule: string;
-  blockDurations: Record<"day" | "week" | "month", BlockDuration | 0>;
+  blockDurations: Record<"day" | "week", BlockDuration | 0>;
   gridLightVisibility: number;
   gridDarkVisibility: number;
   showDayTasks: boolean;
@@ -61,9 +60,6 @@ export interface TaskTimeData {
   hideDayAllDay: boolean;
   hideWeekAllDay: boolean;
   hideWeeklyNoteTasks: boolean;
-  continuousMonthAgenda: boolean;
-  monthLayout: "detailed" | "compact";
-  showMonthWeeks: boolean;
   showDayTimeline: boolean;
   enableWeekHorizontal: boolean;
   repeatsEnabled: boolean;

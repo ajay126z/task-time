@@ -38,15 +38,13 @@ Prefer to start on the calendar? Drag across free time from 09:00 to 11:00 and t
 
 **Week** offers vertical and horizontal timelines, Blocks and a task list. Set the number of days separately for desktop and mobile. With [Weekly Tasks](docs/USER_GUIDE.md#checklists-bullets-and-weekly-task-lists) enabled, drag an item from your Weekly Note to the day you want to do it.
 
-**Month** offers **Detailed** for activity previews and completion counts, and **Compact** for dates with category dots. Select a date to see its agenda, move an entry to another day, or click a week number to open the week.
+**[Cycle](docs/USER_GUIDE.md#cycle-view)** covers a calendar month, quarter, year or 1–52 weeks. Enable it under **Settings → TaskTime → Cycle**. Choose **Calendar** for month cards with category dots or **Grid** to compare workload, availability and categories across weeks.
 
-![May calendar with week numbers, shaded weekends and the May 15 agenda below](docs/images/month.png)
-
-**[Cycle](docs/USER_GUIDE.md#cycle-view)** shows 1–52 weeks or a calendar month, quarter or year. It defaults to 12 weeks when enabled. Use the period menu to change the length. Choose **Calendar** for month cards or **Grid** to compare workload, free time or categories across weeks. Use **Overview** to review time and completion, then switch to **Tasks** to plan a day, a week or the entire period. Calendar and Grid show category dots beneath dates. Tap a date or week number to see its tasks. Turn on **Continuous cycle agenda** with the **Period** button in Tasks to keep scrolling through later dates. This is off by default. Detailed previews remain available in Month. Run **TaskTime: Open Cycle calendar month** for the selected month. The separate Month view remains available. TaskTime remembers your mode after restart. Enable it under **Settings → TaskTime → Cycle**.
+For a monthly agenda, choose **Cycle → Period → Calendar month → Tasks**. Select a date or week number to see its tasks. Turn on **Period** in the task panel to scroll through the rest of the month. Existing Month hotkeys open this period in Cycle.
 
 Open **TaskTime: Open weekly planner in main pane** for a full tab. The ribbon opens the sidebar. On a phone, swipe the date bar to navigate. In the main pane, tap the grid in the header to change layouts. In the sidebar, full screen or a pane with a hidden header, use the layout and eye buttons in the planner.
 
-On desktop, turn on **Tasks list** in Day or Week to plan beside your calendar. Drag the divider to resize the panel or drag a task onto a free time. Month uses the same layout for its agenda. Choose the panel position in **Settings → TaskTime → Appearance**. Click the zoom percentage to choose a preset.
+On desktop, turn on **Tasks list** in Day or Week to plan beside your calendar. Drag the divider to resize the panel or drag a task onto a free time. Cycle uses the same layout for its agenda. Choose the panel position in **Settings → TaskTime → Appearance**. Click the zoom percentage to choose a preset.
 
 ## Make it yours
 
@@ -54,7 +52,7 @@ On desktop, turn on **Tasks list** in Day or Week to plan beside your calendar. 
 | --- | --- |
 | Compare weeks within a cycle | With activity colors enabled, choose **Cycle → Grid → Compare categories**. Use **Weekly distribution** to compare time across weeks or **Dominant category** to see which category took the most time each day. |
 | Compare planning cycles | Enable [Time insights](docs/USER_GUIDE.md#time-insights) in Cycle to compare scheduled time and category totals with the previous cycle. |
-| See how much time is free | Enable [Time blocks](docs/USER_GUIDE.md#time-blocks). See unscheduled minutes in Day, Week, Month and Cycle. Expand the strip to compare total bookings with time booked ahead. |
+| See how much time is free | Enable [Time blocks](docs/USER_GUIDE.md#time-blocks). See unscheduled minutes in Day, Week and Cycle. Expand the strip to compare total bookings with time booked ahead. |
 | Color activities by project | In [Categories](docs/USER_GUIDE.md#activity-colors), give a tag like `#task/work` a name and color. Select it in the legend to highlight matching entries. |
 | Schedule recurring meetings | Enable [Repeating activities](docs/USER_GUIDE.md#repeating-tasks-and-events) and choose a rules note. Preview future dates before creating copies. |
 | Show [category icons](docs/USER_GUIDE.md#category-icons) | Choose an icon beside the category color, then select **Icon only** or **Icon and text** under **Blocks → Block labels**. |

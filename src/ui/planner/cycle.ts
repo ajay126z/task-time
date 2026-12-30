@@ -182,7 +182,6 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
     const label = day + " · " + status.label + " · Outside this month";
     const cell = row.createEl("button", { cls: "tasktime-cycle-adjacent", text: String(Number(day.slice(-2))),
       attr: { title: label, "aria-label": label, tabindex: "-1" } });
-    drawCycleDots(cell, status.colors);
     bindDate(cell, day, -1);
   }
   const legend = (calendar ? root : details).createDiv({ cls: "tasktime-cycle-calendar-key" });

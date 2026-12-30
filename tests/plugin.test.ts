@@ -151,6 +151,36 @@ function upgradeFixture(failArchive = false) {
   Object.assign(plugin.app.workspace, { onLayoutReady: vi.fn() });
   return { plugin, archives, events };
 }
+it("upgrades Month preferences once without touching any notes", async () => {
+  const { plugin, events, archives } = upgradeFixture();
+  const saved = {
+    schemaVersion: 9, continuousMonthAgenda: true, showMonthWeeks: false, excludeMonthBlockWeekends: true,
+    blockDurations: { day: 15, week: 30, month: 10 }, hideTimeBlocks: { day: true, month: true },
+    timeBlockCalculationRanges: { month: "full-day" }, noteHeading: "My plan",
+  };
+  vi.mocked(plugin.loadData).mockResolvedValue(saved);
+  await plugin.onload();
+  expect(events).toEqual(["config"]);
+  expect(archives.size).toBe(0);
+  expect(plugin.app.vault.create).not.toHaveBeenCalled();
+  const migrated = vi.mocked(plugin.saveData).mock.calls[0][0];
+  expect(migrated).toMatchObject({
+    cycleEnabled: true, cyclePeriod: "month", cyclePanelMode: "tasks", cycleLayout: "calendar",
+    continuousCycleAgenda: true, hideCycleWeekNumbers: true, excludeCycleWeekends: true,
+    cycleRange: "full-day", cycleBlockDuration: 10, showCycleBlocks: false, noteHeading: "My plan",
+    hideTimeBlocks: { day: true }, blockDurations: { day: 15, week: 30 },
+  });
+  for (const key of ["continuousMonthAgenda", "showMonthWeeks", "excludeMonthBlockWeekends",
+    "blockDurations.month", "timeBlockCalculationRanges.month", "hideTimeBlocks.month"]) {
+    expect(migrated).not.toHaveProperty(key);
+  }
+  const next = upgradeFixture();
+  vi.mocked(next.plugin.loadData).mockResolvedValue(JSON.parse(JSON.stringify(migrated)));
+  await next.plugin.onload();
+  expect(next.events).toEqual([]);
+  expect(next.plugin.data).toEqual(migrated);
+});
+
 it("archives legacy data before replacing it with configuration, without overwriting an existing note", async () => {
   const { plugin, archives, events } = upgradeFixture();
   archives.set("TaskTime legacy recovery.md", "Existing user note");
@@ -595,6 +625,7 @@ it("registers palette destinations without opening panes during availability che
   const open = vi.spyOn(plugin, "openPlannerView").mockResolvedValue();
   const commands = vi.mocked(plugin.addCommand).mock.calls.map(([command]) => command).filter(command => command.id.startsWith("planner-"));
   expect(commands).toHaveLength(14);
+  expect(commands.find(command => command.id === "planner-month")!.checkCallback!(true)).toBe(false);
   expect(commands.find(command => command.id === "planner-cycle-month")!.checkCallback!(false)).toBe(false);
   expect(commands.find(command => command.id === "planner-cycle")!.checkCallback!(false)).toBe(false);
   plugin.data.cycleEnabled = true;
@@ -604,7 +635,7 @@ it("registers palette destinations without opening panes during availability che
   for (const command of commands) expect(command.checkCallback!(true)).toBe(true);
   expect(open).not.toHaveBeenCalled();
   commands.find(command => command.id === "planner-month")!.checkCallback!(false);
-  expect(open).toHaveBeenCalledWith("month");
+  expect(open).toHaveBeenCalledWith("cycle-month");
   plugin.data.enableWeekHorizontal = false; plugin.data.showDayTimeline = false;
   expect(commands.find(command => command.id === "planner-week-horizontal")!.checkCallback!(true)).toBe(false);
   expect(commands.find(command => command.id === "planner-day-timeline")!.checkCallback!(false)).toBe(false);

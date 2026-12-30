@@ -50,7 +50,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
         render(setting);
       } });
     };
-    const rangeRow = (mode: "day" | "week" | "month" | "cycle", name: string) => {
+    const rangeRow = (mode: "day" | "week" | "cycle", name: string) => {
       row(name, "When day hours are disabled, all 24 hours count.", setting => {
         setting.addDropdown(dd => dd
           .addOption("calendar", "Follow calendar visibility")
@@ -174,7 +174,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
         });
       });
     });
-    row("Weekend days", "Select days to shade or exclude in Week and Month. Workweek hides these days. Leave at least one working day.", setting => {
+    row("Weekend days", "Select days to shade or exclude in Week and Cycle. Workweek hides these days. Leave at least one working day.", setting => {
       setting.controlEl.addClass("tasktime-weekend-picker");
       for (let offset = 0; offset < 7; offset++) {
         const day = (d.weekStartsOn + offset) % 7;
@@ -197,7 +197,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
         });
       }
     });
-    row("Shade weekends", "Shade selected weekend days in Week calendars, Week task lists and the Month calendar. Block counts follow their own settings.", setting => {
+    row("Shade weekends", "Shade selected weekend days in Week calendars, Week task lists and Cycle calendars. Block counts follow their own settings.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.shadeWeekends).onChange(async value => {
         d.shadeWeekends = value;
         previews.paint("calendar");
@@ -314,27 +314,11 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       }));
     });
 
-    page(views, "Month", () => d.continuousMonthAgenda ? "Continuous" : "Selected day", "Agenda and week numbers");
-    group("Calendar and agenda");
-    row("Month layout", "Detailed shows activity previews. Compact shows dates and activity dots.", setting => {
-      setting.addDropdown(dd => dd.addOption("detailed", "Detailed").addOption("compact", "Compact")
-        .setValue(d.monthLayout).onChange(async value => {
-          d.monthLayout = value === "compact" ? "compact" : "detailed";
-          await this.plugin.persist();
-        }));
-    });
-    row("Continuous Month agenda", "Scroll through the month and highlight the focused date. Turn off to show only the selected day's tasks.", setting => {
-      setting.addToggle(toggle => toggle.setValue(d.continuousMonthAgenda).onChange(async value => { d.continuousMonthAgenda = value; await this.plugin.persist(); }));
-    });
-    row("Show week numbers in Month", "Show week numbers and links that open Week view.", setting => {
-      setting.addToggle(toggle => toggle.setValue(d.showMonthWeeks).onChange(async value => { d.showMonthWeeks = value; await this.plugin.persist(); }));
-    });
-
     const weekLabel = (weeks: number) => weeks === 1 ? "1 week" : weeks + " weeks";
     page(views, "Cycle", () => d.cycleEnabled ? d.cyclePeriod === "weeks" ? weekLabel(d.cycleWeeks) : calendarPeriodLabels[d.cyclePeriod] : "Off",
       "Long-term planning, available time and time insights");
     group("Planning period");
-    row("Enable Cycle view", "Add Cycle beside Month. Browsing a cycle reads existing notes without creating new ones.", setting => {
+    row("Enable Cycle view", "Add Cycle beside Week for calendar months and longer periods. Browsing a cycle reads existing notes without creating new ones.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.cycleEnabled).onChange(async value => {
         d.cycleEnabled = value;
         if (value && !d.cycleAnchor) d.cycleAnchor = weekStart(dateKey(new Date()), d.weekStartsOn);
@@ -480,7 +464,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
 
     page(planning, "Time blocks", () => enabled(d.timeBlocksEnabled), "Durations, progress, counting rules and day slices");
     group("Progress summary");
-    row("Enable time blocks", "Show progress and availability in Day, Week, Month and enabled Cycle views.", setting => {
+    row("Enable time blocks", "Show progress and availability in Day, Week and enabled Cycle views.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.timeBlocksEnabled).onChange(async value => {
         d.timeBlocksEnabled = value;
         await this.plugin.persist();
@@ -492,7 +476,6 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       for (const [mode, label, desc] of [
         ["day", "Day", "Sets the Day strip, day slices and Blocks layout. With Off, the layout uses 10 minutes."],
         ["week", "Week", "Sets the Week strip and Blocks layout. With Off, the layout uses 60 minutes."],
-        ["month", "Month", "Applies to the month summary and date tooltips."],
       ] as const) {
         row(`${label} blocks`, desc, setting => {
           setting.addDropdown(dd => {
@@ -524,7 +507,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
         });
         if (d.dayHoursEnabled && d.showCycleBlocks) rangeRow("cycle", "Cycle block calculation range");
       }
-      if (d.blockDurations.week || d.blockDurations.month) group("Counting rules");
+      if (d.blockDurations.week) group("Counting rules");
       if (d.blockDurations.week) row("Week block calculation scope", "Count displayed dates, all seven days or only working days in the week containing the first displayed date.", setting => {
         setting.addDropdown(dd => dd
           .addOption("displayed", "Displayed days")
@@ -532,15 +515,6 @@ export class TaskTimeSettingTab extends PluginSettingTab {
           .addOption("workweek", "Exclude weekends")
           .setValue(d.weekBlockScope).onChange(async value => {
             d.weekBlockScope = value === "full-week" || value === "workweek" ? value : "displayed";
-            await this.plugin.persist();
-          }));
-      });
-      if (d.blockDurations.month) row("Month block calculation scope", "Choose whether your selected weekend days count, regardless of weekend shading.", setting => {
-        setting.addDropdown(dd => dd
-          .addOption("full-month", "Full month")
-          .addOption("weekdays", "Exclude weekends")
-          .setValue(d.excludeMonthBlockWeekends ? "weekdays" : "full-month").onChange(async value => {
-            d.excludeMonthBlockWeekends = value === "weekdays";
             await this.plugin.persist();
           }));
       });

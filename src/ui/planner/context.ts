@@ -9,7 +9,7 @@ export interface PlannerContext {
   readonly inSidebar: boolean;
   readonly screen?: { readonly active: boolean; toggle(): void };
   readonly priorityTags: Record<TaskPriority, string>;
-  mode: "day" | "week" | "month" | "cycle";
+  mode: "day" | "week" | "cycle";
   date: string;
   readonly displayedDays: string[];
   zoom: number;
@@ -23,7 +23,6 @@ export interface PlannerContext {
   readonly collapsedAllDay: Set<string>;
   busy: boolean;
   dirty: boolean;
-  monthListJump: boolean;
   captureSpan: { start: number; duration: number } | undefined;
   centerTimeline: boolean;
   readonly brush: import("../../domain/block-paint").Brush;
@@ -40,7 +39,7 @@ export interface PlannerContext {
   readonly contentEl: HTMLElement;
   clockRatio: number;
   weekRatio: number;
-  monthRatio: number;
+  cycleRatio: number;
   render(): void;
   syncVisible(): void;
   selectDate(date: string, selection?: "day" | "week"): void;

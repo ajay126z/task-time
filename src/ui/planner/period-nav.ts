@@ -34,7 +34,7 @@ export function movePeriod(context: NavContext, step: number) {
   }
   const count = mode === "week" ? weekStep(context.plugin.data) : 1;
   const anchor = mode === "week" && count < 7 ? context.displayedDays[0] : date;
-  context.selectDate(mode === "month" ? shiftMonth(date, step) : addDays(anchor, step * count));
+  context.selectDate(addDays(anchor, step * count));
 }
 
 export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: string, isToday: boolean, minimal = false) {
@@ -44,7 +44,7 @@ export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: s
   const count = mode === "week" ? weekStep(context.plugin.data) : 1;
   const shortWeek = mode === "week" && count < 7;
   const anchor = shortWeek ? context.displayedDays[0] : date;
-  const period = shortWeek ? (count === 1 ? "day" : `${count} days`) : mode;
+  const period = cycle && context.plugin.data.cyclePeriod === "month" ? "month" : shortWeek ? (count === 1 ? "day" : `${count} days`) : mode;
   const move = (step: number) => movePeriod(context, step);
   if (mobileUI(nav.ownerDocument)) bindDateSwipe(nav, move);
   const previous = iconButton(nav, "chevron-left", `Previous ${period}`, () => move(-1));
@@ -55,7 +55,7 @@ export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: s
   center.setAttribute("data-tt-nav", "today");
   const today = dateKey(new Date());
   const current = cycle ? cycle.days.includes(today) : mode === "week" ? context.displayedDays.includes(today)
-    : mode === "month" ? date.slice(0, 7) === today.slice(0, 7) : isToday;
+    : isToday;
   if (current) center.setAttribute("aria-current", "date");
   center.onclick = () => {
     if (mode === "day" && (minimal || context.plugin.data.dayLayout !== "circle")) {

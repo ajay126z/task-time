@@ -1,6 +1,5 @@
 import { weekStart } from "../../domain/weekly";
 import type { Menu } from "obsidian";
-import { viewBlockDuration } from "../../core/config";
 import type { PlannerContext } from "./context";
 import { iconButton, mobileMenuTrigger, oncePerOpening, showPlannerMenu } from "./icon-button";
 
@@ -73,9 +72,7 @@ function visibilityOptions(context: VisibilityContext, parent?: HTMLElement) {
   if (mode === "week" && data.weeklyTasksEnabled) {
     add("Weekly Tasks", "calendar-check", !data.hideWeeklyNoteTasks, () => { data.hideWeeklyNoteTasks = !data.hideWeeklyNoteTasks; });
   }
-  if (mode !== "month") {
-    add("All-day tasks", "sun", !context.hideAllDay, () => { context.hideAllDay = !context.hideAllDay; });
-  }
+  add("All-day tasks", "sun", !context.hideAllDay, () => { context.hideAllDay = !context.hideAllDay; });
   if (hasTimeline) {
     const blocks = (mode === "day" ? data.dayLayout : data.weekLayout) === "blocks";
     add(blocks ? "Paint" : "Quick add", blocks ? "paintbrush" : "zap", data.showPaintButton, () => {
@@ -88,12 +85,9 @@ function visibilityOptions(context: VisibilityContext, parent?: HTMLElement) {
     }
     add("Tasks list", "list-checks", context.showTasks, () => { context.showTasks = !context.showTasks; });
   }
-  const monthTimer = mode === "month" && data.timeBlockCalculationRanges.month === "calendar" && !!viewBlockDuration(data, mode);
-  if (data.dayHoursEnabled && (hasTimeline || monthTimer)) {
-    const title = monthTimer ? "Count day hours only" : "Day hours only";
-    const tooltip = monthTimer
-      ? (data.hideOutsideHours ? "Count all 24 hours per day" : "Count configured day hours only")
-      : (data.hideOutsideHours ? "Show hours outside day hours" : "Hide hours outside day hours");
+  if (data.dayHoursEnabled && hasTimeline) {
+    const title = "Day hours only";
+    const tooltip = data.hideOutsideHours ? "Show hours outside day hours" : "Hide hours outside day hours";
     const hours = add(title, "timer", data.hideOutsideHours, () => {
       data.hideOutsideHours = !data.hideOutsideHours;
       context.centerTimeline = true;

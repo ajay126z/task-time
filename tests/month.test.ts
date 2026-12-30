@@ -31,12 +31,34 @@ it("numbers weeks at year boundaries with the configured week start", () => {
 });
 
 it("defaults continuous agenda off and preserves explicit choices", () => {
-  expect(configuration(null).continuousMonthAgenda).toBe(false);
-  expect(configuration({ continuousMonthAgenda: false }).continuousMonthAgenda).toBe(false);
-  expect(configuration(JSON.parse(JSON.stringify(configuration({ continuousMonthAgenda: false })))).continuousMonthAgenda).toBe(false);
+  expect(configuration(null).continuousCycleAgenda).toBe(false);
+  expect(configuration({ continuousMonthAgenda: false }).continuousCycleAgenda).toBe(false);
+  expect(configuration(JSON.parse(JSON.stringify(configuration({ continuousMonthAgenda: false })))).continuousCycleAgenda).toBe(false);
 });
 
 it("defaults week numbers on and weekly note integration off", () => {
-  expect(configuration(null)).toMatchObject({ showMonthWeeks: true, weeklyTasksEnabled: false });
-  expect(configuration({ showMonthWeeks: false, weeklyTasksEnabled: true })).toMatchObject({ showMonthWeeks: false, weeklyTasksEnabled: true });
+  expect(configuration(null)).toMatchObject({ hideCycleWeekNumbers: false, weeklyTasksEnabled: false });
+  expect(configuration({ showMonthWeeks: false, weeklyTasksEnabled: true })).toMatchObject({ hideCycleWeekNumbers: true, weeklyTasksEnabled: true });
+});
+
+it.each(["detailed", "compact"])("maps %s to calendar without retaining a standalone layout", monthLayout => {
+  const data = configuration({ monthLayout, showMonthWeeks: true });
+  expect(data).toMatchObject({ cycleLayout: "calendar", cyclePeriod: "month", cycleEnabled: true,
+    showCycleWeekNumbers: true, excludeCycleWeekends: false });
+  expect(data).not.toHaveProperty("monthLayout");
+  expect(configuration(data)).toEqual(data);
+});
+
+it.each([0, 10, 15, 30, 60])("imports a Month block duration of %i minutes", month => {
+  const data = configuration({ blockDurations: { month } });
+  expect(data.cycleBlockDuration).toBe(month || 60);
+  expect(data.showCycleBlocks).toBe(month > 0);
+  expect(configuration(data)).toEqual(data);
+});
+
+it.each(["calendar", "day-hours", "full-day"])("imports the %s range while keeping explicit Cycle choices", month => {
+  const data = configuration({ cycleEnabled: false, cyclePeriod: "year", continuousCycleAgenda: false,
+    continuousMonthAgenda: true, timeBlockCalculationRanges: { month } });
+  expect(data).toMatchObject({ cycleEnabled: false, cyclePeriod: "year", cycleRange: month, continuousCycleAgenda: false });
+  expect(configuration(data)).toEqual(data);
 });

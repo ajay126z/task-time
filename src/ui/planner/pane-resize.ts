@@ -1,16 +1,16 @@
 import { mobileUI } from "../mobile";
 import type { PlannerContext } from "./context";
-type PaneContext = Pick<PlannerContext, "mode" | "plugin" | "monthRatio" | "weekRatio" | "clockRatio" | "render" | "contentEl" | "busy">;
+type PaneContext = Pick<PlannerContext, "mode" | "plugin" | "cycleRatio" | "weekRatio" | "clockRatio" | "render" | "contentEl" | "busy">;
 
 /** Pointer and keyboard resizing share the same view-owned ratios. */
 export function resizePlannerPanes(context: PaneContext, split: HTMLElement, upper: HTMLElement, divider: HTMLElement, lower: HTMLElement, weekly: boolean) {
-  const monthly = context.mode === "month" || context.mode === "cycle";
-  const ratio = () => monthly ? context.monthRatio : weekly ? context.weekRatio : context.clockRatio;
-  const setRatio = (value: number) => { if (monthly) context.monthRatio = value; else if (weekly) context.weekRatio = value; else context.clockRatio = value; };
+  const cycle = context.mode === "cycle";
+  const ratio = () => cycle ? context.cycleRatio : weekly ? context.weekRatio : context.clockRatio;
+  const setRatio = (value: number) => { if (cycle) context.cycleRatio = value; else if (weekly) context.weekRatio = value; else context.clockRatio = value; };
   const storage = context.mode === "cycle" ? context.plugin.app : undefined;
   const mobileCycle = context.mode === "cycle" && mobileUI(context.contentEl.ownerDocument);
   const key = mobileCycle ? "tasktime:panel-height:cycle-mobile" : "tasktime:panel-height:cycle";
-  const defaultRatio = context.mode === "month" && context.plugin.data.monthLayout === "compact" ? 50 : monthly && !mobileCycle ? 70 : 60;
+  const defaultRatio = cycle && !mobileCycle ? 70 : 60;
   const saved: unknown = storage?.loadLocalStorage?.(key);
   if (typeof saved === "number" && saved >= 20 && saved <= 80) setRatio(saved);
   const commit = () => {

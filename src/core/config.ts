@@ -59,21 +59,35 @@ export function newEntryType(data: Pick<TaskTimeData, "timedTaskFormat" | "defau
   return data.timedTaskFormat === "bullet" ? "event" : "task";
 }
 
+// Read pre-Cycle fields only at the configuration boundary.
+type LegacyMonth = {
+  continuousMonthAgenda?: boolean;
+  showMonthWeeks?: boolean;
+  monthLayout?: string;
+  excludeMonthBlockWeekends?: boolean;
+  blockDurations?: { month?: BlockDuration | 0 };
+  hideTimeBlocks?: { month?: boolean };
+  timeBlockCalculationRanges?: { month?: BlockRange };
+};
+
 /** Explicit allowlist: task data must never pass through saveData. */
 export function configuration(raw: unknown): TaskTimeData {
-  const d = (raw && typeof raw === "object" ? raw : {}) as Partial<TaskTimeData> & { showBlockLabels?: unknown; blockDuration?: unknown; timeBlocksFollowTimer?: unknown; timeBlockCalculationRange?: unknown };
+  const d = (raw && typeof raw === "object" ? raw : {}) as Partial<TaskTimeData> & LegacyMonth & { showBlockLabels?: unknown; blockDuration?: unknown; timeBlocksFollowTimer?: unknown; timeBlockCalculationRange?: unknown };
   // Keep the former shared range (or unchecked timer toggle) for views without a saved choice.
   const sharedRange = d.timeBlockCalculationRange === undefined && d.timeBlocksFollowTimer === false
     ? "full-day" : normalizeBlockRange(d.timeBlockCalculationRange);
-  const range = (mode: keyof TaskTimeData["timeBlockCalculationRanges"]) =>
+  const range = (mode: keyof TaskTimeData["timeBlockCalculationRanges"] | "month") =>
     normalizeBlockRange(d.timeBlockCalculationRanges?.[mode] ?? sharedRange);
   // Existing users keep their single duration in every view until they change it.
-  const duration = (mode: keyof TaskTimeData["blockDurations"], fallback: BlockDuration) => {
+  const duration = (mode: keyof TaskTimeData["blockDurations"] | "month", fallback: BlockDuration) => {
     const value = d.blockDurations?.[mode];
     return value === 0 ? 0 : normalizeBlockDuration(value ?? d.blockDuration ?? fallback);
   };
-  // Import only absent preferences. Standalone Month and explicit Cycle choices stay independent.
-  const legacyMonth = d.cyclePeriod === undefined && (d.monthLayout !== undefined || d.continuousMonthAgenda !== undefined);
+  const legacyMonth = d.cyclePeriod === undefined && (d.monthLayout !== undefined ||
+    d.continuousMonthAgenda !== undefined || d.showMonthWeeks !== undefined ||
+    d.blockDurations?.month !== undefined || d.timeBlockCalculationRanges?.month !== undefined ||
+    d.hideTimeBlocks?.month !== undefined || d.excludeMonthBlockWeekends !== undefined);
+  const layout: unknown = d.cycleLayout;
   const monthDuration = duration("month", 60);
   return {
     schemaVersion: DATA_VERSION,
@@ -105,14 +119,12 @@ export function configuration(raw: unknown): TaskTimeData {
     hideTimeBlocks: {
       day: d.hideTimeBlocks?.day === true,
       week: d.hideTimeBlocks?.week === true,
-      month: d.hideTimeBlocks?.month === true,
     },
     weekBlockScope: d.weekBlockScope === "full-week" || d.weekBlockScope === "workweek" ? d.weekBlockScope : "displayed",
-    excludeMonthBlockWeekends: d.excludeMonthBlockWeekends === true,
-    timeBlockCalculationRanges: { day: range("day"), week: range("week"), month: range("month") },
+    timeBlockCalculationRanges: { day: range("day"), week: range("week") },
     daySlicesEnabled: d.daySlicesEnabled === true,
     daySliceSchedule: typeof d.daySliceSchedule === "string" && parseSlices(d.daySliceSchedule) ? d.daySliceSchedule.trim() : DEFAULT_SLICES,
-    blockDurations: { day: duration("day", 10), week: duration("week", 60), month: duration("month", 60) },
+    blockDurations: { day: duration("day", 10), week: duration("week", 60) },
     gridInterval: [10, 15, 30, 60].includes(d.gridInterval ?? 0) ? d.gridInterval! : DEFAULT_GRID_INTERVAL,
     gridLightVisibility: typeof d.gridLightVisibility === "number" && Number.isFinite(d.gridLightVisibility) ? Math.round(Math.max(0, Math.min(100, d.gridLightVisibility))) : 34,
     gridDarkVisibility: typeof d.gridDarkVisibility === "number" && Number.isFinite(d.gridDarkVisibility) ? Math.round(Math.max(0, Math.min(100, d.gridDarkVisibility))) : 40,
@@ -123,11 +135,8 @@ export function configuration(raw: unknown): TaskTimeData {
     hideDayAllDay: d.hideDayAllDay === true,
     hideWeekAllDay: d.hideWeekAllDay === true,
     hideWeeklyNoteTasks: d.hideWeeklyNoteTasks === true,
-    continuousMonthAgenda: d.continuousMonthAgenda === true,
     showDayTimeline: d.showDayTimeline !== false,
     enableWeekHorizontal: d.enableWeekHorizontal !== false,
-    monthLayout: d.monthLayout === "compact" ? "compact" : "detailed",
-    showMonthWeeks: d.showMonthWeeks !== false,
     repeatsEnabled: d.repeatsEnabled === true,
     showFutureRepeats: d.showFutureRepeats !== false,
     autoGenerateRepeats: d.autoGenerateRepeats !== false,
@@ -151,10 +160,10 @@ export function configuration(raw: unknown): TaskTimeData {
     mobileWeekDaysShown: normalizeWeekDaysShown(d.mobileWeekDaysShown, 3),
     weekendDays: normalizeWeekendDays(d.weekendDays),
     shadeWeekends: d.shadeWeekends === true,
-    cycleEnabled: d.cycleEnabled === true,
+    cycleEnabled: d.cycleEnabled === undefined ? legacyMonth : d.cycleEnabled === true,
     cyclePanelMode: d.cyclePanelMode === "tasks" || (legacyMonth && d.cyclePanelMode === undefined) ? "tasks" : "overview",
-    cycleLayout: d.cycleLayout === "grid" ? "grid" : d.cycleLayout === "calendar" || legacyMonth || (d.cycleLayout as unknown) === "detailed" ? "calendar" : "grid",
-    continuousCycleAgenda: d.continuousCycleAgenda === true,
+    cycleLayout: layout === "calendar" || layout === "detailed" || (legacyMonth && layout === undefined) ? "calendar" : "grid",
+    continuousCycleAgenda: (d.continuousCycleAgenda ?? d.continuousMonthAgenda) === true,
     hideCyclePanel: d.hideCyclePanel === true,
     cyclePeriod: legacyMonth ? "month" : normalizeCyclePeriod(d.cyclePeriod),
     cycleWeeks: normalizeCycleWeeks(d.cycleWeeks),
@@ -163,7 +172,7 @@ export function configuration(raw: unknown): TaskTimeData {
     cycleBlockDuration: BLOCK_DURATIONS.find(value => value === d.cycleBlockDuration)
       ?? (d.cycleBlockDuration === undefined && (legacyMonth || d.blockDurations?.month) ? monthDuration || 60 : 60),
     showCycleBlocks: d.showCycleBlocks !== undefined ? d.showCycleBlocks !== false : (monthDuration !== 0 && !d.hideTimeBlocks?.month),
-    excludeCycleWeekends: (d.excludeCycleWeekends ?? d.excludeMonthBlockWeekends) !== false,
+    excludeCycleWeekends: (d.excludeCycleWeekends ?? d.excludeMonthBlockWeekends ?? !legacyMonth) === true,
     showCycleWeekNumbers: (d.showCycleWeekNumbers ?? d.showMonthWeeks) === true,
     hideCycleWeekNumbers: d.hideCycleWeekNumbers === true || (d.hideCycleWeekNumbers === undefined && d.showCycleWeekNumbers === undefined && d.showMonthWeeks === false),
     weekStartsOn: Number.isInteger(d.weekStartsOn) && d.weekStartsOn! >= 0 && d.weekStartsOn! <= 6 ? d.weekStartsOn! : 1,

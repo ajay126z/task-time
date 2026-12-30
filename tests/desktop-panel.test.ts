@@ -37,3 +37,12 @@ it.each(["left", "right"] as const)("resizes the %s panel and rolls back cancell
   divider.onpointerup!(event("pointerup", 340));
   expect(app.saveLocalStorage).toHaveBeenCalledWith("tasktime:panel-width:week", side === "left" ? 350 : 270);
 });
+
+it.each([["cycle", undefined, 380], ["cycle", 300, 300], ["day", undefined, 320]] as const)(
+  "uses the former Month width only for Cycle without a saved width (%s, %s)", (mode, saved, width) => {
+    const app = { loadLocalStorage: (key: string) => key === "tasktime:panel-width:month" ? 380 : saved };
+    const split = { addClass: vi.fn(), setAttribute: vi.fn(), clientWidth: 1000, style: { setProperty: vi.fn() } };
+    const divider = { setAttribute: vi.fn() } as unknown as HTMLElement;
+    resizeSidePanel({ mode, plugin: { app } } as never, split as never, divider, "right");
+    expect(divider.setAttribute).toHaveBeenCalledWith("aria-valuenow", String(width));
+  });

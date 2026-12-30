@@ -1,7 +1,6 @@
 import { viewBlockDuration } from "../../core/config";
 import { drawBlockMap } from "./block-map";
 import { configuredHours, timeBlockHours, visibleHours } from "../../domain/hours";
-import { monthDays } from "../calendar/month";
 import { formatClock, formatDuration } from "../../domain/plan";
 import { daySlices } from "../../domain/day-slices";
 import { plannerTooltip } from "./icon-button";
@@ -10,17 +9,14 @@ import { blockPosition, drawTimeBreakdown, stripTime } from "./time-strip";
 import { availableMinutes, formatBlocks, periodBlocks, periodSchedule } from "../../domain/time-blocks";
 import { isWeekend, weekDays } from "../../domain/weekly";
 
-export function drawBlockSummary(root: HTMLElement, mode: "day" | "week" | "month", date: string, today: string,
+export function drawBlockSummary(root: HTMLElement, mode: "day" | "week", date: string, today: string,
   nowMin: number, data: TaskTimeData, getPlan: (day: string) => readonly Activity[], displayedDays: string[],
   expanded: boolean, onToggle: (open: boolean) => void) {
   const duration = viewBlockDuration(data, mode);
   if (!duration) return;
   const calendarWeek = mode === "week" && data.weekBlockScope !== "displayed";
-  const excludeWeekends = (mode === "month" && data.excludeMonthBlockWeekends)
-    || (mode === "week" && data.weekBlockScope === "workweek");
-  const period = mode === "month"
-    ? monthDays(date, data.weekStartsOn).filter(day => day.slice(0, 7) === date.slice(0, 7))
-    : calendarWeek ? weekDays(displayedDays[0], data.weekStartsOn) : displayedDays;
+  const excludeWeekends = mode === "week" && data.weekBlockScope === "workweek";
+  const period = calendarWeek ? weekDays(displayedDays[0], data.weekStartsOn) : displayedDays;
   const days = excludeWeekends ? period.filter(day => !isWeekend(day, data.weekendDays)) : period;
   const hours = timeBlockHours(data, mode);
   if (!days.length) return;
@@ -29,7 +25,7 @@ export function drawBlockSummary(root: HTMLElement, mode: "day" | "week" | "mont
   const { rows, remaining, available, elapsed, minutes, current, slots, total } = blocks;
   const free = availableMinutes(plans, today, nowMin, hours);
   const percent = Math.floor(100 * elapsed / minutes);
-  const periodLabel = { day: "Day", week: "Week", month: "Month" }[mode];
+  const periodLabel = { day: "Day", week: "Week" }[mode];
   const label = excludeWeekends ? periodLabel + " · Exclude weekends" : calendarWeek ? "Full calendar week" : periodLabel;
   const ordinal = blockPosition(blocks);
   const capacity = current === null || slots === total ? "" : ` · ${formatBlocks(total)} blocks of capacity`;
@@ -80,7 +76,7 @@ export function drawBlockSummary(root: HTMLElement, mode: "day" | "week" | "mont
     ? formatClock(configuredHours(hours).from, data.clockFormat) + "–" + formatClock(configuredHours(hours).to, data.clockFormat)
     : "24 hours";
   panel.createEl("small", { cls: "tasktime-block-scope", text: [scope, range, duration + "m blocks", formatBlocks(total) + " total"].join(" · ") });
-  const details = mode === "month" ? [excludeWeekends ? "Hover over a working day for availability." : "Hover over a date for daily availability."] : rows.map(row => `${row.day} · ${formatBlocks(row.available)} free of ${formatBlocks(row.remaining)} left`);
+  const details = rows.map(row => `${row.day} · ${formatBlocks(row.available)} free of ${formatBlocks(row.remaining)} left`);
   if (hours?.hideOutsideHours) details.unshift(`Day hours · ${formatClock(configuredHours(hours).from, data.clockFormat)}–${formatClock(configuredHours(hours).to, data.clockFormat)}`);
   plannerTooltip(group, [`${scope} · ${ordinal}${capacity} · ${percent}% elapsed · ${duration}-minute blocks`, ...details].join("\n"));
 }

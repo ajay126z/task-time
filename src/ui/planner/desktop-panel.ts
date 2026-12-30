@@ -28,7 +28,8 @@ export function resizeSidePanel(context: PanelContext, split: HTMLElement, divid
     divider.setAttribute("aria-valuenow", String(width));
     divider.setAttribute("aria-valuetext", width + " pixels");
   }
-  const saved: unknown = app?.loadLocalStorage?.(key);
+  const saved: unknown = app?.loadLocalStorage?.(key)
+    ?? (context.mode === "cycle" ? app?.loadLocalStorage?.("tasktime:panel-width:month") : undefined);
   apply(typeof saved === "number" && Number.isFinite(saved) ? saved : width);
 
   function commit(focus: boolean) {

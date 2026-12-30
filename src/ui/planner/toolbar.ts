@@ -6,11 +6,9 @@ import { type Menu, setIcon } from "obsidian";
 import { weekStart } from "../../domain/weekly";
 import { renderPeriodNav } from "./period-nav";
 import type { PlannerContext } from "./context";
-type ToolbarContext = Pick<PlannerContext, "insights" | "inSidebar" | "contentEl" | "minimalBlocks" | "screen" | "displayedDays" | "mode" | "monthListJump" | "captureSpan" | "centerTimeline" | "syncVisible" | "render" | "hideAllDay" | "plugin" | "showTasks" | "date" | "weekScroll" | "focusNow" | "zoom" | "setZoom" | "selectDate">;
+type ToolbarContext = Pick<PlannerContext, "insights" | "inSidebar" | "contentEl" | "minimalBlocks" | "screen" | "displayedDays" | "mode" | "captureSpan" | "centerTimeline" | "syncVisible" | "render" | "hideAllDay" | "plugin" | "showTasks" | "date" | "weekScroll" | "focusNow" | "zoom" | "setZoom" | "selectDate">;
 
 const layouts = {
-  detailed: { name: "Detailed", icon: "calendar-days" },
-  compact: { name: "Compact", icon: "calendar" },
   calendar: { name: "Calendar", icon: "calendar" },
   grid: { name: "Grid", icon: "layout-grid" },
   minimal: { name: "Minimal Blocks", icon: "minimize-2" },
@@ -45,7 +43,6 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
   const views = toolbar.createDiv({ cls: "tasktime-nav tasktime-views", attr: { role: "group", "aria-label": "View and layout" } });
   renderViewSwitch(context, views);
   const mobile = mobileUI(root.ownerDocument);
-  if (context.plugin.data.cycleEnabled) toolbar.addClass("tasktime-four-views");
   if (!useHeader && !context.insights?.open) renderLayout(context, views, mobile);
 
   const hasTimeline = hasSchedule(context);
@@ -102,10 +99,10 @@ function renderZoom(context: ToolbarContext, tools: HTMLElement) {
 
 function renderViewSwitch(context: ToolbarContext, views: HTMLElement) {
   const tabs = views.createDiv({ cls: "tasktime-mode-switch", attr: { "aria-label": "Planner view", role: "group" } });
-  const modes: ToolbarContext["mode"][] = ["day", "week", "month"];
+  const modes: ToolbarContext["mode"][] = ["day", "week"];
   if (context.plugin.data.cycleEnabled) modes.push("cycle");
   for (const mode of modes) {
-    const button = tabs.createEl("button", { text: mode === "day" ? "Day" : mode === "week" ? "Week" : mode === "cycle" ? "Cycle" : "Month", attr: { "aria-pressed": String(context.mode === mode) } });
+    const button = tabs.createEl("button", { text: mode === "day" ? "Day" : mode === "week" ? "Week" : "Cycle", attr: { "aria-pressed": String(context.mode === mode) } });
     button.setAttribute("data-tt-nav", mode);
     button.onkeydown = event => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -127,7 +124,6 @@ function renderViewSwitch(context: ToolbarContext, views: HTMLElement) {
 function switchView(context: ToolbarContext, mode: ToolbarContext["mode"]) {
   if (context.mode === mode) return;
   context.mode = mode;
-  context.monthListJump = true;
   context.captureSpan = undefined;
   context.centerTimeline = true;
   context.syncVisible();
@@ -174,17 +170,15 @@ function layoutChoices(context: ToolbarContext, display?: (key: keyof typeof lay
   const data = context.plugin.data;
   const day = context.mode === "day";
   const cycle = context.mode === "cycle";
-  const month = context.mode === "month";
-  const options: (keyof typeof layouts)[] = month ? ["detailed", "compact"] : cycle ? ["calendar", "grid"] : day ? ["circle", "vertical", "blocks"]
+  const options: (keyof typeof layouts)[] = cycle ? ["calendar", "grid"] : day ? ["circle", "vertical", "blocks"]
     : data.enableWeekHorizontal ? ["vertical", "horizontal", "blocks", "list"] : ["vertical", "blocks", "list"];
-  if (!cycle && !month && data.enableMinimalBlocks) options.push("minimal");
-  let selected: keyof typeof layouts = month ? data.monthLayout : cycle ? data.cycleLayout : context.minimalBlocks ? "minimal" : day ? data.dayLayout
+  if (!cycle && data.enableMinimalBlocks) options.push("minimal");
+  let selected: keyof typeof layouts = cycle ? data.cycleLayout : context.minimalBlocks ? "minimal" : day ? data.dayLayout
     : data.weekLayout === "horizontal" && !data.enableWeekHorizontal ? "vertical" : data.weekLayout;
   const choose = (key: keyof typeof layouts) => {
     if (key === selected || !options.includes(key)) return;
-    if (key === "detailed" || key === "compact" || key === "calendar" || key === "grid") {
-      if (key === "detailed" || key === "compact") data.monthLayout = key;
-      else data.cycleLayout = key;
+    if (key === "calendar" || key === "grid") {
+      data.cycleLayout = key;
       selected = key;
       display?.(key);
       void context.plugin.persist();

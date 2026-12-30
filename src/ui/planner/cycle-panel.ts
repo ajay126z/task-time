@@ -68,6 +68,9 @@ export function drawCyclePanel(root: HTMLElement, context: PlannerContext, perio
       context.render();
       void plugin.persist();
     };
+    if (data.hideCycleWeekNumbers && selection === "day") {
+      iconButton(scopes, "calendar-range", "Show selected week", () => context.selectDate(context.date, "week"));
+    }
     if (data.continuousCycleAgenda && selection !== "week") return;
   }
   const overview = tasks ? undefined : root.createDiv({ cls: "tasktime-cycle-overview" });
@@ -92,7 +95,9 @@ export function drawCyclePanel(root: HTMLElement, context: PlannerContext, perio
       context.selectDate(date);
     }).addClass("tasktime-cycle-open");
   }
-  if (display.selection) {
+  // Clearing a monthly task date would immediately select the same day again.
+  const defaultDay = tasks && data.cyclePeriod === "month" && selection === "day";
+  if (display.selection && !defaultDay) {
     iconButton(header, "x", "Clear selection", () => {
       display.scroll = context.contentEl.querySelector(".tasktime-clock-pane")?.scrollTop;
       context.selectDate(date);

@@ -24,7 +24,7 @@ On macOS, build the plugin and run the following with local paths to installed p
 node tests/desktop/run.mjs "/path/to/plugins/journals" "/path/to/themes/Minimal" "/path/to/themes/Things"
 ```
 
-The runner uses temporary vaults, loads local theme stylesheets, and checks Daily Notes and Journals separately. The Month benchmark injects 24 timed entries per day into a 31-day continuous agenda. It measures synchronous rendering and a layout read, including the cost of restoring scroll position. It excludes synchronization and final screen painting. With 744 tasks, the Daily Notes run measured 79.8 ms for a full render and 36.1 ms for a single-day update. The Journals 3.8.0 run measured 78.0 ms and 39.8 ms respectively. Both retained the 500-pixel agenda scroll offset and the adjacent date element.
+The runner uses temporary vaults, loads local theme stylesheets, and checks Daily Notes and Journals separately. The monthly Cycle benchmark injects 24 timed entries per day into a 31-day continuous agenda. It measures rendering and refresh with 744 tasks, verifies that the agenda retains a 500-pixel offset and checks that keyboard focus returns to the selected date.
 
 The desktop checks cover keyboard navigation, selected date focus, simulated touch, narrow toolbar overflow, and the contrast of selected view text against its computed background. The selected view uses the theme’s normal text color. Past activity labels retain full opacity. Custom category colors, every control state, screen readers and physical devices still need separate review.
 

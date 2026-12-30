@@ -508,6 +508,8 @@ module.exports = class DesktopQA extends Plugin {
         pass("Mobile header, sidebar and full-screen toolbar fallback");
         checkMobileBlockLegend(t, phone, day(1));
         pass("Native mobile category chips stay above the Day and Week Blocks grid");
+        const savedCycle = { ...t.data };
+        Object.assign(t.data, { cycleEnabled: true, cyclePanelMode: "tasks", cycleLayout: "calendar" });
         for (const layout of ["day-vertical", "week-blocks", "month", "day-vertical"]) {
           phone.showPlanner(layout);
           phone.selectDate(day(1));
@@ -524,6 +526,17 @@ module.exports = class DesktopQA extends Plugin {
           await wait(80);
           phone.refresh();
           assert.equal(panel().open, true, layout + " preserves expanded strip");
+          if (layout === "month") {
+            assert.equal(phone.mode, "cycle");
+            assert.equal(root.querySelectorAll(".tasktime-cycle-cell").length, 31);
+            assert.ok(panel().querySelector(".tasktime-cycle-breakdown").offsetHeight);
+            for (const width of [320, 390, 700]) {
+              root.style.maxWidth = width + "px";
+              assert.ok(panel().scrollWidth <= panel().clientWidth + 1);
+            }
+            panel().querySelector("summary").click();
+            continue;
+          }
           const chart = panel().querySelector(".tasktime-map-track");
           assert.ok(chart.getBoundingClientRect().width > 60, layout + " visible map");
           assert.ok(panel().querySelector(".tasktime-block-totals").offsetHeight > 0);
@@ -539,6 +552,7 @@ module.exports = class DesktopQA extends Plugin {
           panel().querySelector("summary").click();
           await wait(80);
         }
+        Object.assign(t.data, savedCycle);
         pass("Expandable time strip at phone and desktop widths in Day, Week and Month");
         t.data.timeBlocksEnabled = wasEnabled;
         root.style.removeProperty("max-width");
@@ -714,6 +728,7 @@ module.exports = class DesktopQA extends Plugin {
       report("Checking calendar and note creation");
       await t.openInMainPane();
       const view = app.workspace.getLeavesOfType("tasktime-view")[0].view;
+      Object.assign(t.data, { cycleEnabled: true, cyclePanelMode: "tasks", cycleLayout: "calendar" });
       for (const mode of ["day-vertical", "day-blocks", "week-vertical", "week-blocks", "month"]) {
         view.showPlanner(mode);
         view.selectDate(day(1));
@@ -812,23 +827,23 @@ module.exports = class DesktopQA extends Plugin {
       pass("Theme-responsive controls, isolated styles and stable toolbar geometry");
       view.refresh();
       const monthRoot = view.contentEl;
-      const cells = () => monthRoot.querySelectorAll(".tasktime-month-day");
-      const selectedCell = monthRoot.querySelector(".tasktime-month-day.is-selected");
-      const firstCell = cells()[10];
+      const cells = () => monthRoot.querySelectorAll(".tasktime-cycle-cell");
+      const activeDate = () => monthRoot.querySelector('[data-cycle-date="' + day(1) + '"]');
+      const selectedCell = activeDate();
       selectedCell.focus();
       view.refresh(new Set([day(1)]));
       assert.ok(!selectedCell.isConnected);
-      assert.equal(firstCell, cells()[10]);
-      assert.equal(body.ownerDocument.activeElement, monthRoot.querySelector(".tasktime-month-day.is-selected"));
+      assert.equal(cells().length, 31);
+      assert.equal(body.ownerDocument.activeElement, activeDate());
       const stable = cells()[10];
       await t.syncDays(dates);
       assert.equal(stable, cells()[10]);
-      pass("Month keeps adjacent days and keyboard focus during targeted updates");
-      const previousAgenda = t.data.continuousMonthAgenda;
+      pass("Monthly Cycle preserves keyboard focus across note updates");
+      const previousAgenda = t.data.continuousCycleAgenda;
       const agendaPlan = t.getPlan;
       let retiredAgenda;
       try {
-        t.data.continuousMonthAgenda = true;
+        t.data.continuousCycleAgenda = true;
         t.getPlan = date => Array.from({length: 24}, (_, i) => ({
           id: date + "-" + i, name: "Benchmark " + i, start: i * 60, duration: 30, done: false
         }));
@@ -839,16 +854,14 @@ module.exports = class DesktopQA extends Plugin {
         list.scrollTop = 500;
         assert.equal(list.scrollTop, 500);
         const full = performance.now() - begin;
-        const adjacent = cells()[10];
         const update = performance.now();
         view.refresh(new Set([day(1)]));
-        assert.equal(list.scrollTop, 500);
-        assert.equal(adjacent, cells()[10]);
+        assert.equal(monthRoot.querySelector(".tasktime-task-pane").scrollTop, 500);
         pass("744 agenda tasks, scroll retained. Full " + full.toFixed(1) + " ms, single day " +
           (performance.now() - update).toFixed(1) + " ms");
       } finally {
         t.getPlan = agendaPlan;
-        t.data.continuousMonthAgenda = previousAgenda;
+        t.data.continuousCycleAgenda = previousAgenda;
         view.refresh();
       }
       const beforeScroll = view.date;
@@ -867,7 +880,7 @@ module.exports = class DesktopQA extends Plugin {
       assert.equal(activeMode().textContent, "Week");
       assert.equal(navRoot.ownerDocument.activeElement, activeMode());
       navKey(activeMode(), "End");
-      assert.equal(activeMode().textContent, "Month");
+      assert.equal(activeMode().textContent, "Cycle");
       navKey(navRoot.querySelector(".tasktime-next-period"), "ArrowRight");
       assert.equal(view.date, "2035-02-01");
       navKey(navRoot.querySelector(".tasktime-next-period"), "ArrowLeft");
@@ -879,7 +892,7 @@ module.exports = class DesktopQA extends Plugin {
         timeBlocksEnabled: t.data.timeBlocksEnabled, hideWeeklyNoteTasks: t.data.hideWeeklyNoteTasks };
       try {
         Object.assign(t.data, { weeklyTasksEnabled: true, hideWeeklyNoteTasks: true, dayHoursEnabled: true, timeBlocksEnabled: true });
-        for (const mode of ["day-vertical", "week-vertical", "week-list", "month"]) {
+        for (const mode of ["day-vertical", "week-vertical", "week-list", "cycle"]) {
           view.mode = mode.split("-")[0];
           t.data.dayLayout = "vertical";
           t.data.weekLayout = mode === "week-list" ? "list" : "vertical";
@@ -901,13 +914,13 @@ module.exports = class DesktopQA extends Plugin {
             const actual = [tabs.left, add.right, date.left].map(Math.round);
             if (!positions.has(width)) positions.set(width, actual);
             assert.deepEqual(actual, positions.get(width), mode + " controls moved at " + width);
-            if (mode !== "month") {
+            if (mode !== "cycle") {
               assert.equal(rect(".tasktime-layout-name").width > 0, width > 555 && (width < 760 || width >= 960));
               const anchors = [rect(".tasktime-layout-picker").left, rect(".tasktime-visibility-menu").right].map(Math.round);
               if (!shared.has(width)) shared.set(width, anchors);
               assert.deepEqual(anchors, shared.get(width), mode + " layout or view menu moved at " + width);
             }
-            assert.equal(!!toolbar.querySelector(".tasktime-zoom-controls"), mode !== "month" && mode !== "week-list");
+            assert.equal(!!toolbar.querySelector(".tasktime-zoom-controls"), mode !== "cycle" && mode !== "week-list");
           }
         }
       } finally { Object.assign(t.data, navSettings); fixturePane.remove(); }
@@ -922,7 +935,7 @@ module.exports = class DesktopQA extends Plugin {
           Object.assign(t.data, { desktopTaskPanel: "auto", showDayTasks: true, showWeekTasks: true,
             dayLayout: "vertical", weekLayout: "vertical", weeklyTasksEnabled: true, hideWeeklyNoteTasks: false, hideDayAllDay: false });
           navRoot.style.minWidth = "1100px";
-          for (const mode of ["day", "week", "month"]) {
+          for (const mode of ["day", "week", "cycle"]) {
             view.mode = mode;
             view.refresh();
             assert.equal(divider().getAttribute("aria-orientation"), "vertical", mode);
@@ -946,7 +959,7 @@ module.exports = class DesktopQA extends Plugin {
         } finally {
           Object.assign(t.data, previous);
           navRoot.style.cssText = css;
-          view.mode = "month";
+          view.mode = "cycle";
           view.refresh();
         }
         pass("Desktop side panels, width persistence, keyboard resizing and narrow fallback");
@@ -957,24 +970,12 @@ module.exports = class DesktopQA extends Plugin {
         report("Checking Cycle layout and read-only navigation");
         try {
           view.showPlanner("month");
-          const chooseMonth = async layout => {
-            const selector = navRoot.querySelector(".tasktime-layout-picker select");
-            selector.value = layout;
-            selector.dispatchEvent(new Event("change"));
-            await until(() => !!navRoot.querySelector(".is-compact-month") === (layout === "compact"));
-          };
-          await chooseMonth("compact");
-          assert.equal(navRoot.querySelectorAll(".tasktime-month-preview").length, 0);
-          assert.equal(navRoot.querySelectorAll(".tasktime-month-day").length, 42);
-          for (const width of [320, 390, 900]) {
-            navRoot.style.minWidth = navRoot.style.maxWidth = width + "px";
-            view.refresh();
-            const grid = navRoot.querySelector(".is-compact-month");
-            assert.ok(grid.scrollWidth <= grid.clientWidth + 1);
-            assert.ok(grid.querySelector(".tasktime-month-day").offsetHeight >= 36);
-          }
-          await chooseMonth("detailed");
-          Object.assign(t.data, { cycleEnabled: true, cycleAnchor: day(1), cyclePeriod: "weeks",
+          assert.equal(view.mode, "cycle");
+          assert.equal(t.data.cyclePeriod, "month");
+          assert.equal(navRoot.querySelectorAll(".tasktime-cycle-cell").length, 31);
+          assert.equal(navRoot.querySelector('[data-tt-nav="month"]'), null);
+          view.showPlanner("day-vertical");
+          Object.assign(t.data, { cycleEnabled: true, cyclePanelMode: "overview", cycleLayout: "grid", cycleAnchor: day(1), cyclePeriod: "weeks",
             activityColorsEnabled: true, activityColors: [{ tag: "#work", color: "#5988aa" }],
             desktopTaskPanel: "auto", timeBlocksEnabled: true, showCycleBlocks: true });
           view.showPlanner("cycle");
@@ -1220,7 +1221,7 @@ module.exports = class DesktopQA extends Plugin {
           assert.notEqual(navRoot.querySelector(".tasktime-insight-range").textContent, oldRange);
           navRoot.querySelector('[data-tt-nav="insight-close"]').click();
           assert.equal(navRoot.querySelector(".tasktime-insights"), null);
-          for (const mode of ["month", "week", "day"]) {
+          for (const mode of ["week", "day"]) {
             navRoot.querySelector('[data-tt-nav="cycle"]').click();
             navRoot.querySelector('[data-tt-nav="insights"]').click();
             assert.ok(navRoot.querySelector(".tasktime-insights"));
@@ -1234,14 +1235,14 @@ module.exports = class DesktopQA extends Plugin {
           pass("Read-only historical Time Insights restricted to Cycle");
           t.data.cycleEnabled = false;
           view.refresh();
-          assert.equal(view.mode, "month");
+          assert.equal(view.mode, "week");
           assert.equal(navRoot.querySelector('[data-tt-nav="cycle"]'), null);
           await wait(200);
           assert.deepEqual(files(), before);
         } finally {
           Object.assign(t.data, previous);
           navRoot.style.cssText = css;
-          view.mode = "month";
+          view.mode = "cycle";
           view.selectDate(day(1));
         }
         pass("Cycle view at sidebar and desktop widths, date selection and quarter navigation");
@@ -1291,7 +1292,7 @@ module.exports = class DesktopQA extends Plugin {
           ["week-vertical", [".tasktime-week-block"]],
           ["week-horizontal", [".tasktime-bar"]],
           ["week-list", [".tasktime-item"]],
-          ["month", [".tasktime-month-preview", ".tasktime-item"]],
+          ["month", [".tasktime-item"]],
         ]) {
           view.showPlanner(mode);
           view.selectDate(day(1));
@@ -1326,7 +1327,6 @@ module.exports = class DesktopQA extends Plugin {
               assert.equal(toggle.getAttribute("aria-expanded"), "false");
               toggle.click();
             } else {
-              if (selector === ".tasktime-month-preview") assert.equal(task.getAttribute("title"), "");
               const popup = () => root.ownerDocument.querySelector(".tasktime-task-tooltip");
               task.dispatchEvent(new MouseEvent("mouseenter"));
               assert.equal(popup()?.querySelector(".tasktime-tooltip-kind").textContent, "Task");
@@ -1346,10 +1346,10 @@ module.exports = class DesktopQA extends Plugin {
             else assert.equal(getComputedStyle(task).borderInlineStartColor, "rgb(71, 137, 230)", mode + selector);
           }
         }
-        assert.equal(root.querySelectorAll(".tasktime-month-colors span").length, 2);
+        assert.equal(root.querySelectorAll(".tasktime-cycle-dots span").length, 2);
         t.data.showPlannerTooltips = false;
         view.refresh();
-        const quietEntry = root.querySelector(".tasktime-month-preview");
+        const quietEntry = root.querySelector(".tasktime-cycle-cell");
         quietEntry.dispatchEvent(new MouseEvent("mouseenter"));
         assert.ok(!root.ownerDocument.querySelector(".tasktime-task-tooltip"));
         assert.ok(quietEntry.getAttribute("aria-label"));
@@ -1357,11 +1357,14 @@ module.exports = class DesktopQA extends Plugin {
         t.data.showPlannerTooltips = true;
         t.data.activityColorsEnabled = false;
         view.refresh();
-        assert.ok(!root.querySelector(".tasktime-tinted, .tasktime-month-colors"));
+        assert.ok(!root.querySelector(".tasktime-tinted"));
+        const markers = root.querySelectorAll(".tasktime-cycle-dots span");
+        assert.equal(markers.length, 1);
+        assert.equal(markers[0].style.getPropertyValue("--tt-dot"), "var(--text-muted)");
         t.data.activityColorsEnabled = true;
         view.showPlanner("day-blocks");
         view.selectDate(day(1));
-        pass("Tag colors on the Clock, timelines, list, Month previews, compact markers and agenda");
+        pass("Tag colors on the Clock, timelines, list, Cycle month dots and agenda");
         const firstText = element => {
           const range = element.ownerDocument.createRange();
           range.setStart(element.firstChild, 0);
@@ -2050,7 +2053,7 @@ module.exports = class DesktopQA extends Plugin {
       const settingRow = name => [...settingsRoot.querySelectorAll(".setting-item-name")]
         .find(el => el.textContent.trim() === name && el.isShown())?.closest(".setting-item");
       await until(() => settingRow("Repeating activities"));
-      for (const name of ["Notes and storage", "Calendar preferences", "Appearance", "Day", "Week", "Month", "Cycle", "Blocks",
+      for (const name of ["Notes and storage", "Calendar preferences", "Appearance", "Day", "Week", "Cycle", "Blocks",
         "Day hours", "Time blocks", "Categories", "Priorities", "Integrations", "Troubleshooting"]) assert.ok(settingRow(name), name);
       assert.ok(!settingRow("Manage repeats"));
       assert.ok(!settingRow("Review recovery"));
