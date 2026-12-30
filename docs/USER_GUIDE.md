@@ -554,27 +554,27 @@ The resizable agenda panel shows the selected day’s tasks by default. Enable *
 Turn on **Settings → TaskTime → Cycle → Enable Cycle view**. Cycle is off by default. Choose **Cycle** beside Month or run **TaskTime: Open Cycle**. The planner opens the period containing the selected date. Run **TaskTime: Open Cycle calendar month** to switch directly to the selected month using your saved Cycle layout. This sets the Cycle period to Calendar month and keeps your custom week length and anchor. **Open Month** still opens the independent Month view. Disabling Cycle returns any active Cycle pane to Month.
 
 - **Custom weeks** lets you set **Cycle length** from 1 to 52 whole weeks. The default is 12 weeks. For example, 6 weeks shows 42 dates, and the arrows move by six weeks. Switching to calendar months, quarters or years preserves your chosen length and start date. On first use, the anchor is the beginning of the current week. Set **Cycle start date** to a date in your preferred first week. TaskTime aligns it with your configured week start. Periods extend forward and backward from that week and stay anchored as time passes.
-- **Calendar month** runs from the first through the last date of the selected month. Use Grid to compare weeks or Calendar to see a single month card. The arrows move one month at a time. Time Insights compares the selected month with the previous calendar month.
+- **Calendar month** runs from the first through the last date of the selected month. Use Grid to compare weeks or Calendar to see a single month card. The arrows keep the same day of the month when possible and stop at the last day of a shorter month. Both layouts show six rows of dates. Dimmed dates from adjacent months accept clicks and drops. Only the selected month contributes to totals. Time Insights compares the selected month with the previous calendar month.
 - **Calendar quarter** shows January–March, April–June, July–September or October–December. Blank cells before and after the quarter are outside the period. Only dates in the quarter count.
 - **Calendar year** covers January 1 through December 31, including February 29 in leap years. A 52-week cycle always covers 364 days. Use Calendar for all twelve months or Grid to compare weeks, including partial weeks at both ends.
 - Open **Period** beside the date picker to choose 2, 4, 6, 8, 12, 13, 26 or 52 weeks, **Custom…** for any length from 1 to 52 weeks, **Calendar month**, **Calendar quarter** or **Calendar year**. **Set cycle start date…** switches to weeks and anchors the first week to your chosen date.
 - Use the arrows to move one period at a time. The center button shows the cycle length (such as **12w**), abbreviated month, calendar quarter (such as **Q1**) or year. Press it to show today's plan. Use the **YYYY-MM-DD** picker to jump to a date. Expand the time strip to see the full date range. On mobile you can swipe the navigation bar. With a navigation button focused, use Left or Right to change periods and Home to return to today.
-- Week labels count rows within the period by default. Enable **Calendar week numbers** to use calendar numbering instead. **Hide week numbers in Cycle** removes the week column in both layouts. Use **Tasks → Week** to select a week when the column is hidden.
+- Week labels count rows within the period by default. Enable **Calendar week numbers** to use calendar numbering instead. **Hide week numbers in Cycle** removes the week column in both layouts. With the column hidden, use the week picker in Tasks when viewing a week.
 
 ### Choose a Cycle layout
 
 Use the same layout menu as Day and Week. TaskTime remembers the last Cycle layout independently. Switching layouts keeps the selected date or week.
 
-- **Calendar** groups dates into month cards. A week spanning two months has the same week number on both cards. Selecting either number shows the same week. Dates outside the cycle are dimmed and cannot receive drops.
-- **Grid** is the default. Each row represents one week. Choose **Workload** or **Availability** to compare days. Enable activity colors to compare categories or filter by one category.
+- **Calendar** groups dates into month cards. A week spanning two months has the same week number on both cards. Selecting either number shows the same week. For multi-month periods, dates outside the cycle cannot receive drops.
+- **Grid** is the default for new installations. Each row represents one week. Choose **Workload** or **Availability** to compare days. Enable activity colors to compare categories or filter by one category.
 
-Dots beneath each date show up to three distinct category colors, ordered by scheduled minutes within the calculation range. All-day items, events and activities outside that range also qualify for dots. A neutral dot represents uncategorized activities or any activity when colors are disabled. Hover over a date for its categories, task status and available time.
+In Calendar and Grid, dots beneath each date show up to three distinct category colors, ordered by scheduled minutes within the calculation range. All-day items, events and activities outside that range also qualify for dots. A neutral dot represents uncategorized activities or any activity when colors are disabled. Hover over a date for its categories, task status and available time.
 
-In the top corner of each date, an orange dot means at least one open task. A green square means every task on that date is complete. These markers count timed and all-day checkboxes. Events contribute to scheduled time and have no completion status.
+In Calendar and Grid, an orange dot means at least one open task. A green square means every task on that date is complete. These markers count timed and all-day checkboxes. Events contribute to scheduled time and have no completion status.
 
-### Plan from Calendar or Grid
+### Plan from Cycle
 
-Choose **Overview** or **Tasks** just below the time strip. In Grid, the visualization picker sits beside these buttons. The selected week or day stays in place when you switch. TaskTime starts in Overview and remembers the last mode across restarts.
+Choose **Overview** or **Tasks** just below the time strip. In Grid, the visualization picker sits beside these buttons. The selected week or day stays in place when you switch. New installations start in Overview. TaskTime remembers the mode and continuous agenda setting across restarts. Cycle keeps its own agenda preference, independent of Month. Open **Month → Detailed** for draggable previews. Cycle stays optional.
 
 | Selection | Overview | Tasks |
 | --- | --- | --- |
@@ -584,13 +584,15 @@ Choose **Overview** or **Tasks** just below the time strip. In Grid, the visuali
 
 **Overview** shows scheduled and available time, category distribution when enabled, and completed and remaining checkboxes. The change in scheduled time compares the selected day or full week with its immediate predecessor inside the same cycle. A selected weekend date still shows its own schedule when excluded from cycle totals. Use **Time insights** to compare whole cycles.
 
-In **Tasks**, choose **Day** for one date, **Week** for daily lists and optional weekly tasks, or **Period** for a continuous agenda of Daily Note entries. Period includes empty days so you can add or move activities to any date. It loads nearby entries as you scroll. The highlighted date follows the agenda. Select a date to jump to its heading, or a week number to switch to Week. Switching to Overview keeps the focused date and exits the continuous agenda.
+In **Tasks**, tap a date for that day’s activities or a week number for the week’s tasks. The **Period** button in the task panel toggles **Settings → TaskTime → Cycle → Continuous cycle agenda**. This is off by default. When enabled, tapping a date jumps to its heading in the continuous agenda. Scrolling highlights the date in the calendar. Tapping a week number shows that week’s collapsible lists and optional weekly note, followed by later dates through the end of the period. Tap **Period** again to limit the panel to the selected day or week. The **Period** menu beside the date picker still changes cycle length.
+
+Drag onto another day’s All-day section to remove the time, even across weeks. Double-click a week number to open Week view.
 
 **Tasks** works with Daily Notes even when weekly notes are disabled. Use the week picker in either mode to select another week. The arrow in the panel opens Week or Day. Double-clicking a date also opens Day.
 
 To reach the weekend quickly, select a week, choose **Collapse all days** in the details header, then open Saturday or Sunday. **Expand all days** restores the full week when all days are closed.
 
-Use Left and Right to move one day, Up and Down to move seven days, and Enter to select. Crossing a period boundary opens the adjacent period and selects the target date. Select the same item again, use the panel's **Clear selection** button or press Escape in the grid or panel to clear the selection without changing modes. Overview then shows the cycle and Tasks shows the focused week.
+Use Left and Right to move one day and Up and Down to move seven days. Calendar month periods select the date immediately. In other periods, press Enter to select the focused date. Crossing a period boundary opens the adjacent period and selects the target date. Select the same item again, use the panel's **Clear selection** button or press Escape in the grid or panel to clear the selection without changing modes. Overview then shows the cycle. Tasks returns to the focused week or, with the continuous agenda enabled, the focused date.
 
 The panel follows your desktop placement preference and stacks below the grid in narrow panes and on mobile. Drag the divider to resize. TaskTime remembers the size on this device. Hide the panel from the overview or toggle **Details panel** in View options. Selecting a week or date brings it back.
 
@@ -603,7 +605,7 @@ The compact time strip shows progress through the cycle. With Cycle blocks enabl
 The Grid menu groups views by what you want to compare.
 
 - **Time** includes **Workload** for scheduled time and **Availability** for time still open from now onward.
-- **Compare categories → Weekly distribution** shows scheduled hours beneath each week number and a stacked bar beneath the seven days. Each color represents a share of that week's scheduled minutes. Equal bar lengths can represent different numbers of hours.
+- **Compare categories → Weekly distribution** shows scheduled hours beneath each week number and a stacked bar beneath the seven days. The category legend stays above the weekday labels as you scroll. Each bar scrolls with its week and shows the share of scheduled minutes per category. Equal bar lengths can represent different numbers of hours.
   - Select a category in the legend or Overview panel. Each bar now starts at the left edge and shows only that category's share. The week column shows the category's hours and percentage. Select the same category again to restore all colors.
   - In Overview, select a week number or bar for available hours, a ranked category list and the change in scheduled hours from the previous full week. Hover over the bar for a summary. For example, 15 hours after 12 hours shows **+25%**. **New** means the previous week had no scheduled time. Partial weeks at quarter boundaries have no percentage comparison.
 - **Compare categories → Dominant category** colors each date by the category with the most scheduled minutes that day. For example, a day with two hours of Work and one hour of Health uses the Work color. The weekly total still includes both categories.
@@ -614,6 +616,8 @@ Category comparisons and filters require activity colors. The cycle overview and
 On phones, Calendar stacks month cards with the month name pinned as you scroll. Grid keeps all seven days visible and puts weekly details in the panel below. Swipe the category legend horizontally in Weekly distribution. Drag the divider to adjust the mobile panel height independently of desktop.
 
 Rows become more compact for longer cycles. Short cycles show hours inside the cells when space permits. The right column shows weekly scheduled time or available time and hides in very narrow panes.
+
+Hover over a counted date from today onward to see free and remaining blocks when Cycle blocks are enabled. With **Follow calendar visibility** and Day hours enabled, use **Count day hours only** in the toolbar or View options. This changes the shared calendar visibility preference. Fixed ranges ignore that preference and hide the button.
 
 Cycle excludes your configured weekend days from totals by default. They stay visible with dashed borders. Toggle **Include weekends** in the toolbar or View options to count them. With Day hours and Cycle blocks enabled, **Settings → TaskTime → Time blocks → Cycle block calculation range** follows calendar visibility by default. When blocks are off, **Cycle → Cycle calculation range** still controls capacity and Time Insights. You can also count the full day or always use configured day hours. With day hours disabled, all 24 hours count.
 

@@ -79,7 +79,7 @@ export class PlannerTaskLists {
       };
     }
     bindAllDayTarget(host, () => ({ date: day, convertToAllDay: true }), (task, target) => {
-      if (this.context.mode === "month") return task.preserveTime
+      if (this.context.mode === "month" || (this.context.mode === "cycle" && !task.date.startsWith("weekly:"))) return task.preserveTime
         ? this.context.plugin.moveTimedToAllDay(task.date, task.id, target.date, true)
         : this.context.plugin.moveTaskToDate(task.date, task.id, target.date);
       return task.preserveTime ? this.context.plugin.moveTimedToAllDay(task.date, task.id, target.date) : this.context.plugin.moveAllDay(task.date, task.id, target.date);

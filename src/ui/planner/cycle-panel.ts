@@ -57,18 +57,18 @@ export function drawCyclePanel(root: HTMLElement, context: PlannerContext, perio
   if (tasks) {
     const scopes = root.createDiv({ cls: "tasktime-cycle-scopes tasktime-mode-switch",
       attr: { role: "group", "aria-label": "Task scope" } });
-    for (const [key, label] of [["day", "Day"], ["week", "Week"], ["period", "Period"]] as const) {
-      const active = key === (display.periodAgenda ? "period" : selection);
-      const button = scopes.createEl("button", { text: label, attr: {
-        "aria-pressed": String(active), "data-tt-nav": "cycle-scope-" + key,
-      } });
-      button.onclick = () => {
-        if (active) return;
-        display.periodAgenda = key === "period";
-        context.selectDate(context.date, key === "week" ? "week" : "day");
-      };
-    }
-    if (display.periodAgenda) return;
+    const toggle = scopes.createEl("button", { text: "Period", attr: {
+      "aria-pressed": String(data.continuousCycleAgenda), "data-tt-nav": "cycle-scope-period",
+      "aria-label": "Continuous cycle agenda", title: "Continuous cycle agenda",
+    } });
+    toggle.onclick = () => {
+      data.continuousCycleAgenda = !data.continuousCycleAgenda;
+      display.resetPanel = true;
+      display.scroll = context.contentEl.querySelector(".tasktime-clock-pane")?.scrollTop;
+      context.render();
+      void plugin.persist();
+    };
+    if (data.continuousCycleAgenda && selection !== "week") return;
   }
   const overview = tasks ? undefined : root.createDiv({ cls: "tasktime-cycle-overview" });
   const summary = overview?.createDiv({ cls: "tasktime-cycle-summary" }) ?? root;

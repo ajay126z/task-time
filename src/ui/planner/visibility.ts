@@ -52,6 +52,14 @@ function visibilityOptions(context: VisibilityContext, parent?: HTMLElement) {
     if (insights.open) return options;
   }
   if (mode === "cycle") {
+    if (data.dayHoursEnabled && data.cycleRange === "calendar") {
+      const hours = add("Count day hours only", "timer", data.hideOutsideHours, () => {
+        data.hideOutsideHours = !data.hideOutsideHours;
+      }, data.hideOutsideHours ? "Count all 24 hours per day" : "Count configured day hours only");
+      hours?.addClass("tasktime-hours-toggle");
+      hours?.setAttribute("aria-label", "Count day hours only");
+      hours?.setAttribute("aria-pressed", String(data.hideOutsideHours));
+    }
     add("Details panel", "panel-right", !data.hideCyclePanel, () => { data.hideCyclePanel = !data.hideCyclePanel; });
     if (data.cyclePanelMode === "tasks" && data.weeklyTasksEnabled) add("Weekly Tasks", "calendar-check", !data.hideWeeklyNoteTasks, () => { data.hideWeeklyNoteTasks = !data.hideWeeklyNoteTasks; });
     add("Include weekends", "calendar-days", !data.excludeCycleWeekends, () => { data.excludeCycleWeekends = !data.excludeCycleWeekends; },

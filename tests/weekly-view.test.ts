@@ -2538,10 +2538,13 @@ it.each(["grid", "calendar"])("ranks Cycle activity dots separately from checkbo
   expect(dots()).toEqual(["var(--text-muted)"]);
 });
 
-it.each(["grid", "calendar"])("offers Day, Week and a progressive Period agenda in %s", cycleLayout => {
+it.each(["grid", "calendar"])("uses date and week selection with an optional continuous agenda in %s", cycleLayout => {
   const { root, view, cells, weeks, data } = cycleFixture({ cycleLayout, cyclePanelMode: "tasks", cyclePeriod: "year" });
   const scope = (key: string) => root.all().find(n => n.attrs["data-tt-nav"] === "cycle-scope-" + key)!;
-  scope("day").onclick!();
+  expect(scope("day")).toBeUndefined();
+  expect(scope("week")).toBeUndefined();
+  expect(scope("period").attrs["aria-pressed"]).toBe("false");
+  cells()[10].onclick!();
   expect(root.querySelector(".tasktime-week-task-day")).toBeNull();
   scope("period").onclick!();
   expect(root.querySelectorAll(".tasktime-cycle-agenda-day")).toHaveLength(365);
@@ -2550,7 +2553,13 @@ it.each(["grid", "calendar"])("offers Day, Week and a progressive Period agenda 
   expect(scope("period").attrs["aria-pressed"]).toBe("true");
   expect(root.querySelector(".is-agenda-focus")!.attrs["data-agenda-date"]).toBe("2026-01-01");
   weeks()[0].onclick!();
-  expect(scope("week").attrs["aria-pressed"]).toBe("true");
+  expect(root.querySelector(".tasktime-cycle-week-picker")).toBeTruthy();
+  expect(root.querySelectorAll(".tasktime-week-task-day")).toHaveLength(4);
+  expect(root.querySelectorAll(".tasktime-cycle-agenda-day")).toHaveLength(361);
+  expect(data.continuousCycleAgenda).toBe(true);
+  scope("period").onclick!();
+  expect(data.continuousCycleAgenda).toBe(false);
+  expect(root.querySelector(".tasktime-cycle-agenda-day")).toBeNull();
   view.showPlanner("cycle-month");
   expect(data.cyclePeriod).toBe("month");
   expect(cells()).toHaveLength(31);
@@ -2559,4 +2568,108 @@ it.each(["grid", "calendar"])("offers Day, Week and a progressive Period agenda 
   expect(cells().at(-1)!.attrs["aria-pressed"]).toBe("true");
   view.showPlanner("month");
   expect(cells()).toHaveLength(0);
+});
+
+it("imports old Month settings without overriding active Cycle preferences", () => {
+  const old = { monthLayout: "compact", continuousMonthAgenda: true, showMonthWeeks: false,
+    blockDurations: { month: 15 }, timeBlockCalculationRanges: { month: "day-hours" }, excludeMonthBlockWeekends: false };
+  // 0.7.32 predated the Month layout picker.
+  expect(configuration({ continuousMonthAgenda: true, showMonthWeeks: true })).toMatchObject({
+    cycleLayout: "calendar", cyclePeriod: "month", continuousCycleAgenda: false, showCycleWeekNumbers: true,
+  });
+  const imported = configuration(old);
+  expect(imported).toMatchObject({ cycleEnabled: false, cycleLayout: "calendar", continuousCycleAgenda: false,
+    cyclePeriod: "month", cyclePanelMode: "tasks", hideCycleWeekNumbers: true, cycleBlockDuration: 15,
+    cycleRange: "day-hours", excludeCycleWeekends: false });
+  expect(configuration(imported)).toEqual(imported);
+  const explicit = { cycleLayout: "grid", continuousCycleAgenda: true, cyclePeriod: "quarter", cycleRange: "full-day",
+    cycleBlockDuration: 30, hideCycleWeekNumbers: false, excludeCycleWeekends: true, showCycleBlocks: false };
+  expect(configuration({ ...old, ...explicit })).toMatchObject(explicit);
+  expect(configuration({ monthLayout: "detailed", continuousMonthAgenda: false, showMonthWeeks: true,
+    blockDurations: { month: 0 } })).toMatchObject({ cycleLayout: "calendar", continuousCycleAgenda: false,
+    showCycleWeekNumbers: true, showCycleBlocks: false });
+});
+
+it.each(["grid", "calendar"])("preserves monthly navigation and shows daily free blocks in %s", cycleLayout => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date(2026, 11, 1, 12));
+    const { plugin, root, view, data } = cycleFixture({ cycleLayout, cyclePeriod: "month", dayHoursEnabled: true,
+      timeBlocksEnabled: true, cycleBlockDuration: 60, hideOutsideHours: false, startHour: 9, endHour: 17 });
+    const date = (day: string) => root.all().find(n => n.attrs["data-cycle-date"] === day)!;
+    const tip = () => date("2026-12-09").attrs.title;
+    expect(tip()).toContain("24 free of 24 remaining");
+    root.querySelector(".tasktime-hours-toggle")!.onclick!();
+    expect(tip()).toContain("8 free of 8 remaining");
+    expect(plugin.syncDays).toHaveBeenCalledOnce();
+    expect(plugin.syncDays.mock.calls[0][0]).toHaveLength(42);
+    expect(date("2026-12-12").attrs.title ?? "").not.toContain("remaining");
+    date("2026-12-09").onkeydown!({ key: "ArrowRight", preventDefault() {}, stopPropagation() {} });
+    expect(date("2026-12-10").attrs["aria-pressed"]).toBe("true");
+    view.showPlanner("next");
+    expect(root.querySelector(".tasktime-date-label")!.textContent).toBe("2027-01-10");
+    data.cycleRange = "full-day";
+    view.refresh();
+    expect(root.querySelector(".tasktime-hours-toggle")).toBeNull();
+    const adjacent = root.querySelector(".tasktime-cycle-adjacent") ?? root.querySelector(".is-other-month");
+    adjacent!.onclick!();
+    expect(root.querySelector(".tasktime-date-label")!.textContent.startsWith("2026-12")).toBe(true);
+  } finally { vi.useRealTimers(); }
+});
+
+it("maps retired Cycle Detailed to Calendar and preserves standalone Month Detailed", () => {
+  const { view, data, root } = cycleFixture({ cycleLayout: "detailed", monthLayout: "detailed", cycleTaskScope: "period" });
+  expect(data.cycleLayout).toBe("calendar");
+  expect(data.continuousCycleAgenda).toBe(false);
+  view.showPlanner("month");
+  expect(root.querySelector(".tasktime-month-grid")).toBeTruthy();
+  expect(data.monthLayout).toBe("detailed");
+});
+
+it("restores the continuous Cycle agenda and allows cross-week all-day drops from daily plans", async () => {
+  const target = vi.spyOn(taskDrag, "bindAllDayTarget");
+  try {
+    const { root, plugin, data } = cycleFixture({ cyclePanelMode: "tasks", cyclePeriod: "month" });
+    const moves = Object.assign(plugin, { moveTimedToAllDay: vi.fn(), moveTaskToDate: vi.fn() });
+    root.all().find(node => node.attrs["data-tt-nav"] === "cycle-scope-period")!.onclick!();
+    const drop = [...target.mock.calls].reverse().find(call => (call[0] as unknown as Node).classList.contains("tasktime-all-day"))!;
+    const dest = drop[1]({ clientX: 0, clientY: 0 })!;
+    const entry = { date: "2026-12-01", id: "t", name: "Task" };
+    await drop[2]({ ...entry, preserveTime: true }, dest);
+    expect(moves.moveTimedToAllDay).toHaveBeenCalledWith(entry.date, entry.id, dest.date, true);
+    await drop[2](entry, dest);
+    expect(moves.moveTaskToDate).toHaveBeenCalledWith(entry.date, entry.id, dest.date);
+    const restored = cycleFixture(configuration(data));
+    expect(restored.root.querySelectorAll(".tasktime-cycle-agenda-day")).toHaveLength(31);
+  } finally { target.mockRestore(); }
+});
+
+it.each(["calendar", "grid"])("keeps adjacent targets outside monthly totals in a four-week February in %s", cycleLayout => {
+  const { root, view, cells } = cycleFixture({ cycleLayout, cyclePeriod: "month", timeBlocksEnabled: true,
+    excludeCycleWeekends: false, weekStartsOn: 1 });
+  view.showPlanner("next");
+  view.showPlanner("next");
+  expect(cells()).toHaveLength(28);
+  expect(root.querySelectorAll(".tasktime-cycle-adjacent")).toHaveLength(14);
+  expect(root.querySelector(".tasktime-cycle-blocks")!.textContent).toContain("672 total");
+});
+
+it("moves a standalone Month Detailed preview onto an adjacent month without stripping its time", async () => {
+  const source = vi.spyOn(taskDrag, "bindAllDaySource"), target = vi.spyOn(taskDrag, "bindAllDayTarget");
+  try {
+    const { plugin, view } = cycleFixture({ monthLayout: "detailed" });
+    view.showPlanner("month");
+    const move = vi.fn(async () => true);
+    Object.assign(plugin, { moveTaskToDate: move, getPlan: (day: string) => day === "2026-12-31"
+      ? [{ id: "timed", name: "Meeting", start: 720, duration: 30, plainBullet: true }] : [] });
+    view.refresh();
+    const task = source.mock.calls.find(call => call[1].id === "timed")![1];
+    expect(task.preserveTime).toBe(true);
+    const point = { clientX: 0, clientY: 0 };
+    const drop = target.mock.calls.find(call => call[1](point)?.date === "2027-01-01")!;
+    const destination = drop[1](point)!;
+    expect(destination.preserveTime).toBe(true);
+    await drop[2](task, destination);
+    expect(move).toHaveBeenCalledWith("2026-12-31", "timed", "2027-01-01");
+  } finally { source.mockRestore(); target.mockRestore(); }
 });

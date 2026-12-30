@@ -340,7 +340,8 @@ module.exports = class DesktopQA extends Plugin {
     if (fs.existsSync(require("path").join(fixture.vault, "..", "restart"))) {
       report("Verifying persisted state after desktop restart");
       assert.equal(t.data.cyclePanelMode, "tasks");
-      pass("Cycle Tasks mode survives restart");
+      assert.equal(t.data.continuousCycleAgenda, true);
+      pass("Cycle Tasks mode and Period scope survive restart");
       assert.deepEqual([t.data.startHour, t.data.startMinute, t.data.endHour, t.data.endMinute], [8, 30, 17, 7]);
       pass("Minute-level day hours survive restart");
       assert.equal(t.data.activityColorsEnabled, false);
@@ -1012,6 +1013,17 @@ module.exports = class DesktopQA extends Plugin {
           assert.ok(cycleTitle === strip().querySelector("summary"));
           assert.equal(navRoot.querySelectorAll(".tasktime-cycle-mix").length, 12);
           assert.ok(navRoot.querySelector(".tasktime-cycle-mix").getBoundingClientRect().height > 0);
+          const scrollPane = navRoot.querySelector(".tasktime-clock-pane");
+          const previousHeight = scrollPane.style.maxHeight;
+          scrollPane.style.maxHeight = "210px";
+          scrollPane.scrollTop = 150;
+          assert.ok(scrollPane.scrollTop > 50);
+          const legend = navRoot.querySelector(".tasktime-week-legend").getBoundingClientRect();
+          const weekdays = navRoot.querySelector(".tasktime-cycle-weekdays").getBoundingClientRect();
+          assert.ok(legend.top >= scrollPane.getBoundingClientRect().top - 1 && weekdays.top >= legend.bottom - 1);
+          scrollPane.scrollTop = 0;
+          scrollPane.style.maxHeight = previousHeight;
+          pass("Weekly distribution legend stays above the weekday labels during scrolling");
           const weeklySummary = () => navRoot.querySelector(".tasktime-week-summary");
           weeklySummary().click();
           assert.equal(weeklySummary().getAttribute("aria-expanded"), "true");
@@ -1110,6 +1122,26 @@ module.exports = class DesktopQA extends Plugin {
           navRoot.querySelector(".tasktime-next-period").click();
           assert.equal(view.date, moment(boundary).add(1, "day").format("YYYY-MM-DD"));
           t.data.cyclePeriod = "month";
+          for (const layout of ["grid", "calendar"]) {
+            t.data.cycleLayout = layout;
+            view.selectDate("2036-02-29");
+            assert.equal(navRoot.querySelectorAll(".tasktime-cycle-adjacent").length + cells().length, 42);
+            const adjacent = navRoot.querySelector(".tasktime-cycle-adjacent");
+            assert.ok(adjacent);
+            const target = adjacent.title.slice(0, 10);
+            adjacent.click();
+            assert.equal(view.date, target);
+          }
+          Object.assign(t.data, { cycleLayout: "grid", dayHoursEnabled: true, cycleRange: "calendar", hideOutsideHours: false });
+          view.selectDate(day(1));
+          const timer = navRoot.querySelector(".tasktime-hours-toggle");
+          assert.ok(timer);
+          timer.click();
+          assert.equal(t.data.hideOutsideHours, true);
+          navRoot.querySelector(".tasktime-hours-toggle").click();
+          pass("Monthly adjacent dates and day hours");
+          t.data.cyclePeriod = "month";
+          t.data.cycleLayout = "grid";
           view.selectDate("2036-02-29");
           assert.equal(cells().length, 29);
           t.data.cycleLayout = "calendar";
@@ -1117,7 +1149,7 @@ module.exports = class DesktopQA extends Plugin {
           assert.equal(navRoot.querySelectorAll(".tasktime-cycle-card").length, 1);
           assert.equal(cells().length, 29);
           navRoot.querySelector(".tasktime-next-period").click();
-          assert.equal(view.date, "2036-03-01");
+          assert.equal(view.date, "2036-03-29");
           assert.equal(cells().length, 31);
           t.data.cycleLayout = "grid";
           t.data.cyclePeriod = "year";
@@ -1149,8 +1181,15 @@ module.exports = class DesktopQA extends Plugin {
             current.dispatchEvent(new Event("scroll"));
             assert.equal(view.date, "2036-01-01");
             assert.equal(cells()[0].getAttribute("aria-pressed"), "true");
-            navRoot.querySelector('[data-tt-nav="cycle-scope-week"]').click();
+            t.data.hideCycleWeekNumbers = false;
+            view.refresh();
+            navRoot.querySelector(".tasktime-cycle-week").click();
             assert.ok(navRoot.querySelector(".tasktime-cycle-week-picker"));
+            assert.ok(navRoot.querySelector(".tasktime-week-task-day"));
+            assert.ok(navRoot.querySelector(".tasktime-cycle-agenda-day"));
+            navRoot.querySelector('[data-tt-nav="cycle-scope-period"]').click();
+            assert.ok(!navRoot.querySelector(".tasktime-cycle-agenda-day"));
+            view.selectDate("2036-02-29");
             switchMode("overview");
           }
           t.data.hideCycleWeekNumbers = false;
@@ -2582,8 +2621,10 @@ module.exports = class DesktopQA extends Plugin {
         assert.ok((await read(target)).includes("- [ ] Transfer #work\n  - [ ] Read [[Plan]]"));
         assert.ok(!(await vault.read(weekFile)).includes("Transfer #work"));
         pass("Cycle grid drop moves Weekly Tasks to Daily Notes with tags and children");
+        calendar.querySelector('[data-tt-nav="cycle-scope-period"]').click();
+        assert.equal(t.data.continuousCycleAgenda, true);
       } finally {
-        Object.assign(t.data, originalSettings, { cyclePanelMode: t.data.cyclePanelMode });
+        Object.assign(t.data, originalSettings, { cyclePanelMode: t.data.cyclePanelMode, continuousCycleAgenda: t.data.continuousCycleAgenda });
         await vault.process(dayFile, () => originalDay);
         await t.persist();
       }

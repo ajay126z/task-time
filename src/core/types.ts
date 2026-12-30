@@ -85,6 +85,7 @@ export interface TaskTimeData {
   cycleEnabled: boolean;
   cyclePanelMode: "overview" | "tasks";
   cycleLayout: "calendar" | "grid";
+  continuousCycleAgenda: boolean;
   hideCyclePanel: boolean;
   cyclePeriod: "weeks" | "month" | "quarter" | "year";
   cycleWeeks: number;

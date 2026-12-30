@@ -11,7 +11,7 @@ type ToolbarContext = Pick<PlannerContext, "insights" | "inSidebar" | "contentEl
 const layouts = {
   detailed: { name: "Detailed", icon: "calendar-days" },
   compact: { name: "Compact", icon: "calendar" },
-  calendar: { name: "Calendar", icon: "calendar-days" },
+  calendar: { name: "Calendar", icon: "calendar" },
   grid: { name: "Grid", icon: "layout-grid" },
   minimal: { name: "Minimal Blocks", icon: "minimize-2" },
   blocks: { name: "Blocks", icon: "layout-grid" },

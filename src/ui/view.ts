@@ -373,7 +373,7 @@ export class TaskTimeView extends ItemView {
     if (this.mode !== "cycle" || this.plugin.data.hideCyclePanel) {
       this.cycleDisplay.lastClick = undefined;
       this.cycleDisplay.selection = undefined;
-      this.cycleDisplay.periodAgenda = false;
+      this.cycleDisplay.weekClick = undefined;
     }
     if (!this.plugin.data.enableMinimalBlocks) this.minimalBlocks = false;
     this.updateMonth = undefined;
@@ -396,7 +396,7 @@ export class TaskTimeView extends ItemView {
         && oldWeek.getAttribute("data-period") === this.mode;
       this.weekScroll = sameGrid ? oldWeek.scrollTop : null;
     }
-    const oldAgenda = this.cycleDisplay.periodAgenda && !this.cycleDisplay.resetPanel
+    const oldAgenda = this.mode === "cycle" && this.plugin.data.continuousCycleAgenda && !this.cycleDisplay.resetPanel
       ? root.querySelector<HTMLElement>(".tasktime-cycle-agenda-day.is-agenda-focus") : null;
     const agendaOffset = oldAgenda ? Math.max(0, (root.querySelector(".tasktime-cycle-scopes")?.getBoundingClientRect().bottom ?? 0)
       - oldAgenda.getBoundingClientRect().top) : 0;
@@ -450,6 +450,8 @@ export class TaskTimeView extends ItemView {
       const upper = split.createDiv({ cls: "tasktime-clock-pane" });
       const context = this.renderContext;
       const display = this.cycleDisplay;
+      const continuous = this.plugin.data.cyclePanelMode === "tasks" && this.plugin.data.continuousCycleAgenda && !this.plugin.data.hideCyclePanel;
+      if (continuous && !display.selection) display.selection = "day";
       let lower: HTMLElement | undefined;
       if (!this.plugin.data.hideCyclePanel) {
         const divider = split.createDiv({ cls: "tasktime-divider", attr: { role: "separator", tabindex: "0", "aria-label": "Resize cycle and details", "aria-orientation": "horizontal", "aria-valuemin": "20", "aria-valuemax": "80" } });
@@ -463,13 +465,20 @@ export class TaskTimeView extends ItemView {
       }
       if (lower) {
         drawCyclePanel(lower, context, period, stats, display, today, nowMin);
-        if (display.periodAgenda && this.plugin.data.cyclePanelMode === "tasks") {
+        if (continuous && display.selection === "day") {
           drawCycleAgenda(lower, upper, context, period.days, today, nowMin, agendaOffset, day => {
             this.date = this.renderedDate = day;
             display.lastClick = undefined;
             updatePeriodNav(root, day, "cycle", this.plugin.data.weekStartsOn, period.label);
           });
-        } else lower.scrollTop = display.resetPanel ? 0 : listScroll;
+        } else {
+          if (continuous) {
+            const week = context.displayedDays;
+            const later = period.days.slice(period.days.indexOf(week[week.length - 1]) + 1);
+            if (later.length) drawCycleAgenda(lower, upper, context, later, today, nowMin, 0);
+          }
+          lower.scrollTop = display.resetPanel ? 0 : listScroll;
+        }
       }
       if (navFocus && !retained?.contains(active)) root.querySelector<HTMLElement>('[data-tt-nav="' + navFocus + '"]')?.focus({ preventScroll: true });
       split.onkeydown = event => {
@@ -477,7 +486,6 @@ export class TaskTimeView extends ItemView {
         event.stopPropagation();
         event.preventDefault();
         display.scroll = upper.scrollTop;
-        display.periodAgenda = false;
         this.selectDate(this.date);
         root.querySelector<HTMLElement>('[data-cycle-date="' + this.date + '"]')?.focus({ preventScroll: true });
       };
@@ -666,8 +674,7 @@ export class TaskTimeView extends ItemView {
 
   private selectDate(date: string, selection?: "day" | "week") {
     if (this.mode === "cycle") {
-      if (selection === "week") this.cycleDisplay.periodAgenda = false;
-      this.cycleDisplay.selection = this.cycleDisplay.periodAgenda ? "day" : selection;
+      this.cycleDisplay.selection = selection;
       this.cycleDisplay.resetPanel = true;
       if (!selection) this.cycleDisplay.lastClick = undefined;
       if (selection && !this.insights.open && this.plugin.data.hideCyclePanel) {
@@ -689,7 +696,8 @@ export class TaskTimeView extends ItemView {
 
   /** Sync the days currently on screen, if daily-note sync is enabled. */
   private visibleDates() {
-    if (this.mode === "cycle") return cyclePeriod(this.date, this.plugin.data).days;
+    if (this.mode === "cycle") return this.plugin.data.cyclePeriod === "month"
+      ? monthDays(this.date, this.plugin.data.weekStartsOn) : cyclePeriod(this.date, this.plugin.data).days;
     if (this.mode === "month") return monthDays(this.date, this.plugin.data.weekStartsOn);
     if (this.mode === "week") {
       // Keep hidden days ready if the user expands the week without navigating.
@@ -701,11 +709,11 @@ export class TaskTimeView extends ItemView {
   }
 
   private syncCycle(period: ReturnType<typeof cyclePeriod>) {
-    const key = [period.start, period.end, this.plugin.data.weekStartsOn, this.plugin.data.weeklyTasksEnabled].join("/");
+    const key = [this.plugin.data.cyclePeriod, period.start, period.end, this.plugin.data.weekStartsOn, this.plugin.data.weeklyTasksEnabled].join("/");
     if (key === this.loadedCycle) return;
     this.loadedCycle = key;
     this.cycleDisplay.reveal = true;
-    void this.plugin.syncDays(period.days);
+    void this.plugin.syncDays(this.plugin.data.cyclePeriod === "month" ? this.visibleDates() : period.days);
   }
 
   private syncVisible() {

@@ -72,6 +72,9 @@ export function configuration(raw: unknown): TaskTimeData {
     const value = d.blockDurations?.[mode];
     return value === 0 ? 0 : normalizeBlockDuration(value ?? d.blockDuration ?? fallback);
   };
+  // Import only absent preferences. Standalone Month and explicit Cycle choices stay independent.
+  const legacyMonth = d.cyclePeriod === undefined && (d.monthLayout !== undefined || d.continuousMonthAgenda !== undefined);
+  const monthDuration = duration("month", 60);
   return {
     schemaVersion: DATA_VERSION,
     focusFullScreen: d.focusFullScreen === true,
@@ -149,18 +152,20 @@ export function configuration(raw: unknown): TaskTimeData {
     weekendDays: normalizeWeekendDays(d.weekendDays),
     shadeWeekends: d.shadeWeekends === true,
     cycleEnabled: d.cycleEnabled === true,
-    cyclePanelMode: d.cyclePanelMode === "tasks" ? "tasks" : "overview",
-    cycleLayout: d.cycleLayout === "calendar" ? "calendar" : "grid",
+    cyclePanelMode: d.cyclePanelMode === "tasks" || (legacyMonth && d.cyclePanelMode === undefined) ? "tasks" : "overview",
+    cycleLayout: d.cycleLayout === "grid" ? "grid" : d.cycleLayout === "calendar" || legacyMonth || (d.cycleLayout as unknown) === "detailed" ? "calendar" : "grid",
+    continuousCycleAgenda: d.continuousCycleAgenda === true,
     hideCyclePanel: d.hideCyclePanel === true,
-    cyclePeriod: normalizeCyclePeriod(d.cyclePeriod),
+    cyclePeriod: legacyMonth ? "month" : normalizeCyclePeriod(d.cyclePeriod),
     cycleWeeks: normalizeCycleWeeks(d.cycleWeeks),
     cycleAnchor: typeof d.cycleAnchor === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.cycleAnchor) && dateKey(parseKey(d.cycleAnchor)) === d.cycleAnchor ? d.cycleAnchor : "",
-    cycleRange: normalizeBlockRange(d.cycleRange),
-    cycleBlockDuration: BLOCK_DURATIONS.find(value => value === d.cycleBlockDuration) ?? 60,
-    showCycleBlocks: d.showCycleBlocks !== false,
-    excludeCycleWeekends: d.excludeCycleWeekends !== false,
-    showCycleWeekNumbers: d.showCycleWeekNumbers === true,
-    hideCycleWeekNumbers: d.hideCycleWeekNumbers === true,
+    cycleRange: d.cycleRange === undefined ? range("month") : normalizeBlockRange(d.cycleRange),
+    cycleBlockDuration: BLOCK_DURATIONS.find(value => value === d.cycleBlockDuration)
+      ?? (d.cycleBlockDuration === undefined && (legacyMonth || d.blockDurations?.month) ? monthDuration || 60 : 60),
+    showCycleBlocks: d.showCycleBlocks !== undefined ? d.showCycleBlocks !== false : (monthDuration !== 0 && !d.hideTimeBlocks?.month),
+    excludeCycleWeekends: (d.excludeCycleWeekends ?? d.excludeMonthBlockWeekends) !== false,
+    showCycleWeekNumbers: (d.showCycleWeekNumbers ?? d.showMonthWeeks) === true,
+    hideCycleWeekNumbers: d.hideCycleWeekNumbers === true || (d.hideCycleWeekNumbers === undefined && d.showCycleWeekNumbers === undefined && d.showMonthWeeks === false),
     weekStartsOn: Number.isInteger(d.weekStartsOn) && d.weekStartsOn! >= 0 && d.weekStartsOn! <= 6 ? d.weekStartsOn! : 1,
     dayLayout: d.dayLayout === "blocks" || d.dayLayout === "vertical" ? d.dayLayout : "circle",
     weekLayout: d.weekLayout === "blocks" || d.weekLayout === "list" ? d.weekLayout : d.weekLayout === "horizontal" && d.enableWeekHorizontal !== false ? "horizontal" : "vertical",

@@ -2798,3 +2798,22 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
 .is-mobile .tasktime-cycle-panel .tasktime-cycle-scopes button { min-height: 40px; }
 .is-mobile .tasktime-cycle-panel.is-period-agenda .tasktime-cycle-scopes { height: 44px; }
 .is-mobile .tasktime-cycle-agenda-day > .tasktime-task-list-header { top: 44px; }
+
+.tasktime-cycle-panel.is-period-agenda .tasktime-cycle-panel-head { position: static; }
+.tasktime-cycle-ruler {
+  position: sticky; top: 0; z-index: 3; background: var(--background-primary);
+  min-width: 0; flex: none;
+}
+.tasktime-cycle-ruler .tasktime-cycle-weekdays { position: static; }
+.tasktime-cycle-ruler .tasktime-week-legend {
+  flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin;
+}
+.tasktime-cycle-ruler .tasktime-week-legend button { flex: none; white-space: nowrap; }
+.tasktime-cycle-grid.is-weekly-breakdown button.tasktime-cycle-cell { scroll-margin-top: 84px; }
+.tasktime-cycle .tasktime-clock-pane button.tasktime-cycle-adjacent {
+  background: var(--background-secondary); color: var(--text-muted); font-weight: normal;
+  border: 1px dashed var(--tt-line); padding-bottom: 6px;
+}
+.tasktime-cycle .tasktime-clock-pane button.tasktime-cycle-adjacent:is(:hover, .tasktime-all-day-drop-target) {
+  border-color: var(--interactive-accent); color: var(--text-normal);
+}

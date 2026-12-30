@@ -343,6 +343,12 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       }));
     });
     if (d.cycleEnabled) {
+      row("Continuous cycle agenda", "In Tasks, scroll beyond the selected day or week through the end of the cycle. The Period button controls the same setting.", setting => {
+        setting.addToggle(toggle => toggle.setValue(d.continuousCycleAgenda).onChange(async value => {
+          d.continuousCycleAgenda = value;
+          await this.plugin.persist();
+        }));
+      });
       row("Planning period", "Choose a number of weeks or a calendar month, quarter or year.", setting => {
         setting.addDropdown(dd => {
           dd.addOption("weeks", "Custom weeks");

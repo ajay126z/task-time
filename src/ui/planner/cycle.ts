@@ -16,8 +16,8 @@ export interface CycleDisplay {
   expanded: boolean;
   scroll?: number;
   lastClick?: number;
+  weekClick?: { first: string; time: number };
   selection?: "day" | "week";
-  periodAgenda?: boolean;
   resetPanel?: boolean;
   reveal?: boolean;
 }
@@ -35,6 +35,7 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
   const colors = data.activityColorsEnabled && data.activityColors.length > 0;
   if (!colors && (display.metric === "categories" || display.metric === "weekly")) display.metric = "workload";
   const calendar = data.cycleLayout === "calendar";
+  const monthly = data.cyclePeriod === "month";
   const summary = header.querySelector<HTMLDetailsElement>(".tasktime-cycle-stats") ??
     header.createEl("details", { cls: "tasktime-block-panel tasktime-cycle-stats" });
   const controls = header.querySelector<HTMLElement>(".tasktime-cycle-head") ?? header.createDiv({ cls: "tasktime-cycle-head" });
@@ -48,7 +49,6 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
     button.onclick = () => {
       if (active) return;
       data.cyclePanelMode = key;
-      display.periodAgenda = false;
       data.hideCyclePanel = false;
       display.lastClick = undefined;
       display.resetPanel = true;
@@ -132,10 +132,16 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
     + (data.excludeCycleWeekends ? " · Weekends excluded" : " · All days") });
   if (colors && data.cyclePanelMode === "overview" && (data.hideCyclePanel || display.selection)) drawAllocation(details, stats);
   function bindWeek(jump: HTMLElement, first: string, selected: boolean, key: string) {
-    jump.onclick = () => {
+    jump.onclick = event => {
+      if (event?.detail && display.weekClick?.first === first && event.timeStamp - display.weekClick.time < 400) {
+        display.weekClick = undefined;
+        context.mode = "week";
+        context.selectDate(first);
+        return;
+      }
+      display.weekClick = event?.detail ? { first, time: event.timeStamp } : undefined;
       display.scroll = root.scrollTop;
       display.lastClick = undefined;
-      display.periodAgenda = false;
       context.selectDate(selected ? date : first, selected ? undefined : "week");
       const target = jump.getAttribute("data-tt-nav");
       context.contentEl.querySelector<HTMLElement>(target ? '[data-tt-nav="' + target + '"]' : '[data-cycle-week="' + key + '"]')?.focus({ preventScroll: true });
@@ -149,12 +155,12 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
       if (!step) return;
       event.preventDefault();
       event.stopPropagation();
-      const inside = period.days[index + step];
-      const target = inside ?? addDays(day, step);
-      if (!inside) context.selectDate(target, "day");
+      const target = addDays(day, step);
+      if (monthly || !period.days[index + step]) context.selectDate(target, "day");
       context.contentEl.querySelector<HTMLElement>('[data-cycle-date="' + target + '"]')?.focus();
     };
     cell.onclick = event => {
+      display.weekClick = undefined;
       if (day === context.date && display.selection === "day" && event?.detail && display.lastClick && event.timeStamp - display.lastClick < 400) {
         context.mode = "day";
         display.lastClick = undefined;
@@ -162,31 +168,43 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
         display.lastClick = event?.detail ? event.timeStamp : undefined;
         display.scroll = root.scrollTop;
       }
-      context.selectDate(day, !display.periodAgenda && display.selection === "day" && day === context.date ? undefined : "day");
+      context.selectDate(day, !(data.cyclePanelMode === "tasks" && data.continuousCycleAgenda) && display.selection === "day" && day === context.date ? undefined : "day");
       context.contentEl.querySelector<HTMLElement>('[data-cycle-date="' + day + '"]')?.focus({ preventScroll: true });
     };
     bindAllDayTarget(cell, () => ({ date: day, preserveTime: true }),
       task => plugin.moveTaskToDate(task.date, task.id, day));
+  }
+  const blockLabels = new Map(blocks?.rows.map(row => [row.day, " · " + formatBlocks(row.available)
+    + " free of " + formatBlocks(row.remaining) + " remaining " + row.duration + "-minute blocks"]));
+  function adjacent(row: HTMLElement, day: string) {
+    if (!monthly) { row.createSpan(); return; }
+    const status = cycleTaskStatus(plugin, day, new Map());
+    const label = day + " · " + status.label + " · Outside this month";
+    const cell = row.createEl("button", { cls: "tasktime-cycle-adjacent", text: String(Number(day.slice(-2))),
+      attr: { title: label, "aria-label": label, tabindex: "-1" } });
+    drawCycleDots(cell, status.colors);
+    bindDate(cell, day, -1);
   }
   const legend = (calendar ? root : details).createDiv({ cls: "tasktime-cycle-calendar-key" });
   legend.createSpan({ cls: "is-today", text: "Today" });
   legend.createSpan({ cls: "has-open", text: "Open tasks" });
   legend.createSpan({ cls: "all-done", text: "All done" });
   if (calendar) {
-    drawCycleCalendar(root, context, period, today, display, stats.rows, bindWeek, bindDate);
+    drawCycleCalendar(root, context, period, today, display, stats.rows, blockLabels, adjacent, bindWeek, bindDate);
     return stats;
   }
   const weekly = display.metric === "weekly";
   if (weekly) {
     if (!stats.allocation.some(item => item.tag === display.category)) display.category = undefined;
-    drawWeekLegend(root, stats, display, context);
   }
   const grid = root.createDiv({ cls: "tasktime-cycle-grid" });
   if (data.hideCycleWeekNumbers) grid.addClass("without-weeks");
   if (weekly) grid.addClass("is-weekly-breakdown");
   const density = period.weeks <= 4 ? "large" : period.weeks <= 8 ? "medium" : period.weeks <= 13 ? "compact" : "dense";
   grid.setAttribute("data-density", density);
-  const labels = grid.createDiv({ cls: "tasktime-cycle-weekdays" });
+  const ruler = weekly ? grid.createDiv({ cls: "tasktime-cycle-ruler" }) : grid;
+  if (weekly) drawWeekLegend(ruler, stats, display, context);
+  const labels = ruler.createDiv({ cls: "tasktime-cycle-weekdays" });
   labels.createSpan({ text: "Wk" });
   const firstFull = period.offset ? 7 - period.offset : 0;
   for (let i = 0; i < 7; i++) labels.createSpan({ text: weekday.format(parseKey(period.days[firstFull + i])) });
@@ -215,7 +233,7 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
     let total = 0;
     for (let col = 0; col < 7; col++) {
       const day = period.days[offset + col];
-      if (!day) { row.createSpan(); continue; }
+      if (!day) { adjacent(row, addDays(period.start, offset + col)); continue; }
       const info = stats.rows.get(day)!;
       const status = cycleTaskStatus(plugin, day, info.categories);
       const amount = filter !== undefined ? info.categories.get(filter) ?? 0
@@ -223,7 +241,7 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
       if (info.included) total += amount;
       const tip = [day, measure + " " + hours(amount), status.label,
         display.metric === "availability" ? hours(info.booked) + " scheduled" : hours(info.free) + " available",
-        display.metric === "categories" && filter === undefined && info.category && info.categoryMinutes ? info.category + " " + hours(info.categoryMinutes) : "", !info.included ? "Excluded from totals" : ""].filter(Boolean).join(" · ");
+        display.metric === "categories" && filter === undefined && info.category && info.categoryMinutes ? info.category + " " + hours(info.categoryMinutes) : "", !info.included ? "Excluded from totals" : ""].filter(Boolean).join(" · ") + (blockLabels.get(day) ?? "");
       const cell = row.createEl("button", { cls: "tasktime-cycle-cell", attr: { title: tip, "aria-label": tip,
         tabindex: day === date ? "0" : "-1", "aria-pressed": String(display.selection === "day" && day === date), "data-cycle-date": day } });
       if (day < today) cell.addClass("is-past-day");
@@ -245,6 +263,13 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
       bindWeek(summary, first, selected, first);
       previous = days;
     } else row.createSpan({ cls: "tasktime-cycle-sum", text: hours(total), attr: { title: range + " · " + measure + " " + hours(total) } });
+  }
+  // Keep six date rows even for a four-week February. Padding never contributes to totals.
+  for (let week = period.weeks; monthly && week < 6; week++) {
+    const row = grid.createDiv({ cls: "tasktime-cycle-row" });
+    row.createSpan();
+    for (let col = 0; col < 7; col++) adjacent(row, addDays(period.start, week * 7 - period.offset + col));
+    if (!weekly) row.createSpan();
   }
   return stats;
 }

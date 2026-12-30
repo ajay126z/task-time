@@ -639,6 +639,10 @@ it("starts with Cycle hidden and remembers an anchor across period switches", as
   await f.render("Enable Cycle view").change(true);
   expect(f.plugin.data.cycleAnchor).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   expect(f.plugin.data.cycleWeeks).toBe(12);
+  expect(f.plugin.data.continuousCycleAgenda).toBe(false);
+  await f.render("Continuous cycle agenda").change(true);
+  expect(configuration(f.plugin.data).continuousCycleAgenda).toBe(true);
+  expect(f.plugin.data.continuousMonthAgenda).toBe(false);
   await f.render("Cycle length").change("6");
   await f.render("Cycle start date").change("2027-01-04");
   await f.render("Planning period").change("month");

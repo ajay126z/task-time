@@ -6,14 +6,13 @@ const heading = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "num
 
 /** Keep a scroll target for every date, but only build task controls near the viewport. */
 export function drawCycleAgenda(panel: HTMLElement, upper: HTMLElement, context: PlannerContext,
-  days: string[], today: string, now: number, offset: number, follow: (day: string) => void) {
+  days: string[], today: string, now: number, offset: number, follow?: (day: string) => void) {
   panel.addClass("is-period-agenda");
   const lists = new PlannerTaskLists(context);
   const scopes = panel.querySelector<HTMLElement>(".tasktime-cycle-scopes")!;
   const groups = days.map(day => panel.createDiv({ cls: "tasktime-month-agenda-day tasktime-cycle-agenda-day",
     attr: { "data-agenda-date": day } }));
-  const cells = new Map(Array.from(upper.querySelectorAll<HTMLElement>(".tasktime-cycle-cell"),
-    cell => [cell.getAttribute("data-cycle-date"), cell]));
+
   const rendered = new Set<number>();
   function populate(index: number) {
     const radius = Math.max(7, Math.ceil(panel.clientHeight / 60));
@@ -28,12 +27,14 @@ export function drawCycleAgenda(panel: HTMLElement, upper: HTMLElement, context:
       if (plan.length) lists.drawList(group, plan, day === today ? now : null, day);
     }
   }
-  let current = days.indexOf(context.date);
+  // A week already has its own header, note shelf and collapsible lists.
+  // Append later days without changing the selected week as they scroll into view.
+  let current = follow ? days.indexOf(context.date) : 0;
   populate(current);
-  groups[current].addClass("is-agenda-focus");
+  if (follow) groups[current].addClass("is-agenda-focus");
   const top = () => scopes.getBoundingClientRect().bottom ?? 0;
   const anchor = groups[current].getBoundingClientRect();
-  panel.scrollTop = anchor.top - top() + Math.min(offset, anchor.height - 1);
+  if (follow) panel.scrollTop = anchor.top - top() + Math.min(offset, anchor.height - 1);
   panel.onscroll = () => {
     if (context.busy || !context.contentEl.contains(panel)) return;
     const edge = top() + 2;
@@ -47,21 +48,23 @@ export function drawCycleAgenda(panel: HTMLElement, upper: HTMLElement, context:
     const before = groups[index].getBoundingClientRect().top;
     populate(index);
     panel.scrollTop += groups[index].getBoundingClientRect().top - before;
+    if (!follow) { current = index; return; }
+    follow(days[index]);
     for (const i of [current, index]) {
       const active = i === index;
       groups[i].classList.toggle("is-agenda-focus", active);
-      const cell = cells.get(days[i]);
+      const cell = upper.querySelector<HTMLElement>('[data-cycle-date="' + days[i] + '"]');
       if (!cell) continue;
       cell.setAttribute("aria-pressed", String(active));
       cell.tabIndex = active ? 0 : -1;
       if (active) {
         const bounds = upper.getBoundingClientRect(), rect = cell.getBoundingClientRect();
-        if (rect.top < bounds.top + 36 || rect.bottom > bounds.bottom) {
+        const inset = upper.querySelector<HTMLElement>(".tasktime-cycle-ruler")?.offsetHeight ?? 36;
+        if (rect.top < bounds.top + inset || rect.bottom > bounds.bottom) {
           upper.scrollTop += rect.top - bounds.top - (upper.clientHeight - rect.height) / 2;
         }
       }
     }
     current = index;
-    follow(days[index]);
   };
 }

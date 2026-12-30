@@ -35,6 +35,11 @@ export function drawMonth(root: HTMLElement, options: {
   hours?: DayHours;
   showWeeks?: boolean;
   compact?: boolean;
+  cycle?: {
+    start: string; end: string;
+    week(day: string): number;
+    bind(cell: HTMLElement, day: string): void;
+  };
   date: string; today: string; weekStartsOn: number; clockFormat: "12h" | "24h";
   priorityTags: Record<TaskPriority, string>; tasks(date: string): Activity[];
   onMenu(point: TaskMenuPoint, day: string, task: Activity): void;
@@ -56,12 +61,19 @@ export function drawMonth(root: HTMLElement, options: {
     text: weekday.format(parseKey(day)) });
   for (const [index, day] of days.entries()) {
     if (options.showWeeks !== false && index % 7 === 0) {
-      const { year, week } = weekNumber(day, options.weekStartsOn);
-      const button = grid.createEl("button", { cls: "tasktime-month-week-number", text: String(week),
-        attr: { "aria-label": `Open week ${week}, ${year}`, title: `Week ${week}, ${year}` } });
-      button.onclick = () => options.openWeek(day);
+      const first = options.cycle && day < options.cycle.start ? options.cycle.start : day;
+      if (options.cycle && (days[index + 6] < first || day > options.cycle.end)) grid.createSpan();
+      else {
+        const { year, week: calendarWeek } = weekNumber(first, options.weekStartsOn);
+        const week = options.cycle?.week(first) ?? calendarWeek;
+        const button = grid.createEl("button", { cls: "tasktime-month-week-number", text: String(week),
+          attr: { "aria-label": `Open week ${week}, ${year}`, title: `Week ${week}, ${year}` } });
+        button.onclick = () => options.openWeek(first);
+      }
     }
-    drawCell(day, options.date);
+    if (options.cycle && (day < options.cycle.start || day > options.cycle.end)) {
+      grid.createSpan({ cls: "tasktime-cycle-outside", text: String(Number(day.slice(-2))) });
+    } else drawCell(day, options.date);
   }
   options.registerUpdate?.((day, selected) => {
     const previous = cells.get(day);
@@ -95,10 +107,10 @@ export function drawMonth(root: HTMLElement, options: {
     cells.set(day, cell);
     if (day.slice(0, 7) !== options.date.slice(0, 7)) cell.addClass("is-other-month");
     if (day === options.today) { cell.addClass("is-today"); cell.setAttribute("aria-current", "date"); }
-    if (day === selected) cell.addClass("is-selected");
+    if (!options.cycle && day === selected) cell.addClass("is-selected");
     const top = cell.createSpan({ cls: "tasktime-month-day-top" });
     top.createSpan({ cls: "tasktime-month-number", text: String(parseKey(day).getDate()) });
-    bindAllDayTarget(cell, () => ({ date: day, preserveTime: true }), (task, target) => options.move(task.date, task.id, target.date));
+    if (!options.cycle) bindAllDayTarget(cell, () => ({ date: day, preserveTime: true }), (task, target) => options.move(task.date, task.id, target.date));
     // Compact places dots under the date. Narrow Detailed cells use the same colors in the corner.
     if (tasks.length && (options.compact || options.activityColors?.length)) {
       const colors = new Set<string>();
@@ -151,6 +163,10 @@ export function drawMonth(root: HTMLElement, options: {
         bindAllDaySource(preview, { date: day, id: task.id, name: task.name, preserveTime: !task.allDay }, busy => options.busy(busy));
       }
       if (tasks.length > 2) cell.createSpan({ cls: "tasktime-month-more", text: `+${tasks.length - 2} more` });
+    }
+    if (options.cycle) {
+      options.cycle.bind(cell, day);
+      return cell;
     }
     cell.onclick = () => options.select(day);
     cell.onkeydown = event => {

@@ -28,7 +28,10 @@ export function updatePeriodNav(root: HTMLElement, date: string, mode: NavContex
 /** Toolbar arrows, touch swipes and hotkeys use the same displayed-page boundary. */
 export function movePeriod(context: NavContext, step: number) {
   const { mode, date } = context;
-  if (mode === "cycle") return context.selectDate(shiftCycle(date, context.plugin.data, step));
+  if (mode === "cycle") {
+    const data = context.plugin.data;
+    return context.selectDate(data.cyclePeriod === "month" ? shiftMonth(date, step) : shiftCycle(date, data, step));
+  }
   const count = mode === "week" ? weekStep(context.plugin.data) : 1;
   const anchor = mode === "week" && count < 7 ? context.displayedDays[0] : date;
   context.selectDate(mode === "month" ? shiftMonth(date, step) : addDays(anchor, step * count));
