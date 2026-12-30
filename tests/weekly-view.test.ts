@@ -2250,6 +2250,13 @@ it.each(["grid", "calendar"])("ranks Cycle activity dots separately from checkbo
   const dots = () => cells()[0].querySelector(".tasktime-cycle-dots")!.children.map(node => node.style["--tt-dot"]);
   expect(dots()).toEqual(["#task/work", "#task/meeting"].map(tag => data.activityColors.find(rule => rule.tag === tag)!.color).concat("var(--text-muted)"));
   expect(cells()[0].attrs.title).toContain("1 of 1 tasks done");
+  const title = cells()[0].attrs.title;
+  data.showCycleActivityDots = false;
+  view.refresh();
+  expect(cells()[0].querySelector(".tasktime-cycle-dots")).toBeNull();
+  expect(cells()[0].attrs.title).toBe(title);
+  expect(cells()[0].classList.contains("all-done") || !!cells()[0].querySelector(".all-done")).toBe(true);
+  data.showCycleActivityDots = true;
   expect(cells()[0].attrs.title).toContain("available");
   data.activityColorsEnabled = false;
   view.refresh();

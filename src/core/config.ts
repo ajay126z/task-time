@@ -174,6 +174,7 @@ export function configuration(raw: unknown): TaskTimeData {
     showCycleBlocks: d.showCycleBlocks !== undefined ? d.showCycleBlocks !== false : (monthDuration !== 0 && !d.hideTimeBlocks?.month),
     excludeCycleWeekends: (d.excludeCycleWeekends ?? d.excludeMonthBlockWeekends ?? !legacyMonth) === true,
     showCycleWeekNumbers: (d.showCycleWeekNumbers ?? d.showMonthWeeks) === true,
+    showCycleActivityDots: d.showCycleActivityDots !== false,
     hideCycleWeekNumbers: d.hideCycleWeekNumbers === true || (d.hideCycleWeekNumbers === undefined && d.showCycleWeekNumbers === undefined && d.showMonthWeeks === false),
     weekStartsOn: Number.isInteger(d.weekStartsOn) && d.weekStartsOn! >= 0 && d.weekStartsOn! <= 6 ? d.weekStartsOn! : 1,
     dayLayout: d.dayLayout === "blocks" || d.dayLayout === "vertical" ? d.dayLayout : "circle",

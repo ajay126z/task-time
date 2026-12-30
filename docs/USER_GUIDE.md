@@ -564,6 +564,8 @@ Use the same layout menu as Day and Week. TaskTime remembers the last Cycle layo
 - **Calendar** groups dates into month cards. A week spanning two months has the same week number on both cards. Selecting either number shows the same week. For multi-month periods, dates outside the cycle cannot receive drops.
 - **Grid** is the default for new installations. Each row represents one week. Choose **Workload** or **Availability** to compare days. Enable activity colors to compare categories or filter by one category.
 
+Turn off **Settings → TaskTime → Cycle → Show activity dots** to hide the dots below dates in both layouts. Task status markers and date tooltips stay visible.
+
 In Calendar and Grid, dots beneath each date show up to three distinct category colors, ordered by scheduled minutes within the calculation range. All-day items, events and activities outside that range also qualify for dots. A neutral dot represents uncategorized activities or any activity when colors are disabled. Hover over a date for its categories, task status and available time.
 
 In Calendar and Grid, an orange dot means at least one open task. A green square means every task on that date is complete. These markers count timed and all-day checkboxes. Events contribute to scheduled time and have no completion status.

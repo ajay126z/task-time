@@ -636,6 +636,9 @@ it("starts with Cycle hidden and remembers an anchor across period switches", as
   expect(f.plugin.data.cycleAnchor).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   expect(f.plugin.data.cycleWeeks).toBe(12);
   expect(f.plugin.data.continuousCycleAgenda).toBe(false);
+  expect(f.plugin.data.showCycleActivityDots).toBe(true);
+  await f.render("Show activity dots").change(false);
+  expect(configuration(f.plugin.data).showCycleActivityDots).toBe(false);
   await f.render("Continuous cycle agenda").change(true);
   expect(configuration(f.plugin.data).continuousCycleAgenda).toBe(true);
   await f.render("Cycle length").change("6");

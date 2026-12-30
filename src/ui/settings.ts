@@ -365,6 +365,12 @@ export class TaskTimeSettingTab extends PluginSettingTab {
           });
         });
       }
+      row("Show activity dots", "Show dots below dates in Calendar and Grid. Task status markers stay visible either way.", setting => {
+        setting.addToggle(toggle => toggle.setValue(d.showCycleActivityDots).onChange(async value => {
+          d.showCycleActivityDots = value;
+          await this.plugin.persist();
+        }));
+      });
       row("Hide week numbers in Cycle", "Remove the week column from Calendar and Grid. You can still choose a week in Tasks.", setting => {
         setting.addToggle(toggle => toggle.setValue(d.hideCycleWeekNumbers).onChange(async value => {
           d.hideCycleWeekNumbers = value;

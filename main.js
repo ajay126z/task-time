@@ -3816,6 +3816,7 @@ function configuration(raw) {
     showCycleBlocks: d.showCycleBlocks !== void 0 ? d.showCycleBlocks !== false : monthDuration !== 0 && !((_l = d.hideTimeBlocks) == null ? void 0 : _l.month),
     excludeCycleWeekends: ((_n = (_m = d.excludeCycleWeekends) != null ? _m : d.excludeMonthBlockWeekends) != null ? _n : !legacyMonth) === true,
     showCycleWeekNumbers: ((_o = d.showCycleWeekNumbers) != null ? _o : d.showMonthWeeks) === true,
+    showCycleActivityDots: d.showCycleActivityDots !== false,
     hideCycleWeekNumbers: d.hideCycleWeekNumbers === true || d.hideCycleWeekNumbers === void 0 && d.showCycleWeekNumbers === void 0 && d.showMonthWeeks === false,
     weekStartsOn: Number.isInteger(d.weekStartsOn) && d.weekStartsOn >= 0 && d.weekStartsOn <= 6 ? d.weekStartsOn : 1,
     dayLayout: d.dayLayout === "blocks" || d.dayLayout === "vertical" ? d.dayLayout : "circle",
@@ -5648,7 +5649,7 @@ var fields2 = {
   Appearance: ["focusFullScreen", "showPlannerTooltips", "showNotifications", "desktopViewOptions", "desktopTaskPanel", "gridInterval", "gridLightVisibility", "gridDarkVisibility"],
   Day: ["showDayTimeline", "ringHours", "clockTickInterval", "clockLabelInterval"],
   Week: ["weekDaysShown", "mobileWeekDaysShown", "enableWeekHorizontal"],
-  Cycle: ["cycleEnabled", "cyclePanelMode", "continuousCycleAgenda", "cycleLayout", "timeInsightsEnabled", "cyclePeriod", "cycleWeeks", "cycleAnchor", "excludeCycleWeekends", "showCycleWeekNumbers", "hideCycleWeekNumbers"],
+  Cycle: ["cycleEnabled", "cyclePanelMode", "continuousCycleAgenda", "cycleLayout", "timeInsightsEnabled", "cyclePeriod", "cycleWeeks", "cycleAnchor", "excludeCycleWeekends", "showCycleActivityDots", "showCycleWeekNumbers", "hideCycleWeekNumbers"],
   Blocks: ["enableMinimalBlocks", "blockDensity", "blockShape", "blockSpacing", "connectBlocks", "blockLabelMode", "blockTaskStatus", "showBlockEventDiamond", "softenCompletedBlocks", "showBlockTags", "showBlockProgress"],
   "Day hours": ["dayHoursEnabled", "hideOutsideHours", "startHour", "startMinute", "endHour", "endMinute"],
   "Time blocks": [
@@ -9640,6 +9641,12 @@ var TaskTimeSettingTab = class extends import_obsidian21.PluginSettingTab {
           });
         });
       }
+      row("Show activity dots", "Show dots below dates in Calendar and Grid. Task status markers stay visible either way.", (setting) => {
+        setting.addToggle((toggle) => toggle.setValue(d.showCycleActivityDots).onChange(async (value) => {
+          d.showCycleActivityDots = value;
+          await this.plugin.persist();
+        }));
+      });
       row("Hide week numbers in Cycle", "Remove the week column from Calendar and Grid. You can still choose a week in Tasks.", (setting) => {
         setting.addToggle((toggle) => toggle.setValue(d.hideCycleWeekNumbers).onChange(async (value) => {
           d.hideCycleWeekNumbers = value;
@@ -12265,7 +12272,7 @@ function cycleTaskStatus(plugin, day, minutes) {
       entries.length > total ? entries.length - total + (entries.length - total === 1 ? " event" : " events") : "",
       ...ranked.map((item) => item.name)
     ].filter(Boolean).join(" \xB7 "),
-    colors: [...new Set(ranked.map((item) => item.color))].slice(0, 3)
+    colors: plugin.data.showCycleActivityDots ? [...new Set(ranked.map((item) => item.color))].slice(0, 3) : []
   };
 }
 function drawCycleDots(cell, colors) {

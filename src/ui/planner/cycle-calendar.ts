@@ -32,7 +32,7 @@ export function cycleTaskStatus(plugin: PlannerContext["plugin"], day: string, m
     label: [total ? done + " of " + total + " tasks done" : "No tasks",
       entries.length > total ? (entries.length - total) + (entries.length - total === 1 ? " event" : " events") : "",
       ...ranked.map(item => item.name)].filter(Boolean).join(" · "),
-    colors: [...new Set(ranked.map(item => item.color))].slice(0, 3),
+    colors: plugin.data.showCycleActivityDots ? [...new Set(ranked.map(item => item.color))].slice(0, 3) : [],
   };
 }
 
