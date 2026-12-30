@@ -1,5 +1,5 @@
+import { compactHours, mobileUI } from "../mobile";
 import { setIcon } from "obsidian";
-import { mobileUI } from "../mobile";
 import { categoryGroups, groupMinutes, type CategoryGroup } from "../../domain/category-groups";
 import { cycleStats, scheduledChange, weekAllocation, type cyclePeriod } from "../../domain/cycle";
 import { formatDuration, parseKey } from "../../domain/plan";
@@ -31,7 +31,7 @@ export function drawAllocation(root: HTMLElement, stats: Stats, days?: string[],
     return;
   }
   const groups = days ? categoryGroups(items, stats.rules) : stats.groups;
-  const compact = mobileUI(root.ownerDocument) && root.classList.contains("tasktime-cycle-overview");
+  const compact = root.classList.contains("tasktime-cycle-overview");
   const section = root.createDiv({ cls: "tasktime-cycle-distribution" });
   section.createEl("h5", { text: compact ? "Categories" : scope + " by category" });
   if (compact) {
@@ -61,7 +61,12 @@ export function drawAllocation(root: HTMLElement, stats: Stats, days?: string[],
       const line = row.createDiv({ attr: { "aria-hidden": "true" } });
       line.style.setProperty("--tt-share", (100 * item.minutes / base) + "%");
     }
-    row.createSpan({ cls: "tasktime-cycle-duration", text: formatDuration(item.minutes).replace("hr", "h") });
+    const duration = formatDuration(item.minutes).replace("hr", "h");
+    if (compact && !mobileUI(root.ownerDocument)) {
+      const label = row.createSpan({ cls: "tasktime-cycle-duration" });
+      label.createSpan({ cls: "tasktime-full-time", text: duration });
+      label.createSpan({ cls: "tasktime-short-time", text: compactHours(item.minutes) });
+    } else row.createSpan({ cls: "tasktime-cycle-duration", text: duration });
     row.createSpan({ cls: "tasktime-cycle-share", text: shareLabel(item.minutes, base) });
     if (!parent && !item.children.length) {
       label.addClass("is-leaf");
@@ -129,7 +134,6 @@ export function drawCyclePanel(root: HTMLElement, context: PlannerContext, perio
   if (tasks && data.continuousCycleAgenda && selection !== "week") return;
   const overview = tasks ? undefined : root.createDiv({ cls: "tasktime-cycle-overview" });
   const summary = overview?.createDiv({ cls: "tasktime-cycle-summary" }) ?? root;
-  const compact = !tasks && mobileUI(root.ownerDocument);
   const dates = short.format(parseKey(period.start)) + " – " + short.format(parseKey(period.end));
   const header = summary.createDiv({ cls: "tasktime-cycle-panel-head" });
   if (selection === "week") {
@@ -144,7 +148,7 @@ export function drawCyclePanel(root: HTMLElement, context: PlannerContext, perio
       if (date >= start && date <= end) picker.value = start;
     }
     picker.onchange = () => context.selectDate(picker.value, "week");
-  } else header.createEl("h4", { text: selection ? long.format(parseKey(date)) : compact ? dates : "Cycle overview" });
+  } else header.createEl("h4", { text: selection ? long.format(parseKey(date)) : dates });
   if (tasks && data.hideCycleWeekNumbers && selection === "day") {
     iconButton(header, "calendar-range", "Show selected week", () => context.selectDate(date, "week"));
   }
@@ -191,9 +195,9 @@ export function drawCyclePanel(root: HTMLElement, context: PlannerContext, perio
   } : undefined;
   const rows = days.map(day => stats.rows.get(day)!).filter(row => selection === "day" || row.included);
   if (!selection) {
-    if (!compact || rows.length !== days.length) {
+    if (rows.length !== days.length) {
       const counted = rows.length + " of " + days.length + " days counted";
-      summary.createDiv({ cls: "tasktime-cycle-caption", text: compact ? counted : dates + " · " + counted });
+      summary.createDiv({ cls: "tasktime-cycle-caption", text: counted });
     }
   } else if (selection === "day" && !rows[0].included) summary.createDiv({ cls: "tasktime-cycle-caption", text: "Excluded from cycle totals" });
   const totals = summary.createDiv({ cls: "tasktime-cycle-totals" });

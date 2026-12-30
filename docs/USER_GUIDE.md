@@ -441,6 +441,10 @@ The Quick Add sheet shows two buttons per row. A smaller parent name distinguish
 
 Swipe the category row horizontally in Day, Week or Cycle. Tap **← All** to clear a filter. The selected category stays visible when you navigate to dates with no matching activity. In the Cycle grid, compact durations such as **30m**, **1h** and **1:30** appear below the date. **1:30** means one hour and thirty minutes.
 
+On desktop, Quick Add fits two, three or four columns to the dialog width. With more than 12 shortcuts, search by name, parent or tag. Press Down from search to focus the first match. Use the arrow keys to move, Home or End to jump to the first or last match, and Enter to save.
+
+In category settings, narrow panels use expandable rows. In wide panels, hover over a row or focus a field to reveal add and remove actions. Drag near a scrolling edge to reach more rows.
+
 ### Quick Add order
 
 The quick picker shows all categories and subcategories. Choose **Reorder**, move the shortcuts with their grips and choose **Save order**. This order applies only to Quick Add. Use **Reorder → Use category order** to follow the settings list again. New shortcuts appear at the end of a custom order.
@@ -468,7 +472,7 @@ When you reopen an entry, TaskTime treats an exact match for the category name a
 
 Choose a shortcut to apply its category or select it again to clear it. Up to three shortcuts are ranked when the editor opens using entries already loaded for that week, including Weekly Tasks. Ties follow settings order. Typing a matching tag in **Name** updates the dropdown and shortcuts. Choosing a category replaces all configured category tags in the title with one tag. Choose **None** to clear them. Other tags, links and trailing block IDs stay in place. Saving without changing the category preserves titles with multiple tags.
 
-**Show activity legend** displays parent categories on the Clock, Day and Week timelines, Blocks and the Week task list. On mobile, enable **Show categories** in View options. A + count shows how many subcategories have entries. Select Work to reveal its children and Work only. Choose **All categories** to return to the full list. Select a child to narrow the list to those entries. Other scheduled activities stay dimmed on the calendar so occupied time remains visible. Select the active category again to clear the filter. In narrow panes, the selected category shows its scheduled duration. Categories wrap into two rows. Scroll vertically in the legend for more. The Clock and its timeline share one highlight and one daily total across both rings. The legend uses the displayed dates and calendar hours. A 15-minute meeting in an hourly tile counts as 15 minutes. Overlapping entries with the same color rule count shared minutes once. Completed tasks still count.
+**Show activity legend** displays parent categories on the Clock, Day and Week timelines, Blocks and the Week task list. On mobile, enable **Show categories** in View options. A + count shows how many subcategories have entries. Select Work to reveal its children and Work only. Choose **← All** to return to the full list. Select a child to narrow the list to those entries. Other scheduled activities stay dimmed on the calendar so occupied time remains visible. Select the active category again to clear the filter. In narrow panes, the selected category shows its scheduled duration. Scroll horizontally to see more categories. Your filter stays selected across dates, even when a date has no matching entries. The Clock and its timeline share one highlight and one daily total across both rings. The legend uses the displayed dates and calendar hours. A 15-minute meeting in an hourly tile counts as 15 minutes. Overlapping entries with the same color rule count shared minutes once. Completed tasks still count.
 
 Disabling activity colors keeps your rules. Editing or removing a rule leaves tags in your notes untouched.
 
@@ -627,6 +631,8 @@ Drag onto another day’s All-day section to remove the time, even across weeks.
 To reach the weekend quickly, select a week, choose **Collapse all days** in the details header, then open Saturday or Sunday. **Expand all days** restores the full week when all days are closed. When Weekly Tasks is visible, **Collapse all tasks** and **Expand all tasks** include the weekly note section in both Week and Cycle. These controls leave completion unchanged.
 
 Use Left and Right to move one day and Up and Down to move seven days. Calendar month periods select the date immediately. In other periods, press Enter to select the focused date. Crossing a period boundary opens the adjacent period and selects the target date. Select the same item again, use the panel's **Clear selection** button or press Escape in the grid or panel to clear the selection without changing modes. Overview then shows the cycle. Tasks returns to the focused week or, with the continuous agenda enabled, the focused date.
+
+The overview uses one strip to show category shares for the cycle, selected week or day. Expand a parent to see each child’s share of that parent. Wide panels place totals beside the category list. Narrow panels stack them.
 
 The panel follows your desktop placement preference and stacks below the grid in narrow panes and on mobile. Drag the divider to resize. TaskTime remembers the size on this device. Hide the panel from the overview or toggle **Details panel** in View options. Selecting a week or date brings it back.
 

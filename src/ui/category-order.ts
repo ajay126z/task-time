@@ -1,4 +1,3 @@
-import { mobileUI } from "./mobile";
 import { Menu, setIcon } from "obsidian";
 
 /** Resolve targets within a sibling list, so reordering never changes a tag path. */
@@ -40,7 +39,7 @@ export function orderHandle(host: HTMLElement, row: HTMLElement, peers: () => HT
     };
     const win = row.ownerDocument.defaultView;
     let scroller: HTMLElement | null = null;
-    if (win && mobileUI(row.ownerDocument)) {
+    if (win) {
       scroller = row.parentElement;
       while (scroller && (scroller.scrollHeight <= scroller.clientHeight ||
         !/auto|scroll/.test(win.getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;

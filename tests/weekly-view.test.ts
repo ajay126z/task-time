@@ -1925,7 +1925,7 @@ it("changes Cycle presets once, keeps the anchor and restores the chosen length 
 
 it("switches Cycle between overview, day and partial-week context and drills into Week", () => {
   const { root, weeks, cells, plugin } = cycleFixture({ cyclePeriod: "quarter" });
-  expect(root.querySelector(".tasktime-cycle-panel-head")!.children[0].textContent).toBe("Cycle overview");
+  expect(root.querySelector(".tasktime-cycle-panel-head")!.children[0].textContent).toContain(" – ");
   cells()[0].onclick!();
   expect(root.querySelector(".tasktime-all-day")).toBeNull();
   expect(root.querySelector(".tasktime-cycle-panel")!.querySelector(".tasktime-cycle-totals")).toBeTruthy();
@@ -2083,7 +2083,7 @@ it("opens Weekly Tasks directly, changes weeks and returns to the overview witho
   expect(weeks()[11].attrs["aria-pressed"]).toBe("true");
   expect(root.querySelector(".tasktime-week-task-day")).toBeNull();
   weeks()[11].onclick!();
-  expect(root.querySelector(".tasktime-cycle-panel-head")!.children[0].textContent).toBe("Cycle overview");
+  expect(root.querySelector(".tasktime-cycle-panel-head")!.children[0].textContent).toContain(" – ");
   expect(plugin.syncDays).toHaveBeenCalledOnce();
 });
 
@@ -2123,7 +2123,7 @@ it("filters long Cycle grids by a secondary category from the legend and restore
   meeting().onclick!();
   expect(cells()[0].attrs.title).toContain("Meeting 30m");
   expect(cells()[0].querySelector(".tasktime-cycle-amount")!.textContent).toBe("30m");
-  expect(cells()[0].querySelector(".tasktime-cycle-compact-hours")!.textContent).toBe("0:30");
+  expect(cells()[0].querySelector(".tasktime-cycle-compact-hours")!.textContent).toBe("30m");
   expect(cells()[0].querySelector(".tasktime-cycle-dots")!.children).toHaveLength(1);
   expect(cells()[1].querySelector(".tasktime-cycle-amount")).toBeNull();
   expect(weeks()[0].attrs["aria-label"]).toContain("Meeting 30m · 20%");
@@ -2184,7 +2184,7 @@ it("groups Cycle measures and ranks the selected week's categories by included s
   expect(bars[0].children.map(part => part.style["--tt-weight"])).toEqual(["90", "30"]);
   const summaries = () => root.querySelectorAll(".tasktime-week-summary");
   expect(summaries()[0].attrs.title).toContain("2h scheduled");
-  const values = (i: number) => weeks()[i].querySelector(".tasktime-week-value")!.children.map(n => n.textContent);
+  const values = (i: number) => weeks()[i].querySelector(".tasktime-week-value")!.children.map(n => n.querySelector(".tasktime-full-time")?.textContent ?? n.textContent);
   expect(values(0)).toEqual(["2h"]);
   expect(summaries()[1].attrs.title).toContain("+50% vs previous week");
   summaries()[0].onclick!();

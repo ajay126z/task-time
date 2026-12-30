@@ -20,6 +20,10 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
   const mobile = mobileUI(root.ownerDocument);
   root.addClass("tasktime-dialog");
   if (mobile) root.addClass("tasktime-quick-sheet");
+  else {
+    picker.modalEl.addClass("tasktime-quick-modal");
+    root.addClass("tasktime-quick-desktop");
+  }
   picker.setTitle("Choose a category");
   const clock = (minute: number) => formatClock(minute, plugin.data.clockFormat);
   root.createEl("p", { text: [day, clock(start) + "–" + clock(start + duration), formatDuration(duration)].join(" · ") });
@@ -38,7 +42,7 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
   const arrange = toolbar.createEl("button", { text: "Reorder", type: "button" });
   const parents = new Map(categoryTree(rules).flatMap(({ rule, children }) =>
     children.map(child => [child, categoryLabel(rule)] as const)));
-  const search = mobile && rules.length > 12 ? toolbar.createEl("input", { type: "search", placeholder: "Find category",
+  const search = rules.length > 12 ? toolbar.createEl("input", { type: "search", placeholder: "Find category",
     attr: { "aria-label": "Find category" } }) : undefined;
   const list = root.createDiv({ cls: "tasktime-category-picker" });
   const empty = search && root.createDiv({ cls: "tasktime-hint", text: "No matching categories", attr: { role: "status" } });
@@ -53,15 +57,39 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
     empty.hidden = count > 0;
   }
   if (search) search.oninput = filter;
+  if (!mobile) {
+    const visible = () => Array.from(list.querySelectorAll<HTMLButtonElement>("button:not([hidden])"));
+    if (search) search.onkeydown = e => {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        visible()[0]?.focus();
+      }
+    };
+    list.onkeydown = e => {
+      if (list.classList.contains("is-ordering") || e.altKey || e.metaKey || e.ctrlKey) return;
+      const buttons = visible();
+      const index = buttons.findIndex(button => button === e.target);
+      if (index < 0) return;
+      const columns = list.ownerDocument.defaultView!.getComputedStyle(list).gridTemplateColumns.split(" ").length;
+      const targets = new Map([["ArrowUp", index - columns], ["ArrowDown", index + columns],
+        ["ArrowLeft", index - 1], ["ArrowRight", index + 1], ["Home", 0], ["End", buttons.length - 1]]);
+      const target = targets.get(e.key);
+      if (target === undefined) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (target < 0 && e.key === "ArrowUp") search?.focus();
+      else buttons[target]?.focus();
+    };
+  }
   function option(host: HTMLElement, rule: ActivityColor) {
     const { tag, color } = rule;
     const defaultName = categoryTitle(rule);
-    const button = host.createEl("button", { text: mobile ? "" : categoryLabel(rule), attr: { title: tag } });
-    const label = mobile ? button.createSpan({ text: categoryLabel(rule) }) : button;
+    const button = host.createEl("button", { attr: { title: tag } });
+    const label = button.createSpan({ text: categoryLabel(rule) });
     const parent = parents.get(rule);
     if (parent) {
       button.setAttribute("aria-label", parent + " / " + categoryLabel(rule));
-      label.prepend(label.createEl("small", { text: mobile ? parent : parent + " /" }));
+      label.prepend(label.createEl("small", { text: parent }));
     }
     addCategoryIcon(button, rule.icon);
     button.style.setProperty("--tt-tint", color);

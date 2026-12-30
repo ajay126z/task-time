@@ -683,7 +683,7 @@ describe("Blocks calendar", () => {
   it("keeps category and duration accessible while toggling the compact legend", () => {
     const { root, col } = grid(false, [{ ...source, name: "Write #work", start: 515, duration: 30 }],
       { activityColors: [{ name: "Work", tag: "#work", color: "#123456" }] });
-    const chip = root.querySelector(".tasktime-activity-legend")!.children[0];
+    const chip = root.querySelector(".tasktime-activity-legend")!.children[1];
     expect(chip.attrs["aria-label"]).toBe("Work · 30m");
     expect(chip.querySelector(".tasktime-legend-name")?.textContent).toBe("Work");
     chip.onclick!({});

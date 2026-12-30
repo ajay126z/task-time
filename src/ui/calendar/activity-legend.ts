@@ -1,5 +1,5 @@
 import { categoryGroups, categoryMatches, legendBranch } from "../../domain/category-groups";
-import { mobileUI, revealFilter } from "../mobile";
+import { revealFilter } from "../mobile";
 import { addCategoryIcon } from "../category-icon";
 import type { Activity, ActivityColor } from "../../core/types";
 import { activityColor, activitySummary, categoryLabel } from "../../domain/activity-colors";
@@ -26,8 +26,7 @@ export function activityLegend(root: HTMLElement, days: string[], plans: Record<
       if (rule && !summary.totals.has(rule.tag)) summary.totals.set(rule.tag, 0);
     }
   }
-  const phone = mobileUI(root.ownerDocument);
-  if (phone && show && selection.tag) {
+  if (show && selection.tag) {
     const path = selection.tag.replace("/*", "");
     if (rules.some(rule => rule.tag === path) && !summary.totals.has(path) &&
         !Array.from(summary.totals.keys()).some(tag => categoryMatches(selection.tag, tag))) summary.totals.set(path, 0);
@@ -39,9 +38,8 @@ export function activityLegend(root: HTMLElement, days: string[], plans: Record<
     })), rules);
     const order = rules.map(rule => rule.tag);
     groups.sort((a, b) => order.indexOf(a.tag.replace("/*", "")) - order.indexOf(b.tag.replace("/*", "")));
-    const clear = phone || groups.some(group => group.children.length)
-      ? legend.createEl("button", { cls: "tasktime-all-categories", text: phone ? "← All" : "All categories", attr: { "aria-label": "All categories" } }) : undefined;
-    if (clear) clear.onclick = () => {
+    const clear = legend.createEl("button", { cls: "tasktime-all-categories", text: "← All", attr: { "aria-label": "All categories" } });
+    clear.onclick = () => {
       const parent = legendBranch(groups, selection.tag);
       const previous = selection.tag;
       choose(undefined);
@@ -72,7 +70,7 @@ export function activityLegend(root: HTMLElement, days: string[], plans: Record<
     }
     function refresh() {
       const branch = legendBranch(groups, selection.tag);
-      if (clear) clear.hidden = phone ? !selection.tag : !branch;
+      clear.hidden = !selection.tag;
       revealFilter(legend);
       const visible = new Set((branch ? [branch, ...branch.children] : groups).map(item => item.tag));
       for (const [key, button] of chips) {

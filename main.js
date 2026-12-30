@@ -555,9 +555,8 @@ function periodSwipe(dx, dy, elapsed) {
   return elapsed >= 0 && elapsed < 650 && Math.abs(dx) >= 55 && Math.abs(dx) > 2 * Math.abs(dy) ? dx < 0 ? 1 : -1 : 0;
 }
 function revealFilter(legend) {
-  var _a, _b;
-  if (!mobileUI(legend.ownerDocument)) return;
-  (_b = (_a = legend.ownerDocument.defaultView) == null ? void 0 : _a.requestAnimationFrame) == null ? void 0 : _b.call(_a, () => {
+  var _a, _b, _c;
+  (_c = (_b = (_a = legend.ownerDocument) == null ? void 0 : _a.defaultView) == null ? void 0 : _b.requestAnimationFrame) == null ? void 0 : _c.call(_b, () => {
     var _a2;
     if (!legend.isConnected) return;
     const active3 = legend.querySelector('[aria-pressed="true"]');
@@ -7071,8 +7070,7 @@ function activityLegend(root, days, plans, rules, from, to, selection = {}, show
       if (rule && !summary.totals.has(rule.tag)) summary.totals.set(rule.tag, 0);
     }
   }
-  const phone = mobileUI(root.ownerDocument);
-  if (phone && show && selection.tag) {
+  if (show && selection.tag) {
     const path = selection.tag.replace("/*", "");
     if (rules.some((rule) => rule.tag === path) && !summary.totals.has(path) && !Array.from(summary.totals.keys()).some((tag) => categoryMatches(selection.tag, tag))) summary.totals.set(path, 0);
   }
@@ -7085,7 +7083,7 @@ function activityLegend(root, days, plans, rules, from, to, selection = {}, show
       (_a2 = selection.changed) == null ? void 0 : _a2.call(selection);
     }, refresh = function() {
       const branch = legendBranch(groups, selection.tag);
-      if (clear) clear.hidden = phone ? !selection.tag : !branch;
+      clear.hidden = !selection.tag;
       revealFilter(legend);
       const visible = new Set((branch ? [branch, ...branch.children] : groups).map((item) => item.tag));
       for (const [key, button] of chips) {
@@ -7103,8 +7101,8 @@ function activityLegend(root, days, plans, rules, from, to, selection = {}, show
     })), rules);
     const order = rules.map((rule) => rule.tag);
     groups.sort((a, b) => order.indexOf(a.tag.replace("/*", "")) - order.indexOf(b.tag.replace("/*", "")));
-    const clear = phone || groups.some((group) => group.children.length) ? legend.createEl("button", { cls: "tasktime-all-categories", text: phone ? "\u2190 All" : "All categories", attr: { "aria-label": "All categories" } }) : void 0;
-    if (clear) clear.onclick = () => {
+    const clear = legend.createEl("button", { cls: "tasktime-all-categories", text: "\u2190 All", attr: { "aria-label": "All categories" } });
+    clear.onclick = () => {
       var _a2, _b;
       const parent = legendBranch(groups, selection.tag);
       const previous = selection.tag;
@@ -8890,7 +8888,7 @@ function orderHandle(host, row, peers, move) {
     };
     const win = row.ownerDocument.defaultView;
     let scroller = null;
-    if (win && mobileUI(row.ownerDocument)) {
+    if (win) {
       scroller = row.parentElement;
       while (scroller && (scroller.scrollHeight <= scroller.clientHeight || !/auto|scroll/.test(win.getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
     }
@@ -9084,7 +9082,8 @@ function isChanged(draft) {
 function categoryRow(plugin, list2, draft, root, updateStatus, preview) {
   var _a;
   const row = list2.createDiv({ cls: "tasktime-color-rule" });
-  const head = mobileUI(list2.ownerDocument) ? row.createDiv({ cls: "tasktime-rule-head" }) : void 0;
+  const phone = mobileUI(list2.ownerDocument);
+  const head = row.createDiv({ cls: "tasktime-rule-head" });
   const toggle = head == null ? void 0 : head.createEl("button", { type: "button", cls: "tasktime-rule-toggle" });
   const symbol = toggle == null ? void 0 : toggle.createSpan();
   const caption = toggle == null ? void 0 : toggle.createSpan();
@@ -9117,8 +9116,8 @@ function categoryRow(plugin, list2, draft, root, updateStatus, preview) {
   const prefix = path.createEl("small");
   path.insertBefore(prefix, tag);
   const actions = fields3.createDiv({ cls: "tasktime-category-actions" });
-  const order = (head != null ? head : actions).createDiv({ cls: "tasktime-category-order" });
-  if (head) head.prepend(order);
+  const order = (phone ? head : actions).createDiv({ cls: "tasktime-category-order" });
+  if (phone) head.prepend(order);
   const remove = actions.createEl("button", { cls: "clickable-icon tasktime-remove-category", type: "button" });
   const summary = fields3.createSpan({ cls: "tasktime-category-removed" });
   const tools = row.createDiv({ cls: "tasktime-tree-tools" });
@@ -9126,7 +9125,7 @@ function categoryRow(plugin, list2, draft, root, updateStatus, preview) {
   fields3.prepend(fold);
   const add = actions.createEl("button", { cls: "tasktime-category-add", type: "button", title: "Add subcategory" });
   actions.prepend(add);
-  if (head) add.setText("Add subcategory");
+  if (phone) add.setText("Add subcategory");
   else (0, import_obsidian20.setIcon)(add, "plus");
   const inherit = (key, label) => {
     const button = tools.createEl("button", { type: "button", text: label });
@@ -9276,7 +9275,7 @@ function categorySettings(plugin, row, save, preview) {
     const reordered = () => drafts.some((draft, index) => draft.original && draft !== order[index]);
     const phone = mobileUI(list2.ownerDocument);
     if (phone) list2.addClass("tasktime-mobile-rules");
-    const collapsed = new Set(phone ? drafts : drafts.filter((item) => drafts.some((child) => child.parent === item)));
+    const collapsed = new Set(drafts);
     const siblings = (draft) => drafts.filter((item) => !item.removed && item.parent === draft.parent);
     const children = (draft) => drafts.filter((item) => item.parent === draft);
     const updateStatus = () => {
@@ -11265,6 +11264,10 @@ function pickCategory(plugin, rules, day, start, duration2, openEditor, clearPre
   const mobile = mobileUI(root.ownerDocument);
   root.addClass("tasktime-dialog");
   if (mobile) root.addClass("tasktime-quick-sheet");
+  else {
+    picker.modalEl.addClass("tasktime-quick-modal");
+    root.addClass("tasktime-quick-desktop");
+  }
   picker.setTitle("Choose a category");
   const clock = (minute) => formatClock(minute, plugin.data.clockFormat);
   root.createEl("p", { text: [day, clock(start) + "\u2013" + clock(start + duration2), formatDuration(duration2)].join(" \xB7 ") });
@@ -11285,7 +11288,7 @@ function pickCategory(plugin, rules, day, start, duration2, openEditor, clearPre
   const hint = toolbar.createSpan({ cls: "tasktime-hint" });
   const arrange = toolbar.createEl("button", { text: "Reorder", type: "button" });
   const parents = new Map(categoryTree(rules).flatMap(({ rule, children }) => children.map((child) => [child, categoryLabel(rule)])));
-  const search = mobile && rules.length > 12 ? toolbar.createEl("input", {
+  const search = rules.length > 12 ? toolbar.createEl("input", {
     type: "search",
     placeholder: "Find category",
     attr: { "aria-label": "Find category" }
@@ -11303,15 +11306,47 @@ function pickCategory(plugin, rules, day, start, duration2, openEditor, clearPre
     empty.hidden = count > 0;
   }
   if (search) search.oninput = filter;
+  if (!mobile) {
+    const visible = () => Array.from(list2.querySelectorAll("button:not([hidden])"));
+    if (search) search.onkeydown = (e) => {
+      var _a;
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        (_a = visible()[0]) == null ? void 0 : _a.focus();
+      }
+    };
+    list2.onkeydown = (e) => {
+      var _a;
+      if (list2.classList.contains("is-ordering") || e.altKey || e.metaKey || e.ctrlKey) return;
+      const buttons = visible();
+      const index = buttons.findIndex((button) => button === e.target);
+      if (index < 0) return;
+      const columns = list2.ownerDocument.defaultView.getComputedStyle(list2).gridTemplateColumns.split(" ").length;
+      const targets = /* @__PURE__ */ new Map([
+        ["ArrowUp", index - columns],
+        ["ArrowDown", index + columns],
+        ["ArrowLeft", index - 1],
+        ["ArrowRight", index + 1],
+        ["Home", 0],
+        ["End", buttons.length - 1]
+      ]);
+      const target = targets.get(e.key);
+      if (target === void 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (target < 0 && e.key === "ArrowUp") search == null ? void 0 : search.focus();
+      else (_a = buttons[target]) == null ? void 0 : _a.focus();
+    };
+  }
   function option(host, rule) {
     const { tag, color } = rule;
     const defaultName = categoryTitle(rule);
-    const button = host.createEl("button", { text: mobile ? "" : categoryLabel(rule), attr: { title: tag } });
-    const label = mobile ? button.createSpan({ text: categoryLabel(rule) }) : button;
+    const button = host.createEl("button", { attr: { title: tag } });
+    const label = button.createSpan({ text: categoryLabel(rule) });
     const parent = parents.get(rule);
     if (parent) {
       button.setAttribute("aria-label", parent + " / " + categoryLabel(rule));
-      label.prepend(label.createEl("small", { text: mobile ? parent : parent + " /" }));
+      label.prepend(label.createEl("small", { text: parent }));
     }
     addCategoryIcon(button, rule.icon);
     button.style.setProperty("--tt-tint", color);
@@ -12713,7 +12748,7 @@ function drawAllocation(root, stats, days, highlight, scope = days ? "Week" : "C
     return;
   }
   const groups = days ? categoryGroups(items, stats.rules) : stats.groups;
-  const compact = mobileUI(root.ownerDocument) && root.classList.contains("tasktime-cycle-overview");
+  const compact = root.classList.contains("tasktime-cycle-overview");
   const section = root.createDiv({ cls: "tasktime-cycle-distribution" });
   section.createEl("h5", { text: compact ? "Categories" : scope + " by category" });
   if (compact) {
@@ -12744,7 +12779,12 @@ function drawAllocation(root, stats, days, highlight, scope = days ? "Week" : "C
       const line = row.createDiv({ attr: { "aria-hidden": "true" } });
       line.style.setProperty("--tt-share", 100 * item.minutes / base + "%");
     }
-    row.createSpan({ cls: "tasktime-cycle-duration", text: formatDuration(item.minutes).replace("hr", "h") });
+    const duration2 = formatDuration(item.minutes).replace("hr", "h");
+    if (compact && !mobileUI(root.ownerDocument)) {
+      const label2 = row.createSpan({ cls: "tasktime-cycle-duration" });
+      label2.createSpan({ cls: "tasktime-full-time", text: duration2 });
+      label2.createSpan({ cls: "tasktime-short-time", text: compactHours(item.minutes) });
+    } else row.createSpan({ cls: "tasktime-cycle-duration", text: duration2 });
     row.createSpan({ cls: "tasktime-cycle-share", text: shareLabel(item.minutes, base) });
     if (!parent && !item.children.length) {
       label.addClass("is-leaf");
@@ -12812,7 +12852,6 @@ function drawCyclePanel(root, context, period, stats, display, today, now) {
   if (tasks && data.continuousCycleAgenda && selection !== "week") return;
   const overview = tasks ? void 0 : root.createDiv({ cls: "tasktime-cycle-overview" });
   const summary = (_b = overview == null ? void 0 : overview.createDiv({ cls: "tasktime-cycle-summary" })) != null ? _b : root;
-  const compact = !tasks && mobileUI(root.ownerDocument);
   const dates2 = short2.format(parseKey(period.start)) + " \u2013 " + short2.format(parseKey(period.end));
   const header = summary.createDiv({ cls: "tasktime-cycle-panel-head" });
   if (selection === "week") {
@@ -12828,7 +12867,7 @@ function drawCyclePanel(root, context, period, stats, display, today, now) {
       if (date >= start && date <= end) picker.value = start;
     }
     picker.onchange = () => context.selectDate(picker.value, "week");
-  } else header.createEl("h4", { text: selection ? long.format(parseKey(date)) : compact ? dates2 : "Cycle overview" });
+  } else header.createEl("h4", { text: selection ? long.format(parseKey(date)) : dates2 });
   if (tasks && data.hideCycleWeekNumbers && selection === "day") {
     iconButton(header, "calendar-range", "Show selected week", () => context.selectDate(date, "week"));
   }
@@ -12874,9 +12913,9 @@ function drawCyclePanel(root, context, period, stats, display, today, now) {
   } : void 0;
   const rows2 = days.map((day) => stats.rows.get(day)).filter((row) => selection === "day" || row.included);
   if (!selection) {
-    if (!compact || rows2.length !== days.length) {
+    if (rows2.length !== days.length) {
       const counted = rows2.length + " of " + days.length + " days counted";
-      summary.createDiv({ cls: "tasktime-cycle-caption", text: compact ? counted : dates2 + " \xB7 " + counted });
+      summary.createDiv({ cls: "tasktime-cycle-caption", text: counted });
     }
   } else if (selection === "day" && !rows2[0].included) summary.createDiv({ cls: "tasktime-cycle-caption", text: "Excluded from cycle totals" });
   const totals = summary.createDiv({ cls: "tasktime-cycle-totals" });
@@ -13015,17 +13054,16 @@ function drawCycleCalendar(root, { date, plugin }, period, today, display, rows2
 // src/ui/planner/cycle-weekly.ts
 var hours = (minutes) => formatDuration(minutes).replace("hr", "h");
 function drawWeekLegend(root, stats, display, context) {
-  const phone = mobileUI(root.ownerDocument);
   if (!stats.groups.length) {
     root.createDiv({ cls: "tasktime-cycle-caption", text: "No scheduled time in this cycle\u2019s counted hours." });
     return;
   }
   const legend = root.createDiv({ cls: "tasktime-week-legend", attr: { role: "group", "aria-label": "Filter daily and weekly hours by category" } });
   const branch = legendBranch(stats.groups, display.category);
-  if (branch || phone && display.category !== void 0) {
+  if (display.category !== void 0) {
     const clear = legend.createEl("button", {
       cls: "tasktime-all-categories",
-      text: phone ? "\u2190 All" : "All categories",
+      text: "\u2190 All",
       attr: { "aria-label": "All categories", "data-tt-nav": "week-legend-clear" }
     });
     clear.onclick = () => {
@@ -13083,8 +13121,14 @@ function drawWeekBar(grid, stats, days, previous, range2, tag, selected2, weekBu
     "data-tt-nav": "week-summary-" + days[0]
   } });
   const bar = button.createSpan({ cls: "tasktime-cycle-mix" });
-  const duration2 = mobileUI(grid.ownerDocument) ? compactHours : hours;
   const value = (weekButton != null ? weekButton : button).createSpan({ cls: "tasktime-week-value" });
+  const time = active3 ? minutes : scheduled;
+  if (mobileUI(grid.ownerDocument)) value.createSpan({ text: compactHours(time) });
+  else {
+    const label2 = value.createSpan();
+    label2.createSpan({ cls: "tasktime-full-time", text: hours(time) });
+    label2.createSpan({ cls: "tasktime-short-time", text: compactHours(time) });
+  }
   if (weekButton) {
     const detail = active3 ? active3.name + " " + hours(minutes) + " \xB7 " + share : hours(minutes);
     weekButton.setAttribute("aria-label", weekButton.getAttribute("aria-label") + " \xB7 " + detail);
@@ -13100,7 +13144,6 @@ function drawWeekBar(grid, stats, days, previous, range2, tag, selected2, weekBu
       fill.title = part.name + " \xB7 " + hours(value2);
     }
     bar.createSpan({ cls: "is-remainder" }).style.setProperty("--tt-weight", String(scheduled - minutes));
-    value.createSpan({ text: duration2(minutes) });
     value.createSpan({ text: share });
   } else {
     for (const item of grouped) {
@@ -13108,7 +13151,6 @@ function drawWeekBar(grid, stats, days, previous, range2, tag, selected2, weekBu
       part.style.setProperty("--tt-weight", String(item.minutes));
       if (item.color) part.style.setProperty("--tt-tint", item.color);
     }
-    value.createSpan({ text: duration2(scheduled) });
   }
   return button;
 }
@@ -13285,7 +13327,7 @@ function drawCycle(root, header, context, period, today, now, display) {
   }
   const weekly = display.metric === "weekly";
   const phone = mobileUI(root.ownerDocument);
-  if (phone && weekly && display.category !== void 0 && !stats.filters.some((item) => item.tag === display.category)) {
+  if (weekly && display.category !== void 0 && !stats.filters.some((item) => item.tag === display.category)) {
     const path = display.category.replace("/*", "");
     const rule = stats.rules.find((item) => item.tag === path);
     if (rule || !path) {
@@ -13369,9 +13411,9 @@ function drawCycle(root, header, context, period, today, now, display) {
       cell.createSpan({ text: String(Number(day.slice(-2))) });
       if ((phone || filter || period.weeks <= 8) && amount > 0) {
         cell.createSpan({ cls: "tasktime-cycle-amount", text: hours2(amount) });
-        if (phone || filter) cell.createSpan({
+        cell.createSpan({
           cls: "tasktime-cycle-compact-hours",
-          text: phone ? compactHours(amount) : Math.floor(amount / 60) + ":" + String(amount % 60).padStart(2, "0"),
+          text: compactHours(amount),
           attr: { "aria-hidden": "true" }
         });
       }

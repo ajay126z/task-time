@@ -422,10 +422,16 @@ module.exports = class DesktopQA extends Plugin {
         const touch = (el, type, x, y) => el.dispatchEvent(new PointerEvent("pointer" + type,
           { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 42, isPrimary: true, clientX: x, clientY: y }));
         // The first-run settings dialog can also appear late during simulated gestures.
-        const dismissSettings = new MutationObserver(() => {
-          if (body.querySelector(".modal .vertical-tab-header")) app.setting.close();
-        });
-        dismissSettings.observe(body, { childList: true });
+        const closeSettings = () => {
+          const settings = body.querySelector(".modal.mod-settings, .modal:has(.vertical-tab-header)");
+          if (!settings) return;
+          settings.querySelector(".modal-close-button")?.click();
+          app.setting.close();
+        };
+        const dismissSettings = new MutationObserver(closeSettings);
+        dismissSettings.observe(body, { childList: true, subtree: true });
+        closeSettings();
+        await wait(400);
         try { await checkTouchEdits(t, phone, day(1), report); }
         finally { dismissSettings.disconnect(); }
         pass("Hold to select and direct resize on seven mobile layouts");
@@ -998,7 +1004,7 @@ module.exports = class DesktopQA extends Plugin {
           assert.equal(cells().length, 84);
           assert.equal(navRoot.querySelectorAll(".tasktime-cycle-row").length, 12);
           assert.ok(navRoot.querySelectorAll(".tasktime-cycle-month").length >= 3);
-          assert.equal(navRoot.querySelector(".tasktime-cycle-panel-head h4").textContent, "Cycle overview");
+          assert.match(navRoot.querySelector(".tasktime-cycle-panel-head h4").textContent, / – /);
           assert.ok(navRoot.querySelector(".tasktime-cycle-blocks"));
           const cycleControls = () => navRoot.querySelector(".tasktime-cycle-controls");
           assert.ok(navRoot.querySelector(".tasktime-layout-icon svg"), "Grid icon visible");
@@ -1020,7 +1026,7 @@ module.exports = class DesktopQA extends Plugin {
           cycleControls().querySelector('[data-tt-nav="cycle-tasks"]').click();
           assert.equal(navRoot.querySelector(".tasktime-cycle-week-picker").options.length, 12);
           cycleControls().querySelector('[data-tt-nav="cycle-overview"]').click();
-          assert.equal(navRoot.querySelector(".tasktime-cycle-panel-head h4").textContent, "Cycle overview");
+          assert.match(navRoot.querySelector(".tasktime-cycle-panel-head h4").textContent, / – /);
           const metric = cycleControls().querySelector(".tasktime-cycle-metric");
           metric.value = "weekly";
           metric.dispatchEvent(new Event("change"));
@@ -1046,12 +1052,12 @@ module.exports = class DesktopQA extends Plugin {
             view.refresh();
             const filter = () => navRoot.querySelector(".tasktime-week-legend button");
             filter().click();
-            for (const width of [390, 760, 800, 840, 1000]) {
+            for (const width of [320, 390, 500, 760, 800, 840, 1000]) {
               navRoot.style.minWidth = navRoot.style.maxWidth = width + "px";
               view.refresh();
               const cell = cells()[0];
-              const amount = cell.querySelector(width === 390 ? ".tasktime-cycle-compact-hours" : ".tasktime-cycle-amount");
-              assert.equal(amount.textContent, width === 390 ? "1:30" : "1h 30m");
+              const amount = cell.querySelector(width <= 500 ? ".tasktime-cycle-compact-hours" : ".tasktime-cycle-amount");
+              assert.equal(amount.textContent, width <= 500 ? "1:30" : "1h 30m");
               assert.ok(amount.getBoundingClientRect().top >= cell.firstElementChild.getBoundingClientRect().bottom, "Stacked date and time " + width);
               assert.ok(amount.offsetWidth && cell.scrollWidth <= cell.clientWidth + 1, "Daily category time fits " + width);
               assert.ok(navRoot.querySelector(".tasktime-week-value").textContent.includes("75%"));
@@ -1064,6 +1070,7 @@ module.exports = class DesktopQA extends Plugin {
               t.getPlan = () => [{ name: "Plan #task/work", start: 600, duration: 90 }, { name: "Sync #task/work/calls", start: 720, duration: 30 }];
               view.refresh();
               const panel = navRoot.querySelector(".tasktime-cycle-overview");
+              assert.equal(panel.querySelectorAll(".tasktime-allocation-strip").length, 1);
               panel.querySelector('[aria-label="Subcategories of Work"]').click();
               panel.querySelector('[aria-label="Statistics for Calls"]').click();
               assert.equal(panel.querySelectorAll(".tasktime-tree-week").length, 12);
@@ -1247,7 +1254,7 @@ module.exports = class DesktopQA extends Plugin {
           assert.ok(navRoot.querySelector(".tasktime-cycle-panel .tasktime-all-day"));
           switchMode("overview");
           cells()[10].click();
-          assert.equal(navRoot.querySelector(".tasktime-cycle-panel-head h4").textContent, "Cycle overview");
+          assert.match(navRoot.querySelector(".tasktime-cycle-panel-head h4").textContent, / – /);
           navRoot.querySelector(".tasktime-cycle-week").click();
           assert.equal(navRoot.querySelectorAll(".tasktime-week-task-day").length, 0);
           switchMode("tasks");
@@ -1264,7 +1271,7 @@ module.exports = class DesktopQA extends Plugin {
           assert.equal(navRoot.querySelector(".tasktime-cycle-week").getAttribute("aria-pressed"), "false", "Escape clears the week");
           assert.equal(navRoot.querySelectorAll(".tasktime-week-task-day").length, 7);
           switchMode("overview");
-          assert.equal(navRoot.querySelector(".tasktime-cycle-panel-head h4").textContent, "Cycle overview");
+          assert.match(navRoot.querySelector(".tasktime-cycle-panel-head h4").textContent, / – /);
           t.data.cycleWeeks = 6;
           view.refresh();
           assert.equal(cells().length, 42);
@@ -1436,7 +1443,7 @@ module.exports = class DesktopQA extends Plugin {
         const tile = label.closest("button");
         assert.ok(label.getBoundingClientRect().width > tile.getBoundingClientRect().width * 2.8);
         assert.equal(getComputedStyle(label).pointerEvents, "none");
-        const chip = root.querySelector(".tasktime-activity-legend button");
+        const chip = root.querySelector(".tasktime-activity-legend button[aria-pressed]");
         assert.equal(chip.textContent, "Work · 30m");
         assert.equal(chip.getAttribute("aria-label"), "Work · 30m");
         const legend = chip.parentElement;
@@ -1449,7 +1456,7 @@ module.exports = class DesktopQA extends Plugin {
         assert.ok(chip.querySelector(".tasktime-legend-time").offsetWidth > 0);
         view.refresh();
         assert.ok(root.querySelector(".tasktime-block-event.is-muted-activity"));
-        root.querySelector(".tasktime-activity-legend button").click();
+        root.querySelector(".tasktime-activity-legend button[aria-pressed]").click();
         assert.ok(!root.querySelector(".is-muted-activity"));
         const priorRules = t.data.activityColors;
         const priorPlan = t.getPlan;
@@ -1489,7 +1496,7 @@ module.exports = class DesktopQA extends Plugin {
           if (mode !== "week-list" && mode !== "month") {
             const legends = root.querySelectorAll(".tasktime-activity-legend");
             assert.equal(legends.length, 1, mode);
-            const work = legends[0].querySelector("button");
+            const work = legends[0].querySelector("button[aria-pressed]");
             assert.equal(work.textContent, "Work · 30m");
             work.click();
             for (const selector of selectors) {
@@ -1498,7 +1505,7 @@ module.exports = class DesktopQA extends Plugin {
             }
             view.refresh();
             assert.ok(root.querySelector(".is-event.is-muted-activity"));
-            root.querySelector(".tasktime-activity-legend button").click();
+            root.querySelector(".tasktime-activity-legend button[aria-pressed]").click();
             assert.ok(!root.querySelector(".is-muted-activity"));
           }
           for (const selector of selectors) {
@@ -1994,6 +2001,33 @@ module.exports = class DesktopQA extends Plugin {
       view.refresh();
       const selectBlock = () => view.contentEl.querySelector(".tasktime-block-free").click();
       assert.ok(!view.contentEl.querySelector(".tasktime-paint"));
+      report("Desktop Quick Add grid and keyboard navigation");
+      const priorCategories = t.data.activityColors;
+      try {
+        t.data.activityColors = [...priorCategories, ...Array.from({ length: 15 }, (_, i) => ({
+          name: "Research project " + i, tag: "#task/work/research-" + i, color: "#4789e6" }))];
+        selectBlock();
+        await wait(280);
+        const choices = modal.contentEl.querySelector(".tasktime-category-picker");
+        const find = modal.contentEl.querySelector('input[type="search"]');
+        const key = (el, value) => el.dispatchEvent(new KeyboardEvent("keydown", { key: value, bubbles: true }));
+        for (const [width, columns] of [[360, 2], [540, 3], [740, 4]]) {
+          modal.modalEl.style.width = width + "px";
+          assert.equal(getComputedStyle(choices).gridTemplateColumns.split(" ").length, columns);
+          assert.ok(choices.scrollWidth <= choices.clientWidth + 1);
+          choices.firstElementChild.focus();
+          key(choices.firstElementChild, "ArrowDown");
+          assert.equal(choices.ownerDocument.activeElement, choices.children[columns]);
+        }
+        find.value = "project 12";
+        find.dispatchEvent(new Event("input"));
+        key(find, "ArrowDown");
+        assert.equal([...choices.children].filter(el => el.offsetHeight).length, 1);
+        assert.ok(choices.ownerDocument.activeElement.textContent.includes("project 12"));
+        modal.close();
+        await wait(100);
+        pass("Desktop Quick Add columns, search and keyboard focus");
+      } finally { t.data.activityColors = priorCategories; }
       report("Mobile Quick Add with nested categories");
       const beforeMobile = t.data.activityColors;
       body.addClass("is-mobile");
@@ -2650,6 +2684,15 @@ module.exports = class DesktopQA extends Plugin {
         assert.equal(list.clientWidth, width);
         assert.ok(list.scrollWidth <= list.clientWidth + 1, "Category overflow at " + width);
         const stacked = list.clientWidth <= 375;
+        const existing = categoryRows()[0];
+        const disclosure = existing.querySelector(".tasktime-rule-toggle");
+        assert.equal(!!disclosure.offsetWidth, stacked);
+        if (stacked) {
+          assert.equal(categoryName(existing).offsetWidth, 0);
+          disclosure.click();
+          assert.ok(categoryName(existing).offsetWidth);
+          disclosure.click();
+        }
         assert.equal(size(tag).top >= size(categoryName(newColor)).bottom, stacked);
         assert.ok(size(toggle).right <= size(categoryName(newColor)).left);
         assert.ok(size(newColor.querySelector(".tasktime-remove-category")).left >= size(tag).right);

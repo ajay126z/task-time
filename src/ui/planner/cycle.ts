@@ -193,7 +193,7 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
   const weekly = display.metric === "weekly";
   const phone = mobileUI(root.ownerDocument);
   // Keep the selected filter reachable on a period with no matching bookings.
-  if (phone && weekly && display.category !== undefined && !stats.filters.some(item => item.tag === display.category)) {
+  if (weekly && display.category !== undefined && !stats.filters.some(item => item.tag === display.category)) {
     const path = display.category.replace("/*", "");
     const rule = stats.rules.find(item => item.tag === path);
     if (rule || !path) {
@@ -264,8 +264,8 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
       cell.createSpan({ text: String(Number(day.slice(-2))) });
       if ((phone || filter || period.weeks <= 8) && amount > 0) {
         cell.createSpan({ cls: "tasktime-cycle-amount", text: hours(amount) });
-        if (phone || filter) cell.createSpan({ cls: "tasktime-cycle-compact-hours",
-          text: phone ? compactHours(amount) : Math.floor(amount / 60) + ":" + String(amount % 60).padStart(2, "0"), attr: { "aria-hidden": "true" } });
+        cell.createSpan({ cls: "tasktime-cycle-compact-hours",
+          text: compactHours(amount), attr: { "aria-hidden": "true" } });
       }
       if (status.marker) cell.createSpan({ cls: "tasktime-cycle-count " + status.marker });
       if (!filter) drawCycleDots(cell, status.colors);

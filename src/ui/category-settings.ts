@@ -27,7 +27,8 @@ function isChanged(draft: Draft) {
 
 function categoryRow(plugin: TaskTimePlugin, list: HTMLElement, draft: Draft, root: () => string, updateStatus: () => void, preview: (draft?: ActivityColor) => void) {
   const row = list.createDiv({ cls: "tasktime-color-rule" });
-  const head = mobileUI(list.ownerDocument) ? row.createDiv({ cls: "tasktime-rule-head" }) : undefined;
+  const phone = mobileUI(list.ownerDocument);
+  const head = row.createDiv({ cls: "tasktime-rule-head" });
   const toggle = head?.createEl("button", { type: "button", cls: "tasktime-rule-toggle" });
   const symbol = toggle?.createSpan();
   const caption = toggle?.createSpan();
@@ -52,8 +53,8 @@ function categoryRow(plugin: TaskTimePlugin, list: HTMLElement, draft: Draft, ro
   const prefix = path.createEl("small");
   path.insertBefore(prefix, tag);
   const actions = fields.createDiv({ cls: "tasktime-category-actions" });
-  const order = (head ?? actions).createDiv({ cls: "tasktime-category-order" });
-  if (head) head.prepend(order);
+  const order = (phone ? head : actions).createDiv({ cls: "tasktime-category-order" });
+  if (phone) head.prepend(order);
   const remove = actions.createEl("button", { cls: "clickable-icon tasktime-remove-category", type: "button" });
   const summary = fields.createSpan({ cls: "tasktime-category-removed" });
   const tools = row.createDiv({ cls: "tasktime-tree-tools" });
@@ -61,7 +62,7 @@ function categoryRow(plugin: TaskTimePlugin, list: HTMLElement, draft: Draft, ro
   fields.prepend(fold);
   const add = actions.createEl("button", { cls: "tasktime-category-add", type: "button", title: "Add subcategory" });
   actions.prepend(add);
-  if (head) add.setText("Add subcategory");
+  if (phone) add.setText("Add subcategory");
   else setIcon(add, "plus");
   const inherit = (key: "inheritColor" | "inheritIcon", label: string) => {
     const button = tools.createEl("button", { type: "button", text: label });
@@ -197,7 +198,7 @@ export function categorySettings(plugin: TaskTimePlugin,
     const reordered = () => drafts.some((draft, index) => draft.original && draft !== order[index]);
     const phone = mobileUI(list.ownerDocument);
     if (phone) list.addClass("tasktime-mobile-rules");
-    const collapsed = new Set(phone ? drafts : drafts.filter(item => drafts.some(child => child.parent === item)));
+    const collapsed = new Set(drafts);
     const siblings = (draft: Draft) => drafts.filter(item => !item.removed && item.parent === draft.parent);
     const children = (draft: Draft) => drafts.filter(item => item.parent === draft);
     const updateStatus = () => {

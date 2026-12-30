@@ -38,8 +38,7 @@ export function periodSwipe(dx: number, dy: number, elapsed: number) {
 
 /** Scroll the filter row only, leaving the calendar and its pane at their current offsets. */
 export function revealFilter(legend: HTMLElement) {
-  if (!mobileUI(legend.ownerDocument)) return;
-  legend.ownerDocument.defaultView?.requestAnimationFrame?.(() => {
+  legend.ownerDocument?.defaultView?.requestAnimationFrame?.(() => {
     if (!legend.isConnected) return;
     const active = legend.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (!active) { legend.scrollLeft = 0; return; }

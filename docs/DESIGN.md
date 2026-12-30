@@ -11,6 +11,12 @@ TaskTime provides a compact calendar over tasks that remain readable and editabl
 - Keep checklist counts in the disclosure control so collapsing a list keeps its progress visible. Exclude notes and numbered bullets from the count.
 - Calendar tooltips share a single passive popup. Show the entry type, title, range, optional priority and recurrence, and a short child preview. Suppress hover while a pointer button is held.
 
+## Desktop category navigation
+
+- Use one proportional strip for Cycle, week and day overviews. Keep durations and shares aligned. Show the date range once and explain excluded days only when applicable.
+- Adapt to the panel width. Keep compact durations in narrow panes and full durations in wide panes. Category filters scroll horizontally, with a pinned return action and the active chip in view.
+- Quick Add uses two to four columns. Keyboard navigation follows the visible choices after filtering. Its shortcut order stays independent of the category settings list.
+
 ## Visual foundation
 
 TaskTime follows the active Obsidian theme. The opening rules in `styles.css` define local spacing, type, surface, border, shadow and interaction values. The planner, settings rows, dialogs, previews and floating elements each establish their own scope so these values also work in separate windows.
