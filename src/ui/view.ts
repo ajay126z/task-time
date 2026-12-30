@@ -20,7 +20,7 @@ import { resizePlannerPanes } from "./planner/pane-resize";
 import { PlannerTaskLists } from "./planner/task-lists";
 import { updatePeriodNav } from "./planner/period-nav";
 import { movePeriod } from "./planner/period-nav";
-import { populateViewOptions } from "./planner/visibility";
+import { paneMenuVersion, populateViewOptions } from "./planner/visibility";
 import { populateHeaderLayouts, renderPlannerToolbar } from "./planner/toolbar";
 
 import { ItemView, type Menu, WorkspaceLeaf } from "obsidian";
@@ -664,7 +664,14 @@ export class TaskTimeView extends ItemView {
 
   private drawNav(root: HTMLElement, isToday: boolean) {
     this.headerInUse = this.hasMobileHeader();
-    renderPlannerToolbar(this.renderContext, root, isToday, this.headerInUse);
+    const context = this.renderContext;
+    renderPlannerToolbar(context, root, isToday, this.headerInUse);
+    if (this.headerInUse && root.ownerDocument.body.classList.contains("has-native-chrome")) {
+      // Native chrome caches the three-dot menu by view type and version. TaskTime
+      // switches tabs within one ItemView. Older hosts may lack this internal hook.
+      const header = this as ItemView & { moreButton?: { setMenuVersion?(version: string): void } };
+      header.moreButton?.setMenuVersion?.(paneMenuVersion(context, this.leaf.getViewState?.().pinned));
+    }
   }
 
   /** Palette navigation preserves the selected date unless Today is requested. */

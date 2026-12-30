@@ -12414,6 +12414,20 @@ function visibilityOptions(context, parent) {
   }
   return options;
 }
+function paneMenuVersion(context, pinned) {
+  const week = context.mode === "week";
+  return JSON.stringify([
+    "tasktime",
+    pinned,
+    context.mode,
+    context.date,
+    context.minimalBlocks,
+    context.plugin.canUndoSchedule,
+    week && context.displayedDays,
+    week && context.plugin.data.weekStartsOn,
+    visibilityOptions(context).map((option) => [option.title, option.checked])
+  ]);
+}
 function populateViewOptions(menu, context, mobile, options = visibilityOptions(context)) {
   const { plugin } = context;
   const select = mobile ? oncePerOpening : (action) => action;
@@ -14221,8 +14235,14 @@ var TaskTimeView = class extends import_obsidian32.ItemView {
     else void this.plugin.syncDays(this.visibleDates());
   }
   drawNav(root, isToday) {
+    var _a, _b, _c, _d;
     this.headerInUse = this.hasMobileHeader();
-    renderPlannerToolbar(this.renderContext, root, isToday, this.headerInUse);
+    const context = this.renderContext;
+    renderPlannerToolbar(context, root, isToday, this.headerInUse);
+    if (this.headerInUse && root.ownerDocument.body.classList.contains("has-native-chrome")) {
+      const header = this;
+      (_d = (_a = header.moreButton) == null ? void 0 : _a.setMenuVersion) == null ? void 0 : _d.call(_a, paneMenuVersion(context, (_c = (_b = this.leaf).getViewState) == null ? void 0 : _c.call(_b).pinned));
+    }
   }
   /** Palette navigation preserves the selected date unless Today is requested. */
   showPlanner(target) {

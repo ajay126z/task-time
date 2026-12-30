@@ -1846,6 +1846,53 @@ it("loads Cycle only when enabled, reuses the period when selecting dates and ke
   expect(plugin.persist).not.toHaveBeenCalled();
 });
 
+it("refreshes cached native main-pane options on Cycle, Day and Week switches", () => {
+  const { view, root, data, plugin } = cycleFixture({ weeklyTasksEnabled: true, dayLayout: "vertical" });
+  Object.assign(plugin, { getWeeklyTasks: () => [], getWeeklyError: () => undefined });
+  const workspace = { rootSplit: {}, leftSplit: {}, rightSplit: {} };
+  const setMenuVersion = vi.fn();
+  const classes = new Set(["is-mobile", "has-native-chrome"]);
+  Object.assign(root.ownerDocument, { body: { classList: { contains: (name: string) => classes.has(name) } } });
+  Object.assign(view, { app: { workspace }, leaf: { getRoot: () => workspace.rootSplit },
+    mobileLayoutAction: {}, moreButton: { setMenuVersion } });
+  let cached: string | undefined;
+  const open = () => {
+    const version = setMenuVersion.mock.calls.at(-1)?.[0] as string;
+    expect(version).toBeTruthy();
+    if (cached !== version) {
+      view.onPaneMenu(new Menu(), "more-options");
+      cached = version;
+    }
+    return menuItems.map(item => item.title);
+  };
+  const tab = (index: number) => root.querySelector(".tasktime-mode-switch")!.children[index].onclick!();
+  view.refresh();
+  expect(open()).toContain("Details panel");
+  tab(0);
+  expect(open()).toContain("All-day tasks");
+  expect(open()).not.toContain("Details panel");
+  tab(1);
+  expect(open()).toContain("Open weekly note");
+  expect(open()).not.toContain("Open daily note");
+  tab(2);
+  expect(open()).toContain("Include weekends");
+  data.excludeCycleWeekends = !data.excludeCycleWeekends;
+  view.refresh();
+  open();
+  expect(menuItems.find(item => item.title === "Include weekends")!.checked).toBe(!data.excludeCycleWeekends);
+  const before = cached;
+  view.refresh();
+  open();
+  expect(cached).toBe(before);
+  view.showPlanner("next");
+  open();
+  expect(cached).not.toBe(before);
+  classes.add("is-sidebar-web-view");
+  setMenuVersion.mockClear();
+  view.refresh();
+  expect(setMenuVersion).not.toHaveBeenCalled();
+});
+
 function cycleFixture(options = {}) {
   vi.stubGlobal("document", { activeElement: null });
   const data = configuration({ cycleEnabled: true, cycleAnchor: "2026-12-07", ...options });

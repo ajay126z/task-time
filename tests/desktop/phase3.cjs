@@ -461,6 +461,25 @@ module.exports = class DesktopQA extends Plugin {
         assert.equal(root.querySelectorAll(fallback).length, 0);
         assert.equal(root.querySelector(".tasktime-add"), null);
         phone.onPaneMenu(new Menu(), "more-options");
+        const previousMode = phone.mode, previousCycle = t.data.cycleEnabled;
+        try {
+          t.data.cycleEnabled = true;
+          phone.refresh();
+          const versions = new Set();
+          for (const index of [2, 0, 1]) {
+            root.querySelector(".tasktime-mode-switch").children[index].click();
+            assert.equal(phone.mode, ["day", "week", "cycle"][index]);
+            assert.ok(phone.moreButton.menuVersion);
+            versions.add(phone.moreButton.menuVersion);
+            phone.onPaneMenu(new Menu(), "more-options");
+          }
+          assert.equal(versions.size, 3);
+          pass("Native main-pane menu version follows Cycle, Day and Week");
+        } finally {
+          phone.mode = previousMode;
+          t.data.cycleEnabled = previousCycle;
+          phone.refresh();
+        }
         body.addClass("is-sidebar-web-view");
         phone.refresh();
         assert.equal(root.querySelectorAll(fallback).length, 2);

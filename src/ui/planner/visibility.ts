@@ -104,6 +104,16 @@ function visibilityOptions(context: VisibilityContext, parent?: HTMLElement) {
   return options;
 }
 
+/** Include captured note targets as well as visible items in the native menu cache key. */
+export function paneMenuVersion(context: VisibilityContext, pinned?: boolean) {
+  const week = context.mode === "week";
+  return JSON.stringify([
+    "tasktime", pinned, context.mode, context.date, context.minimalBlocks, context.plugin.canUndoSchedule,
+    week && context.displayedDays, week && context.plugin.data.weekStartsOn,
+    visibilityOptions(context).map(option => [option.title, option.checked]),
+  ]);
+}
+
 export function populateViewOptions(menu: Menu, context: VisibilityContext, mobile: boolean, options = visibilityOptions(context)) {
   const { plugin } = context;
   const select = mobile ? oncePerOpening : (action: () => void) => action;
