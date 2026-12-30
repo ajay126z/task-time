@@ -234,3 +234,5 @@ A single undo button appears when there is a schedule change to restore. The sam
 ## Cycle on narrow screens
 
 Calendar keeps the month and weekday labels together while scrolling on phones. Grid keeps its weekday ruler and, in Weekly distribution, its horizontally scrollable legend. Date jumps account for these headers. The visualization menu wraps when space runs out so the mode buttons retain their touch targets.
+
+Weekly distribution uses one filter shared by the legend and the Overview category list. Matching dates show category hours and a proportional tint. The weekly bar and percentage use the same counted minutes. Switching metrics clears the filter. Task lists and checkbox status remain independent of the selected category.

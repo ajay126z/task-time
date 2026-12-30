@@ -35,7 +35,7 @@ export function drawAllocation(root: HTMLElement, stats: Stats, days?: string[],
     const name = row.createEl(highlight ? "button" : "span", { cls: "tasktime-cycle-category", text: item.name });
     if (highlight) {
       name.setAttribute("aria-pressed", String(highlight.tag === item.tag));
-      name.setAttribute("aria-label", "Highlight " + item.name + " across weeks");
+      name.setAttribute("aria-label", "Filter daily and weekly hours by " + item.name);
       name.setAttribute("data-tt-nav", "week-category-" + stats.allocation.findIndex(entry => entry.tag === item.tag));
       name.onclick = () => highlight.toggle(item.tag);
     }

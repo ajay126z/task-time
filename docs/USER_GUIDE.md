@@ -612,10 +612,11 @@ The Grid menu groups views by what you want to compare.
 
 - **Time** includes **Workload** for scheduled time and **Availability** for time still open from now onward.
 - **Compare categories → Weekly distribution** shows scheduled hours inside the week-number cell and a continuous category bar just below the seven dates. Tap the week number or the bar to see details. The category legend stays above the weekday labels as you scroll. Each bar scrolls with its week and shows the share of scheduled minutes per category. Equal bar lengths can represent different numbers of hours.
-  - Select a category in the legend or Overview panel. Each bar now starts at the left edge and shows only that category's share. The week column shows the category's hours and percentage. Select the same category again to restore all colors.
+  - Select a category in the legend or Overview panel to filter the dates and bars together. Choose **Uncategorized** for scheduled activities without a matching category. Select the same category again to clear the filter or another category to switch directly.
+  - Each matching date shows the selected category’s time, even in longer cycles. On narrow screens **1:30** means one hour and thirty minutes. A blank date has no scheduled time in that category. The task list and completion markers still cover all tasks.
+  - Each bar starts at the left edge and shows the selected category’s share of scheduled time that week. For example, 90 minutes of Work in a two-hour week shows **1h 30m** and **75%**. A dash means the week has no scheduled time. With week numbers hidden, the totals appear beside the bar.
   - In Overview, select a week number or bar for available hours, a ranked category list and the change in scheduled hours from the previous full week. Hover over the bar for a summary. For example, 15 hours after 12 hours shows **+25%**. **New** means the previous week had no scheduled time. Partial weeks at quarter boundaries have no percentage comparison.
 - **Compare categories → Dominant category** colors each date by the category with the most scheduled minutes that day. For example, a day with two hours of Work and one hour of Health uses the Work color. The weekly total still includes both categories.
-- **Filter by category** shows the minutes for one category or **Uncategorized** in the grid and weekly totals. The details panel keeps all activities visible.
 
 Category comparisons and filters require activity colors. The cycle overview and selected week use the same calculation window and weekend preferences. Overlapping minutes count once and go to the earliest-starting activity. Percentages use the scheduled time in the selected period.
 

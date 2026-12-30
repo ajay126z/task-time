@@ -12,7 +12,7 @@ export function drawWeekLegend(root: HTMLElement, stats: Stats, display: CycleDi
     root.createDiv({ cls: "tasktime-cycle-caption", text: "No scheduled time in this cycle’s counted hours." });
     return;
   }
-  const legend = root.createDiv({ cls: "tasktime-week-legend", attr: { role: "group", "aria-label": "Highlight a category across weeks" } });
+  const legend = root.createDiv({ cls: "tasktime-week-legend", attr: { role: "group", "aria-label": "Filter daily and weekly hours by category" } });
   for (const [index, item] of stats.allocation.entries()) {
     const button = legend.createEl("button", { cls: "tasktime-cycle-category", text: item.name, attr: {
       "aria-pressed": String(display.category === item.tag), "data-tt-nav": "week-legend-" + index,
@@ -41,7 +41,10 @@ export function drawWeekBar(grid: HTMLElement, stats: Stats, days: string[], pre
   } });
   const bar = button.createSpan({ cls: "tasktime-cycle-mix" });
   const value = (weekButton ?? button).createSpan({ cls: "tasktime-week-value" });
-  if (weekButton) weekButton.setAttribute("aria-label", weekButton.getAttribute("aria-label") + " · " + hours(minutes));
+  if (weekButton) {
+    const detail = active ? active.name + " " + hours(minutes) + " · " + share : hours(minutes);
+    weekButton.setAttribute("aria-label", weekButton.getAttribute("aria-label") + " · " + detail);
+  }
   if (active) {
     if (active.color) button.style.setProperty("--tt-tint", active.color);
     const fill = bar.createSpan();

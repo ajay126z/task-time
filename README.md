@@ -52,7 +52,7 @@ On desktop, turn on **Tasks list** in Day or Week to plan beside your calendar. 
 
 | If you want to… | Try this |
 | --- | --- |
-| Compare weeks within a cycle | With activity colors enabled, choose **Cycle → Grid → Compare categories**. Use **Weekly distribution** to compare time across weeks or **Dominant category** to see which category took the most time each day. |
+| Compare weeks within a cycle | With activity colors enabled, choose **Cycle → Grid → Compare categories**. In **Weekly distribution**, select a category in the legend to see daily hours and weekly percentages. Select it again to restore all categories. **Dominant category** shows which category took the most time each day. |
 | Compare planning cycles | Enable [Time insights](docs/USER_GUIDE.md#time-insights) in Cycle to compare scheduled time and category totals with the previous cycle. |
 | See how much time is free | Enable [Time blocks](docs/USER_GUIDE.md#time-blocks). See unscheduled minutes in Day, Week and Cycle. Expand the strip to compare total bookings with time booked ahead. |
 | Color activities by project | In [Categories](docs/USER_GUIDE.md#activity-colors), give a tag like `#task/work` a name and color. Select it in the legend to highlight matching entries. |

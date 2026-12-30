@@ -12118,7 +12118,7 @@ function drawAllocation(root, stats, days, highlight, scope = days ? "Week" : "C
     const name = row.createEl(highlight ? "button" : "span", { cls: "tasktime-cycle-category", text: item.name });
     if (highlight) {
       name.setAttribute("aria-pressed", String(highlight.tag === item.tag));
-      name.setAttribute("aria-label", "Highlight " + item.name + " across weeks");
+      name.setAttribute("aria-label", "Filter daily and weekly hours by " + item.name);
       name.setAttribute("data-tt-nav", "week-category-" + stats.allocation.findIndex((entry) => entry.tag === item.tag));
       name.onclick = () => highlight.toggle(item.tag);
     }
@@ -12340,7 +12340,7 @@ function drawWeekLegend(root, stats, display, context) {
     root.createDiv({ cls: "tasktime-cycle-caption", text: "No scheduled time in this cycle\u2019s counted hours." });
     return;
   }
-  const legend = root.createDiv({ cls: "tasktime-week-legend", attr: { role: "group", "aria-label": "Highlight a category across weeks" } });
+  const legend = root.createDiv({ cls: "tasktime-week-legend", attr: { role: "group", "aria-label": "Filter daily and weekly hours by category" } });
   for (const [index, item] of stats.allocation.entries()) {
     const button = legend.createEl("button", { cls: "tasktime-cycle-category", text: item.name, attr: {
       "aria-pressed": String(display.category === item.tag),
@@ -12377,7 +12377,10 @@ function drawWeekBar(grid, stats, days, previous, range2, tag, selected2, weekBu
   } });
   const bar = button.createSpan({ cls: "tasktime-cycle-mix" });
   const value = (weekButton != null ? weekButton : button).createSpan({ cls: "tasktime-week-value" });
-  if (weekButton) weekButton.setAttribute("aria-label", weekButton.getAttribute("aria-label") + " \xB7 " + hours(minutes));
+  if (weekButton) {
+    const detail = active3 ? active3.name + " " + hours(minutes) + " \xB7 " + share : hours(minutes);
+    weekButton.setAttribute("aria-label", weekButton.getAttribute("aria-label") + " \xB7 " + detail);
+  }
   if (active3) {
     if (active3.color) button.style.setProperty("--tt-tint", active3.color);
     const fill = bar.createSpan();
@@ -12437,8 +12440,6 @@ function drawCycle(root, header, context, period, today, now, display) {
       void plugin.persist();
     };
   }
-  const options = colors ? data.activityColors : [];
-  if (!colors || display.category && !options.some((rule2) => rule2.tag === display.category)) display.category = void 0;
   const picker = controls.querySelector(".tasktime-cycle-metric");
   if (calendar && picker) controls.removeChild(picker);
   if (!calendar) {
@@ -12446,7 +12447,7 @@ function drawCycle(root, header, context, period, today, now, display) {
       "aria-label": "Cycle visualization",
       "data-tt-nav": "cycle-metric"
     } });
-    const choices = JSON.stringify(options.map((rule2) => [rule2.tag, categoryLabel(rule2)]));
+    const choices = colors ? "time-and-categories" : "time";
     if (metric.getAttribute("data-choices") !== choices) {
       metric.setAttribute("data-choices", choices);
       metric.empty();
@@ -12457,24 +12458,17 @@ function drawCycle(root, header, context, period, today, now, display) {
         const comparison = metric.createEl("optgroup", { attr: { label: "Compare categories" } });
         comparison.createEl("option", { value: "weekly", text: "Weekly distribution" });
         comparison.createEl("option", { value: "categories", text: "Dominant category" });
-        const group = metric.createEl("optgroup", { attr: { label: "Filter by category" } });
-        for (const rule2 of options) group.createEl("option", { value: rule2.tag, text: categoryLabel(rule2) });
-        group.createEl("option", { value: "untagged", text: "Uncategorized" });
       }
     }
-    const selected2 = display.metric === "categories" ? ((_e = display.category) != null ? _e : "categories") || "untagged" : display.metric;
-    if (metric.value !== selected2) metric.value = selected2;
-    metric.title = selected2 === "categories" ? "Each date shows the category with the most scheduled time." : "";
+    if (metric.value !== display.metric) metric.value = display.metric;
+    metric.title = display.metric === "categories" ? "Each date shows the category with the most scheduled time." : "";
     metric.onchange = () => {
       const value = metric.value;
-      display.category = value.startsWith("#") ? value : value === "untagged" ? "" : void 0;
+      display.category = void 0;
       display.metric = value === "workload" || value === "availability" || value === "weekly" ? value : "categories";
       context.render();
     };
   }
-  const filter = display.metric === "categories" ? display.category : void 0;
-  const rule = options.find((item) => item.tag === filter);
-  const measure = filter !== void 0 ? rule ? categoryLabel(rule) : "Uncategorized" : display.metric === "availability" ? "Available" : "Scheduled";
   const range2 = new Intl.DateTimeFormat(void 0, { month: "short", day: "numeric", year: "numeric" });
   const dates2 = range2.formatRange(parseKey(period.start), parseKey(period.end));
   const current = period.days.indexOf(today);
@@ -12483,19 +12477,19 @@ function drawCycle(root, header, context, period, today, now, display) {
   const ordinal2 = blocks ? blockPosition(blocks) : current < 0 ? elapsed ? "Finished" : "Upcoming" : "Week " + (1 + Math.floor((period.offset + current) / 7)) + "/" + period.weeks;
   const left = stripTime(stats.futureFree) + " available";
   if (summary.open !== display.expanded) summary.open = display.expanded;
-  const title = (_f = summary.querySelector(".tasktime-block-summary")) != null ? _f : summary.createEl("summary", { cls: "tasktime-block-summary", attr: { "data-tt-nav": "time-strip" } });
+  const title = (_e = summary.querySelector(".tasktime-block-summary")) != null ? _e : summary.createEl("summary", { cls: "tasktime-block-summary", attr: { "data-tt-nav": "time-strip" } });
   title.onclick = (event) => {
     event.preventDefault();
     display.expanded = summary.open = !summary.open;
   };
   title.setAttribute("aria-description", dates2 + " \xB7 " + percent(elapsed) + " elapsed");
-  const count = (_g = title.querySelector(".tasktime-block-ordinal")) != null ? _g : title.createSpan({ cls: "tasktime-block-ordinal" });
-  const progress = (_h = title.querySelector(".tasktime-block-progress")) != null ? _h : title.createEl("progress", { cls: "tasktime-block-progress", attr: { max: "1", "aria-hidden": "true" } });
-  const remaining = (_i = title.querySelector(".tasktime-block-left")) != null ? _i : title.createSpan({ cls: "tasktime-block-left" });
+  const count = (_f = title.querySelector(".tasktime-block-ordinal")) != null ? _f : title.createSpan({ cls: "tasktime-block-ordinal" });
+  const progress = (_g = title.querySelector(".tasktime-block-progress")) != null ? _g : title.createEl("progress", { cls: "tasktime-block-progress", attr: { max: "1", "aria-hidden": "true" } });
+  const remaining = (_h = title.querySelector(".tasktime-block-left")) != null ? _h : title.createSpan({ cls: "tasktime-block-left" });
   if (count.textContent !== ordinal2) count.textContent = ordinal2;
   if (progress.getAttribute("value") !== String(elapsed)) progress.setAttribute("value", String(elapsed));
   if (remaining.textContent !== left) remaining.textContent = left;
-  const details = (_j = summary.querySelector(".tasktime-cycle-breakdown")) != null ? _j : summary.createDiv({ cls: "tasktime-cycle-breakdown" });
+  const details = (_i = summary.querySelector(".tasktime-cycle-breakdown")) != null ? _i : summary.createDiv({ cls: "tasktime-cycle-breakdown" });
   details.empty();
   details.createEl("strong", { text: dates2 + " \xB7 " + percent(elapsed) + " elapsed" });
   drawTimeBreakdown(details, stats.blocks, stats.scheduled, stats.futureFree);
@@ -12576,10 +12570,11 @@ function drawCycle(root, header, context, period, today, now, display) {
     return stats;
   }
   const weekly = display.metric === "weekly";
-  if (weekly) {
-    if (!stats.allocation.some((item) => item.tag === display.category)) display.category = void 0;
-  }
+  const filter = weekly ? stats.allocation.find((item) => item.tag === display.category) : void 0;
+  if (!filter) display.category = void 0;
+  const measure = (_j = filter == null ? void 0 : filter.name) != null ? _j : display.metric === "availability" ? "Available" : "Scheduled";
   const grid = root.createDiv({ cls: "tasktime-cycle-grid" });
+  if (filter) grid.addClass("is-category-filtered");
   if (data.hideCycleWeekNumbers) grid.addClass("without-weeks");
   if (weekly) grid.addClass("is-weekly-breakdown");
   const density = period.weeks <= 4 ? "large" : period.weeks <= 8 ? "medium" : period.weeks <= 13 ? "compact" : "dense";
@@ -12590,7 +12585,7 @@ function drawCycle(root, header, context, period, today, now, display) {
   labels.createSpan({ text: "Wk" });
   const firstFull = period.offset ? 7 - period.offset : 0;
   for (let i = 0; i < 7; i++) labels.createSpan({ text: weekday3.format(parseKey(period.days[firstFull + i])) });
-  if (!weekly) labels.createSpan({ text: filter !== void 0 ? "Hours" : display.metric === "availability" ? "Free" : "Booked", cls: "tasktime-cycle-sum" });
+  if (!weekly) labels.createSpan({ text: display.metric === "availability" ? "Free" : "Booked", cls: "tasktime-cycle-sum" });
   let month = "";
   let previous = [];
   for (let week = 0; week < period.weeks; week++) {
@@ -12623,14 +12618,14 @@ function drawCycle(root, header, context, period, today, now, display) {
       }
       const info = stats.rows.get(day);
       const status = statuses.get(day);
-      const amount = filter !== void 0 ? (_k = info.categories.get(filter)) != null ? _k : 0 : display.metric === "availability" ? info.free : info.booked;
+      const amount = filter ? (_k = info.categories.get(filter.tag)) != null ? _k : 0 : display.metric === "availability" ? info.free : info.booked;
       if (info.included) total += amount;
       const tip = [
         day,
         measure + " " + hours2(amount),
         status.label,
         display.metric === "availability" ? hours2(info.booked) + " scheduled" : hours2(info.free) + " available",
-        display.metric === "categories" && filter === void 0 && info.category && info.categoryMinutes ? info.category + " " + hours2(info.categoryMinutes) : "",
+        display.metric === "categories" && info.category && info.categoryMinutes ? info.category + " " + hours2(info.categoryMinutes) : "",
         !info.included ? "Excluded from totals" : ""
       ].filter(Boolean).join(" \xB7 ") + ((_l = blockLabels.get(day)) != null ? _l : "");
       const cell = row.createEl("button", { cls: "tasktime-cycle-cell", attr: {
@@ -12644,13 +12639,21 @@ function drawCycle(root, header, context, period, today, now, display) {
       if (day === today) cell.setAttribute("aria-current", "date");
       if (data.shadeWeekends && isWeekend(day, data.weekendDays)) cell.addClass("is-weekend");
       if (!info.included) cell.addClass("is-excluded");
-      const tint = filter !== void 0 ? (_m = rule == null ? void 0 : rule.color) != null ? _m : "var(--text-muted)" : display.metric === "categories" ? (_n = info.color) != null ? _n : "var(--text-muted)" : display.metric === "availability" ? "var(--color-green)" : "var(--interactive-accent)";
+      const tint = filter ? (_m = filter.color) != null ? _m : "var(--text-muted)" : display.metric === "categories" ? (_n = info.color) != null ? _n : "var(--text-muted)" : display.metric === "availability" ? "var(--color-green)" : "var(--interactive-accent)";
       cell.style.setProperty("--tt-tint", tint);
-      cell.style.setProperty("--tt-share", display.metric === "weekly" ? "0%" : percent(amount / (stats.to - stats.from)));
+      cell.style.setProperty("--tt-share", weekly && !filter ? "0%" : percent(amount / (stats.to - stats.from)));
       cell.createSpan({ text: String(Number(day.slice(-2))) });
-      if (period.weeks <= 8 && amount > 0) cell.createSpan({ cls: "tasktime-cycle-amount", text: hours2(amount) });
+      if ((filter || period.weeks <= 8) && amount > 0) {
+        cell.createSpan({ cls: "tasktime-cycle-amount", text: hours2(amount) });
+        if (filter) cell.createSpan({
+          cls: "tasktime-cycle-compact-hours",
+          text: Math.floor(amount / 60) + ":" + String(amount % 60).padStart(2, "0"),
+          attr: { "aria-hidden": "true" }
+        });
+      }
       if (status.marker) cell.createSpan({ cls: "tasktime-cycle-count " + status.marker });
-      drawCycleDots(cell, status.colors);
+      if (!filter) drawCycleDots(cell, status.colors);
+      else if (amount && data.showCycleActivityDots) drawCycleDots(cell, [tint]);
       bindDate(cell, day, offset + col);
     }
     if (weekly) {

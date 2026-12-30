@@ -2109,19 +2109,53 @@ it("keeps Cycle block totals in the expandable time strip", () => {
   expect(modes.children[1].attrs["aria-pressed"]).toBe("true");
 });
 
-it("filters by a secondary category and uses its exact minutes in the week total", () => {
-  const { root, view, plugin, cells } = cycleFixture({ activityColorsEnabled: true, cycleWeeks: 1 });
+it("filters long Cycle grids by a secondary category from the legend and restores all dates", () => {
+  const { root, view, plugin, cells, weeks } = cycleFixture({ activityColorsEnabled: true, cycleWeeks: 12 });
   Object.assign(plugin, { getPlan: (day: string) => day === "2026-12-07" ? [
     { name: "Plan #task/work", start: 600, duration: 120 },
     { name: "Call #task/meeting", start: 720, duration: 30 },
   ] : [] });
   const metric = root.querySelector(".tasktime-cycle-metric")!;
-  metric.value = "#task/meeting";
+  metric.value = "weekly";
   metric.onchange!();
+  const meeting = () => root.querySelector(".tasktime-week-legend")!.children.find(n => n.textContent === "Meeting")!;
+  meeting().onclick!();
   expect(cells()[0].attrs.title).toContain("Meeting 30m");
-  expect(root.querySelectorAll(".tasktime-cycle-sum")[1].textContent).toBe("30m");
+  expect(cells()[0].querySelector(".tasktime-cycle-amount")!.textContent).toBe("30m");
+  expect(cells()[0].querySelector(".tasktime-cycle-compact-hours")!.textContent).toBe("0:30");
+  expect(cells()[0].querySelector(".tasktime-cycle-dots")!.children).toHaveLength(1);
+  expect(cells()[1].querySelector(".tasktime-cycle-amount")).toBeNull();
+  expect(weeks()[0].attrs["aria-label"]).toContain("Meeting 30m · 20%");
+  expect(weeks()[1].attrs["aria-label"]).toContain("Meeting 0m · —");
   view.refresh();
-  expect(root.querySelector(".tasktime-cycle-metric")!.value).toBe("#task/meeting");
+  expect(meeting().attrs["aria-pressed"]).toBe("true");
+  expect(metric.value).toBe("weekly");
+  meeting().onclick!();
+  expect(cells()[0].attrs.title).toContain("Scheduled 2h 30m");
+  expect(cells()[0].querySelector(".tasktime-cycle-dots")!.children).toHaveLength(2);
+  expect(root.querySelector(".is-category-filtered")).toBeNull();
+});
+
+it("filters uncategorized hours with hidden week numbers and clears the filter when switching metrics", () => {
+  const { root, plugin, cells } = cycleFixture({ activityColorsEnabled: true, cycleWeeks: 1,
+    excludeCycleWeekends: true, hideCycleWeekNumbers: true, showCycleActivityDots: false });
+  Object.assign(plugin, { getPlan: () => [
+    { name: "Plan #task/work", start: 600, duration: 90 },
+    { name: "Call", start: 720, duration: 30 },
+  ] });
+  const metric = root.querySelector(".tasktime-cycle-metric")!;
+  metric.value = "weekly";
+  metric.onchange!();
+  root.querySelector(".tasktime-week-legend")!.children.find(n => n.textContent === "Uncategorized")!.onclick!();
+  expect(cells()[0].attrs.title).toContain("Uncategorized 30m");
+  expect(root.querySelector(".tasktime-cycle-dots")).toBeNull();
+  expect(root.querySelector(".tasktime-week-summary")!.attrs.title).toContain("Uncategorized 2h 30m · 25%");
+  metric.value = "categories";
+  metric.onchange!();
+  expect(cells()[0].attrs.title).toContain("Work 1h 30m");
+  metric.value = "weekly";
+  metric.onchange!();
+  expect(root.querySelector(".is-category-filtered")).toBeNull();
 });
 
 it("groups Cycle measures and ranks the selected week's categories by included scheduled minutes", () => {
@@ -2137,7 +2171,7 @@ it("groups Cycle measures and ranks the selected week's categories by included s
   expect(weeks().every(week => week.children.length === 1 && week.attrs.title.includes("–"))).toBe(true);
   expect(root.querySelector(".tasktime-cycle-overview")!.querySelector(".tasktime-cycle-totals")!.children
     .map(item => item.children[0].textContent)).toEqual(["Scheduled", "Available", "Tasks done"]);
-  expect(metric().children.map(n => n.attrs.label)).toEqual(["Time", "Compare categories", "Filter by category"]);
+  expect(metric().children.map(n => n.attrs.label)).toEqual(["Time", "Compare categories"]);
   expect(metric().children[1].children.map(n => n.textContent)).toEqual(["Weekly distribution", "Dominant category"]);
   metric().value = "categories";
   metric().onchange!();

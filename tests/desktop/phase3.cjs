@@ -1025,6 +1025,25 @@ module.exports = class DesktopQA extends Plugin {
           scrollPane.scrollTop = 0;
           scrollPane.style.maxHeight = previousHeight;
           pass("Weekly distribution legend stays above the weekday labels during scrolling");
+          assert.deepEqual(Array.from(metric.options, option => option.value), ["workload", "availability", "weekly", "categories"]);
+          const savedPlan = t.getPlan;
+          try {
+            t.getPlan = () => [{ name: "Plan #work", start: 600, duration: 90 }, { name: "Other", start: 720, duration: 30 }];
+            view.refresh();
+            const filter = () => navRoot.querySelector(".tasktime-week-legend button");
+            filter().click();
+            for (const width of [390, 760, 1000]) {
+              navRoot.style.minWidth = navRoot.style.maxWidth = width + "px";
+              view.refresh();
+              const cell = cells()[0];
+              const amount = cell.querySelector(width === 390 ? ".tasktime-cycle-compact-hours" : ".tasktime-cycle-amount");
+              assert.equal(amount.textContent, width === 390 ? "1:30" : "1h 30m");
+              assert.ok(amount.offsetWidth && cell.scrollWidth <= cell.clientWidth + 1, "Daily category time fits " + width);
+              assert.ok(navRoot.querySelector(".tasktime-week-value").textContent.includes("75%"));
+            }
+            filter().click();
+            assert.equal(navRoot.querySelector(".is-category-filtered"), null);
+          } finally { t.getPlan = savedPlan; view.refresh(); }
           const weeklySummary = () => navRoot.querySelector(".tasktime-week-summary");
           weeklySummary().click();
           assert.equal(weeklySummary().getAttribute("aria-expanded"), "true");

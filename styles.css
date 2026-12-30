@@ -2460,6 +2460,16 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
   .tasktime-cycle .tasktime-cycle-row button { font-size: var(--tt-caption); padding: 0; line-height: 1.1; }
   .tasktime-cycle-amount { display: none; }
 }
+.tasktime-cycle-compact-hours { display: none; }
+.tasktime-view .tasktime-cycle-grid.is-category-filtered .tasktime-cycle-row button {
+  min-height: 44px;
+}
+.tasktime-cycle-grid.is-category-filtered .tasktime-cycle-amount { color: inherit; }
+@container (min-width: 308px) and (max-width: 550px) {
+  .tasktime-cycle-compact-hours {
+    display: block; font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+}
 @container (max-width: 355px) {
   .tasktime-cycle-grid { --tt-total: 0px; --tt-cycle-gap: 2px; }
   .tasktime-cycle-sum { display: none; }
