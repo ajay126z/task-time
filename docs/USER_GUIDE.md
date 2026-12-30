@@ -832,6 +832,15 @@ The two strips show each category’s share of scheduled time in the same order.
 
 Choose **Hours**, **Blocks** when a block length is configured, or **Percent**. A 90-minute activity counts as 1.5 one-hour blocks. On mobile, **1:30** means one hour and thirty minutes. Scheduled and unplanned percentages use the comparison range’s capacity. Available uses full cycle capacity. Category percentages use scheduled time. A change from 25% to 40% is +15 percentage points (pp). A dash means there was no denominator.
 
+### Historical trends
+
+Expand **Historical trends** in Time insights to see the selected cycle and five earlier cycles, oldest first. TaskTime reads additional dates only when you expand the chart. Tap a bar to see its dates and value. The selected cycle stays in place.
+
+- Select a category or subcategory in the table to chart its scheduled time. Parent totals include direct bookings and subcategories. Select it again to return to the overall trend.
+- **Same progress** shows up to the same number of counted days per cycle. The other modes show full cycles. Choosing a custom comparison changes the comparison observations while the bars stay anchored to the selected cycle.
+- **Percent** shows scheduled time as a share of capacity for the overall chart. For a selected category it shows that category’s share of scheduled time.
+- A unique peak is shown below the chart. The notes below it compare the two periods named in the report. When counted days differ, the time change uses daily averages. TaskTime calculates these observations locally.
+
 Insights reflect the schedule in your notes and any active repeat previews. They do not measure actual time spent or store historical snapshots. Editing an old note changes its report.
 
 ## Time blocks

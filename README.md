@@ -54,7 +54,7 @@ On desktop, turn on **Tasks list** in Day or Week to plan beside your calendar. 
 | --- | --- |
 | Compare weeks within a cycle | With activity colors enabled, choose **Cycle → Grid → Compare categories**. In **Weekly distribution**, select a category in the legend to see daily hours and weekly percentages. Select it again to restore all categories. **Dominant category** shows which category took the most time each day. |
 | Organize [nested categories](docs/USER_GUIDE.md#nested-categories) | Set the shared root in Categories and choose **+** beside a parent. Review note changes with **Save all**. Children inherit color and icon independently. Expand a parent in Cycle or Time insights for individual totals. |
-| Compare planning cycles | Enable [Time insights](docs/USER_GUIDE.md#time-insights) in Cycle to compare matching days or full periods, explore category changes and check remaining availability. |
+| Compare planning cycles | Enable [Time insights](docs/USER_GUIDE.md#time-insights) in Cycle to compare matching days or full periods, explore six-cycle trends by category and check remaining availability. |
 | See how much time is free | Enable [Time blocks](docs/USER_GUIDE.md#time-blocks). See unscheduled minutes in Day, Week and Cycle. Expand the strip to compare total bookings with time booked ahead. |
 | Color activities by project | In [Categories](docs/USER_GUIDE.md#activity-colors), give a tag like `#task/work` a name and color. Select it in the legend to highlight matching entries. |
 | Schedule recurring meetings | Enable [Repeating activities](docs/USER_GUIDE.md#repeating-tasks-and-events) and choose a rules note. Preview future dates before creating copies. |

@@ -1,3 +1,4 @@
+import { categoryMatches } from "./category-groups";
 import type { Activity, TaskTimeData } from "../core/types";
 import { addDays, dateKey, parseKey } from "./plan";
 import { isWeekend } from "./weekly";
@@ -75,4 +76,27 @@ export function compareCategories(current: InsightSummary, previous: InsightSumm
   const a = amounts(current), b = amounts(previous);
   return [...categories.values()].map(item => ({ ...item, minutes: a.get(item.tag) ?? 0, previous: b.get(item.tag) ?? 0 }))
     .sort((x, y) => y.minutes - x.minutes || y.previous - x.previous);
+}
+
+/** Oldest first. A custom baseline does not shift the trend timeline. */
+export function trendPeriods(periods: ReturnType<typeof insightPeriods>, data: TaskTimeData) {
+  const windows = [periods.current];
+  let start = periods.cycle.start;
+  for (let i = 1; i < 6; i++) {
+    const prior = cyclePeriod(addDays(start, -1), data);
+    start = prior.start;
+    windows.unshift(periods.mode === "progress"
+      ? prior.days.filter(day => !data.excludeCycleWeekends || !isWeekend(day, data.weekendDays)).slice(0, periods.current.length)
+      : prior.days);
+  }
+  return windows;
+}
+
+export type TrendTotals = Pick<InsightSummary, "scheduled" | "capacity" | "allocation">;
+
+export function trendMinutes(stats: TrendTotals, tag?: string) {
+  if (tag === undefined) return stats.scheduled;
+  if (tag === "") return stats.allocation.find(item => item.tag === "")?.minutes ?? 0;
+  return stats.allocation.reduce((total, item) =>
+    total + (categoryMatches(tag, item.tag) ? item.minutes : 0), 0);
 }

@@ -1,7 +1,7 @@
 import { categoryGroups, groupMinutes } from "../src/domain/category-groups";
 import { expect, it } from "vitest";
 import { configuration } from "../src/core/config";
-import { compareCategories, insightPeriods, insightSummary, rangeError } from "../src/domain/time-insights";
+import { compareCategories, insightPeriods, insightSummary, rangeError, trendPeriods, trendMinutes } from "../src/domain/time-insights";
 
 const data = configuration({ cycleAnchor: "2026-12-07", cycleWeeks: 4, activityColorsEnabled: true });
 const day = "2026-12-07";
@@ -109,4 +109,36 @@ it("compares exact inclusive ranges across leap days and year boundaries", () =>
 it("rejects incomplete, invalid, reversed and overlapping comparison dates", () => {
   for (const [start, end] of [["", day], ["2026-02-29", "2026-03-01"], ["2026-11-05", "2026-11-04"],
     ["2026-11-30", day]]) expect(rangeError({ start, end }, "2026-12-06")).toBeTruthy();
+});
+
+it("anchors six consecutive cycles at the selection independently of custom comparisons", () => {
+  const year = configuration({ cyclePeriod: "year" });
+  const periods = insightPeriods("2028-03-21", year, "2030-01-01", "range", undefined,
+    { start: "2019-03-01", end: "2019-04-30" });
+  const windows = trendPeriods(periods, year);
+  expect(windows.map(days => days[0])).toEqual([2023, 2024, 2025, 2026, 2027, 2028].map(y => y + "-01-01"));
+  expect(windows.map(days => days.length)).toEqual([365, 366, 365, 365, 365, 366]);
+  expect(new Set(windows.flat()).size).toBe(2192);
+  const weeks = trendPeriods(insightPeriods(day, data), data);
+  expect(weeks.map(days => days.length)).toEqual(Array(6).fill(28));
+  expect(weeks[4].at(-1)).toBe("2026-12-06");
+});
+
+it("compares the same counted weekdays in monthly history", () => {
+  const settings = configuration({ cyclePeriod: "month", excludeCycleWeekends: true, weekendDays: [0, 6] });
+  const windows = trendPeriods(insightPeriods("2028-03-01", settings, "2028-03-05"), settings);
+  expect(windows.every(days => days.length === 3)).toBe(true);
+  expect(windows[3]).toEqual(["2028-01-03", "2028-01-04", "2028-01-05"]);
+});
+
+it("keeps parent, direct bookings, historical children and uncategorized trend totals distinct", () => {
+  const stats = { scheduled: 90, capacity: 120, allocation: [
+    { tag: "#task/work", name: "Work", minutes: 10 }, { tag: "#task/work/calls", name: "Calls", minutes: 30 },
+    { tag: "#task/work/design", name: "Design", minutes: 40 }, { tag: "", name: "Uncategorized", minutes: 10 },
+  ] };
+  expect(trendMinutes(stats)).toBe(90);
+  expect(trendMinutes(stats, "#task/work/*")).toBe(80);
+  expect(trendMinutes(stats, "#task/work")).toBe(10);
+  expect(trendMinutes(stats, "#task/work/calls")).toBe(30);
+  expect(trendMinutes(stats, "")).toBe(10);
 });

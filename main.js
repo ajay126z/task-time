@@ -338,15 +338,15 @@ function parseClock(token) {
   if (!m) return null;
   const minutes = Number(m[2]);
   if (minutes > 59) return null;
-  let hours3 = Number(m[1]);
+  let hours4 = Number(m[1]);
   const suffix = (_a = m[3]) == null ? void 0 : _a.toLowerCase();
   if (suffix) {
-    if (hours3 < 1 || hours3 > 12) return null;
-    hours3 = hours3 % 12 + (suffix === "pm" ? 12 : 0);
-  } else if (hours3 > 24 || hours3 === 24 && minutes !== 0) {
+    if (hours4 < 1 || hours4 > 12) return null;
+    hours4 = hours4 % 12 + (suffix === "pm" ? 12 : 0);
+  } else if (hours4 > 24 || hours4 === 24 && minutes !== 0) {
     return null;
   }
-  return hours3 * 60 + minutes;
+  return hours4 * 60 + minutes;
 }
 function parseNoteBlock(line) {
   var _a, _b;
@@ -356,12 +356,12 @@ function parseNoteBlock(line) {
   let rest = item[2];
   const prefix = (_b = (_a = rest.match(/^((?:#[\p{L}\p{N}_/-]+\s+)+)/u)) == null ? void 0 : _a[1]) != null ? _b : "";
   if (prefix) rest = rest.slice(prefix.length);
-  const range2 = rest.match(RANGE_RE);
-  if (!range2) return null;
-  const start = parseClock(range2[1]);
-  const end = parseClock(range2[2]);
+  const range3 = rest.match(RANGE_RE);
+  if (!range3) return null;
+  const start = parseClock(range3[1]);
+  const end = parseClock(range3[2]);
   if (start === null || end === null || end <= start) return null;
-  rest = (prefix ? `${prefix.trim()} ` : "") + range2[3];
+  rest = (prefix ? `${prefix.trim()} ` : "") + range3[3];
   rest = rest.replace(/\s*<!--\s*tasktime:(?:(?!-->).)*-->\s*$/, "");
   const name = rest.trim();
   if (!name) return null;
@@ -573,8 +573,8 @@ function revealFilter(legend) {
 }
 function compactHours(minutes) {
   if (minutes < 60) return minutes + "m";
-  const hours3 = Math.floor(minutes / 60);
-  return minutes % 60 ? hours3 + ":" + String(minutes % 60).padStart(2, "0") : hours3 + "h";
+  const hours4 = Math.floor(minutes / 60);
+  return minutes % 60 ? hours4 + ":" + String(minutes % 60).padStart(2, "0") : hours4 + "h";
 }
 
 // src/domain/activity-colors.ts
@@ -1161,8 +1161,8 @@ function lastOccurrence(rule) {
     const start = parseKey(rule.start);
     let last = rule.start, seen = 1;
     for (let step = rule.interval; seen < ((_a = rule.count) != null ? _a : Infinity); step += rule.interval) {
-      const month = start.getMonth() + step;
-      const d = new Date(start.getFullYear(), month + (rule.lastDay ? 1 : 0), rule.lastDay ? 0 : start.getDate());
+      const month2 = start.getMonth() + step;
+      const d = new Date(start.getFullYear(), month2 + (rule.lastDay ? 1 : 0), rule.lastDay ? 0 : start.getDate());
       if (!Number.isFinite(d.getTime()) || d.getFullYear() > 9999) {
         if (rule.until) return last;
         throw new Error("Occurrence exceeds the supported date range.");
@@ -1307,8 +1307,8 @@ function editedLines(entry, change, fmt, format = entry.plainBullet ? "bullet" :
   if (change.name === entry.name && !!change.allDay === !!entry.allDay) {
     line = entry.raw[0];
     if (change.start !== entry.start || change.duration !== entry.duration) {
-      const range2 = formatNoteRange(change, fmt);
-      line = line.replace(/\d{1,2}:\d{2}\s*(?:[AaPp][Mm])?\s*(?:-|–|—|\bto\b)\s*\d{1,2}:\d{2}(?:\s*[AaPp][Mm])?/, () => range2);
+      const range3 = formatNoteRange(change, fmt);
+      line = line.replace(/\d{1,2}:\d{2}\s*(?:[AaPp][Mm])?\s*(?:-|–|—|\bto\b)\s*\d{1,2}:\d{2}(?:\s*[AaPp][Mm])?/, () => range3);
     }
     const convert = !change.allDay && !!entry.plainBullet !== (format === "bullet");
     if (convert || !!change.done !== !!entry.done) {
@@ -1989,26 +1989,26 @@ function activeDayHours(data) {
   return { startHour, startMinute, endHour, endMinute, hideOutsideHours };
 }
 function timeBlockHours(data, mode) {
-  const hours3 = activeDayHours(data);
-  const range2 = mode === "cycle" ? data.cycleRange : data.timeBlockCalculationRanges[mode];
-  if (!hours3 || range2 === "full-day") return void 0;
-  return range2 === "day-hours" ? { ...hours3, hideOutsideHours: true } : hours3;
+  const hours4 = activeDayHours(data);
+  const range3 = mode === "cycle" ? data.cycleRange : data.timeBlockCalculationRanges[mode];
+  if (!hours4 || range3 === "full-day") return void 0;
+  return range3 === "day-hours" ? { ...hours4, hideOutsideHours: true } : hours4;
 }
-function validHours(hours3) {
-  const { startHour, endHour, startMinute = 0, endMinute = 0 } = hours3;
-  const { from, to } = configuredHours(hours3);
+function validHours(hours4) {
+  const { startHour, endHour, startMinute = 0, endMinute = 0 } = hours4;
+  const { from, to } = configuredHours(hours4);
   return Number.isInteger(startHour) && Number.isInteger(endHour) && [startMinute, endMinute].every((m) => Number.isInteger(m) && m >= 0 && m < 60) && from >= 0 && from < to && to <= 1440;
 }
-function outsideHours(hours3, from = 0, to = 1440) {
-  if (!hours3 || !validHours(hours3)) return [];
-  const bounds = configuredHours(hours3);
+function outsideHours(hours4, from = 0, to = 1440) {
+  if (!hours4 || !validHours(hours4)) return [];
+  const bounds = configuredHours(hours4);
   return [[0, bounds.from], [bounds.to, 1440]].map(([start, end]) => ({ start: Math.max(from, start), end: Math.min(to, end) })).filter(({ start, end }) => end > start).map(({ start, end }) => ({ start, duration: end - start }));
 }
-function visibleHours(hours3) {
-  return (hours3 == null ? void 0 : hours3.hideOutsideHours) && validHours(hours3) ? configuredHours(hours3) : { from: 0, to: 1440 };
+function visibleHours(hours4) {
+  return (hours4 == null ? void 0 : hours4.hideOutsideHours) && validHours(hours4) ? configuredHours(hours4) : { from: 0, to: 1440 };
 }
-function hourBoundedPlan(plan, hours3) {
-  const { from, to } = visibleHours(hours3);
+function hourBoundedPlan(plan, hours4) {
+  const { from, to } = visibleHours(hours4);
   return [
     ...plan,
     ...from ? [{ id: "__hours-before", name: "Hidden hours", start: 0, duration: from }] : [],
@@ -3601,8 +3601,8 @@ function repeatNotePath(value) {
 }
 
 // src/domain/time-blocks.ts
-function timeBlocks(plan, duration2, nowMin, hours3) {
-  const { from, to } = visibleHours(hours3);
+function timeBlocks(plan, duration2, nowMin, hours4) {
+  const { from, to } = visibleHours(hours4);
   return rangeBlocks(plan, duration2, nowMin, from, to, from);
 }
 function formatBlocks(value) {
@@ -3628,9 +3628,9 @@ function rangeBlocks(plan, duration2, nowMin, start, end, origin, dayEnd = end) 
     current: nowMin === null || now < start || now >= end ? null : Math.floor((now - origin) / duration2) + 1
   };
 }
-function periodBlocks(days, today, nowMin, duration2, getPlan, hours3) {
+function periodBlocks(days, today, nowMin, duration2, getPlan, hours4) {
   var _a;
-  const { from, to } = visibleHours(hours3);
+  const { from, to } = visibleHours(hours4);
   const dayMinutes = to - from;
   let elapsed = 0, remainingMinutes = 0, availableMinutes2 = 0;
   const rows2 = [];
@@ -3641,7 +3641,7 @@ function periodBlocks(days, today, nowMin, duration2, getPlan, hours3) {
     }
     const minute = day === today ? nowMin : null;
     if (minute !== null) elapsed += Math.max(0, Math.min(minute, to) - from);
-    const blocks = timeBlocks(getPlan(day), duration2, minute, hours3);
+    const blocks = timeBlocks(getPlan(day), duration2, minute, hours4);
     remainingMinutes += Math.round(blocks.remaining * duration2);
     availableMinutes2 += Math.round(blocks.available * duration2);
     rows2.push({ day, ...blocks });
@@ -3672,8 +3672,8 @@ function bookedMinutes(entries, from, to) {
   }
   return minutes;
 }
-function availableMinutes(plans, today, now, hours3) {
-  const { from, to } = visibleHours(hours3);
+function availableMinutes(plans, today, now, hours4) {
+  const { from, to } = visibleHours(hours4);
   let free = 0;
   for (const [day, plan] of plans) {
     if (day < today) continue;
@@ -3682,8 +3682,8 @@ function availableMinutes(plans, today, now, hours3) {
   }
   return free;
 }
-function periodSchedule(plans, duration2, hours3) {
-  const { from, to } = visibleHours(hours3);
+function periodSchedule(plans, duration2, hours4) {
+  const { from, to } = visibleHours(hours4);
   let scheduledMinutes = 0, reservedMinutes = 0, tasks = 0, completed = 0;
   for (const plan of plans) {
     const entries = plan.filter((a) => !a.allDay && a.duration > 0 && a.start < to && a.start + a.duration > from);
@@ -3695,7 +3695,7 @@ function periodSchedule(plans, duration2, hours3) {
         if (entry.done) completed++;
       }
     }
-    const blocks = timeBlocks(entries, duration2, null, hours3);
+    const blocks = timeBlocks(entries, duration2, null, hours4);
     reservedMinutes += Math.round((blocks.total - blocks.available) * duration2);
   }
   return { scheduledMinutes, scheduledBlocks: reservedMinutes / duration2, tasks, completed };
@@ -3731,10 +3731,10 @@ function parseSlices(value) {
   }
   return slices;
 }
-function daySlices(value, plan, duration2, nowMin, hours3) {
+function daySlices(value, plan, duration2, nowMin, hours4) {
   var _a;
   const slices = (_a = parseSlices(value)) != null ? _a : [];
-  const { from, to } = visibleHours(hours3);
+  const { from, to } = visibleHours(hours4);
   return slices.flatMap((slice, i) => {
     var _a2, _b;
     const start = Math.max(from, slice.start);
@@ -3804,7 +3804,7 @@ function configuration(raw) {
   var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o;
   const d = raw && typeof raw === "object" ? raw : {};
   const sharedRange = d.timeBlockCalculationRange === void 0 && d.timeBlocksFollowTimer === false ? "full-day" : normalizeBlockRange(d.timeBlockCalculationRange);
-  const range2 = (mode) => {
+  const range3 = (mode) => {
     var _a2, _b2;
     return normalizeBlockRange((_b2 = (_a2 = d.timeBlockCalculationRanges) == null ? void 0 : _a2[mode]) != null ? _b2 : sharedRange);
   };
@@ -3849,7 +3849,7 @@ function configuration(raw) {
       week: ((_e = d.hideTimeBlocks) == null ? void 0 : _e.week) === true
     },
     weekBlockScope: d.weekBlockScope === "full-week" || d.weekBlockScope === "workweek" ? d.weekBlockScope : "displayed",
-    timeBlockCalculationRanges: { day: range2("day"), week: range2("week") },
+    timeBlockCalculationRanges: { day: range3("day"), week: range3("week") },
     daySlicesEnabled: d.daySlicesEnabled === true,
     daySliceSchedule: typeof d.daySliceSchedule === "string" && parseSlices(d.daySliceSchedule) ? d.daySliceSchedule.trim() : DEFAULT_SLICES,
     blockDurations: { day: duration2("day", 10), week: duration2("week", 60) },
@@ -3899,7 +3899,7 @@ function configuration(raw) {
     cyclePeriod: legacyMonth ? "month" : normalizeCyclePeriod(d.cyclePeriod),
     cycleWeeks: normalizeCycleWeeks(d.cycleWeeks),
     cycleAnchor: typeof d.cycleAnchor === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.cycleAnchor) && dateKey(parseKey(d.cycleAnchor)) === d.cycleAnchor ? d.cycleAnchor : "",
-    cycleRange: d.cycleRange === void 0 ? range2("month") : normalizeBlockRange(d.cycleRange),
+    cycleRange: d.cycleRange === void 0 ? range3("month") : normalizeBlockRange(d.cycleRange),
     cycleBlockDuration: (_k = BLOCK_DURATIONS.find((value) => value === d.cycleBlockDuration)) != null ? _k : d.cycleBlockDuration === void 0 && (legacyMonth || ((_j = d.blockDurations) == null ? void 0 : _j.month)) ? monthDuration || 60 : 60,
     showCycleBlocks: d.showCycleBlocks !== void 0 ? d.showCycleBlocks !== false : monthDuration !== 0 && !((_l = d.hideTimeBlocks) == null ? void 0 : _l.month),
     excludeCycleWeekends: ((_n = (_m = d.excludeCycleWeekends) != null ? _m : d.excludeMonthBlockWeekends) != null ? _n : !legacyMonth) === true,
@@ -5354,8 +5354,8 @@ var ActivityModal = class extends import_obsidian14.Modal {
         const from = toMinutes(this.start), minutes = Number(this.duration);
         const format = this.plugin.data.clockFormat;
         const end = from + minutes === 1440 ? "midnight" : formatClock(from + minutes, format);
-        const range2 = this.allDay ? "All-day" : validActivityInput(this.selectedDate, from, minutes) ? formatClock(from, format) + "\u2013" + end + " \xB7 " + formatDuration(minutes) : "Check schedule";
-        when.setText("Schedule \xB7 " + (this.selectedDate || "Choose date") + " \xB7 " + range2);
+        const range3 = this.allDay ? "All-day" : validActivityInput(this.selectedDate, from, minutes) ? formatClock(from, format) + "\u2013" + end + " \xB7 " + formatDuration(minutes) : "Check schedule";
+        when.setText("Schedule \xB7 " + (this.selectedDate || "Choose date") + " \xB7 " + range3);
       };
       if (!this.existing) {
         new import_obsidian14.Setting(dateRow).setName("All-day").addToggle((toggle) => {
@@ -6585,9 +6585,9 @@ function drawDial(parent, o) {
     const base = fullDay ? 0 : half * HALF;
     const end = Math.min(base + cycle2, span.start + span.duration);
     dropPreview.setAttribute("d", band(span.start - base, end - span.start, cycle2));
-    dropPreview.setAttribute("aria-label", `Drop at ${range2(span.start, span.duration)}`);
+    dropPreview.setAttribute("aria-label", `Drop at ${range3(span.start, span.duration)}`);
   }, o.date);
-  const range2 = (start, duration2) => `${formatClock(start, fmt)}\u2013${formatClock(start + duration2, fmt)} \xB7 ${formatDuration(duration2)}`;
+  const range3 = (start, duration2) => `${formatClock(start, fmt)}\u2013${formatClock(start + duration2, fmt)} \xB7 ${formatDuration(duration2)}`;
   const previewPlan = () => {
     const active3 = drag;
     if (!active3 || active3.copying) return o.plan;
@@ -6629,7 +6629,7 @@ function drawDial(parent, o) {
       path.setAttribute("role", "button");
       path.setAttribute("tabindex", "0");
       if (slot.empty) {
-        path.setAttribute("aria-label", `Free ${range2(abs, slot.duration)}. Add task`);
+        path.setAttribute("aria-label", `Free ${range3(abs, slot.duration)}. Add task`);
         let preview;
         const clear = () => {
           preview == null ? void 0 : preview.remove();
@@ -6698,7 +6698,7 @@ function drawDial(parent, o) {
       if (o.date) path.setAttribute("data-tt-slot", o.date + "/" + original.start);
       const active3 = drag && !drag.copying && drag.id === slot.id ? drag : null;
       const shown = active3 ? active3.cur : { start: original.start, duration: original.duration };
-      const label = range2(shown.start, shown.duration);
+      const label = range3(shown.start, shown.duration);
       path.setAttribute("aria-label", `${original.plainBullet ? "Event \xB7 " : ""}${original.name} ${label}`);
       if (o.trackActivity) applyActivityTint(path, o.trackActivity(path, original));
       else tintActivity(path, original.name, o.activityColors);
@@ -6934,8 +6934,8 @@ function drawDial(parent, o) {
       const start = Math.max(base, from, highlighted.start);
       const end = Math.min(base + cycle2, to, highlighted.start + highlighted.duration);
       if (end > start) {
-        const preview = svg(el, "path", { d: band(start - base, end - start, cycle2), class: "tasktime-selection-arc", "aria-label": `New task ${range2(highlighted.start, highlighted.duration)}` });
-        svg(preview, "title").textContent = `New task \xB7 ${range2(highlighted.start, highlighted.duration)}`;
+        const preview = svg(el, "path", { d: band(start - base, end - start, cycle2), class: "tasktime-selection-arc", "aria-label": `New task ${range3(highlighted.start, highlighted.duration)}` });
+        svg(preview, "title").textContent = `New task \xB7 ${range3(highlighted.start, highlighted.duration)}`;
       }
     }
     const visibleMark = (offset) => {
@@ -6953,8 +6953,8 @@ function drawDial(parent, o) {
       svg(el, "line", { x1, y1, x2, y2, class: `tasktime-dial-minute ${hour ? "is-hour" : halfHour ? "is-half-hour" : "is-minor"}` });
     }
     const labelStep = (_b2 = o.clockLabelInterval) != null ? _b2 : 1;
-    const hours3 = fullDay ? Array.from({ length: 24 }, (_, i) => i) : Array.from({ length: 12 }, (_, i) => i || 12);
-    for (const h of hours3) {
+    const hours4 = fullDay ? Array.from({ length: 24 }, (_, i) => i) : Array.from({ length: 12 }, (_, i) => i || 12);
+    for (const h of hours4) {
       if (!labelStep || h % labelStep !== 0) continue;
       if (!visibleMark((fullDay ? h : h % 12) * 60)) continue;
       const [x, y] = pt(R_IN - 22, fullDay ? h * 60 : h % 12 * 60, cycle2);
@@ -7297,7 +7297,7 @@ function blockDestination(mode, task, source, target, first) {
   const end = mode === "end" ? target.start + target.duration : task.start + task.duration;
   return { day: target.day, start, duration: mode === "move" ? task.duration : end - start };
 }
-function blockGestures(body, o, horizontal, range2) {
+function blockGestures(body, o, horizontal, range3) {
   const { from, to } = visibleHours(o.hours);
   const tiles = /* @__PURE__ */ new Map();
   const groups = /* @__PURE__ */ new Map();
@@ -7415,7 +7415,7 @@ function blockGestures(body, o, horizontal, range2) {
           action,
           error,
           mobile ? touchDay(result == null ? void 0 : result.day) : result == null ? void 0 : result.day,
-          result && result.duration > 0 ? range2(result) : "",
+          result && result.duration > 0 ? range3(result) : "",
           result && result.duration > 0 ? formatDuration(result.duration) : ""
         ].filter(Boolean).join(" \xB7 "), !valid);
         return valid ? result : void 0;
@@ -7547,7 +7547,7 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
   const minimum = mobileUI(body.ownerDocument) ? density < 1 ? 38 : density > 1 ? 52 : 44 : 22;
   const height = Math.max(minimum, (single ? 64 : 30) * density * ((_b = o.zoom) != null ? _b : 1), (body.clientHeight - 18) / rows2);
   const clock = (m) => formatClock(m, o.clockFormat);
-  const range2 = (a) => clock(a.start) + "\u2013" + clock(a.start + a.duration);
+  const range3 = (a) => clock(a.start) + "\u2013" + clock(a.start + a.duration);
   body.addClass("tasktime-block-grid");
   body.addClass("tasktime-shape-" + ((_c = o.blockShape) != null ? _c : "rectangle"));
   body.setAttribute("data-run-axis", across === 1 ? "vertical" : "horizontal");
@@ -7587,7 +7587,7 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
   for (let m = from; m < to; m += step) axis.createDiv({ text: clock(m) });
   axis.createSpan({ text: to === 1440 && o.clockFormat === "24h" ? "24:00" : clock(to) });
   const shaded = outsideHours(o.hours);
-  const gestures2 = blockGestures(body, o, single, range2);
+  const gestures2 = blockGestures(body, o, single, range3);
   for (const day of o.days) {
     const col = body.createDiv({ cls: "tasktime-block-column" + weekendClass(day) });
     const cells = blockCells((_e = o.plans[day]) != null ? _e : [], from, to, size);
@@ -7629,7 +7629,7 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
     const paintTarget = (button, span) => {
       targets.set(button, span);
       button.addClass("tasktime-paint-slot");
-      const label = day + " \xB7 " + range2(span) + " \xB7 Paint activity";
+      const label = day + " \xB7 " + range3(span) + " \xB7 Paint activity";
       button.setAttribute("aria-label", label);
       button.setAttribute("title", label);
       button.onclick = (event) => {
@@ -7659,27 +7659,27 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
       }
       if (!entries.length) {
         if (shaded.some((s) => start >= s.start && end <= s.start + s.duration)) tile.addClass("is-outside");
-        const short5 = duration2 < MIN_ACTIVITY;
-        const label = day + " \xB7 " + range2(cell) + (short5 ? " \xB7 Less than 10 minutes" : " \xB7 Add task or event");
+        const short6 = duration2 < MIN_ACTIVITY;
+        const label = day + " \xB7 " + range3(cell) + (short6 ? " \xB7 Less than 10 minutes" : " \xB7 Add task or event");
         const button = tile.createEl("button", {
           cls: "tasktime-block-free",
           attr: { "aria-label": label, title: label }
         });
         appearance.track(button);
-        button.disabled = short5;
-        if (o.onAllDayDrop && !short5) {
+        button.disabled = short6;
+        if (o.onAllDayDrop && !short6) {
           bindAllDayTarget(
             tile,
             (_, task) => {
               var _a2;
-              return (task == null ? void 0 : task.reschedule) ? scheduledDestination(task, (_a2 = o.plans[day]) != null ? _a2 : [], day, start, to) : { date: day, start, duration: duration2, label: day + " \xB7 " + range2(cell) };
+              return (task == null ? void 0 : task.reschedule) ? scheduledDestination(task, (_a2 = o.plans[day]) != null ? _a2 : [], day, start, to) : { date: day, start, duration: duration2, label: day + " \xB7 " + range3(cell) };
             },
             (task) => o.onAllDayDrop(task.date, task.id, day, { start, duration: duration2 })
           );
         }
-        if (paint && !short5) paintTarget(button, cell);
+        if (paint && !short6) paintTarget(button, cell);
         else button.onclick = (event) => {
-          if (!short5 && (!event.detail || !suppress())) o.onNew(day, start, duration2);
+          if (!short6 && (!event.detail || !suppress())) o.onNew(day, start, duration2);
         };
         continue;
       }
@@ -7689,7 +7689,7 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
         const name = displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors);
         const button = tile.createEl("button", {
           cls: a.plainBullet ? "tasktime-block-event" : "tasktime-block-task",
-          attr: { "aria-label": [day, range2(a), a.plainBullet ? "Event" : a.done ? "Completed task" : "Task", name].join(" \xB7 ") }
+          attr: { "aria-label": [day, range3(a), a.plainBullet ? "Event" : a.done ? "Completed task" : "Task", name].join(" \xB7 ") }
         });
         button.setAttribute("data-tt-slot", day + "/" + a.start);
         const until = positionInTile(button, cell, a);
@@ -7704,7 +7704,7 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
           }
         }
         markRepeat(button, a);
-        bindTaskTooltip(button, a, range2(a) + " \xB7 " + formatDuration(a.duration), o.priorityTags, o.activityColors);
+        bindTaskTooltip(button, a, range3(a) + " \xB7 " + formatDuration(a.duration), o.priorityTags, o.activityColors);
         if (paint) button.disabled = true;
         else gestures2.bind(button, day, cell, a);
       }
@@ -7762,7 +7762,7 @@ function drawTimeline(parent, o) {
     el.style.width = `${duration2 * pxPerMin}px`;
   };
   const fmt = o.clockFormat;
-  const range2 = (start, duration2) => `${formatClock(start, fmt)}\u2013${formatClock(start + duration2, fmt)} \xB7 ${formatDuration(duration2)}`;
+  const range3 = (start, duration2) => `${formatClock(start, fmt)}\u2013${formatClock(start + duration2, fmt)} \xB7 ${formatDuration(duration2)}`;
   const tl = scroll.createDiv({ cls: "tasktime-tl" });
   tl.style.width = `${(to - from) * pxPerMin}px`;
   const track = tl.createDiv({ cls: "tasktime-tl-track" });
@@ -7807,7 +7807,7 @@ function drawTimeline(parent, o) {
     dropPreview.classList.toggle("tasktime-display-none", false);
     dropPreview.classList.add("tasktime-display-flex");
     place(dropPreview, span.start, span.duration);
-    dropPreview.textContent = range2(span.start, span.duration);
+    dropPreview.textContent = range3(span.start, span.duration);
   }, (_f = (_e = o.dayDrag) == null ? void 0 : _e.date) != null ? _f : o.date);
   if ((_g = o.hours) == null ? void 0 : _g.hideOutsideHours) {
     tl.classList.add("tasktime-clip");
@@ -7829,14 +7829,14 @@ function drawTimeline(parent, o) {
     bar.classList.add("tasktime-task-background");
     bar.classList.add("tasktime-task-foreground");
     bar.classList.toggle("is-done", !!a.done);
-    if (!a.plainBullet) bar.setAttribute("aria-label", (a.done ? "Completed task" : "Task") + " \xB7 " + a.name + " \xB7 " + range2(a.start, a.duration));
+    if (!a.plainBullet) bar.setAttribute("aria-label", (a.done ? "Completed task" : "Task") + " \xB7 " + a.name + " \xB7 " + range3(a.start, a.duration));
     if (a.plainBullet) {
       bar.classList.add("is-event");
-      bar.setAttribute("aria-label", `Event \xB7 ${a.name} \xB7 ${range2(a.start, a.duration)}`);
+      bar.setAttribute("aria-label", `Event \xB7 ${a.name} \xB7 ${range3(a.start, a.duration)}`);
     }
     bindEntryKeys(bar, () => o.onOpen(a));
     renderTaskTitle(bar.createSpan({ cls: "tasktime-bar-name" }), displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors, o.showBlockTags), o.onLink);
-    bindTaskTooltip(bar, a, range2(a.start, a.duration), o.priorityTags, o.activityColors);
+    bindTaskTooltip(bar, a, range3(a.start, a.duration), o.priorityTags, o.activityColors);
     bar.classList.toggle("is-past", taskIsPast(a, !!o.pastDay, o.nowMin));
     markRepeat(bar, a);
     const gesture = bindTimelineTask(bar, (point) => {
@@ -7983,7 +7983,7 @@ function drawTimeline(parent, o) {
         invalidTip = void 0;
         bar.classList.remove("is-invalid-drop");
         if (!copying) place(bar, cur.start, cur.duration);
-        tip.setText(`${copying ? "Copy" : mode === "move" ? "Move" : "Resize"} \xB7 ${targetDay && mode === "move" ? targetDay + " \xB7 " : ""}${range2(cur.start, cur.duration)}`);
+        tip.setText(`${copying ? "Copy" : mode === "move" ? "Move" : "Resize"} \xB7 ${targetDay && mode === "move" ? targetDay + " \xB7 " : ""}${range3(cur.start, cur.duration)}`);
         if (hold) hold.show(ev, cur, targetDay);
         else {
           tip.classList.toggle("tasktime-display-none", false);
@@ -8105,7 +8105,7 @@ function drawTimeline(parent, o) {
       }
       draft != null ? draft : draft = track.createDiv({ cls: "tasktime-selection tasktime-selection-horizontal" });
       place(draft, span.start, span.duration);
-      draft.textContent = range2(span.start, span.duration);
+      draft.textContent = range3(span.start, span.duration);
     }
   });
   track.addEventListener("pointermove", (e) => {
@@ -9798,9 +9798,9 @@ var TaskTimeSettingTab = class extends import_obsidian22.PluginSettingTab {
     const rangeRow = (mode, name) => {
       row(name, "When day hours are disabled, all 24 hours count.", (setting) => {
         setting.addDropdown((dd) => dd.addOption("calendar", "Follow calendar visibility").addOption("day-hours", "Always use day hours").addOption("full-day", "Always use 24 hours").setValue(mode === "cycle" ? d.cycleRange : d.timeBlockCalculationRanges[mode]).onChange(async (value) => {
-          const range2 = normalizeBlockRange(value);
-          if (mode === "cycle") d.cycleRange = range2;
-          else d.timeBlockCalculationRanges[mode] = range2;
+          const range3 = normalizeBlockRange(value);
+          if (mode === "cycle") d.cycleRange = range3;
+          else d.timeBlockCalculationRanges[mode] = range3;
           await this.plugin.persist();
         }));
       });
@@ -10453,8 +10453,8 @@ function shiftCycle(date, data, step) {
 }
 function cycleStats(days, data, today, now, getPlan, onBooked) {
   var _a, _b, _c, _d;
-  const hours3 = timeBlockHours(data, "cycle");
-  const { from, to } = visibleHours(hours3);
+  const hours4 = timeBlockHours(data, "cycle");
+  const { from, to } = visibleHours(hours4);
   const duration2 = data.cycleBlockDuration;
   const included = [];
   const allocation = /* @__PURE__ */ new Map();
@@ -10464,7 +10464,7 @@ function cycleStats(days, data, today, now, getPlan, onBooked) {
   for (const day of days) {
     const plan = getPlan(day);
     const countDay = !data.excludeCycleWeekends || !isWeekend(day, data.weekendDays);
-    const { scheduledMinutes: booked, scheduledBlocks } = periodSchedule([plan], duration2, hours3);
+    const { scheduledMinutes: booked, scheduledBlocks } = periodSchedule([plan], duration2, hours4);
     const remainingStart = day < today ? to : day === today ? Math.max(from, Math.min(now, to)) : from;
     let free = to - remainingStart;
     let until = from;
@@ -10507,7 +10507,7 @@ function cycleStats(days, data, today, now, getPlan, onBooked) {
   const blocks = periodBlocks(included, today, now, duration2, (day) => {
     var _a2;
     return (_a2 = plans.get(day)) != null ? _a2 : [];
-  }, hours3);
+  }, hours4);
   const rules = data.activityColorsEnabled ? data.activityColors : [];
   const sorted = [...allocation.values()].sort((a, b) => b.minutes - a.minutes);
   const groups = categoryGroups(sorted, rules);
@@ -10567,7 +10567,7 @@ function rangeError({ start, end }, maxDate) {
   if (end > maxDate) return "Choose dates before the selected cycle.";
   return "";
 }
-function insightPeriods(date, data, today, choice, custom, range2) {
+function insightPeriods(date, data, today, choice, custom, range3) {
   const cycle2 = cyclePeriod(date, data);
   const active3 = !!today && cycle2.start <= today && today <= cycle2.end;
   const mode = choice === "progress" && today && cycle2.start > today ? "full" : choice != null ? choice : active3 ? "progress" : "full";
@@ -10576,9 +10576,9 @@ function insightPeriods(date, data, today, choice, custom, range2) {
   const customDate = custom && custom <= maxDate ? custom : prior;
   const yearStart = String(Number(cycle2.start.slice(0, 4)) - 1) + cycle2.start.slice(4);
   let previous = mode === "year" && data.cyclePeriod === "weeks" ? cycle2.days.map((day) => addDays(day, -364)) : cyclePeriod(mode === "year" ? yearStart : mode === "custom" ? customDate : prior, data).days;
-  if (mode === "range" && range2 && !rangeError(range2, maxDate)) {
+  if (mode === "range" && range3 && !rangeError(range3, maxDate)) {
     previous = [];
-    for (let day = range2.start; day <= range2.end; day = addDays(day, 1)) previous.push(day);
+    for (let day = range3.start; day <= range3.end; day = addDays(day, 1)) previous.push(day);
   }
   let current = cycle2.days;
   if (mode === "progress") {
@@ -10625,6 +10625,187 @@ function compareCategories(current, previous) {
     return { ...item, minutes: (_a = a.get(item.tag)) != null ? _a : 0, previous: (_b = b.get(item.tag)) != null ? _b : 0 };
   }).sort((x, y) => y.minutes - x.minutes || y.previous - x.previous);
 }
+function trendPeriods(periods, data) {
+  const windows = [periods.current];
+  let start = periods.cycle.start;
+  for (let i = 1; i < 6; i++) {
+    const prior = cyclePeriod(addDays(start, -1), data);
+    start = prior.start;
+    windows.unshift(periods.mode === "progress" ? prior.days.filter((day) => !data.excludeCycleWeekends || !isWeekend(day, data.weekendDays)).slice(0, periods.current.length) : prior.days);
+  }
+  return windows;
+}
+function trendMinutes(stats, tag) {
+  var _a, _b;
+  if (tag === void 0) return stats.scheduled;
+  if (tag === "") return (_b = (_a = stats.allocation.find((item) => item.tag === "")) == null ? void 0 : _a.minutes) != null ? _b : 0;
+  return stats.allocation.reduce((total, item) => total + (categoryMatches(tag, item.tag) ? item.minutes : 0), 0);
+}
+
+// src/ui/planner/insight-history.ts
+var range = new Intl.DateTimeFormat(void 0, { year: "numeric", month: "short", day: "numeric" });
+var month = new Intl.DateTimeFormat(void 0, { month: "short" });
+var short = new Intl.DateTimeFormat(void 0, { month: "numeric", day: "numeric" });
+var hours = (minutes) => formatDuration(minutes).replace("hr", "h");
+function observations(current, previous, selected2) {
+  var _a, _b, _c;
+  const notes = [];
+  const name = (_a = selected2 == null ? void 0 : selected2.name) != null ? _a : "Scheduled time";
+  const a = (_b = selected2 == null ? void 0 : selected2.minutes) != null ? _b : current.scheduled, b = (_c = selected2 == null ? void 0 : selected2.previous) != null ? _c : previous.scheduled;
+  if (current.counted && previous.counted && (a || b)) {
+    const daily = current.counted !== previous.counted;
+    const diff = daily ? Math.round(a / current.counted) - Math.round(b / previous.counted) : a - b;
+    if (diff) notes.push(name + (diff > 0 ? " increased by " : " decreased by ") + hours(Math.abs(diff)) + (daily ? " per counted day." : "."));
+    else notes.push(name + " averaged " + hours(Math.round(a / current.counted)) + " per counted day in both periods.");
+  }
+  if (current.scheduled && previous.scheduled) {
+    const categories = selected2 ? [selected2] : categoryGroups(compareCategories(current, previous), current.rules);
+    const shift = categories.map((item) => ({
+      name: item.name,
+      from: Math.round(1e3 * item.previous / previous.scheduled) / 10,
+      to: Math.round(1e3 * item.minutes / current.scheduled) / 10
+    })).sort((x, y) => Math.abs(y.to - y.from) - Math.abs(x.to - x.from))[0];
+    if (shift && shift.from !== shift.to) notes.push(shift.name + " went from " + shift.from + "% to " + shift.to + "% of scheduled time.");
+  }
+  return notes;
+}
+var InsightHistory = class {
+  constructor() {
+    this.open = false;
+    this.point = 5;
+    this.signature = "";
+  }
+  reset() {
+    this.load = void 0;
+    this.point = 5;
+  }
+  close() {
+    this.open = false;
+    this.reset();
+  }
+  includes(changed) {
+    if (!this.load || ![...changed].some((day) => {
+      var _a;
+      return (_a = this.load) == null ? void 0 : _a.days.has(day);
+    })) return false;
+    this.load.totals = void 0;
+    return this.open && this.load.status === "ready";
+  }
+  draw(panel, context, periods, loaded, current, previous, selected2, unit, amount) {
+    var _a, _b;
+    const host = panel.createDiv({ cls: "tasktime-history" });
+    const toggle = host.createEl("button", { text: "Historical trends", attr: {
+      "data-tt-nav": "insight-history",
+      "aria-expanded": String(this.open)
+    } });
+    toggle.createSpan({ text: this.open ? "\u2303" : "\u2304", attr: { "aria-hidden": "true" } });
+    toggle.onclick = () => {
+      var _a2;
+      this.open = !this.open;
+      if (!this.open && ((_a2 = this.load) == null ? void 0 : _a2.status) === "loading") this.reset();
+      context.render();
+    };
+    if (!this.open) return;
+    const { plugin } = context;
+    const data = plugin.data;
+    const signature = JSON.stringify([
+      periods.mode,
+      periods.cycle.start,
+      periods.current.length,
+      data.cyclePeriod,
+      data.cycleWeeks,
+      data.weekStartsOn,
+      data.excludeCycleWeekends,
+      data.weekendDays,
+      current.from,
+      current.to,
+      current.rules,
+      data.timedTaskFormat
+    ]);
+    if (!this.load || this.signature !== signature) {
+      this.signature = signature;
+      const windows = trendPeriods(periods, data);
+      const days = new Set(windows.flat());
+      const missing = [...days].filter((day) => !loaded.has(day));
+      const load2 = { windows, days, status: missing.length ? "loading" : "ready" };
+      this.load = load2;
+      if (missing.length) {
+        const finish = (status) => {
+          if (this.load !== load2) return;
+          load2.status = status;
+          context.render();
+        };
+        const active3 = () => this.load === load2;
+        const read = async () => {
+          for (let i = 0; i < missing.length && active3(); i += 120) {
+            await plugin.syncInsightDays(missing.slice(i, i + 120), active3);
+          }
+        };
+        void read().then(() => finish("ready"), () => finish("failed"));
+      }
+    }
+    const load = this.load;
+    if (load.status !== "ready") {
+      host.createDiv({
+        cls: "tasktime-insight-caption",
+        attr: { role: "status" },
+        text: load.status === "loading" ? "Reading earlier cycles\u2026" : "Could not read earlier cycles."
+      });
+      if (load.status === "failed") host.createEl("button", { text: "Retry" }).onclick = () => {
+        this.reset();
+        context.render();
+      };
+      return;
+    }
+    (_a = load.totals) != null ? _a : load.totals = load.windows.slice(0, -1).map((days) => {
+      const stats = days.length === previous.days.length && days.every((day, i) => day === previous.days[i]) ? previous : cycleStats(days, data, periods.cycle.start, 0, (day) => plugin.getPlan(day));
+      return { scheduled: stats.scheduled, capacity: stats.capacity, allocation: stats.allocation };
+    });
+    const points = [...load.totals, current].map((stats, i) => {
+      const days = load.windows[i];
+      const minutes = trendMinutes(stats, selected2 == null ? void 0 : selected2.tag);
+      const base = selected2 ? stats.scheduled : stats.capacity;
+      const value = unit === "percent" ? base ? minutes / base : 0 : minutes;
+      const start = parseKey(days[0]);
+      const label = data.cyclePeriod === "year" ? days[0].slice(0, 4) : data.cyclePeriod === "quarter" ? "Q" + (1 + Math.floor(start.getMonth() / 3)) + " \u2019" + days[0].slice(2, 4) : data.cyclePeriod === "month" ? month.format(start) : short.format(start);
+      const dates2 = range.formatRange(start, parseKey(days[days.length - 1]));
+      return { value, label, dates: dates2, text: amount(minutes, base) };
+    });
+    const title = (_b = selected2 == null ? void 0 : selected2.name) != null ? _b : "Scheduled time";
+    host.createDiv({ cls: "tasktime-insight-caption", text: title + " \xB7 " + (periods.mode === "progress" ? "Up to " + current.counted + " counted days per cycle" : "6 full cycles") });
+    const chart = host.createDiv({ cls: "tasktime-trend", attr: { role: "group", "aria-label": title } });
+    if (selected2 == null ? void 0 : selected2.color) chart.style.setProperty("--tt-tint", selected2.color);
+    const max = Math.max(...points.map((point2) => point2.value));
+    points.forEach((point2, index) => {
+      const text = point2.dates + " \xB7 " + point2.text;
+      const bar = chart.createEl("button", { attr: {
+        title: text,
+        "aria-label": text,
+        "aria-pressed": String(this.point === index),
+        "data-tt-nav": "insight-point-" + index
+      } });
+      bar.createSpan({ cls: "tasktime-trend-bar" }).style.setProperty("--tt-share", (max ? 100 * point2.value / max : 0) + "%");
+      bar.createSpan({ text: point2.label });
+      bar.onclick = () => {
+        this.point = index;
+        context.render();
+      };
+    });
+    const point = points[this.point];
+    host.createDiv({ cls: "tasktime-trend-value", text: point.dates + " \xB7 " + point.text });
+    const notes = observations(current, previous, selected2);
+    const peak = points.find((item) => item.value === max);
+    if (max && peak && points.filter((item) => item.value === max).length === 1) {
+      host.createDiv({ cls: "tasktime-insight-caption", text: "Highest " + (unit === "percent" ? "share" : "total") + " across six cycles \xB7 " + peak.text + " (" + peak.dates + ")" });
+    }
+    if (!max) host.createDiv({ cls: "tasktime-insight-caption", text: "No scheduled time in these cycles." });
+    if (notes.length) {
+      host.createDiv({ cls: "tasktime-insight-caption", text: "Compared with " + range.formatRange(parseKey(previous.days[0]), parseKey(previous.days[previous.days.length - 1])) });
+      const list2 = host.createEl("ul", { cls: "tasktime-observations" });
+      for (const text of notes) list2.createEl("li", { text });
+    }
+  }
+};
 
 // src/ui/planner/icon-button.ts
 var import_obsidian23 = require("obsidian");
@@ -10755,9 +10936,9 @@ function showPlannerMenu(trigger, populate, pane) {
 }
 
 // src/ui/planner/time-insights.ts
-var range = new Intl.DateTimeFormat(void 0, { day: "numeric", month: "short", year: "numeric" });
-var short = new Intl.DateTimeFormat(void 0, { day: "numeric", month: "short" });
-var dates = (days) => range.formatRange(parseKey(days[0]), parseKey(days[days.length - 1]));
+var range2 = new Intl.DateTimeFormat(void 0, { day: "numeric", month: "short", year: "numeric" });
+var short2 = new Intl.DateTimeFormat(void 0, { day: "numeric", month: "short" });
+var dates = (days) => range2.formatRange(parseKey(days[0]), parseKey(days[days.length - 1]));
 var pct = (minutes, total) => total ? Math.round(1e3 * minutes / total) / 10 : 0;
 var duration = (minutes) => formatDuration(minutes).replace("hr", "h");
 var sign = (amount) => amount > 0 ? "+" : amount < 0 ? "\u2212" : "";
@@ -10766,11 +10947,13 @@ var TimeInsights = class {
     this.open = false;
     this.unit = "hours";
     this.sortChange = false;
+    this.history = new InsightHistory();
     this.details = false;
     this.groups = /* @__PURE__ */ new Set();
   }
   close() {
     this.open = false;
+    this.history.close();
     this.comparison = void 0;
     this.draftRange = void 0;
     this.highlight = void 0;
@@ -10778,7 +10961,7 @@ var TimeInsights = class {
     this.expanded = void 0;
   }
   includes(changed) {
-    return this.request && [...changed].some((day) => {
+    return this.history.includes(changed) || this.request && [...changed].some((day) => {
       var _a;
       return (_a = this.request) == null ? void 0 : _a.days.has(day);
     });
@@ -10874,6 +11057,7 @@ var TimeInsights = class {
       };
     }
     if (!periods.current.length) {
+      this.history.reset();
       this.request = void 0;
       panel.createDiv({ cls: "tasktime-hint", text: "No matching counted days yet. Choose Full period to compare schedules." });
       return;
@@ -10881,6 +11065,7 @@ var TimeInsights = class {
     panel.createDiv({ cls: "tasktime-insight-range", text: dates(periods.current) });
     panel.createDiv({ cls: "tasktime-insight-caption", text: "Compared with " + dates(periods.previous) });
     if (((_b = this.request) == null ? void 0 : _b.key) !== key) {
+      this.history.reset();
       this.highlight = void 0;
       const request = { key, days, status: "loading" };
       this.request = request;
@@ -10949,7 +11134,7 @@ var TimeInsights = class {
       amount(current.scheduled, current.capacity),
       delta(current.scheduled, previous.scheduled, current.capacity, previous.capacity) + " vs prior"
     );
-    card("Available", amount(available, capacityMinutes), cycle2.end < today ? "Cycle ended" : "Through " + short.format(parseKey(cycle2.end)));
+    card("Available", amount(available, capacityMinutes), cycle2.end < today ? "Cycle ended" : "Through " + short2.format(parseKey(cycle2.end)));
     const change = Math.round((pct(current.done, current.tasks) - pct(previous.done, previous.tasks)) * 10) / 10;
     card("Completion", completion(current), current.tasks && previous.tasks ? sign(change) + Math.abs(change) + " pp" : current.tasks ? current.done + "/" + current.tasks + " done" : "No tasks");
     const capacity = panel.createEl("button", { cls: "tasktime-insight-capacity", attr: {
@@ -11032,6 +11217,7 @@ var TimeInsights = class {
       strip("Selected", "minutes", current.scheduled);
       strip("Previous", "previous", previous.scheduled);
     }
+    this.history.draw(panel, context, periods, this.request.days, current, previous, selected2, unit, amount);
     if (!data.activityColorsEnabled || !data.activityColors.length) panel.createDiv({
       cls: "tasktime-insight-caption",
       text: "Enable activity colors in Categories to group entries by tag."
@@ -11074,7 +11260,7 @@ var TimeInsights = class {
         list2.createEl("strong", { text: label });
         for (const { day, activity, minutes } of entries) {
           const row = list2.createDiv();
-          row.createSpan({ text: short.format(parseKey(day)) + " \xB7 " + toTime(activity.start) });
+          row.createSpan({ text: short2.format(parseKey(day)) + " \xB7 " + toTime(activity.start) });
           row.createSpan({ text: displayTaskName(activity.name, context.priorityTags, activity.plainBullet, data.activityColors) });
           row.createSpan({ text: duration(minutes) });
         }
@@ -11358,24 +11544,24 @@ function drawBlockSummary(root, mode, date, today, nowMin, data, getPlan, displa
   const excludeWeekends = mode === "week" && data.weekBlockScope === "workweek";
   const period = calendarWeek ? weekDays(displayedDays[0], data.weekStartsOn) : displayedDays;
   const days = excludeWeekends ? period.filter((day) => !isWeekend(day, data.weekendDays)) : period;
-  const hours3 = timeBlockHours(data, mode);
+  const hours4 = timeBlockHours(data, mode);
   if (!days.length) return;
   const plans = new Map(days.map((day) => [day, getPlan(day)]));
   const blocks = periodBlocks(days, today, nowMin, duration2, (day) => {
     var _a;
     return (_a = plans.get(day)) != null ? _a : [];
-  }, hours3);
+  }, hours4);
   const { rows: rows2, remaining, available, elapsed, minutes, current, slots, total } = blocks;
-  const free = availableMinutes(plans, today, nowMin, hours3);
+  const free = availableMinutes(plans, today, nowMin, hours4);
   const percent2 = Math.floor(100 * elapsed / minutes);
   const periodLabel = { day: "Day", week: "Week" }[mode];
   const label = excludeWeekends ? periodLabel + " \xB7 Exclude weekends" : calendarWeek ? "Full calendar week" : periodLabel;
   const ordinal2 = blockPosition(blocks);
   const capacity = current === null || slots === total ? "" : ` \xB7 ${formatBlocks(total)} blocks of capacity`;
   const scope = mode === "week" && !calendarWeek ? "Displayed days" : label;
-  const schedule = periodSchedule(plans.values(), duration2, hours3);
+  const schedule = periodSchedule(plans.values(), duration2, hours4);
   const panel = root.createEl("details", { cls: "tasktime-block-panel" });
-  const { from, to } = visibleHours(hours3);
+  const { from, to } = visibleHours(hours4);
   const left = stripTime(free) + " available";
   panel.open = expanded;
   const group = panel.createEl("summary", { cls: "tasktime-block-summary", attr: { "data-tt-nav": "time-strip" } });
@@ -11398,10 +11584,10 @@ function drawBlockSummary(root, mode, date, today, nowMin, data, getPlan, displa
   if (expanded) drawBlockMap(map, plans, rows2, today, nowMin, duration2, from, to, data.clockFormat);
   panel.createDiv({ cls: "tasktime-block-count-label", text: "Block counts" });
   const stats = panel.createDiv({ cls: "tasktime-block-stats" });
-  const metric = (key, title, value, short5) => {
+  const metric = (key, title, value, short6) => {
     const item = stats.createDiv();
     item.createSpan({ cls: "tasktime-metric-name", text: title });
-    item.createSpan({ cls: "tasktime-metric-short", text: short5, attr: { "aria-hidden": "true" } });
+    item.createSpan({ cls: "tasktime-metric-short", text: short6, attr: { "aria-hidden": "true" } });
     item.createEl("strong", { cls: "tasktime-stat-" + key, text: value });
   };
   metric("elapsed", "Elapsed", formatBlocks(elapsed / duration2), "Past");
@@ -11415,10 +11601,10 @@ function drawBlockSummary(root, mode, date, today, nowMin, data, getPlan, displa
     const endText = end === 1440 && data.clockFormat === "24h" ? "24:00" : formatClock(end, data.clockFormat);
     panel.createDiv({ cls: "tasktime-block-window", text: "Current block \xB7 " + formatClock(start, data.clockFormat) + "\u2013" + endText + " \xB7 " + formatDuration(end - nowMin) + " left" });
   }
-  const range2 = (hours3 == null ? void 0 : hours3.hideOutsideHours) ? formatClock(configuredHours(hours3).from, data.clockFormat) + "\u2013" + formatClock(configuredHours(hours3).to, data.clockFormat) : "24 hours";
-  panel.createEl("small", { cls: "tasktime-block-scope", text: [scope, range2, duration2 + "m blocks", formatBlocks(total) + " total"].join(" \xB7 ") });
+  const range3 = (hours4 == null ? void 0 : hours4.hideOutsideHours) ? formatClock(configuredHours(hours4).from, data.clockFormat) + "\u2013" + formatClock(configuredHours(hours4).to, data.clockFormat) : "24 hours";
+  panel.createEl("small", { cls: "tasktime-block-scope", text: [scope, range3, duration2 + "m blocks", formatBlocks(total) + " total"].join(" \xB7 ") });
   const details = rows2.map((row) => `${row.day} \xB7 ${formatBlocks(row.available)} free of ${formatBlocks(row.remaining)} left`);
-  if (hours3 == null ? void 0 : hours3.hideOutsideHours) details.unshift(`Day hours \xB7 ${formatClock(configuredHours(hours3).from, data.clockFormat)}\u2013${formatClock(configuredHours(hours3).to, data.clockFormat)}`);
+  if (hours4 == null ? void 0 : hours4.hideOutsideHours) details.unshift(`Day hours \xB7 ${formatClock(configuredHours(hours4).from, data.clockFormat)}\u2013${formatClock(configuredHours(hours4).to, data.clockFormat)}`);
   plannerTooltip(group, [`${scope} \xB7 ${ordinal2}${capacity} \xB7 ${percent2}% elapsed \xB7 ${duration2}-minute blocks`, ...details].join("\n"));
 }
 function drawDaySlices(root, data, plan, minute, expanded, onToggle) {
@@ -11439,8 +11625,8 @@ function drawDaySlices(root, data, plan, minute, expanded, onToggle) {
     row.createSpan({ text: slice.name });
     const past = minute !== null && slice.end <= minute;
     row.createSpan({ text: past ? "Elapsed" : `${formatBlocks(slice.available)} free of ${formatBlocks(slice.remaining)} left` });
-    const range2 = slice.total ? `Blocks ${slice.first}\u2013${slice.last}` : "No block starts here";
-    row.createEl("small", { text: `${formatClock(slice.start, data.clockFormat)}\u2013${formatClock(slice.end, data.clockFormat)} \xB7 ${range2}` });
+    const range3 = slice.total ? `Blocks ${slice.first}\u2013${slice.last}` : "No block starts here";
+    row.createEl("small", { text: `${formatClock(slice.start, data.clockFormat)}\u2013${formatClock(slice.end, data.clockFormat)} \xB7 ${range3}` });
   }
 }
 
@@ -12475,8 +12661,8 @@ function renderPeriodNav(context, tools, date, isToday, minimal = false) {
   };
   if (minimal) {
     const days = context.displayedDays;
-    const short5 = new Intl.DateTimeFormat(void 0, { day: "numeric", month: "short" });
-    center.textContent = mode === "week" && days.length > 1 ? short5.format(parseKey(days[0])) + " \u2013 " + short5.format(parseKey(days[days.length - 1])) : weekdayFormat.format(parseKey(anchor)) + ", " + short5.format(parseKey(anchor));
+    const short6 = new Intl.DateTimeFormat(void 0, { day: "numeric", month: "short" });
+    center.textContent = mode === "week" && days.length > 1 ? short6.format(parseKey(days[0])) + " \u2013 " + short6.format(parseKey(days[days.length - 1])) : weekdayFormat.format(parseKey(anchor)) + ", " + short6.format(parseKey(anchor));
     center.setAttribute("aria-label", center.textContent + " \xB7 " + label);
     return;
   }
@@ -12538,12 +12724,12 @@ function visibilityOptions(context, parent) {
   }
   if (mode === "cycle") {
     if (data.dayHoursEnabled && data.cycleRange === "calendar") {
-      const hours3 = add("Count day hours only", "timer", data.hideOutsideHours, () => {
+      const hours4 = add("Count day hours only", "timer", data.hideOutsideHours, () => {
         data.hideOutsideHours = !data.hideOutsideHours;
       }, data.hideOutsideHours ? "Count all 24 hours per day" : "Count configured day hours only");
-      hours3 == null ? void 0 : hours3.addClass("tasktime-hours-toggle");
-      hours3 == null ? void 0 : hours3.setAttribute("aria-label", "Count day hours only");
-      hours3 == null ? void 0 : hours3.setAttribute("aria-pressed", String(data.hideOutsideHours));
+      hours4 == null ? void 0 : hours4.addClass("tasktime-hours-toggle");
+      hours4 == null ? void 0 : hours4.setAttribute("aria-label", "Count day hours only");
+      hours4 == null ? void 0 : hours4.setAttribute("aria-pressed", String(data.hideOutsideHours));
     }
     add("Details panel", "panel-right", !data.hideCyclePanel, () => {
       data.hideCyclePanel = !data.hideCyclePanel;
@@ -12592,13 +12778,13 @@ function visibilityOptions(context, parent) {
   if (data.dayHoursEnabled && hasTimeline) {
     const title = "Day hours only";
     const tooltip = data.hideOutsideHours ? "Show hours outside day hours" : "Hide hours outside day hours";
-    const hours3 = add(title, "timer", data.hideOutsideHours, () => {
+    const hours4 = add(title, "timer", data.hideOutsideHours, () => {
       data.hideOutsideHours = !data.hideOutsideHours;
       context.centerTimeline = true;
     }, tooltip);
-    hours3 == null ? void 0 : hours3.addClass("tasktime-hours-toggle");
-    hours3 == null ? void 0 : hours3.setAttribute("aria-label", title);
-    hours3 == null ? void 0 : hours3.setAttribute("aria-pressed", String(data.hideOutsideHours));
+    hours4 == null ? void 0 : hours4.addClass("tasktime-hours-toggle");
+    hours4 == null ? void 0 : hours4.setAttribute("aria-label", title);
+    hours4 == null ? void 0 : hours4.setAttribute("aria-pressed", String(data.hideOutsideHours));
   }
   if (data.timeBlocksEnabled && data.blockDurations[mode]) {
     (_c = add("Time blocks", "blocks", !data.hideTimeBlocks[mode], () => {
@@ -12936,7 +13122,7 @@ function drawCycleAgenda(panel, upper, context, days, today, now, offset, follow
 
 // src/ui/planner/cycle-panel.ts
 var import_obsidian31 = require("obsidian");
-var short2 = new Intl.DateTimeFormat(void 0, { day: "numeric", month: "short" });
+var short3 = new Intl.DateTimeFormat(void 0, { day: "numeric", month: "short" });
 var long = new Intl.DateTimeFormat(void 0, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 function changeLabel(change) {
   if (change === void 0) return "";
@@ -13040,7 +13226,7 @@ function drawAllocation(root, stats, days, highlight, scope = days ? "Week" : "C
           return sum + (entry.included ? groupMinutes(item, entry.categories) : 0);
         }, 0);
         const detail = body.createDiv({ cls: "tasktime-tree-week" });
-        detail.createSpan({ text: short2.format(parseKey(week[0])) + " \u2013 " + short2.format(parseKey(week[week.length - 1])) });
+        detail.createSpan({ text: short3.format(parseKey(week[0])) + " \u2013 " + short3.format(parseKey(week[week.length - 1])) });
         detail.createEl("progress", { attr: { value: String(minutes), max: String(item.minutes) } });
         detail.createSpan({ text: formatDuration(minutes) });
       }
@@ -13059,7 +13245,7 @@ function drawCyclePanel(root, context, period, stats, display, today, now) {
   if (tasks && data.continuousCycleAgenda && selection !== "week") return;
   const overview = tasks ? void 0 : root.createDiv({ cls: "tasktime-cycle-overview" });
   const summary = (_b = overview == null ? void 0 : overview.createDiv({ cls: "tasktime-cycle-summary" })) != null ? _b : root;
-  const dates2 = short2.format(parseKey(period.start)) + " \u2013 " + short2.format(parseKey(period.end));
+  const dates2 = short3.format(parseKey(period.start)) + " \u2013 " + short3.format(parseKey(period.end));
   const header = summary.createDiv({ cls: "tasktime-cycle-panel-head" });
   if (selection === "week") {
     const picker = header.createEl("select", { cls: "tasktime-cycle-week-picker", attr: {
@@ -13070,7 +13256,7 @@ function drawCyclePanel(root, context, period, stats, display, today, now) {
       const start = period.days[Math.max(0, i * 7 - period.offset)];
       const end = period.days[Math.min(period.days.length, (i + 1) * 7 - period.offset) - 1];
       const number = data.showCycleWeekNumbers ? weekNumber(start, data.weekStartsOn).week : i + 1;
-      picker.createEl("option", { value: start, text: "Week " + number + " \xB7 " + short2.format(parseKey(start)) + " \u2013 " + short2.format(parseKey(end)) });
+      picker.createEl("option", { value: start, text: "Week " + number + " \xB7 " + short3.format(parseKey(start)) + " \u2013 " + short3.format(parseKey(end)) });
       if (date >= start && date <= end) picker.value = start;
     }
     picker.onchange = () => context.selectDate(picker.value, "week");
@@ -13162,7 +13348,7 @@ function drawCyclePanel(root, context, period, stats, display, today, now) {
 
 // src/ui/planner/cycle-calendar.ts
 var monthLabel2 = new Intl.DateTimeFormat(void 0, { month: "long", year: "numeric" });
-var short3 = new Intl.DateTimeFormat(void 0, { month: "short", day: "numeric" });
+var short4 = new Intl.DateTimeFormat(void 0, { month: "short", day: "numeric" });
 var weekday2 = new Intl.DateTimeFormat(void 0, { weekday: "short" });
 function cycleTaskStatus(plugin, entries, minutes) {
   var _a, _b, _c;
@@ -13202,14 +13388,14 @@ function drawCycleCalendar(root, { date, plugin }, period, today, display, rows2
   const cards = root.createDiv({ cls: "tasktime-cycle-calendar" });
   if (data.hideCycleWeekNumbers) cards.addClass("without-weeks");
   const indices = new Map(period.days.map((day, i) => [day, i]));
-  for (const month of new Set(period.days.map((day) => day.slice(0, 7)))) {
-    const days = monthDays(month + "-01", data.weekStartsOn);
+  for (const month2 of new Set(period.days.map((day) => day.slice(0, 7)))) {
+    const days = monthDays(month2 + "-01", data.weekStartsOn);
     const card = cards.createEl("section", { cls: "tasktime-cycle-card" });
-    card.createEl("h4", { text: monthLabel2.format(parseKey(month + "-01")) });
+    card.createEl("h4", { text: monthLabel2.format(parseKey(month2 + "-01")) });
     const labels = card.createDiv({ cls: "tasktime-cycle-card-row" });
     labels.createSpan({ text: "Wk" });
     for (const day of days.slice(0, 7)) labels.createSpan({ text: weekday2.format(parseKey(day)) });
-    for (let i = 0; i < days.length && (data.cyclePeriod === "month" || days[i].slice(0, 7) <= month); i += 7) {
+    for (let i = 0; i < days.length && (data.cyclePeriod === "month" || days[i].slice(0, 7) <= month2); i += 7) {
       const row = card.createDiv({ cls: "tasktime-cycle-card-row" });
       const week = days.slice(i, i + 7);
       const first = week.find((day) => indices.has(day));
@@ -13218,8 +13404,8 @@ function drawCycleCalendar(root, { date, plugin }, period, today, display, rows2
       if (first && number) {
         const selected2 = display.selection === "week" && week.includes(date);
         if (selected2) row.addClass("is-selected-week");
-        const label = "Select week " + number + " \xB7 " + short3.format(parseKey(first)) + " \u2013 " + short3.format(parseKey(last));
-        const key = month + "/" + first;
+        const label = "Select week " + number + " \xB7 " + short4.format(parseKey(first)) + " \u2013 " + short4.format(parseKey(last));
+        const key = month2 + "/" + first;
         const button = row.createEl("button", {
           cls: "tasktime-cycle-week",
           text: String(number),
@@ -13228,7 +13414,7 @@ function drawCycleCalendar(root, { date, plugin }, period, today, display, rows2
         bindWeek(button, first, selected2, key);
       } else row.createSpan();
       for (const day of week) {
-        if (!day.startsWith(month)) {
+        if (!day.startsWith(month2)) {
           adjacent(row, day);
           continue;
         }
@@ -13259,7 +13445,7 @@ function drawCycleCalendar(root, { date, plugin }, period, today, display, rows2
 }
 
 // src/ui/planner/cycle-weekly.ts
-var hours = (minutes) => formatDuration(minutes).replace("hr", "h");
+var hours2 = (minutes) => formatDuration(minutes).replace("hr", "h");
 function drawWeekLegend(root, stats, display, context) {
   if (!stats.groups.length) {
     root.createDiv({ cls: "tasktime-cycle-caption", text: "No scheduled time in this cycle\u2019s counted hours." });
@@ -13301,7 +13487,7 @@ function drawWeekLegend(root, stats, display, context) {
   }
   revealFilter(legend);
 }
-function drawWeekBar(grid, stats, days, previous, range2, tag, selected2, weekButton) {
+function drawWeekBar(grid, stats, days, previous, range3, tag, selected2, weekButton) {
   const { items, scheduled, available, change } = weekBreakdown(stats, days, previous);
   const delta = changeLabel(change);
   const active3 = stats.filters.find((item) => item.tag === tag);
@@ -13311,13 +13497,13 @@ function drawWeekBar(grid, stats, days, previous, range2, tag, selected2, weekBu
   const share = !scheduled ? "\u2014" : minutes ? shareLabel(minutes, scheduled) : "0%";
   const description = (active3 == null ? void 0 : active3.children.length) ? active3.children.flatMap((child) => {
     const value2 = groupMinutes(child, amounts);
-    return value2 ? [child.name + " " + hours(value2) + " (" + shareLabel(value2, minutes) + " of " + active3.name + ")"] : [];
-  }) : grouped.filter((item) => item.tag !== tag).map((item) => item.name + " " + hours(item.minutes) + " (" + shareLabel(item.minutes, scheduled) + ")");
+    return value2 ? [child.name + " " + hours2(value2) + " (" + shareLabel(value2, minutes) + " of " + active3.name + ")"] : [];
+  }) : grouped.filter((item) => item.tag !== tag).map((item) => item.name + " " + hours2(item.minutes) + " (" + shareLabel(item.minutes, scheduled) + ")");
   const label = [
-    range2,
-    ...active3 ? [active3.name + " " + hours(minutes) + " \xB7 " + share] : [],
-    hours(scheduled) + " scheduled",
-    hours(available) + " available",
+    range3,
+    ...active3 ? [active3.name + " " + hours2(minutes) + " \xB7 " + share] : [],
+    hours2(scheduled) + " scheduled",
+    hours2(available) + " available",
     change === void 0 ? "No comparable week" : delta + " vs previous week",
     ...description
   ].join(" \xB7 ");
@@ -13333,11 +13519,11 @@ function drawWeekBar(grid, stats, days, previous, range2, tag, selected2, weekBu
   if (mobileUI(grid.ownerDocument)) value.createSpan({ text: compactHours(time) });
   else {
     const label2 = value.createSpan();
-    label2.createSpan({ cls: "tasktime-full-time", text: hours(time) });
+    label2.createSpan({ cls: "tasktime-full-time", text: hours2(time) });
     label2.createSpan({ cls: "tasktime-short-time", text: compactHours(time) });
   }
   if (weekButton) {
-    const detail = active3 ? active3.name + " " + hours(minutes) + " \xB7 " + share : hours(minutes);
+    const detail = active3 ? active3.name + " " + hours2(minutes) + " \xB7 " + share : hours2(minutes);
     weekButton.setAttribute("aria-label", weekButton.getAttribute("aria-label") + " \xB7 " + detail);
   }
   if (active3) {
@@ -13348,7 +13534,7 @@ function drawWeekBar(grid, stats, days, previous, range2, tag, selected2, weekBu
       const fill = bar.createSpan();
       fill.style.setProperty("--tt-weight", String(value2));
       if (part.color) fill.style.setProperty("--tt-tint", part.color);
-      fill.title = part.name + " \xB7 " + hours(value2);
+      fill.title = part.name + " \xB7 " + hours2(value2);
     }
     bar.createSpan({ cls: "is-remainder" }).style.setProperty("--tt-weight", String(scheduled - minutes));
     value.createSpan({ text: share });
@@ -13363,10 +13549,10 @@ function drawWeekBar(grid, stats, days, previous, range2, tag, selected2, weekBu
 }
 
 // src/ui/planner/cycle.ts
-var short4 = new Intl.DateTimeFormat(void 0, { month: "short", day: "numeric" });
+var short5 = new Intl.DateTimeFormat(void 0, { month: "short", day: "numeric" });
 var monthName = new Intl.DateTimeFormat(void 0, { month: "long", year: "numeric" });
 var weekday3 = new Intl.DateTimeFormat(void 0, { weekday: "short" });
-var hours2 = (minutes) => formatDuration(minutes).replace("hr", "h");
+var hours3 = (minutes) => formatDuration(minutes).replace("hr", "h");
 var percent = (value) => Math.round(100 * value) + "%";
 function drawCycle(root, header, context, period, today, now, display) {
   var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m;
@@ -13432,8 +13618,8 @@ function drawCycle(root, header, context, period, today, now, display) {
       context.render();
     };
   }
-  const range2 = new Intl.DateTimeFormat(void 0, { month: "short", day: "numeric", year: "numeric" });
-  const dates2 = range2.formatRange(parseKey(period.start), parseKey(period.end));
+  const range3 = new Intl.DateTimeFormat(void 0, { month: "short", day: "numeric", year: "numeric" });
+  const dates2 = range3.formatRange(parseKey(period.start), parseKey(period.end));
   const current = period.days.indexOf(today);
   const blocks = data.timeBlocksEnabled && data.showCycleBlocks ? stats.blocks : void 0;
   const elapsed = blocks ? blocks.elapsed / Math.max(1, blocks.minutes) : current < 0 ? today < period.start ? 0 : 1 : (current + now / 1440) / period.days.length;
@@ -13559,15 +13745,15 @@ function drawCycle(root, header, context, period, today, now, display) {
   const firstFull = period.offset ? 7 - period.offset : 0;
   for (let i = 0; i < 7; i++) labels.createSpan({ text: weekday3.format(parseKey(period.days[firstFull + i])) });
   if (!weekly) labels.createSpan({ text: display.metric === "availability" ? "Free" : "Booked", cls: "tasktime-cycle-sum" });
-  let month = "";
+  let month2 = "";
   let previous = [];
   for (let week = 0; week < period.weeks; week++) {
     const offset = week * 7 - period.offset;
     const days = period.days.slice(Math.max(0, offset), offset + 7);
     const first = days[0];
     const monthDate = days[Math.floor(days.length / 2)];
-    if (month !== monthDate.slice(0, 7)) {
-      month = monthDate.slice(0, 7);
+    if (month2 !== monthDate.slice(0, 7)) {
+      month2 = monthDate.slice(0, 7);
       grid.createDiv({ cls: "tasktime-cycle-month", text: monthName.format(parseKey(monthDate)) });
     }
     const number = data.showCycleWeekNumbers ? weekNumber(first, data.weekStartsOn).week : week + 1;
@@ -13575,10 +13761,10 @@ function drawCycle(root, header, context, period, today, now, display) {
     const selected2 = display.selection === "week" && days.includes(date);
     if (selected2) row.addClass("is-selected-week");
     if (days.includes(today)) row.addClass("is-current-week");
-    const range3 = short4.format(parseKey(first)) + " \u2013 " + short4.format(parseKey(days[days.length - 1]));
+    const range4 = short5.format(parseKey(first)) + " \u2013 " + short5.format(parseKey(days[days.length - 1]));
     const jump = row.createEl("button", {
       cls: "tasktime-cycle-week",
-      attr: { title: range3, "aria-label": "Select week " + number + " \xB7 " + range3, "aria-pressed": String(selected2), "data-cycle-week": first }
+      attr: { title: range4, "aria-label": "Select week " + number + " \xB7 " + range4, "aria-pressed": String(selected2), "data-cycle-week": first }
     });
     jump.createSpan({ text: String(number).padStart(2, "0") });
     bindWeek(jump, first, selected2, first);
@@ -13595,10 +13781,10 @@ function drawCycle(root, header, context, period, today, now, display) {
       if (info.included) total += amount;
       const tip = [
         day,
-        measure + " " + hours2(amount),
+        measure + " " + hours3(amount),
         status.label,
-        display.metric === "availability" ? hours2(info.booked) + " scheduled" : hours2(info.free) + " available",
-        display.metric === "categories" && info.category && info.categoryMinutes ? info.category + " " + hours2(info.categoryMinutes) : "",
+        display.metric === "availability" ? hours3(info.booked) + " scheduled" : hours3(info.free) + " available",
+        display.metric === "categories" && info.category && info.categoryMinutes ? info.category + " " + hours3(info.categoryMinutes) : "",
         !info.included ? "Excluded from totals" : ""
       ].filter(Boolean).join(" \xB7 ") + ((_k = blockLabels.get(day)) != null ? _k : "");
       const cell = row.createEl("button", { cls: "tasktime-cycle-cell", attr: {
@@ -13617,7 +13803,7 @@ function drawCycle(root, header, context, period, today, now, display) {
       cell.style.setProperty("--tt-share", weekly && !filter ? "0%" : percent(amount / (stats.to - stats.from)));
       cell.createSpan({ text: String(Number(day.slice(-2))) });
       if ((phone || filter || period.weeks <= 8) && amount > 0) {
-        cell.createSpan({ cls: "tasktime-cycle-amount", text: hours2(amount) });
+        cell.createSpan({ cls: "tasktime-cycle-amount", text: hours3(amount) });
         cell.createSpan({
           cls: "tasktime-cycle-compact-hours",
           text: compactHours(amount),
@@ -13630,10 +13816,10 @@ function drawCycle(root, header, context, period, today, now, display) {
       bindDate(cell, day, offset + col);
     }
     if (weekly) {
-      const summary2 = drawWeekBar(grid, stats, days, previous, range3, display.category, selected2, data.hideCycleWeekNumbers ? void 0 : jump);
+      const summary2 = drawWeekBar(grid, stats, days, previous, range4, display.category, selected2, data.hideCycleWeekNumbers ? void 0 : jump);
       bindWeek(summary2, first, selected2, first);
       previous = days;
-    } else row.createSpan({ cls: "tasktime-cycle-sum", text: hours2(total), attr: { title: range3 + " \xB7 " + measure + " " + hours2(total) } });
+    } else row.createSpan({ cls: "tasktime-cycle-sum", text: hours3(total), attr: { title: range4 + " \xB7 " + measure + " " + hours3(total) } });
   }
   for (let week = period.weeks; monthly && week < 6; week++) {
     const row = grid.createDiv({ cls: "tasktime-cycle-row" });
@@ -14517,15 +14703,15 @@ var TaskTimeView = class extends import_obsidian32.ItemView {
       layout === "horizontal" ? horizontalZoom(this.zoom) : this.zoom,
       layout === "horizontal" ? horizontalZoom(next) : next
     );
-    const hours3 = activeDayHours(this.plugin.data);
-    const { from, to } = visibleHours(hours3);
+    const hours4 = activeDayHours(this.plugin.data);
+    const { from, to } = visibleHours(hours4);
     const verticalScale = (zoom) => {
       var _a2;
       return fittedVerticalScale(
         to - from,
         (_a2 = host == null ? void 0 : host.clientHeight) != null ? _a2 : 0,
         zoom,
-        !!(hours3 == null ? void 0 : hours3.hideOutsideHours),
+        !!(hours4 == null ? void 0 : hours4.hideOutsideHours),
         WEEK_HOUR_PX / 60
       );
     };
@@ -14613,14 +14799,14 @@ var TaskTimeView = class extends import_obsidian32.ItemView {
     const { from, to } = visibleHours(activeDayHours(data));
     const group = controls.createDiv({ cls: "tasktime-half", attr: { role: "group", "aria-label": "Clock ring hours" } });
     for (const label of ["AM", "PM", "24h"]) {
-      const hours3 = label === "24h" ? 24 : 12;
-      const selected2 = hours3 === data.ringHours && (hours3 === 24 || (half === 0 ? "AM" : "PM") === label);
+      const hours4 = label === "24h" ? 24 : 12;
+      const selected2 = hours4 === data.ringHours && (hours4 === 24 || (half === 0 ? "AM" : "PM") === label);
       const button = group.createEl("button", { text: label, attr: { "aria-pressed": String(selected2) } });
       button.disabled = label === "AM" && from >= 720 || label === "PM" && to <= 720;
       button.onclick = () => {
-        if (hours3 === 12) this.half = label === "PM" ? 1 : 0;
-        const changed = hours3 !== data.ringHours;
-        data.ringHours = hours3;
+        if (hours4 === 12) this.half = label === "PM" ? 1 : 0;
+        const changed = hours4 !== data.ringHours;
+        data.ringHours = hours4;
         this.render();
         if (changed) void this.plugin.persist();
       };

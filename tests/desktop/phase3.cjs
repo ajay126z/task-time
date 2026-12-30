@@ -1428,6 +1428,12 @@ module.exports = class DesktopQA extends Plugin {
               setDate("start", first);
               insightControl("apply").click();
               await until(() => navRoot.querySelector(".tasktime-insight-daily"));
+              assert.equal(insightControl("history").getAttribute("aria-expanded"), "false");
+              insightControl("history").click();
+              await until(() => insightControl("point-5"));
+              assert.equal(navRoot.querySelectorAll(".tasktime-trend-bar").length, 6);
+              insightControl("point-0").click();
+              assert.equal(insightControl("point-0").getAttribute("aria-pressed"), "true");
               for (const width of mobile ? phoneWidths : [280, 320, 390, 540, 760, 1100]) {
                 navRoot.style.minWidth = navRoot.style.maxWidth = width + "px";
                 view.refresh();
@@ -1440,15 +1446,18 @@ module.exports = class DesktopQA extends Plugin {
                 assert.ok(navRoot.querySelector(".tasktime-insight-details"));
                 insightControl("row-0").click();
                 assert.ok(navRoot.querySelector(".tasktime-insight-list"));
-                for (const el of navRoot.querySelectorAll(".tasktime-insights, .tasktime-insight-row, .tasktime-insight-heading, .tasktime-insight-cards, .tasktime-insight-dates, .tasktime-insight-pair")) {
+                assert.ok(navRoot.querySelector(".tasktime-observations"));
+                assert.ok(insightControl("point-0").offsetHeight >= 44);
+                for (const el of navRoot.querySelectorAll(".tasktime-insights, .tasktime-insight-row, .tasktime-insight-heading, .tasktime-insight-cards, .tasktime-insight-dates, .tasktime-insight-pair, .tasktime-trend, .tasktime-history")) {
                   assert.ok(el.scrollWidth <= el.clientWidth + 1, "Insights overflow " + width + " " + el.className);
                 }
                 if (mobile) assert.ok(insightControl("row-0").offsetHeight >= 44);
                 insightControl("row-0").click();
                 insightControl("capacity").click();
               }
+              insightControl("history").click();
             }
-            pass("Time Insights summary, strips and drill-down at six desktop and five mobile widths");
+            pass("Time Insights history, observations, summary, strips and drill-down at six desktop and five mobile widths");
           } finally {
             t.getPlan = oldPlan;
             body.removeClass("is-mobile");

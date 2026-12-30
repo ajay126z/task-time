@@ -1,3 +1,4 @@
+import { InsightHistory } from "./insight-history";
 import { compactHours, mobileUI } from "../mobile";
 import { cycleStats } from "../../domain/cycle";
 import { categoryGroups } from "../../domain/category-groups";
@@ -25,6 +26,7 @@ export class TimeInsights {
   private appliedRange?: InsightRange;
   private draftRange?: InsightRange;
   private sortChange = false;
+  private readonly history = new InsightHistory();
   private details = false;
   private expanded?: string;
   private highlight?: string;
@@ -33,6 +35,7 @@ export class TimeInsights {
 
   close() {
     this.open = false;
+    this.history.close();
     this.comparison = undefined;
     this.draftRange = undefined;
     this.highlight = undefined;
@@ -41,7 +44,7 @@ export class TimeInsights {
   }
 
   includes(changed: ReadonlySet<string>) {
-    return this.request && [...changed].some(day => this.request?.days.has(day));
+    return this.history.includes(changed) || this.request && [...changed].some(day => this.request?.days.has(day));
   }
 
   draw(root: HTMLElement, context: PlannerContext, today: string, now: number) {
@@ -122,6 +125,7 @@ export class TimeInsights {
       };
     }
     if (!periods.current.length) {
+      this.history.reset();
       this.request = undefined;
       panel.createDiv({ cls: "tasktime-hint", text: "No matching counted days yet. Choose Full period to compare schedules." });
       return;
@@ -129,6 +133,7 @@ export class TimeInsights {
     panel.createDiv({ cls: "tasktime-insight-range", text: dates(periods.current) });
     panel.createDiv({ cls: "tasktime-insight-caption", text: "Compared with " + dates(periods.previous) });
     if (this.request?.key !== key) {
+      this.history.reset();
       this.highlight = undefined;
       const request: NonNullable<TimeInsights["request"]> = { key, days, status: "loading" };
       this.request = request;
@@ -267,6 +272,7 @@ export class TimeInsights {
       strip("Selected", "minutes", current.scheduled);
       strip("Previous", "previous", previous.scheduled);
     }
+    this.history.draw(panel, context, periods, this.request.days, current, previous, selected, unit, amount);
     if (!data.activityColorsEnabled || !data.activityColors.length) panel.createDiv({ cls: "tasktime-insight-caption",
       text: "Enable activity colors in Categories to group entries by tag." });
     if (!categories.length) panel.createDiv({ cls: "tasktime-hint", text: "No scheduled time in either period." });

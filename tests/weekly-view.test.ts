@@ -2344,6 +2344,96 @@ it("applies a range once and compares averages across unequal counted days", asy
   expect(rows()[2][2]).toBe("—");
 });
 
+it("loads only missing history dates, updates the chart locally and invalidates edited dates", async () => {
+  const { view, root, plugin } = cycleFixture({ cycleWeeks: 2, timeInsightsEnabled: true, activityColorsEnabled: true });
+  const sync = vi.fn((dates: Iterable<string>) => Promise.resolve([...dates]));
+  let earlier = 45;
+  Object.assign(plugin, { syncInsightDays: sync, getPlan: (date: string) => [
+    { id: "a", start: 540, duration: date < "2026-11-23" ? earlier : 60, name: "Write #task/work" },
+    { id: "b", start: 660, duration: 30, name: "Walk #task/health" },
+  ] });
+  const control = (key: string) => root.all().find(n => n.attrs["data-tt-nav"] === key)!;
+  control("insights").onclick!();
+  await Promise.resolve();
+  await Promise.resolve();
+  control("insight-compare").value = "full";
+  control("insight-compare").onchange!();
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(root.querySelector(".tasktime-trend")).toBeNull();
+  const before = sync.mock.calls.length;
+  control("insight-history").onclick!();
+  await Promise.resolve();
+  await Promise.resolve();
+  expect([...sync.mock.calls[before][0]]).toHaveLength(56);
+  expect(root.querySelectorAll(".tasktime-trend-bar")).toHaveLength(6);
+  expect(root.querySelector(".tasktime-observations")).toBeTruthy();
+  control("insight-row-0").onclick!();
+  expect(root.querySelector(".tasktime-trend")!.attrs["aria-label"]).toBe("Work");
+  control("insight-point-0").onclick!();
+  const initial = root.querySelector(".tasktime-trend-value")!.textContent;
+  earlier = 10;
+  view.refresh(new Set(["2026-10-19"]));
+  expect(root.querySelector(".tasktime-trend-value")!.textContent).not.toBe(initial);
+  control("insight-unit").value = "percent";
+  control("insight-unit").onchange!();
+  expect(root.querySelector(".tasktime-trend-value")!.textContent).toContain("25%");
+  expect(sync.mock.calls).toHaveLength(before + 1);
+});
+
+it("batches six years of history without rereading either comparison year", async () => {
+  const { root, plugin, view } = cycleFixture({ cyclePeriod: "year", timeInsightsEnabled: true });
+  view.showPlanner("next");
+  view.showPlanner("next");
+  const batches: string[][] = [];
+  Object.assign(plugin, { syncInsightDays: (days: Iterable<string>) => {
+    batches.push([...days]);
+    return Promise.resolve();
+  } });
+  const control = (key: string) => root.all().find(n => n.attrs["data-tt-nav"] === key)!;
+  control("insights").onclick!();
+  await Promise.resolve();
+  control("insight-compare").value = "full";
+  control("insight-compare").onchange!();
+  await Promise.resolve();
+  const comparison = batches.at(-1)!;
+  batches.length = 0;
+  control("insight-history").onclick!();
+  await vi.waitFor(() => expect(root.querySelectorAll(".tasktime-trend-bar")).toHaveLength(6));
+  expect(batches.every(batch => batch.length <= 120)).toBe(true);
+  expect(batches.flat()).toHaveLength(1461);
+  expect(new Set([...comparison, ...batches.flat()]).size).toBe(2192);
+});
+
+it("cancels stale trend reads and allows retry without hiding the comparison", async () => {
+  const { root, plugin } = cycleFixture({ cycleWeeks: 2, timeInsightsEnabled: true });
+  Object.assign(plugin, { syncInsightDays: () => Promise.resolve() });
+  const control = (key: string) => root.all().find(n => n.attrs["data-tt-nav"] === key)!;
+  control("insights").onclick!();
+  await Promise.resolve();
+  await Promise.resolve();
+  let active = () => false;
+  Object.assign(plugin, { syncInsightDays: (_days: Iterable<string>, check: () => boolean) => {
+    active = check;
+    return Promise.reject(new Error("read failure"));
+  } });
+  control("insight-history").onclick!();
+  expect(active()).toBe(true);
+  control("insight-history").onclick!();
+  expect(active()).toBe(false);
+  await Promise.resolve();
+  await Promise.resolve();
+  control("insight-history").onclick!();
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(root.querySelector(".tasktime-insight-cards")).toBeTruthy();
+  Object.assign(plugin, { syncInsightDays: () => Promise.resolve() });
+  root.all().find(n => n.textContent === "Retry")!.onclick!();
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(root.querySelectorAll(".tasktime-trend-bar")).toHaveLength(6);
+});
+
 it("shows activity details and compares category hours, fractional blocks and shares", async () => {
   const { root, plugin } = cycleFixture({ cycleWeeks: 2, activityColorsEnabled: true, timeInsightsEnabled: true });
   Object.assign(plugin, {

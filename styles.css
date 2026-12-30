@@ -3095,3 +3095,30 @@ body:not(.is-mobile) .tasktime-rule-head { display: none; }
   .tasktime-full-time { display: none; }
   .tasktime-short-time { display: inline; white-space: nowrap; font-variant-numeric: tabular-nums; }
 }
+
+.tasktime-history { margin-block: 8px; padding-inline: 6px; border-radius: var(--radius-m); background: var(--tt-surface); }
+.tasktime-insights .tasktime-history button {
+  background: transparent; box-shadow: none; color: var(--text-normal); font-size: var(--tt-caption);
+}
+.tasktime-insights .tasktime-history > button:first-child {
+  width: 100%; justify-content: space-between; padding-inline: 4px; font-weight: var(--font-medium);
+}
+.tasktime-trend { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; margin-block: 6px; }
+.tasktime-history .tasktime-trend button {
+  display: grid; grid-template-rows: 58px auto; justify-items: center; justify-content: stretch;
+  gap: 4px; min-width: 0; padding: 4px 0; height: auto; color: var(--text-muted); white-space: normal;
+  overflow-wrap: anywhere; line-height: 1.2;
+}
+.tasktime-trend-bar {
+  width: min(65%, 40px); height: 100%; border-radius: 4px;
+  background: linear-gradient(to top, var(--tt-tint, var(--interactive-accent)) var(--tt-share), var(--tt-line) var(--tt-share));
+}
+.tasktime-history .tasktime-trend button:is(:hover, [aria-pressed="true"]) {
+  background: var(--tt-hover); color: var(--text-normal); font-weight: var(--tt-strong);
+}
+.tasktime-trend button[aria-pressed="true"] .tasktime-trend-bar { outline: 1px solid var(--tt-tint, var(--interactive-accent)); }
+.tasktime-trend-value { font-size: var(--tt-caption); text-align: center; padding-bottom: 6px; }
+.tasktime-insights .tasktime-observations { margin: 0; padding: 6px 4px 8px 20px; font-size: var(--tt-caption); overflow-wrap: anywhere; }
+@container (max-width: 400px) {
+  .tasktime-history .tasktime-trend button { font-size: 10px; }
+}
