@@ -2218,6 +2218,10 @@ module.exports = class DesktopQA extends Plugin {
           assert.equal(getComputedStyle(choices).gridTemplateColumns.split(" ").length, 2);
           assert.ok([...choices.children].every(el => el.offsetHeight >= 44));
           assert.ok(quick.scrollWidth <= quick.clientWidth + 1 && dock.scrollWidth <= dock.clientWidth + 1, "Quick picker width " + width);
+          const buttons = [...dock.querySelectorAll("button")];
+          assert.deepEqual(buttons.map(b => b.textContent.trim()), ["Cancel", "Open editor", "Save"]);
+          assert.ok(buttons.every(b => b.offsetHeight >= 44 && b.offsetWidth >= 44 && b.offsetTop === buttons[0].offsetTop));
+          assert.ok(buttons[2].disabled && buttons[2].classList.contains("mod-cta") && !buttons[2].hasAttribute("data-shortcut"));
           const top = dock.getBoundingClientRect().top;
           quick.scrollTop = quick.scrollHeight;
           assert.equal(top, dock.getBoundingClientRect().top);
@@ -2252,6 +2256,33 @@ module.exports = class DesktopQA extends Plugin {
         await wait(100);
         assert.deepEqual(t.data.hiddenQuickCategories, []);
         pass("Mobile Quick Add grid, visibility, search and pinned actions at five phone widths");
+        for (const [index, width] of phoneWidths.entries()) {
+          selectBlock();
+          modal.containerEl.style.width = width + "px";
+          modal.containerEl.style.height = "360px";
+          const selector = '[aria-label="Activity name"]';
+          const field = modal.contentEl.querySelector(selector);
+          const save = modal.modalEl.querySelector(".tasktime-quick-dock .mod-cta");
+          const enter = opts => field.dispatchEvent(new KeyboardEvent("keydown", {
+            key: "Enter", bubbles: true, cancelable: true, ...opts,
+          }));
+          input(selector, "   ");
+          assert.ok(save.disabled);
+          const asEvent = index % 2 === 1;
+          input("select", asEvent ? "event" : "task");
+          input(selector, "  Mobile [[Plan]] #other  ");
+          assert.ok(!save.disabled);
+          enter({});
+          enter({ metaKey: true, isComposing: true });
+          enter({ ctrlKey: true, repeat: true });
+          assert.ok(field.isConnected);
+          if (index < 2) assert.equal(enter({ metaKey: !index, ctrlKey: !!index }), false);
+          else save.click();
+          await until(() => plan(6).some(a => a.name === "Mobile [[Plan]] #other" && a.duration === 10 && !!a.plainBullet === asEvent));
+          assert.ok(await t.undoSchedule());
+          assert.equal(await read(target), saved);
+        }
+        pass("Mobile Quick Add saves without a category by touch or external keyboard at five widths");
       } finally {
         t.data.activityColors = beforeMobile;
         body.removeClass("is-mobile");
@@ -2325,6 +2356,30 @@ module.exports = class DesktopQA extends Plugin {
       await click("Cancel");
       assert.ok(!view.contentEl.querySelector(".tasktime-block-tile.is-selected"));
       const quickTitle = 'input[aria-label="Activity name"]';
+      for (const method of ["metaKey", "ctrlKey", "button"]) {
+        selectBlock();
+        const field = modal.contentEl.querySelector(quickTitle);
+        const enter = opts => field.dispatchEvent(new KeyboardEvent("keydown", {
+          key: "Enter", bubbles: true, cancelable: true, ...opts,
+        }));
+        input(quickTitle, "   ");
+        assert.ok(button("Save").disabled);
+        enter({ metaKey: true });
+        assert.ok(field.isConnected);
+        const asEvent = method === "ctrlKey";
+        input("select", asEvent ? "event" : "task");
+        input(quickTitle, "  Review [[Project]] #other  ");
+        assert.ok(!button("Save").disabled);
+        enter({ ctrlKey: true, isComposing: true });
+        enter({ metaKey: true, repeat: true });
+        assert.ok(field.isConnected);
+        if (method === "button") await click("Save");
+        else assert.equal(enter({ [method]: true }), false);
+        await until(() => plan(6).some(a => a.name === "Review [[Project]] #other" && a.duration === 10 && !!a.plainBullet === asEvent));
+        assert.ok(await t.undoSchedule());
+        assert.equal(await read(target), saved);
+      }
+      pass("Desktop Quick Add saves a named task or event without adding a category");
       selectBlock();
       input(quickTitle, "  Draft [[Project]] #other  ");
       await click("Work");

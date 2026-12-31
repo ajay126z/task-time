@@ -5,7 +5,7 @@ import { newEntryType } from "../../core/config";
 import { addCategoryIcon } from "../category-icon";
 import { mobileUI, presentTaskSheet } from "../mobile";
 import { orderHandle } from "../category-order";
-import { Modal, Notice, setIcon, Setting, type ButtonComponent } from "obsidian";
+import { Modal, Notice, Platform, setIcon, Setting, type ButtonComponent } from "obsidian";
 import type { ActivityColor } from "../../core/types";
 import { categoryLabel, categoryTree, quickCategories, withCategory } from "../../domain/activity-colors";
 import { categoryTitle } from "../../domain/block-paint";
@@ -55,7 +55,7 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
   }
   const switchable = slot && plugin.data.activityTimerEnabled && !plugin.activityTimer.active &&
     currentFreeSlot(slot, plugin.timerSchedule(slot.day), new Date());
-  const heading = switchable ? "Quick Add" : timer ? timerLabels.setup : "Choose a category";
+  const heading = slot ? "Quick Add" : timerLabels.setup;
   picker.setTitle(heading);
   const clock = (minute: number) => formatClock(minute, plugin.data.clockFormat);
   const modes = switchable && root.createDiv({ cls: "tasktime-quick-modes",
@@ -71,11 +71,15 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
       .setValue(event ? "event" : "task").onChange(value => { event = value === "event"; }));
   }
   let title = "";
+  let saveButton: ButtonComponent | undefined;
   const nameRow = new Setting(root).setClass("tasktime-quick-activity")
     .setName(timer && !rules.length ? "Activity name" : "Activity name (optional)");
   nameRow.addText(field => {
     field.inputEl.setAttribute("aria-label", "Activity name");
-    field.setPlaceholder(timer && !rules.length ? "Activity name" : "Use category name").onChange(value => { title = value.trim(); });
+    field.setPlaceholder(timer && !rules.length ? "Activity name" : "Use category name").onChange(value => {
+      title = value.trim();
+      saveButton?.setDisabled(!title);
+    });
   });
   const fields = root.createDiv({ cls: "tasktime-quick-timer-options" });
   fields.hidden = !timer;
@@ -109,6 +113,8 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
       options = timer && timerOptions(fields, plugin, timer.recording);
       submit.setButtonText(timer ? timerLabels.start : "Open editor");
       submit.buttonEl.toggleClass("mod-cta", !!timer);
+      if (saveButton) saveButton.buttonEl.hidden = !!timer;
+      footerActions.settingEl.toggleClass("tasktime-quick-actions", !timer);
       updateHint();
       const after = panel.offsetHeight;
       if (before !== after && panel.ownerDocument.defaultView?.matchMedia("(prefers-reduced-motion: no-preference)").matches) {
@@ -184,6 +190,16 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
     const parent = parents.get(rule);
     if (parent) label.createEl("small", { text: parent });
   }
+  function scheduleEntry(name: string) {
+    if (!slot || closed || timer || root.inert || actions.hidden) return;
+    if (!name) {
+      nameRow.controlEl.querySelector("input")?.focus();
+      new Notice("Enter an activity name or choose a category.");
+      return;
+    }
+    picker.close();
+    void plugin.addActivity(slot.day, { name, start: slot.start, duration: slot.duration, plainBullet: event });
+  }
   function option(host: HTMLElement, rule: ActivityColor) {
     const { tag } = rule;
     const defaultName = categoryTitle(rule);
@@ -194,8 +210,7 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
     button.onclick = () => {
       const name = title ? withCategory(title, tag, rules) : defaultName;
       if (timer) { begin(name); return; }
-      picker.close();
-      if (slot) void plugin.addActivity(slot.day, { name, start: slot.start, duration: slot.duration, plainBullet: event });
+      scheduleEntry(name);
     };
   }
   const dock = mobile ? root.createDiv({ cls: "tasktime-quick-dock" }) : root;
@@ -350,7 +365,7 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
   };
   draw();
   let submit: ButtonComponent;
-  new Setting(actions).addButton(button => button.setButtonText("Cancel").onClick(() => picker.close()))
+  const footerActions = new Setting(actions).addButton(button => button.setButtonText("Cancel").onClick(() => picker.close()))
     .addButton(button => {
       submit = button;
       if (timer) button.setCta();
@@ -360,6 +375,24 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
         slot?.openEditor(event, title);
       });
     });
+  if (slot) {
+    footerActions.settingEl.addClass("tasktime-quick-actions");
+    footerActions.addButton(button => {
+      saveButton = button;
+      button.setButtonText("Save").setCta().setDisabled(!title).onClick(() => scheduleEntry(title));
+      if (!mobile) button.buttonEl.dataset.shortcut = Platform.isMacOS ? "⌘ Enter" : "Ctrl + Enter";
+      button.buttonEl.setAttribute("aria-keyshortcuts", "Meta+Enter Control+Enter");
+      button.buttonEl.title = "Save without adding a category";
+    });
+    // The mobile footer sits outside the scrolling content when the keyboard opens.
+    picker.modalEl.addEventListener("keydown", e => {
+      if (closed || timer || actions.hidden || root.inert || e.isComposing || e.defaultPrevented ||
+          e.key !== "Enter" || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) scheduleEntry(title);
+    });
+  }
   if (mobile) release = presentTaskSheet(picker, dock);
   picker.open();
   nameRow.controlEl.querySelector("input")?.focus({ preventScroll: true });

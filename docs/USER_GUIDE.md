@@ -563,6 +563,7 @@ Enable **Activity colors** and configure your tags in **Settings → TaskTime �
 
 Tap free time on the Clock or a timeline for up to 30 minutes, or drag to select a range. In Blocks, select one or more free tiles. In Week, start on the date you want. The picker shows the date, time and duration before anything is saved. In Mixed mode, **Type** uses your default entry type. Choose **Event** for a plain bullet.
 
+- To save without adding a category, type an activity name and choose **Save**. On desktop or with an external keyboard on mobile, press **⌘ Enter** or **Ctrl + Enter**. This keeps any tags and links you typed. The shortcut applies only to scheduling.
 - Quick Add focuses **Activity name (optional)** when it opens. Type a name and choose a category to save immediately. For example, enter `Review proposal` and choose **Work** to save `Review proposal #task/work`. Leave the name blank to save `Work #task/work`. The category you choose replaces configured category tags in the name and keeps unrelated tags and note links.
 - Choose **Open editor** to keep the name, selected date, time, duration and type while adding details or subtasks.
 - Choose **Cancel** to leave the note unchanged. With activity colors off or no configured tags, selection opens the full dialog directly.

@@ -12280,7 +12280,7 @@ function showPicker(plugin, rules, choice) {
     root.addClass("tasktime-quick-desktop");
   }
   const switchable = slot && plugin.data.activityTimerEnabled && !plugin.activityTimer.active && currentFreeSlot(slot, plugin.timerSchedule(slot.day), /* @__PURE__ */ new Date());
-  const heading2 = switchable ? "Quick Add" : timer ? timerLabels.setup : "Choose a category";
+  const heading2 = slot ? "Quick Add" : timerLabels.setup;
   picker.setTitle(heading2);
   const clock = (minute) => formatClock(minute, plugin.data.clockFormat);
   const modes = switchable && root.createDiv({
@@ -12299,11 +12299,13 @@ function showPicker(plugin, rules, choice) {
     }));
   }
   let title = "";
+  let saveButton;
   const nameRow = new import_obsidian28.Setting(root).setClass("tasktime-quick-activity").setName(timer && !rules.length ? "Activity name" : "Activity name (optional)");
   nameRow.addText((field2) => {
     field2.inputEl.setAttribute("aria-label", "Activity name");
     field2.setPlaceholder(timer && !rules.length ? "Activity name" : "Use category name").onChange((value) => {
       title = value.trim();
+      saveButton == null ? void 0 : saveButton.setDisabled(!title);
     });
   });
   const fields3 = root.createDiv({ cls: "tasktime-quick-timer-options" });
@@ -12342,6 +12344,8 @@ function showPicker(plugin, rules, choice) {
       options = timer && timerOptions(fields3, plugin, timer.recording);
       submit.setButtonText(timer ? timerLabels.start : "Open editor");
       submit.buttonEl.toggleClass("mod-cta", !!timer);
+      if (saveButton) saveButton.buttonEl.hidden = !!timer;
+      footerActions.settingEl.toggleClass("tasktime-quick-actions", !timer);
       updateHint();
       const after = panel.offsetHeight;
       if (before !== after && ((_a2 = panel.ownerDocument.defaultView) == null ? void 0 : _a2.matchMedia("(prefers-reduced-motion: no-preference)").matches)) {
@@ -12429,6 +12433,17 @@ function showPicker(plugin, rules, choice) {
     const parent = parents.get(rule);
     if (parent) label.createEl("small", { text: parent });
   }
+  function scheduleEntry(name) {
+    var _a2;
+    if (!slot || closed || timer || root.inert || actions.hidden) return;
+    if (!name) {
+      (_a2 = nameRow.controlEl.querySelector("input")) == null ? void 0 : _a2.focus();
+      new import_obsidian28.Notice("Enter an activity name or choose a category.");
+      return;
+    }
+    picker.close();
+    void plugin.addActivity(slot.day, { name, start: slot.start, duration: slot.duration, plainBullet: event });
+  }
   function option(host, rule) {
     const { tag } = rule;
     const defaultName = categoryTitle(rule);
@@ -12442,8 +12457,7 @@ function showPicker(plugin, rules, choice) {
         begin(name);
         return;
       }
-      picker.close();
-      if (slot) void plugin.addActivity(slot.day, { name, start: slot.start, duration: slot.duration, plainBullet: event });
+      scheduleEntry(name);
     };
   }
   const dock = mobile ? root.createDiv({ cls: "tasktime-quick-dock" }) : root;
@@ -12600,7 +12614,7 @@ function showPicker(plugin, rules, choice) {
   };
   draw();
   let submit;
-  new import_obsidian28.Setting(actions).addButton((button) => button.setButtonText("Cancel").onClick(() => picker.close())).addButton((button) => {
+  const footerActions = new import_obsidian28.Setting(actions).addButton((button) => button.setButtonText("Cancel").onClick(() => picker.close())).addButton((button) => {
     submit = button;
     if (timer) button.setCta();
     button.setButtonText(timer ? timerLabels.start : "Open editor").onClick(() => {
@@ -12612,6 +12626,22 @@ function showPicker(plugin, rules, choice) {
       slot == null ? void 0 : slot.openEditor(event, title);
     });
   });
+  if (slot) {
+    footerActions.settingEl.addClass("tasktime-quick-actions");
+    footerActions.addButton((button) => {
+      saveButton = button;
+      button.setButtonText("Save").setCta().setDisabled(!title).onClick(() => scheduleEntry(title));
+      if (!mobile) button.buttonEl.dataset.shortcut = import_obsidian28.Platform.isMacOS ? "\u2318 Enter" : "Ctrl + Enter";
+      button.buttonEl.setAttribute("aria-keyshortcuts", "Meta+Enter Control+Enter");
+      button.buttonEl.title = "Save without adding a category";
+    });
+    picker.modalEl.addEventListener("keydown", (e) => {
+      if (closed || timer || actions.hidden || root.inert || e.isComposing || e.defaultPrevented || e.key !== "Enter" || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) scheduleEntry(title);
+    });
+  }
   if (mobile) release = presentTaskSheet(picker, dock);
   picker.open();
   (_a = nameRow.controlEl.querySelector("input")) == null ? void 0 : _a.focus({ preventScroll: true });
