@@ -1228,7 +1228,8 @@ it("only offers the timer for active saved tasks and events and rejects an expir
   const action = (date = sunday, fields = {}) => {
     menuState.actions.clear();
     plugin.showTaskMenu({ x: 1, y: 2 }, date, { ...task, ...fields });
-    return menuState.actions.get("Start activity timer");
+    expect(menuState.actions.has("Start activity timer")).toBe(false);
+    return menuState.actions.get("Timer setup");
   };
   vi.useFakeTimers();
   try {

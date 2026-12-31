@@ -1,3 +1,4 @@
+import { timerLabels } from "./timer-labels";
 import { TimerSync } from "../application/timer-sync";
 import { timerStage } from "./timer-stage";
 import { timerOptions } from "./timer-options";
@@ -233,7 +234,7 @@ export class ActivityTimer {
       this.status.empty();
       const button = this.status.createEl("button", { cls: "tasktime-timer-status", attr: { title: r.name } });
       button.onclick = () => this.open();
-      button.createSpan({ text: r.stopped ? "Review timer" : "◉ " });
+      button.createSpan({ text: r.stopped ? timerLabels.review : "◉ " });
       if (!r.stopped) this.clock(button, r);
     }
     if (!r.stopped) {
@@ -365,14 +366,14 @@ export class ActivityTimer {
     }
     const modal = takeEditor ? takeEditor() : new Modal(this.plugin.app);
     if (!modal) return;
-    modal.setTitle("Timer setup");
+    modal.setTitle(timerLabels.setup);
     const root = modal.contentEl;
     root.addClass("tasktime-dialog", "tasktime-timer-dialog");
     root.createEl("h3", { text: this.label(recording) });
     const options = timerOptions(root, this.plugin, recording, true);
     new Setting(root).setClass("tasktime-timer-actions")
       .addButton(button => button.setButtonText("Cancel").onClick(() => modal.close()))
-      .addButton(button => button.setButtonText("Start timer").setCta().onClick(() => {
+      .addButton(button => button.setButtonText(timerLabels.start).setCta().onClick(() => {
         const chosen = options();
         if (!chosen) return;
         begin(task.name, !!task.plainBullet, chosen.limit, chosen.stopNext,
@@ -414,7 +415,7 @@ export class ActivityTimer {
     };
     const root = modal.contentEl;
     root.addClass("tasktime-dialog", "tasktime-timer-dialog");
-    modal.setTitle(r.stopped ? "Review recording" : "Activity timer");
+    modal.setTitle(r.stopped ? timerLabels.review : timerLabels.feature);
     let controls: HTMLElement | undefined;
     if (r.stopped) {
       root.createEl("h3", { text: this.label(r) });
@@ -449,7 +450,7 @@ export class ActivityTimer {
     if (this.shared && !this.shared.owner) {
       root.createEl("p", { text: "Shared timer · Save to the Daily Note on this device." });
     }
-    if (r.scheduled) root.createEl("p", { text: "Updates the scheduled entry at " + toTime(r.scheduled.start) + "." });
+    if (r.scheduled) root.createEl("p", { text: "Updates the scheduled entry at " + formatClock(r.scheduled.start, data.clockFormat) + "." });
     let start = r.start, duration = recordedMinutes(r);
     if (r.stopped) {
       const editor = root.createDiv({ cls: "tasktime-editor" }).createDiv({ cls: "tasktime-editor-schedule" });
@@ -556,7 +557,7 @@ export class ActivityTimer {
         committed = true;
         shared?.saved();
         await this.store();
-        if (automatic && plugin.data.showNotifications) new Notice("Timer saved at the next activity · " + this.label(r));
+        if (automatic && plugin.data.showNotifications) new Notice("Recording saved at the next activity · " + this.label(r));
       }
     } catch (error) {
       new Notice(error instanceof Error ? error.message : String(error), 9000);

@@ -1,3 +1,4 @@
+import { timerLabels } from "../ui/timer-labels";
 import { dateKey } from "../domain/plan";
 import type TaskTimePlugin from "../main";
 import type { PlannerTarget } from "../ui/view";
@@ -16,7 +17,7 @@ export function registerPlannerCommands(plugin: TaskTimePlugin, openSidebar: () 
       return true;
     },
   });
-  plugin.addCommand({ id: "activity-timer", name: "Activity timer", checkCallback: checking => {
+  plugin.addCommand({ id: "activity-timer", name: timerLabels.feature, checkCallback: checking => {
     if (!plugin.data.activityTimerEnabled && !plugin.activityTimer?.active) return false;
     if (!checking) plugin.activityTimer.open();
     return true;

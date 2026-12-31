@@ -1,3 +1,4 @@
+import { timerLabels } from "./timer-labels";
 import { currentTimerTask } from "../domain/activity-timer";
 import { newEntryType } from "../core/config";
 import { history, remainingPattern, type SeriesEdit } from "../notes/series";
@@ -117,7 +118,7 @@ export class ActivityModal extends Modal {
       header.addClass("tasktime-editor-timer-heading");
       timer = header.createEl("button", { cls: "tasktime-editor-timer", type: "button" });
       setIcon(timer.createSpan(), "timer");
-      timer.createSpan({ text: "Timer setup" });
+      timer.createSpan({ text: timerLabels.setup });
       timer.onclick = async () => {
         if (this.saving) return;
         if (!canTime()) {

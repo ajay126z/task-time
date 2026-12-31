@@ -1,3 +1,4 @@
+import { timerLabels } from "./timer-labels";
 import { dateKey, parseKey } from "../domain/plan";
 import { weekStart } from "../domain/weekly";
 import { resetGroup, type Section } from "./settings-sections";
@@ -553,9 +554,9 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       }
     }
 
-    page(planning, "Activity timer", () => enabled(d.activityTimerEnabled), "Stopwatch, time limits and cross-device sync");
+    page(planning, timerLabels.feature, () => enabled(d.activityTimerEnabled), "Recording, timer limits and cross-device sync");
     group("Recording");
-    row("Enable activity timer", "Time an activity from now and save its range to today’s Daily Note. Turning this off leaves an existing timer available until saved or discarded.", setting => {
+    row("Enable activity timer", "Record time for a new or scheduled activity and save it to the Daily Note. Turning this off leaves an existing timer available until saved or discarded.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.activityTimerEnabled).onChange(async value => {
         d.activityTimerEnabled = value;
         await this.plugin.persist();
@@ -567,7 +568,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
         await this.plugin.persist();
       }));
     });
-    row("Open activity timer in full screen", "Show the running stopwatch across the Obsidian window. Turn off for a compact dialog.", setting => {
+    row("Open activity timer in full screen", "Show the running timer across the Obsidian window. Turn off for a compact dialog.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.activityTimerFullScreen).onChange(async value => {
         d.activityTimerFullScreen = value;
         await this.plugin.persist();
@@ -580,13 +581,13 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       }));
     });
     group("Timer limits");
-    row("Stop at next scheduled activity", "Finish and save at the next timed task or event when the range is valid. You can override this for each timer.", setting => {
+    row(timerLabels.stopNext, "Finish and save at the next timed task or event when the range is valid. You can override this for each timer.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.activityTimerStopNext).onChange(async value => {
         d.activityTimerStopNext = value;
         await this.plugin.persist();
       }));
     });
-    row("Maximum timer duration (minutes)", "Stop for review at this limit or midnight, whichever comes first. Defaults to 180 minutes. Applies to new timers.", setting => {
+    row(timerLabels.maximum, "Stop for review at this limit or midnight, whichever comes first. Defaults to 180 minutes. Applies to new timers.", setting => {
       setting.addText(field => {
         const input = field.inputEl;
         input.type = "number";

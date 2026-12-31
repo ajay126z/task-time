@@ -1,3 +1,4 @@
+import { timerLabels } from "./ui/timer-labels";
 import { confirmSlot } from "./ui/calendar/confirm-slot";
 import { GettingStarted } from "./ui/getting-started";
 import { FocusModal } from "./ui/focus-modal";
@@ -463,7 +464,7 @@ export default class TaskTimePlugin extends Plugin {
     menu.addItem((item) => item.setTitle(task.plainBullet ? "Edit event…" : "Edit task…").setIcon("pencil").onClick(() => this.openActivityModal(date, task)));
     const now = new Date();
     if (this.data.activityTimerEnabled && currentTimerTask(date, task, now) && !this.activityTimer.active) {
-      menu.addItem(item => item.setTitle("Start activity timer").setIcon("circle-play").onClick(() => {
+      menu.addItem(item => item.setTitle(timerLabels.setup).setIcon("timer").onClick(() => {
         if (!currentTimerTask(date, task, new Date())) return;
         this.activityTimer.open(task);
       }));

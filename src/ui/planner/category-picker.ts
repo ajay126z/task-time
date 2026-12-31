@@ -1,3 +1,4 @@
+import { timerLabels } from "../timer-labels";
 import { timerOptions } from "../timer-options";
 import { currentFreeSlot, type Recording, type TimerSlot } from "../../domain/activity-timer";
 import { newEntryType } from "../../core/config";
@@ -54,7 +55,7 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
   }
   const switchable = slot && plugin.data.activityTimerEnabled && !plugin.activityTimer.active &&
     currentFreeSlot(slot, plugin.timerSchedule(slot.day), new Date());
-  picker.setTitle(switchable ? "Quick Add" : timer ? "Start activity timer" : "Choose a category");
+  picker.setTitle(switchable ? "Quick Add" : timer ? timerLabels.setup : "Choose a category");
   const clock = (minute: number) => formatClock(minute, plugin.data.clockFormat);
   const modes = switchable && root.createDiv({ cls: "tasktime-quick-modes",
     attr: { role: "group", "aria-label": "Activity mode" } });
@@ -65,12 +66,12 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
   }
   let event = newEntryType(plugin.data) === "event";
   if (plugin.data.timedTaskFormat === "mixed") {
-    new Setting(root).setName("Add as").addDropdown(dd => dd.addOption("task", "Task").addOption("event", "Event")
+    new Setting(root).setName("Type").addDropdown(dd => dd.addOption("task", "Task").addOption("event", "Event")
       .setValue(event ? "event" : "task").onChange(value => { event = value === "event"; }));
   }
   let title = "";
-  new Setting(root).setName(timer && !rules.length ? "Title" : "Title (optional)").addText(field => {
-    field.inputEl.setAttribute("aria-label", "Activity title");
+  new Setting(root).setName(timer && !rules.length ? "Name" : "Name (optional)").addText(field => {
+    field.inputEl.setAttribute("aria-label", "Activity name");
     field.setPlaceholder(timer && !rules.length ? "Activity name" : "Use category name").onChange(value => { title = value.trim(); });
   });
   const fields = root.createDiv({ cls: "tasktime-quick-timer-options" });
@@ -78,7 +79,7 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
   let options = timer && timerOptions(fields, plugin, timer.recording);
   function begin(name: string) {
     if (!timer) return;
-    if (!name) { new Notice("Enter a title or choose a category."); return; }
+    if (!name) { new Notice(rules.length ? "Enter a name or choose a category." : "Enter an activity name."); return; }
     const chosen = options?.();
     if (!chosen) return;
     timer.start(name, event, chosen.limit, chosen.stopNext, handoff);
@@ -103,7 +104,7 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
       fields.hidden = !timer;
       fields.empty();
       options = timer && timerOptions(fields, plugin, timer.recording);
-      submit.setButtonText(timer ? "Start timer" : "Open full dialog");
+      submit.setButtonText(timer ? timerLabels.start : "Open editor");
       submit.buttonEl.toggleClass("mod-cta", !!timer);
       updateHint();
       const after = panel.offsetHeight;
@@ -132,7 +133,7 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
     children.map(child => [child, categoryLabel(rule)] as const)));
   const search = rules.length > 12 ? toolbar.createEl("input", { type: "search", placeholder: "Find category",
     attr: { "aria-label": "Find category" } }) : undefined;
-  const timerHelp = root.createDiv({ cls: "tasktime-quick-help", text: "Choose a category to start the timer." });
+  const timerHelp = root.createDiv({ cls: "tasktime-quick-help", text: timerLabels.categoryStart });
   timerHelp.hidden = true;
   const list = root.createDiv({ cls: "tasktime-category-picker" });
   const empty = search && root.createDiv({ cls: "tasktime-hint", text: "No matching categories", attr: { role: "status" } });
@@ -196,7 +197,7 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
   function updateHint() {
     const count = shortcuts().length;
     hint.setText(!count ? "No shortcuts shown. Choose Customize to restore them."
-      : timer ? "Choose a category to start the timer." : mobile ? "Tap to save" : "Choose a category to save immediately.");
+      : timer ? timerLabels.categoryStart : "Choose a category to save.");
     hint.hidden = count > 12;
     if (search) {
       search.hidden = !hint.hidden;
@@ -305,7 +306,7 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
     .addButton(button => {
       submit = button;
       if (timer) button.setCta();
-      button.setButtonText(timer ? "Start timer" : "Open full dialog").onClick(() => {
+      button.setButtonText(timer ? timerLabels.start : "Open editor").onClick(() => {
         if (timer) { begin(title); return; }
         picker.close();
         slot?.openEditor(event, title);

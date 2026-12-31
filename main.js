@@ -113,6 +113,17 @@ __export(main_exports, {
 });
 module.exports = __toCommonJS(main_exports);
 
+// src/ui/timer-labels.ts
+var timerLabels = {
+  feature: "Activity timer",
+  setup: "Timer setup",
+  start: "Start timer",
+  categoryStart: "Choose a category to start the timer.",
+  maximum: "Maximum duration (min)",
+  stopNext: "Stop at next scheduled activity",
+  review: "Review recording"
+};
+
 // src/ui/calendar/confirm-slot.ts
 function confirmSlot(root, slot, current) {
   const win = root.ownerDocument.defaultView;
@@ -2135,7 +2146,7 @@ function registerPlannerCommands(plugin, openSidebar) {
       return true;
     }
   });
-  plugin.addCommand({ id: "activity-timer", name: "Activity timer", checkCallback: (checking) => {
+  plugin.addCommand({ id: "activity-timer", name: timerLabels.feature, checkCallback: (checking) => {
     var _a;
     if (!plugin.data.activityTimerEnabled && !((_a = plugin.activityTimer) == null ? void 0 : _a.active)) return false;
     if (!checking) plugin.activityTimer.open();
@@ -5426,7 +5437,7 @@ var ActivityModal = class extends import_obsidian14.Modal {
       header.addClass("tasktime-editor-timer-heading");
       timer = header.createEl("button", { cls: "tasktime-editor-timer", type: "button" });
       (0, import_obsidian14.setIcon)(timer.createSpan(), "timer");
-      timer.createSpan({ text: "Timer setup" });
+      timer.createSpan({ text: timerLabels.setup });
       timer.onclick = async () => {
         var _a2;
         if (this.saving) return;
@@ -10508,9 +10519,9 @@ var TaskTimeSettingTab = class extends import_obsidian22.PluginSettingTab {
         });
       }
     }
-    page(planning, "Activity timer", () => enabled(d.activityTimerEnabled), "Stopwatch, time limits and cross-device sync");
+    page(planning, timerLabels.feature, () => enabled(d.activityTimerEnabled), "Recording, timer limits and cross-device sync");
     group("Recording");
-    row("Enable activity timer", "Time an activity from now and save its range to today\u2019s Daily Note. Turning this off leaves an existing timer available until saved or discarded.", (setting) => {
+    row("Enable activity timer", "Record time for a new or scheduled activity and save it to the Daily Note. Turning this off leaves an existing timer available until saved or discarded.", (setting) => {
       setting.addToggle((toggle) => toggle.setValue(d.activityTimerEnabled).onChange(async (value) => {
         d.activityTimerEnabled = value;
         await this.plugin.persist();
@@ -10522,7 +10533,7 @@ var TaskTimeSettingTab = class extends import_obsidian22.PluginSettingTab {
         await this.plugin.persist();
       }));
     });
-    row("Open activity timer in full screen", "Show the running stopwatch across the Obsidian window. Turn off for a compact dialog.", (setting) => {
+    row("Open activity timer in full screen", "Show the running timer across the Obsidian window. Turn off for a compact dialog.", (setting) => {
       setting.addToggle((toggle) => toggle.setValue(d.activityTimerFullScreen).onChange(async (value) => {
         d.activityTimerFullScreen = value;
         await this.plugin.persist();
@@ -10535,13 +10546,13 @@ var TaskTimeSettingTab = class extends import_obsidian22.PluginSettingTab {
       }));
     });
     group("Timer limits");
-    row("Stop at next scheduled activity", "Finish and save at the next timed task or event when the range is valid. You can override this for each timer.", (setting) => {
+    row(timerLabels.stopNext, "Finish and save at the next timed task or event when the range is valid. You can override this for each timer.", (setting) => {
       setting.addToggle((toggle) => toggle.setValue(d.activityTimerStopNext).onChange(async (value) => {
         d.activityTimerStopNext = value;
         await this.plugin.persist();
       }));
     });
-    row("Maximum timer duration (minutes)", "Stop for review at this limit or midnight, whichever comes first. Defaults to 180 minutes. Applies to new timers.", (setting) => {
+    row(timerLabels.maximum, "Stop for review at this limit or midnight, whichever comes first. Defaults to 180 minutes. Applies to new timers.", (setting) => {
       setting.addText((field2) => {
         const input = field2.inputEl;
         input.type = "number";
@@ -11932,17 +11943,17 @@ function timerOptions(root, plugin, initial, editStart = false) {
     const progress = editStart && elapsed2 > 0 ? formatDuration(elapsed2) + " elapsed \xB7 " : "";
     hint.setText(progress + summary + "\n" + (planned ? next.task.start - r.start < MIN_ACTIVITY ? "Stops for review \xB7 Under 10 minutes" : "Saves at " + fmt(next.task.start) : "Stops for review at " + cutoff));
   }
-  new import_obsidian26.Setting(root).setName("Maximum duration (min)").setClass("tasktime-timer-option").addText((field2) => {
+  new import_obsidian26.Setting(root).setName(timerLabels.maximum).setClass("tasktime-timer-option").addText((field2) => {
     field2.inputEl.type = "number";
     field2.inputEl.min = "10";
     field2.inputEl.max = "1440";
-    field2.inputEl.setAttribute("aria-label", "Maximum duration in minutes");
+    field2.inputEl.setAttribute("aria-label", "Maximum duration (min)");
     field2.setValue(String(limit)).onChange((value) => {
       limit = Number(value);
       paint();
     });
   });
-  new import_obsidian26.Setting(root).setName("Stop at next scheduled activity").setClass("tasktime-timer-option").addToggle((toggle) => {
+  new import_obsidian26.Setting(root).setName(timerLabels.stopNext).setClass("tasktime-timer-option").addToggle((toggle) => {
     toggle.setValue(stopNext).onChange((value) => {
       stopNext = value;
       paint();
@@ -11993,7 +12004,7 @@ function showPicker(plugin, rules, choice) {
     root.addClass("tasktime-quick-desktop");
   }
   const switchable = slot && plugin.data.activityTimerEnabled && !plugin.activityTimer.active && currentFreeSlot(slot, plugin.timerSchedule(slot.day), /* @__PURE__ */ new Date());
-  picker.setTitle(switchable ? "Quick Add" : timer ? "Start activity timer" : "Choose a category");
+  picker.setTitle(switchable ? "Quick Add" : timer ? timerLabels.setup : "Choose a category");
   const clock = (minute) => formatClock(minute, plugin.data.clockFormat);
   const modes = switchable && root.createDiv({
     cls: "tasktime-quick-modes",
@@ -12006,13 +12017,13 @@ function showPicker(plugin, rules, choice) {
   }
   let event = newEntryType(plugin.data) === "event";
   if (plugin.data.timedTaskFormat === "mixed") {
-    new import_obsidian27.Setting(root).setName("Add as").addDropdown((dd) => dd.addOption("task", "Task").addOption("event", "Event").setValue(event ? "event" : "task").onChange((value) => {
+    new import_obsidian27.Setting(root).setName("Type").addDropdown((dd) => dd.addOption("task", "Task").addOption("event", "Event").setValue(event ? "event" : "task").onChange((value) => {
       event = value === "event";
     }));
   }
   let title = "";
-  new import_obsidian27.Setting(root).setName(timer && !rules.length ? "Title" : "Title (optional)").addText((field2) => {
-    field2.inputEl.setAttribute("aria-label", "Activity title");
+  new import_obsidian27.Setting(root).setName(timer && !rules.length ? "Name" : "Name (optional)").addText((field2) => {
+    field2.inputEl.setAttribute("aria-label", "Activity name");
     field2.setPlaceholder(timer && !rules.length ? "Activity name" : "Use category name").onChange((value) => {
       title = value.trim();
     });
@@ -12023,7 +12034,7 @@ function showPicker(plugin, rules, choice) {
   function begin(name) {
     if (!timer) return;
     if (!name) {
-      new import_obsidian27.Notice("Enter a title or choose a category.");
+      new import_obsidian27.Notice(rules.length ? "Enter a name or choose a category." : "Enter an activity name.");
       return;
     }
     const chosen = options == null ? void 0 : options();
@@ -12051,7 +12062,7 @@ function showPicker(plugin, rules, choice) {
       fields3.hidden = !timer;
       fields3.empty();
       options = timer && timerOptions(fields3, plugin, timer.recording);
-      submit.setButtonText(timer ? "Start timer" : "Open full dialog");
+      submit.setButtonText(timer ? timerLabels.start : "Open editor");
       submit.buttonEl.toggleClass("mod-cta", !!timer);
       updateHint();
       const after = panel.offsetHeight;
@@ -12084,7 +12095,7 @@ function showPicker(plugin, rules, choice) {
     placeholder: "Find category",
     attr: { "aria-label": "Find category" }
   }) : void 0;
-  const timerHelp = root.createDiv({ cls: "tasktime-quick-help", text: "Choose a category to start the timer." });
+  const timerHelp = root.createDiv({ cls: "tasktime-quick-help", text: timerLabels.categoryStart });
   timerHelp.hidden = true;
   const list2 = root.createDiv({ cls: "tasktime-category-picker" });
   const empty = search && root.createDiv({ cls: "tasktime-hint", text: "No matching categories", attr: { role: "status" } });
@@ -12158,7 +12169,7 @@ function showPicker(plugin, rules, choice) {
   const shortcuts = () => quickCategories(rules, plugin.data.quickCategoryOrder, plugin.data.hiddenQuickCategories);
   function updateHint() {
     const count = shortcuts().length;
-    hint.setText(!count ? "No shortcuts shown. Choose Customize to restore them." : timer ? "Choose a category to start the timer." : mobile ? "Tap to save" : "Choose a category to save immediately.");
+    hint.setText(!count ? "No shortcuts shown. Choose Customize to restore them." : timer ? timerLabels.categoryStart : "Choose a category to save.");
     hint.hidden = count > 12;
     if (search) {
       search.hidden = !hint.hidden;
@@ -12275,7 +12286,7 @@ function showPicker(plugin, rules, choice) {
   new import_obsidian27.Setting(actions).addButton((button) => button.setButtonText("Cancel").onClick(() => picker.close())).addButton((button) => {
     submit = button;
     if (timer) button.setCta();
-    button.setButtonText(timer ? "Start timer" : "Open full dialog").onClick(() => {
+    button.setButtonText(timer ? timerLabels.start : "Open editor").onClick(() => {
       if (timer) {
         begin(title);
         return;
@@ -13191,7 +13202,7 @@ function visibilityOptions(context, parent) {
     return button;
   }
   if (data.activityTimerEnabled || ((_a = plugin.activityTimer) == null ? void 0 : _a.active)) {
-    const title = "Activity timer";
+    const title = timerLabels.feature;
     const icon = "circle-play";
     const toggle = () => plugin.activityTimer.open();
     options.push({ title, icon, toggle });
@@ -15713,7 +15724,7 @@ var ActivityTimer = class {
       this.status.empty();
       const button = this.status.createEl("button", { cls: "tasktime-timer-status", attr: { title: r.name } });
       button.onclick = () => this.open();
-      button.createSpan({ text: r.stopped ? "Review timer" : "\u25C9 " });
+      button.createSpan({ text: r.stopped ? timerLabels.review : "\u25C9 " });
       if (!r.stopped) this.clock(button, r);
     }
     if (!r.stopped) {
@@ -15840,12 +15851,12 @@ var ActivityTimer = class {
     }
     const modal = takeEditor ? takeEditor() : new import_obsidian35.Modal(this.plugin.app);
     if (!modal) return;
-    modal.setTitle("Timer setup");
+    modal.setTitle(timerLabels.setup);
     const root = modal.contentEl;
     root.addClass("tasktime-dialog", "tasktime-timer-dialog");
     root.createEl("h3", { text: this.label(recording) });
     const options = timerOptions(root, this.plugin, recording, true);
-    new import_obsidian35.Setting(root).setClass("tasktime-timer-actions").addButton((button) => button.setButtonText("Cancel").onClick(() => modal.close())).addButton((button) => button.setButtonText("Start timer").setCta().onClick(() => {
+    new import_obsidian35.Setting(root).setClass("tasktime-timer-actions").addButton((button) => button.setButtonText("Cancel").onClick(() => modal.close())).addButton((button) => button.setButtonText(timerLabels.start).setCta().onClick(() => {
       const chosen = options();
       if (!chosen) return;
       begin(
@@ -15892,7 +15903,7 @@ var ActivityTimer = class {
     };
     const root = modal.contentEl;
     root.addClass("tasktime-dialog", "tasktime-timer-dialog");
-    modal.setTitle(r.stopped ? "Review recording" : "Activity timer");
+    modal.setTitle(r.stopped ? timerLabels.review : timerLabels.feature);
     let controls;
     if (r.stopped) {
       root.createEl("h3", { text: this.label(r) });
@@ -15929,7 +15940,7 @@ var ActivityTimer = class {
     if (this.shared && !this.shared.owner) {
       root.createEl("p", { text: "Shared timer \xB7 Save to the Daily Note on this device." });
     }
-    if (r.scheduled) root.createEl("p", { text: "Updates the scheduled entry at " + toTime(r.scheduled.start) + "." });
+    if (r.scheduled) root.createEl("p", { text: "Updates the scheduled entry at " + formatClock(r.scheduled.start, data.clockFormat) + "." });
     let start = r.start, duration2 = recordedMinutes(r);
     if (r.stopped) {
       const editor = root.createDiv({ cls: "tasktime-editor" }).createDiv({ cls: "tasktime-editor-schedule" });
@@ -16028,7 +16039,7 @@ var ActivityTimer = class {
         committed = true;
         shared == null ? void 0 : shared.saved();
         await this.store();
-        if (automatic && plugin.data.showNotifications) new import_obsidian35.Notice("Timer saved at the next activity \xB7 " + this.label(r));
+        if (automatic && plugin.data.showNotifications) new import_obsidian35.Notice("Recording saved at the next activity \xB7 " + this.label(r));
       }
     } catch (error) {
       new import_obsidian35.Notice(error instanceof Error ? error.message : String(error), 9e3);
@@ -16562,7 +16573,7 @@ var TaskTimePlugin = class extends import_obsidian36.Plugin {
     menu.addItem((item) => item.setTitle(task.plainBullet ? "Edit event\u2026" : "Edit task\u2026").setIcon("pencil").onClick(() => this.openActivityModal(date, task)));
     const now = /* @__PURE__ */ new Date();
     if (this.data.activityTimerEnabled && currentTimerTask(date, task, now) && !this.activityTimer.active) {
-      menu.addItem((item) => item.setTitle("Start activity timer").setIcon("circle-play").onClick(() => {
+      menu.addItem((item) => item.setTitle(timerLabels.setup).setIcon("timer").onClick(() => {
         if (!currentTimerTask(date, task, /* @__PURE__ */ new Date())) return;
         this.activityTimer.open(task);
       }));

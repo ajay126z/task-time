@@ -1,3 +1,4 @@
+import { timerLabels } from "../timer-labels";
 import { weekStart } from "../../domain/weekly";
 import type { Menu } from "obsidian";
 import type { PlannerContext } from "./context";
@@ -39,7 +40,7 @@ function visibilityOptions(context: VisibilityContext, parent?: HTMLElement) {
   }
 
   if (data.activityTimerEnabled || plugin.activityTimer?.active) {
-    const title = "Activity timer";
+    const title = timerLabels.feature;
     const icon = "circle-play";
     const toggle = () => plugin.activityTimer.open();
     options.push({ title, icon, toggle });

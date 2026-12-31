@@ -1,3 +1,4 @@
+import { timerLabels } from "./timer-labels";
 import { Notice, Setting } from "obsidian";
 import type TaskTimePlugin from "../main";
 import { nextActivity, timerDeadline, timerStart, timerStartError, type Recording } from "../domain/activity-timer";
@@ -58,14 +59,14 @@ export function timerOptions(root: HTMLElement, plugin: TaskTimePlugin, initial:
       ? next.task.start - r.start < MIN_ACTIVITY ? "Stops for review · Under 10 minutes" : "Saves at " + fmt(next.task.start)
       : "Stops for review at " + cutoff));
   }
-  new Setting(root).setName("Maximum duration (min)").setClass("tasktime-timer-option").addText(field => {
+  new Setting(root).setName(timerLabels.maximum).setClass("tasktime-timer-option").addText(field => {
     field.inputEl.type = "number";
     field.inputEl.min = "10";
     field.inputEl.max = "1440";
-    field.inputEl.setAttribute("aria-label", "Maximum duration in minutes");
+    field.inputEl.setAttribute("aria-label", "Maximum duration (min)");
     field.setValue(String(limit)).onChange(value => { limit = Number(value); paint(); });
   });
-  new Setting(root).setName("Stop at next scheduled activity").setClass("tasktime-timer-option").addToggle(toggle => {
+  new Setting(root).setName(timerLabels.stopNext).setClass("tasktime-timer-option").addToggle(toggle => {
     toggle.setValue(stopNext).onChange(value => { stopNext = value; paint(); });
   });
   paint();

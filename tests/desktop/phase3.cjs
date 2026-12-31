@@ -2109,7 +2109,7 @@ module.exports = class DesktopQA extends Plugin {
             await until(() => button("Work"));
             assert.ok(root.querySelector(clock ? ".tasktime-selection-arc" : ".tasktime-selection"), mode + " preview behind picker");
             assert.equal(await read(target), saved);
-            input('input[aria-label="Activity title"]', "Write [[Draft]]");
+            input('input[aria-label="Activity name"]', "Write [[Draft]]");
             input("select", "task");
             await click("Work");
           }
@@ -2214,7 +2214,7 @@ module.exports = class DesktopQA extends Plugin {
       t.data.defaultEntryType = "event";
       selectBlock();
       assert.equal(modal.contentEl.querySelector("select").value, "event");
-      await click("Open full dialog");
+      await click("Open editor");
       await until(() => button("Add event"));
       await click("Cancel");
       t.data.defaultEntryType = "task";
@@ -2252,7 +2252,7 @@ module.exports = class DesktopQA extends Plugin {
       await click("Hide all");
       await click("Save changes");
       await until(() => !quickTags().length);
-      assert.ok(button("Open full dialog"));
+      assert.ok(button("Open editor"));
       await click("Customize");
       assert.ok(shortcutsVisible().every(input => !input.checked));
       await click("Show all");
@@ -2271,12 +2271,12 @@ module.exports = class DesktopQA extends Plugin {
       assert.ok(!view.contentEl.querySelector(".tasktime-block-tile.is-selected"));
       selectBlock();
       assert.ok(view.contentEl.querySelector(".tasktime-block-tile.is-selected"));
-      await click("Open full dialog");
+      await click("Open editor");
       await until(() => button("Add task"));
       assert.ok(view.contentEl.querySelector(".tasktime-block-tile.is-selected"));
       await click("Cancel");
       assert.ok(!view.contentEl.querySelector(".tasktime-block-tile.is-selected"));
-      const quickTitle = 'input[aria-label="Activity title"]';
+      const quickTitle = 'input[aria-label="Activity name"]';
       selectBlock();
       input(quickTitle, "  Draft [[Project]] #other  ");
       await click("Work");
@@ -2305,7 +2305,7 @@ module.exports = class DesktopQA extends Plugin {
       view.contentEl.querySelectorAll(".tasktime-block-column")[view.displayedDays.indexOf(day(6))].querySelector(".tasktime-block-free").click();
       input("select", "task");
       input(quickTitle, "Review [[Plan]]");
-      await click("Open full dialog");
+      await click("Open editor");
       await until(() => button("Add task"));
       assert.equal(modal.contentEl.querySelector('input[type="number"]').value, "60");
       assert.equal(modal.contentEl.querySelector('input[placeholder="Deep work"]').value, "Review [[Plan]]");
