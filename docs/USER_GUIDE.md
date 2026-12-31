@@ -485,7 +485,7 @@ TaskTime uses the category name in the planner, legend, task dialog and quick pi
 
 ### Categories on phones
 
-Tap a parent name to select it for **Add category**. Tap the pencil to edit its name, tag, color or icon. Tap the chevron to show or hide its children. Drag the grip to reorder or nest a category. Hold near the top or bottom of the list to scroll, or tap the grip for move options.
+Tap a parent name to select it for **Add category**. Tap the pencil to edit its name, tag, color or icon. Tap the chevron to show or hide its children. Drag the six-dot grip to reorder or nest a category. On mobile, the drag label shows the category and its destination. Swipe elsewhere on the row to scroll through settings. Hold near the top or bottom of the list to scroll, or tap the grip for move options.
 
 The Quick Add sheet shows two buttons per row. A smaller parent name distinguishes children with similar names. With more than 12 visible shortcuts, search by name, parent or tag. The footer stays within reach while you scroll.
 

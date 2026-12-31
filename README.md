@@ -2,13 +2,15 @@
 
 Plan a day, a week or a longer cycle from your Daily Notes. Drag a task onto the calendar to give it a time, resize it when plans change, or move it back to **All-day**. TaskTime updates the Markdown in your vault.
 
-[Install](#install-or-update) · [User guide](docs/USER_GUIDE.md) · [What’s new in 1.2.0](docs/releases/1.2.0.md) · [Latest release](https://github.com/ajay126z/task-time/releases/latest)
+[Install](#install-or-update) · [User guide](docs/USER_GUIDE.md) · [What’s new in 1.2.1](docs/releases/1.2.1.md) · [Latest release](https://github.com/ajay126z/task-time/releases/latest)
 
 ![Week in Vertical layout with five days of color-coded activities and 20 hours available](docs/images/week-vertical.png)
 
 *Week view with Workweek, day hours and category colors enabled. Requires Obsidian 1.13.4 or later on desktop or mobile.*
 
-## What’s new in 1.2.0
+## What’s new in 1.2
+
+**Mobile fix in 1.2.1.** Drag the six-dot grip to move a category. Swipe elsewhere on the row to scroll through settings.
 
 **Select time first.** Tap or drag free time in Day or Week. With categories enabled, [Quick Add](docs/USER_GUIDE.md#quick-add) puts the cursor in Activity name. Type a title and tap a category to save, or just tap a category to use its name. For repeated entries, choose **Paint** in Blocks.
 
