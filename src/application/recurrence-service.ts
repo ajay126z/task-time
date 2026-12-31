@@ -60,7 +60,7 @@ export class RepeatPreview {
   private error = "";
   private days = new Map<string, Activity[]>();
 
-  async refresh(vault: Vault, data: TaskTimeData, report: (message: string) => void) {
+  async refresh(vault: Vault, data: TaskTimeData, report: (message: string) => void, strict = false) {
     const path = data.repeatsEnabled ? data.repeatNotePath : "";
     let rules: RepeatRule[] = [];
     let message = "";
@@ -70,6 +70,7 @@ export class RepeatPreview {
       if (!this.error && path === this.path && source === this.source) return false;
       if (path) rules = parseRepeatRules(source);
     } catch (error) {
+      if (strict) throw error;
       message = "Repeat preview unavailable. " + (error instanceof Error ? error.message : String(error));
     }
     if (message && message !== this.error) report(message);

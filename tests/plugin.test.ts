@@ -1251,11 +1251,7 @@ it("only offers the timer for active saved tasks and events and rejects an expir
   } finally { vi.useRealTimers(); }
 });
 
-it.each([".custom/plugins/tasktime/TaskTime Timer.json", "TaskTime Timer.json"])(
-  "migrates %s and saves a remote stop once despite stale actions and replay", async legacy => {
-  vi.useFakeTimers();
-  vi.stubGlobal("window", globalThis);
-  vi.setSystemTime(new Date(2026, 11, 6, 8));
+async function sharedTimerFixture() {
   const path = ".custom/plugins/tasktime/ActivityTimer.json";
   const local = new Map<string, unknown>();
   const { plugin, notes, process } = fixture();
@@ -1284,6 +1280,15 @@ it.each([".custom/plugins/tasktime/TaskTime Timer.json", "TaskTime Timer.json"])
       saveLocalStorage: (key: string, value: unknown) => storage.set(key, value),
     } as never);
   };
+  return { path, local, plugin, notes, process, TimerSync, peer };
+}
+
+it.each([".custom/plugins/tasktime/TaskTime Timer.json", "TaskTime Timer.json"])(
+  "migrates %s and saves a remote stop once despite stale actions and replay", async legacy => {
+  vi.useFakeTimers();
+  vi.stubGlobal("window", globalThis);
+  vi.setSystemTime(new Date(2026, 11, 6, 8));
+  const { path, local, plugin, notes, process, TimerSync, peer } = await sharedTimerFixture();
   try {
     const remoteDone = legacy.startsWith(".");
     const laptop = remoteDone ? peer() : new TimerSync(plugin.app);
@@ -1302,7 +1307,7 @@ it.each([".custom/plugins/tasktime/TaskTime Timer.json", "TaskTime Timer.json"])
     expect(notes.has(path)).toBe(true);
     expect(phone.recording?.started).toBe(r.started);
     expect(phone.owner).toBe(false);
-    vi.setSystemTime(new Date(2026, 11, 6, 8, 23));
+    vi.setSystemTime(remoteDone ? new Date(2026, 11, 6, 8, 23) : new Date(2026, 11, 6, 9));
     if (!remoteDone) await phone.write({ ...r, stopped: Date.now() }, true);
     const pending = notes.get(path)!;
     expect(notes.get(sunday)).toBe(original);
@@ -1318,7 +1323,7 @@ it.each([".custom/plugins/tasktime/TaskTime Timer.json", "TaskTime Timer.json"])
     await expect(laptop.write({ ...r, stopped: Date.now() })).rejects.toThrow("another device");
     await laptop.pull();
     expect(laptop.recording).toBeUndefined();
-    expect(notes.get(sunday)).toContain("08:00 - 08:23 Walk");
+    expect(notes.get(sunday)).toContain(remoteDone ? "08:00 - 08:23 Walk" : "08:00 - 09:00 Walk");
     expect(notes.get(path)).not.toContain("Walk");
     await phone.pull();
     expect(phone.recording).toBeUndefined();
@@ -1365,6 +1370,215 @@ it.each([".custom/plugins/tasktime/TaskTime Timer.json", "TaskTime Timer.json"])
     expect(notes.get(path)).toBe('{"unrelated":true}');
   } finally {
     plugin.activityTimer.dispose();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each(["source", "destination", "both"])("verifies lost move acknowledgements on %s and preserves undo", async fault => {
+  const { plugin, notes, process } = fixture();
+  notes.set(saturday, "# Existing\n");
+  await plugin.syncDay(sunday);
+  const normal = process.getMockImplementation()!;
+  process.mockImplementation(async (file, transform) => {
+    const text = await normal(file, transform);
+    if (fault === "both" || fault === (file.path === sunday ? "source" : "destination")) throw new Error("Lost response");
+    return text;
+  });
+  expect(await plugin.moveActivityToDay(sunday, plugin.getPlan(sunday)[0].id, saturday, 600, 60)).toBe(true);
+  expect(notes.get(sunday)).not.toContain("Work");
+  expect(notes.get(saturday)?.match(/Work/g)).toHaveLength(1);
+  expect(notes.get(saturday)).toContain("  - [ ] Child");
+  process.mockImplementation(normal);
+  await plugin.undoSchedule();
+  expect(notes.get(sunday)).toBe(original);
+  expect(notes.get(saturday)).toBe("# Existing\n");
+});
+
+it.each(["edited source", "unreadable source", "edited destination"])("protects nested content after ambiguous move with %s", async fault => {
+  const { plugin, notes, process } = fixture();
+  notes.set(saturday, "# Existing\n");
+  await plugin.syncDay(sunday);
+  const normal = process.getMockImplementation()!;
+  process.mockImplementation(async (file, transform) => {
+    const text = await normal(file, transform);
+    if (fault === "edited destination" ? file.path !== saturday : file.path !== sunday) return text;
+    if (fault === "unreadable source") vi.spyOn(plugin.app.vault, "read").mockRejectedValueOnce(new Error("Offline"));
+    else notes.set(file.path, text + "External\n");
+    throw new Error("Write outcome unknown");
+  });
+  expect(await plugin.moveActivityToDay(sunday, plugin.getPlan(sunday)[0].id, saturday, 600, 60)).toBe(false);
+  expect(notes.get(saturday)).toContain("  - [ ] Child");
+  if (fault === "edited destination") {
+    expect(notes.get(sunday)).toBe(original);
+    expect(notes.get(saturday)).toContain("External");
+  } else if (fault === "edited source") expect(notes.get(sunday)).toContain("External");
+});
+
+it("keeps a weekly transfer after the source reports failure following removal", async () => {
+  const { plugin, notes, process } = await weeklyFixture();
+  const normal = process.getMockImplementation()!;
+  process.mockImplementation(async (file, transform) => {
+    const text = await normal(file, transform);
+    if (file.path === "week:" + weeklyStart) throw new Error("Lost response");
+    return text;
+  });
+  expect(await plugin.transferWeekly(weeklyStart, true, plugin.getWeeklyTasks(weeklyStart)[0].id, weeklyStart)).toBe(true);
+  expect(notes.get("week:" + weeklyStart)).not.toContain("Plan launch");
+  expect(notes.get(weeklyStart)).toContain("Brief team");
+});
+
+it.each(["failed read", "failed rules", "later", "removed", "earlier", "edit target"])(
+  "keeps the recording for review on %s during an automatic save", async fault => {
+    const { plugin, notes, process } = fixture();
+    vi.useFakeTimers();
+    vi.stubGlobal("window", globalThis);
+    try {
+      vi.setSystemTime(new Date(2026, 11, 6, 8, 40));
+      const storage = vi.fn();
+      Object.assign(plugin.app, { saveLocalStorage: storage });
+      plugin.data.activityTimerEnabled = true;
+      if (fault === "edit target") notes.set(sunday, original + "- 08:40 - 09:00 Walk\n");
+      await plugin.syncDay(sunday);
+      const target = plugin.getPlan(sunday).find(a => a.name === "Walk");
+      plugin.activityTimer.start("Walk", true, 180, target);
+      if (fault === "failed read") {
+        notes.set(sunday, original.replace("09:00", "09:30"));
+        vi.spyOn(plugin.app.vault, "read").mockRejectedValueOnce(new Error("Temporary failure"));
+      } else if (fault === "failed rules") {
+        Object.assign(plugin.data, { repeatsEnabled: true, repeatNotePath: "Rules.md" });
+        Object.assign(plugin.app.vault, { getFileByPath: () => null });
+      } else {
+        const save = plugin.saveRecording.bind(plugin);
+        vi.spyOn(plugin, "saveRecording").mockImplementationOnce((...args) => {
+          notes.set(sunday, fault === "removed" ? "## TaskTime\n" : notes.get(sunday)!.replace("09:00", fault === "earlier" ? "08:55" : "09:30"));
+          return save(...args);
+        });
+      }
+      await vi.advanceTimersByTimeAsync(20 * 60000 + 1);
+      expect(process).not.toHaveBeenCalled();
+      expect(plugin.activityTimer.active).toBe(true);
+      expect(storage.mock.calls.at(-1)?.[1]).toMatchObject({ name: "Walk", stopped: new Date(2026, 11, 6, 9).getTime() });
+      if (fault === "failed read") {
+        const review = plugin.activityTimer["current"]!;
+        await plugin.activityTimer["save"](review, review.start, 20);
+        expect(notes.get(sunday)).toContain("08:40 - 09:00 Walk");
+        expect(plugin.activityTimer.active).toBe(false);
+      }
+    } finally {
+      plugin.activityTimer.dispose();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+it.each(["same", "earlier", "later", "removed", "read failure", "after claim"])(
+  "validates a peer timer cutoff on the owner with %s", async scenario => {
+    vi.useFakeTimers();
+    vi.stubGlobal("window", globalThis);
+    vi.setSystemTime(new Date(2026, 11, 6, 8));
+    const { plugin, notes, process, TimerSync, peer } = await sharedTimerFixture();
+    try {
+      const { startRecording } = await import("../src/domain/activity-timer");
+      const owner = new TimerSync(plugin.app);
+      const r = startRecording(plugin.data, new Date(), "Walk", true, 180);
+      await owner.write(r);
+      const phone = peer();
+      await phone.pull();
+      await plugin.syncDay(sunday);
+      vi.setSystemTime(new Date(2026, 11, 6, 9));
+      await phone.write({ ...r, stopped: Date.now() }, true);
+      if (scenario === "later" || scenario === "earlier") notes.set(sunday, original.replace("09:00", scenario === "later" ? "09:30" : "08:50"));
+      if (scenario === "removed") notes.set(sunday, "## TaskTime\n");
+      if (scenario === "read failure") vi.spyOn(plugin.app.vault, "read").mockRejectedValueOnce(new Error("Offline"));
+      if (scenario === "after claim") {
+        const save = plugin.saveRecording.bind(plugin);
+        vi.spyOn(plugin, "saveRecording").mockImplementationOnce((...args) => {
+          notes.set(sunday, original.replace("09:00", "09:30"));
+          return save(...args);
+        });
+      }
+      plugin.activityTimer.restore();
+      await vi.advanceTimersByTimeAsync(5001);
+      await phone.pull();
+      expect(phone.requested).toBeFalsy();
+      if (scenario === "same" || scenario === "earlier") {
+        expect(notes.get(sunday)).toContain(scenario === "same" ? "08:00 - 09:00 Walk" : "08:00 - 08:50 Walk");
+        expect(process).toHaveBeenCalledOnce();
+        expect(phone.recording).toBeUndefined();
+      } else {
+        expect(process).not.toHaveBeenCalled();
+        expect(phone.recording?.stopped).toBeDefined();
+        await phone.claimSave();
+      }
+    } finally {
+      plugin.activityTimer.dispose();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+it("does not reverse a committed move when refreshing the source fails", async () => {
+  const { plugin, notes, process } = fixture();
+  notes.set(saturday, "# Existing\n");
+  await plugin.syncDay(sunday);
+  const normal = process.getMockImplementation()!;
+  const read = plugin.app.vault.read;
+  process.mockImplementation(async (file, transform) => {
+    const text = await normal(file, transform);
+    if (file.path === sunday) {
+      vi.spyOn(plugin.app.vault, "read").mockImplementation(async f => {
+        if (f.path === sunday) throw new Error("Refresh unavailable");
+        return read(f);
+      });
+    }
+    return text;
+  });
+  expect(await plugin.moveActivityToDay(sunday, plugin.getPlan(sunday)[0].id, saturday, 600, 60)).toBe(true);
+  expect(notes.get(saturday)).toContain("  - [ ] Child");
+  expect(notes.get(sunday)).not.toContain("Work");
+  expect(process).toHaveBeenCalledTimes(2);
+});
+
+it.each(["desktop", "mobile"])("keeps a failed automatic cutoff reviewable and saves it once on %s", async device => {
+  const { Platform } = await import("obsidian");
+  const previous = Platform.isMobile;
+  const { plugin, notes, process } = fixture();
+  vi.useFakeTimers();
+  vi.stubGlobal("window", globalThis);
+  try {
+    Object.assign(Platform, { isMobile: device === "mobile" });
+    const labels: string[] = [];
+    const status = {
+      show: vi.fn(), hide: vi.fn(), empty: vi.fn(), remove: vi.fn(),
+      createEl: () => ({ createSpan: ({ text }: { text: string }) => { labels.push(text); return { isConnected: false }; } }),
+    };
+    Object.assign(plugin, { addStatusBarItem: () => status });
+    Object.assign(plugin.app, { saveLocalStorage: vi.fn() });
+    vi.setSystemTime(new Date(2026, 11, 6, 8, 40));
+    plugin.data.activityTimerEnabled = true;
+    await plugin.syncDay(sunday);
+    const timer = plugin.activityTimer;
+    timer.start("Walk", true, 180);
+    notes.set(sunday, original.replace("09:00", "09:30"));
+    await vi.advanceTimersByTimeAsync(20 * 60000 + 1);
+    expect(process).not.toHaveBeenCalled();
+    expect(labels.includes("Review recording")).toBe(device === "desktop");
+    const stopped = timer["current"]!;
+    expect(stopped.stopped).toBeDefined();
+    const normal = process.getMockImplementation()!;
+    process.mockImplementation(async (file, transform) => {
+      const result = await normal(file, transform);
+      vi.spyOn(plugin.app.vault, "read").mockRejectedValueOnce(new Error("Refresh failed"));
+      return result;
+    });
+    await timer["save"](stopped, stopped.start, 20);
+    expect(timer.active).toBe(false);
+    expect(process).toHaveBeenCalledOnce();
+    expect(notes.get(sunday)?.match(/Walk/g)).toHaveLength(1);
+  } finally {
+    plugin.activityTimer.dispose();
+    Object.assign(Platform, { isMobile: previous });
     vi.useRealTimers();
     vi.unstubAllGlobals();
   }

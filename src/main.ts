@@ -3,7 +3,7 @@ import { timerLabels } from "./ui/timer-labels";
 import { confirmSlot } from "./ui/calendar/confirm-slot";
 import { GettingStarted } from "./ui/getting-started";
 import { FocusModal } from "./ui/focus-modal";
-import { currentTimerTask } from "./domain/activity-timer";
+import { currentTimerTask, type Recording } from "./domain/activity-timer";
 import { currentFocusTask } from "./domain/focus";
 import { SeriesManager } from "./ui/series-manager";
 import { activeSegment, type SeriesEdit } from "./notes/series";
@@ -241,6 +241,10 @@ export default class TaskTimePlugin extends Plugin {
     return this.tasks.recoverRepeat(message => confirmAction(this.app, "Recover repeat record?", message, "Recover"));
   }
 
+  syncTimerDay(day: string) { return this.tasks.syncTimerDay(day); }
+  saveRecording(recording: Recording, start: number, duration: number, auto: boolean) {
+    return this.tasks.saveRecording(recording, start, duration, auto);
+  }
   async syncDay(date: string) { return this.tasks.syncDay(date); }
   syncInsightDays(dates: Iterable<string>, isCurrent: () => boolean) { return this.tasks.syncInsightDays(dates, isCurrent); }
   syncDays(dates: Iterable<string>) { return this.tasks.syncDays(dates); }

@@ -2635,7 +2635,7 @@ var RepeatPreview = class {
     this.error = "";
     this.days = /* @__PURE__ */ new Map();
   }
-  async refresh(vault, data, report) {
+  async refresh(vault, data, report, strict = false) {
     const path = data.repeatsEnabled ? data.repeatNotePath : "";
     let rules = [];
     let message = "";
@@ -2645,6 +2645,7 @@ var RepeatPreview = class {
       if (!this.error && path === this.path && source === this.source) return false;
       if (path) rules = parseRepeatRules(source);
     } catch (error) {
+      if (strict) throw error;
       message = "Repeat preview unavailable. " + (error instanceof Error ? error.message : String(error));
     }
     if (message && message !== this.error) report(message);
@@ -3363,6 +3364,54 @@ async function applyCategoryUpdates(vault, writes, current) {
   }
 }
 
+// src/application/note-move.ts
+async function moveBetweenNotes(vault, destination2, source, guard) {
+  const paths = new Map([destination2, source].map(({ file }) => [file, file.path]));
+  const review = () => new Error("Move interrupted. Check " + source.file.path + " and " + destination2.file.path + " before retrying.");
+  const checkFile = ({ file }) => {
+    if (file.path !== paths.get(file) || vault.getFileByPath && vault.getFileByPath(file.path) !== file) throw review();
+  };
+  const read = async (write) => {
+    const text = await vault.read(write.file).catch(() => {
+      throw review();
+    });
+    checkFile(write);
+    return text;
+  };
+  const apply = async (write) => {
+    let attempted = false;
+    try {
+      await vault.process(write.file, (latest) => {
+        guard();
+        checkFile(write);
+        if (latest !== write.before) throw review();
+        attempted = true;
+        return write.after;
+      });
+    } catch (error) {
+      const actual = await read(write);
+      if (attempted && actual === write.after) return;
+      if (actual !== write.before) throw review();
+      if (write === source) {
+        try {
+          await vault.process(destination2.file, (latest) => {
+            checkFile(destination2);
+            if (latest !== destination2.after) throw review();
+            return destination2.before;
+          });
+        } catch (e) {
+          throw review();
+        }
+      }
+      throw error;
+    }
+  };
+  await apply(destination2);
+  if (await read(destination2) !== destination2.after) throw review();
+  await apply(source);
+  if (await read(destination2) !== destination2.after) throw review();
+}
+
 // src/application/schedule-undo.ts
 var ScheduleUndo = class {
   constructor(writes, dates2, signature) {
@@ -3503,8 +3552,8 @@ var TaskService = class {
   get data() {
     return this.host.getData();
   }
-  refreshPreview() {
-    return this.preview.refresh(this.app.vault, this.data, (message) => this.report(message));
+  refreshPreview(strict = false) {
+    return this.preview.refresh(this.app.vault, this.data, (message) => this.report(message), strict);
   }
   displayDay(date, includeHidden = false) {
     const entries = this.plans.get(date);
@@ -3623,7 +3672,12 @@ ${this.data.weekStartsOn}`;
   syncInsightDays(dates2, isCurrent) {
     return this.syncBatch([...dates2], void 0, isCurrent);
   }
-  syncBatch(days, paths, insightActive) {
+  async syncTimerDay(day) {
+    const signature = this.signature();
+    await this.syncBatch([day], void 0, void 0, true);
+    if (signature !== this.signature()) throw new Error("Note settings changed. Review the timer.");
+  }
+  syncBatch(days, paths, insightActive, strict = false) {
     return this.enqueue(async () => {
       if (insightActive && !insightActive()) return;
       if (paths) {
@@ -3649,7 +3703,7 @@ ${this.data.weekStartsOn}`;
         days.push(...affected);
         if (!days.length && !paths.has(this.data.repeatNotePath)) return;
       }
-      const rulesChanged = await this.refreshPreview();
+      const rulesChanged = await this.refreshPreview(strict);
       const changed = /* @__PURE__ */ new Set();
       let failed = false;
       for (const day of days) {
@@ -3663,6 +3717,7 @@ ${this.data.weekStartsOn}`;
           const emptyFirstRead = !before && !(after == null ? void 0 : after.length) && (weekly || !this.data.repeatsEnabled);
           if (!emptyFirstRead && !sameEntries(before, after) || weekly && errorBefore !== this.weeklyErrors.get(key2)) changed.add(day);
         } catch (error) {
+          if (strict) throw error;
           if (insightActive) {
             failed = true;
             break;
@@ -3751,9 +3806,7 @@ ${this.data.weekStartsOn}`;
         void 0,
         true,
         void 0,
-        void 0,
-        void 0,
-        { existingOnly, current, expectedFile }
+        { automatic: { existingOnly, current, expectedFile } }
       )) break;
       saved++;
     }
@@ -3761,7 +3814,7 @@ ${this.data.weekStartsOn}`;
   }
   /** Internal storage primitive for a single explicitly supplied occurrence. No expansion. */
   saveRepeatCopy(link, day, input, nested) {
-    return this.mutate(null, day, void 0, { ...input, id: "" }, void 0, true, nested, link);
+    return this.mutate(null, day, void 0, { ...input, id: "" }, void 0, true, nested, { occurrence: link });
   }
   recoverRepeat(confirm) {
     const signature = this.signature();
@@ -3857,7 +3910,7 @@ ${this.data.weekStartsOn}`;
       return Promise.resolve(false);
     }
     const link = { id: crypto.randomUUID(), date };
-    return this.mutate(original2 ? date : null, date, original2, item, void 0, true, nested, link, pattern);
+    return this.mutate(original2 ? date : null, date, original2, item, void 0, true, nested, { occurrence: link, pattern });
   }
   updateSchedule(item, action) {
     const signature = this.signature();
@@ -3882,7 +3935,9 @@ ${this.data.weekStartsOn}`;
       }
     });
   }
-  async mutate(from, to, original2, change, child, allowAnyDate = false, nested, occurrence, pattern, automatic) {
+  async mutate(from, to, original2, change, child, allowAnyDate = false, nested, options = {}) {
+    const { pattern, automatic, timer } = options;
+    let occurrence = options.occurrence;
     const signature = this.signature();
     return this.enqueue(async () => {
       var _a, _b, _c, _d, _e;
@@ -3946,13 +4001,15 @@ ${this.data.weekStartsOn}`;
         if (from && !sourceFile) throw new Error("The source note is missing. The task was not changed.");
         const scheduling = change && !change.allDay && !isWeeklyKey(to) && (!original2 || from !== to || original2.allDay || change.start !== original2.start || change.duration !== original2.duration);
         const checkPreview = async (entries) => {
-          if (!scheduling || !change || !this.data.repeatsEnabled || !this.data.repeatNotePath) return;
+          if (!scheduling && !timer || !change || !this.data.repeatsEnabled || !this.data.repeatNotePath) return entries;
           const rules = parseRepeatRules(await this.app.vault.read(ruleFile(this.app.vault, this.data)));
           guard();
-          const projected = mergeDay(to, entries, rules).filter((item) => item.repeat && !item.allDay);
+          const plan = mergeDay(to, entries, rules);
+          const projected = plan.filter((item) => item.repeat && !item.allDay);
           if (findOverlap(projected, change.start, change.duration, occurrence && "repeat:" + occurrenceKey(occurrence))) {
             throw new Error("A repeating entry occupies that time. Choose another time.");
           }
+          return plan;
         };
         if (scheduling && from !== to && this.data.repeatsEnabled && this.data.repeatNotePath) {
           const existing = await findDailyNote(to, this.context());
@@ -3974,9 +4031,16 @@ ${this.data.weekStartsOn}`;
         const entry = original2 ? (from && isWeeklyKey(from) ? locateWeeklyEntry : locateEntry)(sourceText, sourceHeading, original2) : void 0;
         const targetText = (sourceFile == null ? void 0 : sourceFile.path) === targetFile.path ? sourceText : await this.app.vault.read(targetFile);
         guard();
-        if (scheduling && change) {
+        if ((scheduling || timer) && change) {
           const entries = readAllEntries(targetText, heading2);
-          await checkPreview(entries);
+          const plan = await checkPreview(entries);
+          if (timer) {
+            const r = timer.recording;
+            if (timer.auto && scheduledStop(r, plan) !== r.stopped) {
+              throw new Error("The next activity changed. Review the recording.");
+            }
+            timerTarget(r, this.data, plan, change.start, change.duration);
+          }
           const conflict = findOverlap(entries.filter((item) => !item.allDay), change.start, change.duration, from === to ? entry == null ? void 0 : entry.id : void 0);
           if (conflict && !this.acceptsEntry(conflict)) {
             throw new Error("That time is occupied by an entry hidden by your timed task format. Check the daily note.");
@@ -4030,9 +4094,16 @@ ${this.data.weekStartsOn}`;
           }
           writes.push({ file, before, after });
         };
-        if (repeat) await write(repeat.file, repeat.before, repeat.pending);
-        await write(targetFile, targetText, updated);
-        if (from !== to && entry && sourceFile) await write(sourceFile, sourceText, replaceEntry(sourceText, entry, null));
+        const moving = from !== to && !!entry && !!sourceFile;
+        if (moving) {
+          const destination2 = { file: targetFile, before: targetText, after: updated };
+          const source = { file: sourceFile, before: sourceText, after: replaceEntry(sourceText, entry, null) };
+          await moveBetweenNotes(this.app.vault, destination2, source, guard);
+          writes.push(destination2, source);
+        } else {
+          if (repeat) await write(repeat.file, repeat.before, repeat.pending);
+          await write(targetFile, targetText, updated);
+        }
         if (repeat) {
           if (occurrence && await this.app.vault.read(targetFile) !== updated) {
             uncertainWrite = true;
@@ -4049,13 +4120,20 @@ ${this.data.weekStartsOn}`;
           Array.from(/* @__PURE__ */ new Set([(_d = from != null ? from : (_c = preview == null ? void 0 : preview.occurrence) == null ? void 0 : _c.date) != null ? _d : to, to])),
           signature
         ) : void 0;
-        if (repeat) {
+        if (repeat || moving || timer) {
           writes.length = 0;
         }
         guard();
         if (repeat) await this.refreshPreview();
-        if (from) await this.readDay(from);
-        if (from !== to) await this.readDay(to);
+        for (const day of /* @__PURE__ */ new Set([from, to])) {
+          if (!day) continue;
+          try {
+            await this.readDay(day);
+          } catch (error) {
+            if (!moving && !timer) throw error;
+            this.report(error);
+          }
+        }
         if (!automatic) this.lastSchedule = undo;
         this.host.onChange();
         if (!automatic && this.host.onCommit) {
@@ -4099,6 +4177,23 @@ ${this.data.weekStartsOn}`;
         return false;
       }
     });
+  }
+  saveRecording(recording, start, duration2, auto) {
+    var _a;
+    const { day, name, event } = recording;
+    const target = timerTarget(recording, this.data, this.getPlan(day), start, duration2);
+    const original2 = target && ((_a = this.plans.get(day)) == null ? void 0 : _a.find((entry) => entry.id === target.id));
+    const activity = { ...target != null ? target : { id: "", name, plainBullet: event }, start, duration: duration2 };
+    return this.mutate(
+      target ? day : null,
+      day,
+      original2,
+      activity,
+      void 0,
+      false,
+      void 0,
+      { timer: { recording, auto } }
+    );
   }
   async addActivity(date, input, nested) {
     return this.mutate(null, date, void 0, { ...input, id: "" }, void 0, false, nested);
@@ -16327,7 +16422,6 @@ var ActivityTimer = class {
     return this.pendingRead = this.pullTimer(this.shared);
   }
   async pullTimer(shared) {
-    var _a;
     this.reading = true;
     this.retry = false;
     try {
@@ -16335,16 +16429,14 @@ var ActivityTimer = class {
       this.syncError = "";
       if (!changed || this.disposed || !this.plugin.data.activityTimerSync) return;
       const r = shared.recording;
-      if ((r == null ? void 0 : r.stopNext) && (!r.stopped || shared.requested)) await this.plugin.syncDay(r.day);
+      if ((r == null ? void 0 : r.stopNext) && !r.stopped) await this.plugin.syncDay(r.day);
       if (this.disposed) return;
       this.reading = false;
       this.current = r;
       this.update();
       this.refresh();
       if ((r == null ? void 0 : r.stopped) && shared.requested && shared.owner) {
-        const cutoff = scheduledStop(r, (_a = this.plugin.timerSchedule(r.day)) != null ? _a : []);
-        const stopped = cutoff && cutoff < r.stopped ? { ...r, stopped: cutoff } : r;
-        if (await this.store(stopped)) await this.save(stopped, r.start, recordedMinutes(stopped));
+        if (await this.store(r)) await this.save(r, r.start, recordedMinutes(r), "requested");
       }
     } catch (error) {
       this.reportSync(error);
@@ -16508,7 +16600,7 @@ var ActivityTimer = class {
       const stopped = { ...r, stopped: at };
       const remote = !!this.shared && !this.shared.owner;
       void this.store(stopped, remote).then((ok) => {
-        if (ok && !remote) void this.save(stopped, r.start, recordedMinutes(stopped), true);
+        if (ok && !remote) void this.save(stopped, r.start, recordedMinutes(stopped), "automatic");
       });
       return;
     } else if (now >= r.deadline) {
@@ -16775,8 +16867,9 @@ var ActivityTimer = class {
       this.finishing = false;
     }
   }
-  async save(r, start, duration2, automatic = false) {
+  async save(r, start, duration2, mode = "manual") {
     var _a;
+    const automatic = mode !== "manual";
     if (this.reading) await this.pendingRead;
     if (this.busy || this.current !== r || !r.stopped || this.disposed) return;
     this.busy = true;
@@ -16784,18 +16877,24 @@ var ActivityTimer = class {
     let committed = false;
     try {
       const plugin = this.plugin;
-      await plugin.syncDays([r.day]);
+      await plugin.syncTimerDay(r.day);
       if (this.disposed) return;
-      if (automatic && scheduledStop(r, (_a = plugin.timerSchedule(r.day)) != null ? _a : []) !== r.stopped) {
-        throw new Error("Your schedule changed. Review the recording before saving.");
+      let recording = r;
+      if (automatic) {
+        const cutoff = scheduledStop(r, (_a = plugin.timerSchedule(r.day)) != null ? _a : []);
+        if (mode === "requested" && cutoff && cutoff < r.stopped) {
+          recording = { ...r, stopped: cutoff };
+          duration2 = recordedMinutes(recording);
+        }
+        if (cutoff !== recording.stopped) throw new Error("Your schedule changed. Review the recording before saving.");
       }
-      const target = timerTarget(r, plugin.data, plugin.getPlan(r.day), start, duration2);
+      timerTarget(recording, plugin.data, plugin.getPlan(r.day), start, duration2);
       if (shared) {
         await shared.claimSave();
         await shared.check();
         if (this.disposed) return;
       }
-      const saved = target ? await plugin.saveActivityEdit(r.day, r.day, { ...target, start, duration: duration2 }) : await plugin.addActivity(r.day, { name: r.name, plainBullet: r.event, start, duration: duration2 });
+      const saved = await plugin.saveRecording(recording, start, duration2, automatic);
       if (saved) {
         committed = true;
         shared == null ? void 0 : shared.saved();
@@ -17052,6 +17151,12 @@ var TaskTimePlugin = class extends import_obsidian38.Plugin {
   }
   recoverRepeat() {
     return this.tasks.recoverRepeat((message) => confirmAction(this.app, "Recover repeat record?", message, "Recover"));
+  }
+  syncTimerDay(day) {
+    return this.tasks.syncTimerDay(day);
+  }
+  saveRecording(recording, start, duration2, auto) {
+    return this.tasks.saveRecording(recording, start, duration2, auto);
   }
   async syncDay(date) {
     return this.tasks.syncDay(date);

@@ -4,9 +4,13 @@ Plan timed and all-day activities in Day, Week and Cycle. Daily Notes and option
 
 This standalone TaskTime plugin uses the `tasktime` plugin ID and `.obsidian/plugins/tasktime/` folder. Its default Daily Note heading is `TaskTime`; choose any existing heading in settings to read tasks from your current notes.
 
-**[New in 1.3.0](releases/1.3.0.md)** · [Activity timer](#activity-timer) · [Mobile controls](#find-the-controls) · [Touch gestures](#move-resize-and-schedule) · [Blocks layout](#blocks-layout) · [Category icons](#category-icons) · [Task status](#task-status-indicators) · [Focus mode](#focus-mode)
+**[New in 1.3.1](releases/1.3.1.md)** · [Activity timer](#activity-timer) · [Mobile controls](#find-the-controls) · [Touch gestures](#move-resize-and-schedule) · [Blocks layout](#blocks-layout) · [Category icons](#category-icons) · [Task status](#task-status-indicators) · [Focus mode](#focus-mode)
 
 [Time strip](#day-week-and-cycle-progress) · [Duplicate and undo](#duplicate-and-undo) · [Appearance previews](#appearance-previews) · [Drag to select a duration](#drag-to-select-a-duration) · [Choose your weekend](#weekend-days) · [Set exact day hours](#day-hours) · [Understand partial blocks](#partial-blocks) · [Privacy and network access](#privacy-and-network-access)
+
+## Upgrading to 1.3.1
+
+No migration is needed from 1.3.0. If a move is interrupted, check both notes before retrying. TaskTime keeps the destination copy when it cannot confirm that the original is intact.
 
 ## Upgrading to 1.3.0
 
@@ -313,7 +317,7 @@ By default, one running or unsaved recording is kept in vault-local storage on t
 
 **Sync activity timer across devices** is off by default. Enable it in **Planning → Activity timer** on each device using the same vault and Daily Note settings. Finish any existing local recording first. Your vault sync service must include `ActivityTimer.json` beside `data.json` in the plugin folder (normally `.obsidian/plugins/tasktime/`). Use the same configuration folder on both devices and ensure your sync service includes hidden folders and this JSON file. When sync is enabled and `ActivityTimer.json` is missing, TaskTime migrates a valid `TaskTime Timer.json` from the plugin folder or, for earlier versions, the vault root. The file contains the current activity name and tags, timing, entry type and note settings in plain text. A finished or discarded timer leaves only a format identifier and session ID.
 
-Start on one device and open TaskTime on another. After the file arrives, the elapsed time updates locally every second. Tap **Done** to stop the timer and save to the Daily Note on the device you are using, even if the starting device is offline. Done clears the timer on other devices when they sync. If the recording is too short or overlaps another entry, review and save it on the device where you tapped Done. The unsaved review stays local, including if you choose Continue. Automatic saves at the next scheduled activity still use the starting device. If another device is saving, wait for sync. An interrupted save can be retried after a minute. Check the Daily Note before retrying. Discarding a running shared timer clears it for everyone.
+Start on one device and open TaskTime on another. After the file arrives, the elapsed time updates locally every second. Tap **Done** to stop the timer and save to the Daily Note on the device you are using, even if the starting device is offline. Done clears the timer on other devices when they sync. If the recording is too short or overlaps another entry, review and save it on the device where you tapped Done. The unsaved review stays local, including if you choose Continue. The starting device handles automatic saves. It can shorten a recording to an earlier booking. If the next booking moved later, disappeared or cannot be verified, choose **Review** to check the recording before saving. If another device is saving, wait for sync. An interrupted save can be retried after a minute. Check the Daily Note before retrying. Discarding a running shared timer clears it for everyone.
 
 Wait for vault sync before switching devices or starting another timer. Independent offline starts or saves can conflict because a file sync service cannot lock both devices. Turning timer sync off disconnects that device without deleting the shared timer. Re-enable it to reconnect.
 
@@ -703,7 +707,7 @@ The overview uses one strip to show category shares for the cycle, selected week
 
 The panel follows your desktop placement preference and stacks below the grid in narrow panes and on mobile. Drag the divider to resize. TaskTime remembers the size on this device. Hide the panel from the overview or toggle **Details panel** in View options. Selecting a week or date brings it back.
 
-Use **+** to add to the selected date. Drag the grip on a daily entry onto another date to keep its time or all-day status. In Tasks mode, select a week or clear the date selection to see the weekly note shelf when **Weekly Tasks** is enabled and visible. Drop a weekly item onto any Cycle date to move it to that Daily Note as an all-day task. Use **Schedule** to assign a time. Drop a daily entry onto Weekly Tasks to return it to the selected week's note. TaskTime asks before creating a missing destination note. Browsing alone creates no notes.
+Use **+** to add to the selected date. Drag the grip on a daily entry onto another date to keep its time or all-day status. In Tasks mode, select a week or clear the date selection to see the weekly note shelf when **Weekly Tasks** is enabled and visible. Drop a weekly item directly onto any Cycle date, even in another week, to move it to that Daily Note as an all-day task. The Week planner and transfers back to Weekly Tasks stay within the Weekly Note’s week. Use **Schedule** to assign a time. Drop a daily entry onto Weekly Tasks to return it to the selected week's note. TaskTime asks before creating a missing destination note. Browsing alone creates no notes.
 
 ### Read the overview
 

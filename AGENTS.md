@@ -24,7 +24,8 @@ TaskTime plans tasks and events in Obsidian across Day, Week and optional Cycle.
 - Before retiring legacy data, write a non-overwriting Markdown recovery archive. Failure stops migration before replacing `data.json`. Leave historical backups alone.
 - `note.ts` owns time-range grammar and heading boundaries. `note-store.ts` reads timed entries under the schedule heading and top-level untimed checkboxes throughout the Daily Note, retaining exact parent and indented child content. Preserve frontmatter, fences, and unrelated prose.
 - Entry IDs are memory-only, tied to the exact read. `locateEntry` tolerates unrelated edits but rejects changed or ambiguous entries. Never guess identity.
-- `application/task-service.ts` serializes reads and mutations; `main.ts` exposes the public task-operation facade. Re-read both notes and use `vault.process` with exact-text guards. Cross-note moves write destination first, then remove source; failures conditionally roll back without overwriting external edits.
+- `application/task-service.ts` serializes reads and mutations; `main.ts` exposes the public task-operation facade. Re-read both notes and use `vault.process` with exact-text guards. For cross-note moves, verify the destination before removing the source. Roll back only if the source is confirmed intact and the destination still matches the write. Preserve uncertain copies for review.
+- Timer saves require a successful schedule refresh. Check automatic stops against the next booking again in the guarded mutation, including requests from synced devices.
 - Confirm creation of missing notes for additions and moves. Use only the selected provider. Journals may prompt for a template or path after confirmation. Background reads never create notes.
 - Treat Tasks metadata as text. The Daily Note sets the calendar day; do not rewrite embedded due dates or invoke recurrence/completion automation.
 - Validate timed writes in integer minutes from midnight, at least 10 minutes long and ending by midnight. The reader also accepts shorter ranges. Reject scheduling conflicts, including hidden entries and repeat previews. Preserve existing overlaps.
@@ -100,7 +101,7 @@ TaskTime plans tasks and events in Obsidian across Day, Week and optional Cycle.
 ## Weekly Note planning
 
 - Weekly tasks are opt-in, scoped to `weeklyTaskHeading` and use Periodic Notes/Calendar or the selected weekly Journals journal. Provider period boundaries must match TaskTime; never fall back to another provider.
-- notes/weekly-store.ts reads scoped entries; integrations/weekly-notes.ts resolves provider files; weekly: endpoints and caches are transient. Reuse guarded note transactions for both directions. Weekly-to-daily moves stay in the selected week; daily-to-weekly moves remove time only, preserving tags, dates and children.
+- notes/weekly-store.ts reads scoped entries; integrations/weekly-notes.ts resolves provider files; weekly: endpoints and caches are transient. Reuse guarded note transactions for both directions. Weekly transfers stay in the Weekly Note’s week, except that dropping a weekly entry on a Cycle date can move it to any displayed date as an all-day task. Daily-to-weekly moves remove the time and preserve tags, dates and children.
 - Keep the collapsible weekly shelf independent of daily task-pane visibility. Dated weekly tasks do not auto-schedule. Missing weekly notes require confirmation; reads never create them.
 
 - Weekly shelf Add task uses ActivityModal in weekly mode and the guarded weekly endpoint. Wiki links resolve relative to the weekly source. Daily list group targets preserve time; explicit All-day sections convert. Keep list grips independent of the weekly integration switch.

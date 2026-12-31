@@ -83,7 +83,7 @@ export class ActivityTimer {
       this.syncError = "";
       if (!changed || this.disposed || !this.plugin.data.activityTimerSync) return;
       const r = shared.recording;
-      if (r?.stopNext && (!r.stopped || shared.requested)) await this.plugin.syncDay(r.day);
+      if (r?.stopNext && !r.stopped) await this.plugin.syncDay(r.day);
       if (this.disposed) return;
       this.reading = false;
       this.current = r;
@@ -92,9 +92,7 @@ export class ActivityTimer {
       if (r?.stopped && shared.requested && shared.owner) {
         // Consume the request before saving. A restart during the write
         // leaves an explicit review, never a second automatic submission.
-        const cutoff = scheduledStop(r, this.plugin.timerSchedule(r.day) ?? []);
-        const stopped = cutoff && cutoff < r.stopped ? { ...r, stopped: cutoff } : r;
-        if (await this.store(stopped)) await this.save(stopped, r.start, recordedMinutes(stopped));
+        if (await this.store(r)) await this.save(r, r.start, recordedMinutes(r), "requested");
       }
     } catch (error) {
       this.reportSync(error);
@@ -259,7 +257,7 @@ export class ActivityTimer {
       const stopped = { ...r, stopped: at };
       const remote = !!this.shared && !this.shared.owner;
       void this.store(stopped, remote).then(ok => {
-        if (ok && !remote) void this.save(stopped, r.start, recordedMinutes(stopped), true);
+        if (ok && !remote) void this.save(stopped, r.start, recordedMinutes(stopped), "automatic");
       });
       return;
     } else if (now >= r.deadline) {
@@ -531,7 +529,8 @@ export class ActivityTimer {
     }
   }
 
-  private async save(r: Recording, start: number, duration: number, automatic = false) {
+  private async save(r: Recording, start: number, duration: number, mode: "manual" | "automatic" | "requested" = "manual") {
+    const automatic = mode !== "manual";
     if (this.reading) await this.pendingRead;
     if (this.busy || this.current !== r || !r.stopped || this.disposed) return;
     this.busy = true;
@@ -539,20 +538,25 @@ export class ActivityTimer {
     let committed = false;
     try {
       const plugin = this.plugin;
-      await plugin.syncDays([r.day]);
+      await plugin.syncTimerDay(r.day);
       if (this.disposed) return;
-      if (automatic && scheduledStop(r, plugin.timerSchedule(r.day) ?? []) !== r.stopped) {
-        throw new Error("Your schedule changed. Review the recording before saving.");
+      let recording = r;
+      if (automatic) {
+        const cutoff = scheduledStop(r, plugin.timerSchedule(r.day) ?? []);
+        // A peer may have seen a later booking. Never extend a stopped recording.
+        if (mode === "requested" && cutoff && cutoff < r.stopped) {
+          recording = { ...r, stopped: cutoff };
+          duration = recordedMinutes(recording);
+        }
+        if (cutoff !== recording.stopped) throw new Error("Your schedule changed. Review the recording before saving.");
       }
-      const target = timerTarget(r, plugin.data, plugin.getPlan(r.day), start, duration);
+      timerTarget(recording, plugin.data, plugin.getPlan(r.day), start, duration);
       if (shared) {
         await shared.claimSave();
         await shared.check();
         if (this.disposed) return;
       }
-      const saved = target
-        ? await plugin.saveActivityEdit(r.day, r.day, { ...target, start, duration })
-        : await plugin.addActivity(r.day, { name: r.name, plainBullet: r.event, start, duration });
+      const saved = await plugin.saveRecording(recording, start, duration, automatic);
       if (saved) {
         committed = true;
         shared?.saved();

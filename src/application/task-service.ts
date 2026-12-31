@@ -1,10 +1,12 @@
 import { applyCategoryUpdates, planCategoryUpdates, type CategoryWrite } from "./category-update";
+import { moveBetweenNotes } from "./note-move";
 import { ScheduleUndo, type NoteWrite } from "./schedule-undo";
 import { duplicatePreset } from "../domain/duplicate";
 import type { App, TFile } from "obsidian";
 import { Notice } from "obsidian";
 import type { Activity, TaskTimeData } from "../core/types";
 import { firstOccurrence } from "../domain/recurrence";
+import { scheduledStop, timerTarget, type Recording } from "../domain/activity-timer";
 import { validActivityInput } from "../domain/activity-input";
 import { dateKey, findOverlap } from "../domain/plan";
 import { endpointDate, isWeeklyKey, weekDays, weeklyKey, weekStart } from "../domain/weekly";
@@ -87,8 +89,8 @@ export class TaskService {
   constructor(private host: TaskServiceHost) { }
   private get app() { return this.host.getApp(); }
   private get data() { return this.host.getData(); }
-  private refreshPreview() {
-    return this.preview.refresh(this.app.vault, this.data, message => this.report(message));
+  private refreshPreview(strict = false) {
+    return this.preview.refresh(this.app.vault, this.data, message => this.report(message), strict);
   }
   private displayDay(date: string, includeHidden = false) {
     const entries = this.plans.get(date);
@@ -169,7 +171,13 @@ export class TaskService {
     return this.syncBatch([...dates], undefined, isCurrent);
   }
 
-  private syncBatch(days: string[], paths?: ReadonlySet<string>, insightActive?: () => boolean) {
+  async syncTimerDay(day: string) {
+    const signature = this.signature();
+    await this.syncBatch([day], undefined, undefined, true);
+    if (signature !== this.signature()) throw new Error("Note settings changed. Review the timer.");
+  }
+
+  private syncBatch(days: string[], paths?: ReadonlySet<string>, insightActive?: () => boolean, strict = false) {
     return this.enqueue(async () => {
       if (insightActive && !insightActive()) return;
       if (paths) {
@@ -196,7 +204,7 @@ export class TaskService {
         days.push(...affected);
         if (!days.length && !paths.has(this.data.repeatNotePath)) return;
       }
-      const rulesChanged = await this.refreshPreview();
+      const rulesChanged = await this.refreshPreview(strict);
       const changed = new Set<string>();
       let failed = false;
       for (const day of days) {
@@ -210,6 +218,7 @@ export class TaskService {
           const emptyFirstRead = !before && !after?.length && (weekly || !this.data.repeatsEnabled);
           if ((!emptyFirstRead && !sameEntries(before, after)) || (weekly && errorBefore !== this.weeklyErrors.get(key))) changed.add(day);
         } catch (error) {
+          if (strict) throw error;
           if (insightActive) { failed = true; break; }
           this.report(error);
         }
@@ -280,8 +289,8 @@ export class TaskService {
     let saved = 0;
     for (const item of due) {
       if (!current()) break;
-      if (!await this.mutate(day, day, undefined, item, undefined, true, undefined, undefined, undefined,
-        { existingOnly, current, expectedFile })) break;
+      if (!await this.mutate(day, day, undefined, item, undefined, true, undefined,
+        { automatic: { existingOnly, current, expectedFile } })) break;
       saved++;
     }
     return { saved, total: due.length };
@@ -289,7 +298,7 @@ export class TaskService {
 
   /** Internal storage primitive for a single explicitly supplied occurrence. No expansion. */
   saveRepeatCopy(link: OccurrenceRef, day: string, input: Omit<Activity, "id">, nested?: string) {
-    return this.mutate(null, day, undefined, { ...input, id: "" }, undefined, true, nested, link);
+    return this.mutate(null, day, undefined, { ...input, id: "" }, undefined, true, nested, { occurrence: link });
   }
 
   recoverRepeat(confirm: (message: string) => Promise<boolean>) {
@@ -390,7 +399,7 @@ export class TaskService {
       return Promise.resolve(false);
     }
     const link = { id: crypto.randomUUID(), date };
-    return this.mutate(original ? date : null, date, original, item, undefined, true, nested, link, pattern);
+    return this.mutate(original ? date : null, date, original, item, undefined, true, nested, { occurrence: link, pattern });
   }
 
   updateSchedule(item: Activity, action: "skip" | "undo" | "stop") {
@@ -414,7 +423,10 @@ export class TaskService {
     });
   }
 
-  private async mutate(from: string | null, to: string, original: NoteEntry | undefined, change: Activity | null, child?: { line: number; done: boolean }, allowAnyDate = false, nested?: string, occurrence?: OccurrenceRef, pattern?: Pattern, automatic?: CopyGuard): Promise<boolean> {
+  private async mutate(from: string | null, to: string, original: NoteEntry | undefined, change: Activity | null, child?: { line: number; done: boolean }, allowAnyDate = false, nested?: string,
+    options: { occurrence?: OccurrenceRef; pattern?: Pattern; automatic?: CopyGuard; timer?: { recording: Recording; auto: boolean } } = {}): Promise<boolean> {
+    const { pattern, automatic, timer } = options;
+    let occurrence = options.occurrence;
     const signature = this.signature();
     return this.enqueue(async () => {
       let uncertainWrite = false;
@@ -475,13 +487,15 @@ export class TaskService {
         const scheduling = change && !change.allDay && !isWeeklyKey(to) && (!original || from !== to ||
           original.allDay || change.start !== original.start || change.duration !== original.duration);
         const checkPreview = async (entries: NoteEntry[]) => {
-          if (!scheduling || !change || !this.data.repeatsEnabled || !this.data.repeatNotePath) return;
+          if ((!scheduling && !timer) || !change || !this.data.repeatsEnabled || !this.data.repeatNotePath) return entries;
           const rules = parseRepeatRules(await this.app.vault.read(ruleFile(this.app.vault, this.data)));
           guard();
-          const projected = mergeDay(to, entries, rules).filter(item => item.repeat && !item.allDay);
+          const plan = mergeDay(to, entries, rules);
+          const projected = plan.filter(item => item.repeat && !item.allDay);
           if (findOverlap(projected, change.start, change.duration, occurrence && "repeat:" + occurrenceKey(occurrence))) {
             throw new Error("A repeating entry occupies that time. Choose another time.");
           }
+          return plan;
         };
         // Check an unvisited destination before offering to create its note.
         if (scheduling && from !== to && this.data.repeatsEnabled && this.data.repeatNotePath) {
@@ -503,9 +517,18 @@ export class TaskService {
         const entry = original ? (from && isWeeklyKey(from) ? locateWeeklyEntry : locateEntry)(sourceText, sourceHeading, original) : undefined;
         const targetText = sourceFile?.path === targetFile.path ? sourceText : await this.app.vault.read(targetFile);
         guard();
-        if (scheduling && change) {
+        if ((scheduling || timer) && change) {
           const entries = readAllEntries(targetText, heading);
-          await checkPreview(entries);
+          const plan = await checkPreview(entries);
+          // The note may have changed during the sync claim or a creation prompt.
+          // The exact-text write guard below binds this check to the saved revision.
+          if (timer) {
+            const r = timer.recording;
+            if (timer.auto && scheduledStop(r, plan) !== r.stopped) {
+              throw new Error("The next activity changed. Review the recording.");
+            }
+            timerTarget(r, this.data, plan, change.start, change.duration);
+          }
           const conflict = findOverlap(entries.filter(item => !item.allDay), change.start, change.duration, from === to ? entry?.id : undefined);
           if (conflict && !this.acceptsEntry(conflict)) {
             throw new Error("That time is occupied by an entry hidden by your timed task format. Check the daily note.");
@@ -561,10 +584,16 @@ export class TaskService {
           }
           writes.push({ file, before, after });
         };
-        if (repeat) await write(repeat.file, repeat.before, repeat.pending);
-        // Destination first so a failed write cannot remove the original.
-        await write(targetFile, targetText, updated);
-        if (from !== to && entry && sourceFile) await write(sourceFile, sourceText, replaceEntry(sourceText, entry, null));
+        const moving = from !== to && !!entry && !!sourceFile;
+        if (moving) {
+          const destination = { file: targetFile, before: targetText, after: updated };
+          const source = { file: sourceFile, before: sourceText, after: replaceEntry(sourceText, entry, null) };
+          await moveBetweenNotes(this.app.vault, destination, source, guard);
+          writes.push(destination, source);
+        } else {
+          if (repeat) await write(repeat.file, repeat.before, repeat.pending);
+          await write(targetFile, targetText, updated);
+        }
         if (repeat) {
           if (occurrence && await this.app.vault.read(targetFile) !== updated) {
             uncertainWrite = true;
@@ -579,13 +608,19 @@ export class TaskService {
           (scheduling || !original || from !== to || !!original.allDay !== !!change.allDay);
         const undo = scheduled && writes.length ? new ScheduleUndo(writes,
           Array.from(new Set([from ?? preview?.occurrence?.date ?? to, to])), signature) : undefined;
-        if (repeat) {
+        if (repeat || moving || timer) {
           writes.length = 0; // The transaction committed. A display refresh must never undo it.
         }
         guard();
         if (repeat) await this.refreshPreview();
-        if (from) await this.readDay(from);
-        if (from !== to) await this.readDay(to);
+        for (const day of new Set([from, to])) {
+          if (!day) continue;
+          try { await this.readDay(day); }
+          catch (error) {
+            if (!moving && !timer) throw error;
+            this.report(error); // The note is committed. Do not invite a second save.
+          }
+        }
         if (!automatic) this.lastSchedule = undo;
         this.host.onChange();
         if (!automatic && this.host.onCommit) {
@@ -624,6 +659,15 @@ export class TaskService {
       }
     });
   }
+  saveRecording(recording: Recording, start: number, duration: number, auto: boolean) {
+    const { day, name, event } = recording;
+    const target = timerTarget(recording, this.data, this.getPlan(day), start, duration);
+    const original = target && this.plans.get(day)?.find(entry => entry.id === target.id);
+    const activity = { ...(target ?? { id: "", name, plainBullet: event }), start, duration };
+    return this.mutate(target ? day : null, day, original, activity, undefined, false,
+      undefined, { timer: { recording, auto } });
+  }
+
   async addActivity(date: string, input: Omit<Activity, "id">, nested?: string): Promise<boolean> {
     return this.mutate(null, date, undefined, { ...input, id: "" }, undefined, false, nested);
   }

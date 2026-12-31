@@ -168,7 +168,7 @@ Cycle is an opt-in planner mode. Its settings are allowlisted by `configuration(
 
 ## View composition and state ownership
 
-`domain/weekly.ts` separates the full planning week (`weekDays`) from the dates displayed in Week (`visibleWeekDays`). The planner adapter in `ui/planner/week-display.ts` uses `Platform.isMobile` to choose `mobileWeekDaysShown` or the existing desktop `weekDaysShown`. Calendar layouts, list groups, the default Time Blocks scope, date selection and weekly scheduling menus share this filter. For one to six consecutive days, the view keeps a transient page start separate from the selected task date. Arrows shift that start by the device’s page size. The view synchronizes the first date’s calendar week plus any visible dates across the boundary. The Weekly Tasks section uses the week of the first displayed date. Its scheduling menu filters out other weeks. Time-grid drops check the source week. Weekly transfers must stay in the Weekly Note’s week. Dialog edits, Cycle dates and list date headings allow daily entries to move across weeks.
+`domain/weekly.ts` separates the full planning week (`weekDays`) from the dates displayed in Week (`visibleWeekDays`). The planner adapter in `ui/planner/week-display.ts` uses `Platform.isMobile` to choose `mobileWeekDaysShown` or the existing desktop `weekDaysShown`. Calendar layouts, list groups, the default Time Blocks scope, date selection and weekly scheduling menus share this filter. For one to six consecutive days, the view keeps a transient page start separate from the selected task date. Arrows shift that start by the device’s page size. The view synchronizes the first date’s calendar week plus any visible dates across the boundary. The Weekly Tasks section uses the week of the first displayed date. Its scheduling menu filters out other weeks. Time-grid drops check the source week. Weekly transfers stay in the Weekly Note’s week except for a Weekly Task dropped directly on a Cycle date. That drop can schedule an all-day task on any displayed date. Dialog edits, Cycle dates and list date headings allow daily entries to move across weeks.
 
 
 `ui/view.ts` remains the Obsidian view entry point. It owns lifecycle, layout composition, selected date, separate Day and Week zoom scales, scroll positions, disclosure state and active interactions. `ui/planner/context.ts` describes a live adapter to that state; each component accepts a narrower `Pick` of the fields and callbacks it uses. Getters and setters retain live state across event callbacks rather than copying a render-time snapshot.
@@ -250,16 +250,26 @@ sequenceDiagram
     end
     Main->>Vault: Re-read destination and validate placement
     Main->>Vault: Write destination with exact-text guard
-    Main->>Vault: Remove source with exact-text guard
-    alt Source changed during the move
-        Main->>Vault: Roll back destination only if still unchanged
-        Main-->>UI: Report conflict for review
-    else Move completed
-        Main->>Main: Refresh note projections and views
+    Main->>Vault: Verify destination even after a lost acknowledgement
+    break Destination unconfirmed
+        Main-->>UI: Keep source and report failure
     end
+    Main->>Vault: Remove source with exact-text guard
+    opt Source write reported an error
+        Main->>Vault: Read source again
+        alt Original intact
+            Main->>Vault: Roll back only the unchanged destination
+        else Removal confirmed after attempted write
+            Main->>Main: Accept lost acknowledgement
+        else Changed or unreadable
+            Main-->>UI: Preserve destination and request review
+        end
+    end
+    Main->>Vault: Verify destination on completed move
+    Main->>Main: Refresh projections
 ```
 
-Declining creation ends the operation before any destination write. Provider lookup and repeat conflict checks may have already run. Creation may include provider-owned template/path prompts. Rollback is conditional and never overwrites an intervening external edit. The task and its nested content move together. TaskTime preserves Tasks metadata as text. Its own repeat engine reads the selected rules note and never invokes Tasks recurrence or completion-date automation.
+Declining creation ends the operation before any destination write. Provider lookup and repeat conflict checks may have already run. Creation may include provider-owned template/path prompts. `application/note-move.ts` checks file identity and exact text. If a rejected write left the expected result, the move can continue. An uncertain source must never trigger deletion of the destination. A refresh failure after commit does not reverse a move. The task and its nested content move together. TaskTime preserves Tasks metadata as text. Its own repeat engine reads the selected rules note and never invokes Tasks recurrence or completion-date automation.
 
 `ui/settings.ts` builds 15 pages in four groups. `ui/settings-sections.ts` scopes confirmed resets to each editable page’s keys. Resetting categories bypasses the tag rewrite workflow.
 
@@ -353,12 +363,12 @@ stateDiagram-v2
     Requested --> Review : Request consumed but save interrupted
     Running --> Checking : Owner detects earlier next activity
     Review --> Checking : Save
-    Checking --> Review : Invalid range or changed target
+    Checking --> Review : Read failed, changed cutoff or invalid target
     Checking --> Saving : Private recording
     Checking --> Claiming : Shared recording
     Claiming --> Saving : Claim for 60 seconds and check snapshot
     Claiming --> Review : Claim failed, refresh shared state
-    Saving --> Review : Conflict or failed note save
+    Saving --> Review : Cutoff changed, conflict or failed note save
     Saving --> Idle : Saved and cleared
     Review --> Running : Continue short recording before cutoff
     Running --> Idle : Discard or receive closure
@@ -370,6 +380,6 @@ stateDiagram-v2
 
 Only the device with the start receipt can save unattended. A shared review can be saved manually on any participating device. `application/timer-sync.ts` checks existing file contents on update and remembers the last closed ID locally to suppress replay. Vault sync provides no distributed lock.
 
-Before saving, refresh the schedule and verify the stop boundary for automatic saves. Require the same source settings and exactly one matching saved target for edits. Match date, type, name and original range, excluding repeat previews. Use the normal guarded add or edit path.
+`TaskService.syncTimerDay` requires a successful read of the schedule and configured repeat rules. Automatic saves check the next start after refresh and again against the destination text used for the guarded write. A peer request can be shortened to an earlier booking on the owner. A later or missing cutoff leaves the recording for review. Manual saves still check the range, conflicts and source settings. Edits require exactly one matching saved entry by date, type, name and original range.
 
 Closing the timer dialog leaves the recording active. The timer stage updates elapsed time and progress without rebuilding the controls.

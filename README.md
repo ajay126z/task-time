@@ -2,13 +2,17 @@
 
 Plan a day, a week or a longer cycle from your Daily Notes. Drag a task onto the calendar to give it a time, resize it when plans change, or move it back to **All-day**. TaskTime updates the Markdown in your vault.
 
-[Install](#install-or-update) · [User guide](docs/USER_GUIDE.md) · [What’s new in 1.3.0](docs/releases/1.3.0.md) · [Latest release](https://github.com/ajay126z/task-time/releases/latest)
+[Install](#install-or-update) · [User guide](docs/USER_GUIDE.md) · [What’s new in 1.3.1](docs/releases/1.3.1.md) · [Latest release](https://github.com/ajay126z/task-time/releases/latest)
 
 ![Week in Vertical layout with five days of color-coded activities and 20 hours available](docs/images/week-vertical.png)
 
 *Week view with Workweek, day hours and category colors enabled. Requires Obsidian 1.13.4 or later on desktop or mobile.*
 
-## What’s new in 1.3.0
+## What’s new in 1.3.1
+
+TaskTime verifies both notes when a move reports a write error. If the outcome is unclear, check both notes before retrying. Activity timers keep the recording for review if the schedule cannot be verified, including stops requested by another device.
+
+### Highlights from 1.3.0
 
 **Move activities with checklists.** In Day and Week vertical calendars, drag the title, time or empty space below the checklist. On touch screens, hold before dragging. The checklist moves with its parent, and you can still scroll through long lists.
 
