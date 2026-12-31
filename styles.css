@@ -1352,11 +1352,28 @@
 .tasktime-activity-legend button.has-category-icon::before,
 .tasktime-category-shortcuts button.has-category-icon::before { display: none; }
 .tasktime-activity-legend .tasktime-category-icon { margin: 0; color: var(--tt-tint); }
-.tasktime-icon-option { display: flex; align-items: center; gap: 10px; }
-.tasktime-icon-option > span:nth-child(2) { flex: 1; }
+.tasktime-icon-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  align-content: start; gap: 4px;
+}
+.tasktime-icon-grid .suggestion-empty { grid-column: 1 / -1; }
+.tasktime-icon-grid .tasktime-icon-option {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  position: relative; padding: 10px 4px; gap: 6px; min-height: 72px; border-radius: var(--radius-m);
+}
+.tasktime-icon-option > span:first-child {
+  --icon-size: 24px; color: var(--tt-tint);
+}
+.tasktime-icon-option > span:nth-child(2) {
+  width: 100%; text-align: center; font-size: var(--font-ui-smaller); overflow-wrap: anywhere; white-space: normal;
+}
+.tasktime-icon-option.is-current-icon { box-shadow: inset 0 0 0 2px var(--tt-tint); }
+.tasktime-icon-option > span:nth-child(3) {
+  position: absolute; inset-block-start: 6px; inset-inline-end: 6px; --icon-size: 14px; color: var(--tt-tint);
+}
 .tasktime-icon-option svg { display: block; }
 .tasktime-category-fields .tasktime-icon-toggle {
-  justify-self: center; min-width: 32px; padding: 4px; background: transparent; box-shadow: none;
+  justify-self: center; min-width: 32px; padding: 4px; background: transparent; box-shadow: none; color: var(--tt-tint); --icon-size: 20px;
 }
 .tasktime-category-fields .tasktime-icon-toggle:hover { background: var(--background-modifier-hover); }
 .is-mobile .tasktime-category-fields .tasktime-icon-toggle { min-height: 40px; }
@@ -2017,10 +2034,29 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
 .tasktime-category-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .tasktime-category-picker button {
   max-width: 100%; height: auto; min-height: 36px; white-space: normal; overflow-wrap: anywhere;
-  border-inline-start: 4px solid var(--tt-tint);
-  background: color-mix(in srgb, var(--tt-tint) 12%, var(--background-primary));
 }
-.tasktime-category-picker button:hover { box-shadow: inset 0 0 0 1px var(--tt-tint); }
+.tasktime-category-picker > button {
+  display: flex; align-items: center; gap: 8px; border: 0; border-radius: var(--radius-m);
+  background: var(--background-primary); box-shadow: inset 0 0 0 1px var(--background-modifier-border);
+}
+.tasktime-category-picker > button[hidden] { display: none; }
+.tasktime-category-picker > button:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--tt-tint) 8%, var(--background-primary));
+  box-shadow: inset 0 0 0 1px var(--tt-tint);
+}
+.tasktime-quick-badge {
+  display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: var(--radius-m);
+  color: var(--tt-tint); background: color-mix(in srgb, var(--tt-tint) 14%, transparent);
+}
+.tasktime-quick-badge .tasktime-category-icon { width: 18px; height: 18px; margin: 0; }
+.tasktime-quick-badge:empty::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
+.tasktime-quick-name { flex: 1; min-width: 0; font-weight: var(--font-medium); }
+.tasktime-quick-name small {
+  display: block; font-size: var(--font-ui-smaller); color: var(--text-muted); font-weight: var(--font-normal);
+}
+.modal-content.tasktime-dialog.is-arranging > :is(.setting-item, p) { display: none; }
+.tasktime-dialog.is-arranging .tasktime-quick-toolbar .tasktime-hint { text-align: start; }
+.tasktime-quick-footer > button:first-child { margin-inline-end: auto; }
 
 /* Focus and feedback are scoped to controls. Calendar hit areas, form layout and drag
    previews never interpolate positions, transforms or sizes. */
@@ -2820,8 +2856,8 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
 }
 .tasktime-quick-toolbar .tasktime-hint { flex: 1 1 160px; }
 .tasktime-quick-toolbar button[hidden] { display: none; }
-.tasktime-category-picker button small { color: var(--text-muted); margin-inline-end: 4px; }
-.tasktime-category-picker.is-ordering { display: block; max-height: 42vh; overflow-y: auto; }
+
+.tasktime-category-picker.is-ordering { display: block; max-height: 56vh; overflow-y: auto; }
 .tasktime-quick-summary {
   display: flex; flex: 1 0 100%; align-items: center; justify-content: space-between;
   color: var(--text-muted); font-size: var(--font-ui-small);
@@ -2830,15 +2866,18 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
   display: flex; align-items: center; flex: 1; min-width: 0; gap: 8px; cursor: pointer;
   min-height: 36px; padding-inline-end: 6px;
 }
-.tasktime-quick-row label::before {
-  content: ""; width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--tt-tint);
-}
-.tasktime-quick-row label span { flex: 1; min-width: 0; }
 .tasktime-quick-row label input[type="checkbox"] { order: 1; flex: none; margin: 0; }
-.tasktime-quick-row input:not(:checked) + span { color: var(--text-muted); }
-.tasktime-quick-row:focus-within { background: var(--background-modifier-hover); }
+.tasktime-quick-row input:not(:checked) ~ .tasktime-quick-name { color: var(--text-muted); }
+.tasktime-quick-row input:not(:checked) ~ .tasktime-quick-badge { opacity: .5; }
+.tasktime-quick-row:is(:hover, :focus-within) { background: var(--background-modifier-hover); }
+.tasktime-quick-row + .tasktime-quick-row { border-block-start: 1px solid var(--background-modifier-border); }
+.tasktime-category-picker .tasktime-quick-row select.tasktime-quick-position {
+  width: auto; flex: none; font-variant-numeric: tabular-nums; font-size: var(--font-ui-small);
+  background-color: var(--background-secondary); box-shadow: none; padding-inline-start: 8px;
+}
+.tasktime-quick-row .tasktime-quick-position[hidden] { display: none; }
 .is-mobile .tasktime-quick-row label { min-height: 44px; }
-.tasktime-quick-row { display: flex; align-items: center; gap: 10px; padding: 3px; overflow-wrap: anywhere; }
+.tasktime-quick-row { display: flex; align-items: center; gap: 6px; padding: 4px 2px; overflow-wrap: anywhere; }
 .tasktime-category-picker .tasktime-quick-row button, .tasktime-category-order button.tasktime-order-grip {
   background: transparent; color: var(--text-muted); border: 0; box-shadow: none; width: 36px; min-height: 36px;
   cursor: grab; touch-action: none; padding: 0; flex: none;
@@ -2895,11 +2934,13 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
 }
 .is-mobile .tasktime-quick-sheet .setting-item-info { margin: 0; }
 .is-mobile .tasktime-quick-sheet .setting-item-control { width: 100%; }
-.is-mobile .tasktime-quick-sheet :is(input:not([type=checkbox]), select) { width: 100%; min-width: 0; height: 44px; }
+.is-mobile .tasktime-quick-sheet :is(input:not([type=checkbox]), select:not(.tasktime-quick-position)) { width: 100%; min-width: 0; height: 44px; }
 .is-mobile .tasktime-quick-sheet .tasktime-quick-toolbar { gap: 6px; margin-block: 6px; }
 .is-mobile .tasktime-quick-sheet .tasktime-quick-toolbar input { flex: 1 1 0; }
 .is-mobile .tasktime-quick-sheet .tasktime-hint { text-align: start; }
-.is-mobile .tasktime-quick-sheet.is-arranging > :is(.setting-item, p) { display: none; }
+.is-mobile .tasktime-quick-row { gap: 2px; }
+.is-mobile .tasktime-quick-row select.tasktime-quick-position { height: 44px; min-width: 44px; }
+.is-mobile .tasktime-quick-badge { width: 26px; height: 26px; }
 .is-mobile .tasktime-quick-sheet .tasktime-category-picker:not(.is-ordering) {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0;
 }
@@ -2930,7 +2971,10 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
   display: flex; flex: 1; min-width: 0; min-height: 44px; height: auto; padding: 5px; gap: 8px;
   text-align: start; background: transparent; box-shadow: none; color: var(--text-normal);
 }
-.tasktime-rule-toggle > :first-child { color: var(--tt-tint); }
+.tasktime-rule-toggle > :first-child {
+  display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: var(--radius-m);
+  color: var(--tt-tint); background: color-mix(in srgb, var(--tt-tint) 12%, transparent); --icon-size: 18px;
+}
 .tasktime-rule-toggle > :nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
 .tasktime-rule-toggle > :nth-child(n+3) { color: var(--text-muted); font-size: var(--font-ui-small); }
 .is-mobile .tasktime-mobile-rules .tasktime-category-fields {
@@ -3067,7 +3111,7 @@ body:not(.is-mobile) .tasktime-view .tasktime-activity-legend button { flex: non
   .tasktime-category-picker { --tt-columns: 4; }
 }
 .tasktime-quick-desktop .tasktime-category-picker:not(.is-ordering) button {
-  min-width: 0; justify-content: flex-start; text-align: start; padding: 6px 8px; line-height: 1.25;
+  min-width: 0; min-height: 50px; justify-content: flex-start; text-align: start; padding: 7px 9px; line-height: 1.25;
 }
 .tasktime-quick-desktop .tasktime-category-picker button span { min-width: 0; overflow-wrap: anywhere; }
 .tasktime-quick-desktop .tasktime-category-picker button small { display: block; font-size: var(--font-ui-smaller); }
@@ -3109,7 +3153,7 @@ body:not(.is-mobile) .tasktime-view .tasktime-activity-legend button { flex: non
 .is-mobile .tasktime-rule-head button:is(.tasktime-category-fold, .tasktime-rule-edit) { flex-basis: 44px; width: 44px; height: 44px; }
 body:not(.is-mobile) .tasktime-category-fields .tasktime-color-toggle { grid-column: 2; }
 @container tt-categories (max-width: 460px) {
-  .tasktime-rule-head button.tasktime-rule-toggle { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 1px 6px; }
+  .tasktime-rule-head button.tasktime-rule-toggle { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 1px 6px; }
   .tasktime-rule-toggle > :first-child { grid-row: 1 / 3; }
   .tasktime-rule-head .tasktime-rule-path { grid-column: 2 / -1; max-width: 100%; text-align: start; }
 }

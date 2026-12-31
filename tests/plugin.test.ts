@@ -3,7 +3,7 @@ vi.mock("../src/integrations/weekly-notes", async original => ({ ...await origin
 import { weeklyNote } from "../src/integrations/weekly-notes";
 import { beforeEach, expect, it, vi } from "vitest";
 const menuState = vi.hoisted(() => ({ actions: new Map<string, () => void>(), point: {} }));
-vi.mock("obsidian", () => ({ Platform: { isMobile: true }, Plugin: class {}, Modal: class {}, Notice: vi.fn(), TFile: class {}, Menu: class {
+vi.mock("obsidian", () => ({ addIcon: vi.fn(), removeIcon: vi.fn(), Platform: { isMobile: true }, Plugin: class {}, Modal: class {}, Notice: vi.fn(), TFile: class {}, Menu: class {
   addItem(build: (item: any) => void) {
     let title = "";
     const item = { setTitle(value: string) { title = value; return item; }, setIcon() { return item; }, onClick(fn: () => void) { menuState.actions.set(title, fn); return item; } };

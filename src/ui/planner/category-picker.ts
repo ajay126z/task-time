@@ -55,7 +55,8 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
   }
   const switchable = slot && plugin.data.activityTimerEnabled && !plugin.activityTimer.active &&
     currentFreeSlot(slot, plugin.timerSchedule(slot.day), new Date());
-  picker.setTitle(switchable ? "Quick Add" : timer ? timerLabels.setup : "Choose a category");
+  const heading = switchable ? "Quick Add" : timer ? timerLabels.setup : "Choose a category";
+  picker.setTitle(heading);
   const clock = (minute: number) => formatClock(minute, plugin.data.clockFormat);
   const modes = switchable && root.createDiv({ cls: "tasktime-quick-modes",
     attr: { role: "group", "aria-label": "Activity mode" } });
@@ -133,6 +134,7 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
     children.map(child => [child, categoryLabel(rule)] as const)));
   const search = rules.length > 12 ? toolbar.createEl("input", { type: "search", placeholder: "Find category",
     attr: { "aria-label": "Find category" } }) : undefined;
+  toolbar.appendChild(arrange);
   const timerHelp = root.createDiv({ cls: "tasktime-quick-help", text: timerLabels.categoryStart });
   timerHelp.hidden = true;
   const list = root.createDiv({ cls: "tasktime-category-picker" });
@@ -172,18 +174,21 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
       else buttons[target]?.focus();
     };
   }
+  function identity(host: HTMLElement, rule: ActivityColor) {
+    host.style.setProperty("--tt-tint", rule.color);
+    const badge = host.createSpan({ cls: "tasktime-quick-badge", attr: { "aria-hidden": "true" } });
+    addCategoryIcon(badge, rule.icon);
+    const label = host.createSpan({ cls: "tasktime-quick-name", text: categoryLabel(rule) });
+    const parent = parents.get(rule);
+    if (parent) label.createEl("small", { text: parent });
+  }
   function option(host: HTMLElement, rule: ActivityColor) {
-    const { tag, color } = rule;
+    const { tag } = rule;
     const defaultName = categoryTitle(rule);
     const button = host.createEl("button", { attr: { title: tag } });
-    const label = button.createSpan({ text: categoryLabel(rule) });
+    identity(button, rule);
     const parent = parents.get(rule);
-    if (parent) {
-      button.setAttribute("aria-label", parent + " / " + categoryLabel(rule));
-      label.prepend(label.createEl("small", { text: parent }));
-    }
-    addCategoryIcon(button, rule.icon);
-    button.style.setProperty("--tt-tint", color);
+    if (parent) button.setAttribute("aria-label", parent + " / " + categoryLabel(rule));
     button.onclick = () => {
       const name = title ? withCategory(title, tag, rules) : defaultName;
       if (timer) { begin(name); return; }
@@ -223,19 +228,34 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
     if (search) search.hidden = true;
     if (empty) empty.hidden = true;
     root.addClass("is-arranging");
-    hint.setText("Check shortcuts to show in Quick Add. Drag to reorder.");
+    picker.setTitle("Customize Quick Add");
+    hint.setText("Check categories to show them. Drag a grip or choose a position to reorder.");
     list.addClass("is-ordering");
     list.empty();
     const rows: HTMLElement[] = [];
     const ordered = quickCategories(rules, plugin.data.quickCategoryOrder);
     const initialOrder = ordered.slice();
+    let useDefault = false;
+    const positions = new Map<ActivityColor, HTMLSelectElement>();
     const shown = new Set(quickCategories(rules, [], plugin.data.hiddenQuickCategories));
     const summary = toolbar.createDiv({ cls: "tasktime-quick-summary" });
     const count = summary.createSpan({ attr: { role: "status" } });
     const bulk = summary.createEl("button", { type: "button" });
     const checks = new Map<ActivityColor, HTMLInputElement>();
     const update = () => {
-      count.setText(shown.size + " of " + ordered.length + " shown");
+      count.setText(shown.size + " shown · " + (ordered.length - shown.size) + " hidden");
+      let rank = 0;
+      for (const rule of ordered) {
+        const position = positions.get(rule);
+        if (!position) continue;
+        position.hidden = !shown.has(rule);
+        if (position.hidden) continue;
+        if (position.length !== shown.size) {
+          position.empty();
+          for (let i = 1; i <= shown.size; i++) position.createEl("option", { text: String(i) });
+        }
+        position.value = String(++rank);
+      }
       bulk.setText(shown.size === ordered.length ? "Hide all" : "Show all");
     };
     bulk.onclick = () => {
@@ -247,24 +267,33 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
       }
       update();
     };
-    update();
     for (const rule of ordered) {
       const row = list.createDiv({ cls: "tasktime-quick-row" });
       rows.push(row);
       const parent = parents.get(rule);
       const label = (parent ? parent + " / " : "") + categoryLabel(rule);
-      const grip = orderHandle(row, row, () => rows, offset => {
+      const move = (offset: number) => {
         const from = rows.indexOf(row), to = from + offset;
         if (!rows[to]) return;
         ordered.splice(to, 0, ...ordered.splice(from, 1));
         rows.splice(to, 0, ...rows.splice(from, 1));
         list.insertBefore(row, rows[to + 1] ?? null);
-      });
+        useDefault = false;
+        update();
+        row.scrollIntoView({ block: "nearest" });
+      };
+      const grip = orderHandle(row, row, () => rows, move);
       grip.setAttribute("aria-label", "Reorder " + label);
+      const position = row.createEl("select", { cls: "tasktime-quick-position", attr: { "aria-label": "Position of " + label } });
+      positions.set(rule, position);
+      position.onchange = () => {
+        const target = ordered.filter(item => shown.has(item))[position.selectedIndex];
+        if (target && target !== rule) move(ordered.indexOf(target) - ordered.indexOf(rule));
+        position.focus({ preventScroll: true });
+      };
       const choice = row.createEl("label");
-      choice.style.setProperty("--tt-tint", rule.color);
       const check = choice.createEl("input", { type: "checkbox", attr: { "aria-label": "Show " + label + " in Quick Add" } });
-      choice.createSpan({ text: label });
+      identity(choice, rule);
       check.checked = shown.has(rule);
       checks.set(rule, check);
       check.onchange = () => {
@@ -273,8 +302,17 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
         update();
       };
     }
-    const footer = dock.createDiv({ cls: "tasktime-quick-toolbar" });
-    const close = () => { summary.remove(); footer.remove(); root.removeClass("is-arranging"); draw(); arrange.focus(); };
+    update();
+    list.scrollTop = root.scrollTop = 0;
+    const footer = dock.createDiv({ cls: "tasktime-quick-toolbar tasktime-quick-footer" });
+    const close = () => {
+      summary.remove();
+      footer.remove();
+      root.removeClass("is-arranging");
+      picker.setTitle(heading);
+      draw();
+      arrange.focus();
+    };
     const save = async (tags: string[]) => {
       const previous = plugin.data.quickCategoryOrder;
       const previousHidden = plugin.data.hiddenQuickCategories;
@@ -293,11 +331,19 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
         new Notice("Could not save Quick Add shortcuts. Please try again.");
       }
     };
-    footer.createEl("button", { text: "Use category order" }).onclick = () => void save([]);
+    footer.createEl("button", { text: "Use category order" }).onclick = () => {
+      const byRule = new Map(ordered.map((rule, index) => [rule, rows[index]]));
+      ordered.splice(0, ordered.length, ...quickCategories(rules, []));
+      rows.splice(0, rows.length, ...ordered.map(rule => byRule.get(rule)!));
+      list.append(...rows);
+      useDefault = true;
+      update();
+      list.scrollTop = root.scrollTop = 0;
+    };
     footer.createEl("button", { text: "Cancel" }).onclick = close;
     footer.createEl("button", { text: "Save changes", cls: "mod-cta" }).onclick = () => {
       const moved = ordered.some((rule, i) => rule !== initialOrder[i]);
-      void save(moved ? ordered.map(rule => rule.tag) : plugin.data.quickCategoryOrder);
+      void save(useDefault ? [] : moved ? ordered.map(rule => rule.tag) : plugin.data.quickCategoryOrder);
     };
   };
   draw();

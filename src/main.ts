@@ -1,3 +1,4 @@
+import { registerCategoryIcons, unregisterCategoryIcons } from "./ui/category-icons";
 import { timerLabels } from "./ui/timer-labels";
 import { confirmSlot } from "./ui/calendar/confirm-slot";
 import { GettingStarted } from "./ui/getting-started";
@@ -78,6 +79,7 @@ export default class TaskTimePlugin extends Plugin {
   }
 
   async onload() {
+    registerCategoryIcons();
     const saved: unknown = await this.loadData();
     this.data = configuration(saved);
     if (this.data.activityColors.some(rule => rule.pendingTags?.length)) {
@@ -174,6 +176,7 @@ export default class TaskTimePlugin extends Plugin {
     }));
   }
   onunload() {
+    unregisterCategoryIcons();
     this.stopped = true;
     this.activityTimer.dispose();
     this.feedback?.hide();

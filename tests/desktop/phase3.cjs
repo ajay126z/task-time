@@ -2193,6 +2193,7 @@ module.exports = class DesktopQA extends Plugin {
         quick.querySelector(".tasktime-quick-toolbar button").click();
         assert.equal(quick.querySelectorAll(".tasktime-quick-row").length, t.data.activityColors.length);
         assert.ok(!find.offsetHeight);
+        assert.ok(!quick.querySelector('[aria-label="Activity name"]').offsetHeight);
         const checks = () => [...quick.querySelectorAll('.tasktime-quick-row input[type="checkbox"]')];
         for (const width of phoneWidths) {
           modal.containerEl.style.width = width + "px";
@@ -2200,6 +2201,13 @@ module.exports = class DesktopQA extends Plugin {
           assert.ok(checks().every(input => input.offsetWidth > 0 && input.offsetWidth <= 44 && input.parentElement.offsetHeight >= 44));
         }
         checks()[0].click();
+        const positions = () => [...quick.querySelectorAll(".tasktime-quick-position")];
+        assert.ok(positions()[0].hidden);
+        const last = positions().at(-1);
+        last.value = "1";
+        last.dispatchEvent(new Event("change"));
+        assert.equal(positions()[1], last);
+        assert.equal(last.value, "1");
         dock.querySelector(".tasktime-quick-toolbar button:nth-child(2)").click();
         assert.equal(find.value, "project 12");
         assert.equal([...choices.children].filter(el => el.offsetHeight).length, 1);
@@ -2261,6 +2269,9 @@ module.exports = class DesktopQA extends Plugin {
       assert.deepEqual(quickTags(), ["#task/work/calls", initialTags[0], ...initialTags.slice(2)]);
       await click("Customize");
       await click("Use category order");
+      assert.equal(modal.contentEl.querySelector(".tasktime-quick-position").value, "1");
+      assert.equal(t.data.quickCategoryOrder[0], "#task/work/calls");
+      await click("Save changes");
       await until(() => quickTags()[0] === initialTags[0]);
       await click("Cancel");
       t.data.activityColors = originalCategories;
@@ -2820,6 +2831,8 @@ module.exports = class DesktopQA extends Plugin {
         option().click();
         await until(() => !option());
       };
+      await pickIcon("Health");
+      assert.ok(sampleGrid().querySelector("svg.tasktime-category-icon path[fill-opacity]"));
       await pickIcon("star");
       assert.ok(sampleGrid().querySelector(".tasktime-block-label .tasktime-category-icon"));
       await pickIcon("No icon");

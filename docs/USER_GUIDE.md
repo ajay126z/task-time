@@ -448,7 +448,7 @@ Choose **None** for the task indicator to keep category icons without task symbo
 #### Category icons
 
 1. In **Settings → TaskTime → Categories**, turn on **Enable activity colors** and select the icon button beside a category’s color.
-2. Search by name, such as `briefcase`, `coffee` or `heart`. Choose **No icon** to clear a selection. Choose **Save all** when you finish editing the list.
+2. The grid previews icons in your category color. Choose one of the 16 two-tone TaskTime icons or browse Obsidian’s library. Search by name, such as `briefcase`, `coffee` or `heart`. Choose **No icon** to clear a selection. Choose **Save all** when you finish editing the list.
 3. In **Settings → TaskTime → Blocks → Block labels**, choose how Day and Week tiles appear.
 
 | Choice | First tile of each activity |
@@ -493,7 +493,7 @@ In category settings, select the name to reveal editing controls. Use the chevro
 
 All categories and subcategories appear by default. Choose **Customize** and uncheck any shortcuts you want to hide, then choose **Save changes**. Parent and child shortcuts are independent. Hidden shortcuts stay in **Customize** so you can check them again or choose **Show all**. To build a short list, choose **Hide all**, check your favorites and save.
 
-Drag the grips to reorder shortcuts. **Use category order** saves your visibility choices and restores the order from Settings. New categories appear automatically at the end of a custom order. These choices affect only Quick Add. The full editor, Paint, notes and reports keep all categories.
+Drag a grip or choose a position number to move a shortcut directly. Numbers follow the visible grid from left to right, then down. **Use category order** previews the order from Settings while keeping your visibility choices. Choose **Save changes** to apply or **Cancel** to discard. New categories appear automatically at the end of a custom order. These choices affect only Quick Add. The full editor, Paint, notes and reports keep all categories.
 
 ### Nested categories
 

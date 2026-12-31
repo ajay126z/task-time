@@ -41,7 +41,7 @@ function categoryRow(plugin: TaskTimePlugin, list: HTMLElement, draft: Draft, ro
   const icon = fields.createEl("button", { cls: "tasktime-icon-toggle", type: "button", attr: { "aria-haspopup": "dialog" } });
   icon.onclick = () => {
     picker.collapse();
-    chooseCategoryIcon(plugin.app, draft.icon, value => { draft.inheritIcon = false; draft.icon = value; render(); });
+    chooseCategoryIcon(plugin.app, draft.icon, draft.color, value => { draft.inheritIcon = false; draft.icon = value; render(); });
   };
   const field = (label: string, value: string, placeholder: string) => {
     const host = fields.createEl("label", { cls: "tasktime-category-field" });
@@ -108,6 +108,7 @@ function categoryRow(plugin: TaskTimePlugin, list: HTMLElement, draft: Draft, ro
     }
     icon.setAttribute("aria-label", "Choose icon for " + label + " · " + iconLabel(draft.icon));
     icon.title = icon.getAttribute("aria-label") ?? "";
+    icon.style.setProperty("--tt-tint", draft.color);
     setIcon(icon, draft.icon || "image-plus");
     order.querySelector("button")?.setAttribute("aria-label", "Move " + label);
     const action = !draft.original ? "Discard new category" : draft.removed ? "Undo removal" : "Remove category";
