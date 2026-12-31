@@ -108,6 +108,16 @@ Saved entries stay in your Daily and Weekly Notes. The selected Markdown rules n
 
 See the [user guide](docs/USER_GUIDE.md) for heading options, calendar controls, and keyboard shortcuts.
 
+## Privacy and network access
+
+TaskTime works locally, makes no direct network requests, and collects no analytics or telemetry.
+
+Optional [activity timer sync](docs/USER_GUIDE.md#privacy-and-network-access) uses your existing vault sync provider to transfer `ActivityTimer.json` between devices. Timer sync is off by default. The **Keep screen on** option uses your device’s Screen Wake Lock API and requires no network connection.
+
+### Why Obsidian reports one network call
+
+Obsidian’s disclosure lists one network call for TaskTime 1.1.0. One possible explanation is that the scanner counted the [screen wake lock request](src/ui/focus-wake-lock.ts). It asks the device to keep the screen awake and sends no data over the network. The disclosure doesn’t identify which call was counted.
+
 ## License and credits
 
 TaskTime is licensed under the [MIT License](LICENSE), copyright 2026 Ajay Zapadiya. Third-party portions retain their respective copyrights.

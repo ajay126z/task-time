@@ -6,7 +6,7 @@ This standalone TaskTime plugin uses the `tasktime` plugin ID and `.obsidian/plu
 
 **[New in 1.1.0](releases/1.1.0.md)** · [Activity timer](#activity-timer) · [Mobile controls](#find-the-controls) · [Touch gestures](#move-resize-and-schedule) · [Blocks layout](#blocks-layout) · [Category icons](#category-icons) · [Task status](#task-status-indicators) · [Focus mode](#focus-mode)
 
-[Time strip](#day-week-and-cycle-progress) · [Duplicate and undo](#duplicate-and-undo) · [Appearance previews](#appearance-previews) · [Drag to select a duration](#drag-to-select-a-duration) · [Choose your weekend](#weekend-days) · [Set exact day hours](#day-hours) · [Understand partial blocks](#partial-blocks)
+[Time strip](#day-week-and-cycle-progress) · [Duplicate and undo](#duplicate-and-undo) · [Appearance previews](#appearance-previews) · [Drag to select a duration](#drag-to-select-a-duration) · [Choose your weekend](#weekend-days) · [Set exact day hours](#day-hours) · [Understand partial blocks](#partial-blocks) · [Privacy and network access](#privacy-and-network-access)
 
 ## Upgrading to 1.0.0
 
@@ -1197,6 +1197,22 @@ Use these shortcuts to navigate the planner.
 - **Go to today in current view** — preserves Day/Week/Cycle mode.
 
 Day, Week, and Cycle shortcuts reuse the planner in either sidebar and preserve its selected date. If neither sidebar has a planner, they open one on the right. The previous, next and today commands use the active planner when available and otherwise open the sidebar planner. Layout choices follow the same saved settings as the view selector. Day Timeline and Week Horizontal commands are unavailable when their corresponding settings are disabled. **Add timed task for today** opens a timed dialog. **Reload Daily Notes** refreshes dates the planner has loaded. The same refresh is available under **Troubleshooting → Sync now**. Commands can be assigned shortcuts in Obsidian's Hotkeys settings.
+
+## Privacy and network access
+
+TaskTime makes no direct network requests and collects no analytics or telemetry. If you sync your vault, your sync provider transfers the notes and other files included in your sync settings.
+
+**Activity timer.** By default, TaskTime keeps a running or unsaved timer in Obsidian’s local storage on the current device. Saving a recording writes it to your Daily Note. That note can sync even when timer sync is off.
+
+**Optional timer sync.** If you enable **Settings → TaskTime → Planning → Activity timer → Sync activity timer across devices**, TaskTime writes the shared timer to `ActivityTimer.json` in the plugin folder. The default path is `.obsidian/plugins/tasktime/ActivityTimer.json`. While a timer is active, the file contains the activity name, tags, timing and note settings in plain text. Anyone with access to the file can read those details. Your vault sync provider transfers the file if you include it in sync. See [Activity timer](#activity-timer) for setup and recovery.
+
+**Keep screen on.** Focus mode and the activity timer can use the Screen Wake Lock API to ask your device to keep the display awake. This request stays on the device and sends no data over the network.
+
+### Why Obsidian reports one network call
+
+The disclosure for TaskTime 1.1.0 lists **1 network call**. It doesn’t identify the code it counted, so the exact cause is unconfirmed.
+
+The only `.request()` call in the 1.1.0 plugin bundle is `api.request("screen")`. In the [source code](../src/ui/focus-wake-lock.ts), `api` refers to `navigator.wakeLock`. A scanner looking for methods named `request` could count this local device operation as a network call. The count alone doesn’t show that TaskTime contacted a server.
 
 ## Architecture and design
 
