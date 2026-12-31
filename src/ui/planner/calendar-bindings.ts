@@ -16,9 +16,10 @@ type CalendarContext = Pick<PlannerContext, "minimalBlocks" | "brush" | "clockAc
 /** Adapts view state and plugin actions to the calendar renderers and restores scroll. */
 export class PlannerCalendarBindings {
   constructor(private context: CalendarContext) { }
-  private createEntry(day: string, start: number, duration: number) {
+  private createEntry(day: string, start: number, duration: number, blocks = false) {
     const { brush, plugin, contentEl } = this.context;
-    if (this.context.minimalBlocks || !plugin.data.showPaintButton) {
+    const paintReady = brush.open && brush.name.trim();
+    if (this.context.minimalBlocks || !plugin.data.showPaintButton || (blocks && !paintReady)) {
       const rules = enabledActivityColors(plugin.data);
       if (rules?.length) {
         return pickCategory(plugin, rules, day, start, duration,
@@ -45,10 +46,11 @@ export class PlannerCalendarBindings {
     const blocks = minimalBlocks || (singleDay ? plugin.data.dayLayout : plugin.data.weekLayout) === "blocks";
     const hideAllDay = minimalBlocks || this.context.hideAllDay || (singleDay && !!this.context.contentEl.querySelector(".tasktime-side-panel"));
     if (!minimalBlocks) paintPalette(root, this.context, Object.values(plans).flat(), blocks);
+    const create = (day: string, start: number, duration: number) => this.createEntry(day, start, duration, blocks);
     drawWeek(root, {
       weeklyTarget: !minimalBlocks && !singleDay && plugin.data.weeklyTasksEnabled && !plugin.data.hideWeeklyNoteTasks
         ? weeklyKey(weekStart(days[0], plugin.data.weekStartsOn)) : undefined,
-      paint: blocks && brush.open ? { save: (day, start, duration) => this.createEntry(day, start, duration) } : undefined,
+      paint: blocks && !minimalBlocks && brush.open ? { save: create } : undefined,
       quickAdd: !blocks && brush.open,
       showDayHeaders: !singleDay,
       weekendDays: this.context.plugin.data.weekendDays,
@@ -89,7 +91,7 @@ export class PlannerCalendarBindings {
       onMenu: (point, day, task) => this.context.plugin.showTaskMenu(point, day, task),
       onChildDone: (day, id, line, done) => this.context.plugin.markChildDone(day, id, line, done),
       onOpen: (date, a) => this.context.plugin.openActivityModal(date, a),
-      onNew: (date, start, duration) => this.createEntry(date, start, duration),
+      onNew: create,
       onCopy: (from, id, to, start) => void this.context.plugin.copyActivity(from, id, to, start),
       onMove: (from, id, to, start, duration) =>
         void this.context.plugin.moveActivityToDay(from, id, to, start, duration),

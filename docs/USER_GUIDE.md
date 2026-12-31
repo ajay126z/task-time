@@ -564,7 +564,7 @@ The selection stays available for more entries in this pane. Choose **×** or sw
 
 ### Quick category picker
 
-In **Settings → TaskTime → Categories**, enable **Activity colors**, configure your tags and turn off **Show Paint and Quick add**. This hides the activity row across the Clock, Day and Week timelines and Blocks. The setting is on by default and keeps your previous **Show Paint button** preference.
+In **Settings → TaskTime → Categories**, enable **Activity colors** and configure your tags. In Day and Week Blocks, selecting free time opens Quick Add even when Paint is visible. If you select or type a Paint activity, selecting free time saves that activity directly. Close Paint with **×** to return to Quick Add. To use the picker on the Clock and timelines too, turn off **Show Paint and Quick add**.
 
 Tap free time on the Clock or a timeline for up to 30 minutes, or drag to select a range. In Blocks, select one or more free tiles. In Week, start on the date you want. The picker shows the date, time and duration before anything is saved. In Mixed mode, **Type** uses your default entry type. Choose **Event** for a plain bullet.
 

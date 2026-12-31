@@ -97,7 +97,7 @@ export function activitySettings(plugin: TaskTimePlugin, group: (name: string) =
       await save();
     }));
   });
-  row("Show Paint and Quick add", "Show activity controls on the Clock, timelines and Blocks. Turn off to pick a category after selecting free time. Without activity colors, the full editor opens.", setting => {
+  row("Show Paint and Quick add", "Show activity controls on the Clock, timelines and Blocks. Blocks opens Quick Add for free time unless you select a paint activity. Turn off to use the category picker on the Clock and timelines too.", setting => {
     setting.addToggle(toggle => toggle.setValue(d.showPaintButton).onChange(async value => {
       d.showPaintButton = value;
       await plugin.persist();

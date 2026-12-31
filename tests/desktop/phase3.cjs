@@ -2130,10 +2130,21 @@ module.exports = class DesktopQA extends Plugin {
       view.showPlanner("day-blocks");
       view.selectDate(day(6));
       await t.syncDays(dates);
-      t.data.showPaintButton = false;
+      t.data.showPaintButton = true;
       t.data.activityColorsEnabled = true;
-      view.refresh();
       const selectBlock = () => view.contentEl.querySelector(".tasktime-block-free").click();
+      for (const layout of ["week-blocks", "day-blocks"]) {
+        view.showPlanner(layout);
+        view.refresh();
+        assert.ok(view.contentEl.querySelector(".tasktime-paint-open"));
+        selectBlock();
+        assert.ok(modal.contentEl.querySelector(".tasktime-category-picker"), layout);
+        modal.close();
+        await wait(120);
+      }
+      pass("Visible Paint shortcut allows Quick Add in Day and Week Blocks");
+      t.data.showPaintButton = false;
+      view.refresh();
       assert.ok(!view.contentEl.querySelector(".tasktime-paint"));
       report("Desktop Quick Add grid and keyboard navigation");
       const priorCategories = t.data.activityColors;

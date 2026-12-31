@@ -10029,7 +10029,7 @@ function activitySettings(plugin, group, row, refresh, preview, mount) {
       await save();
     }));
   });
-  row("Show Paint and Quick add", "Show activity controls on the Clock, timelines and Blocks. Turn off to pick a category after selecting free time. Without activity colors, the full editor opens.", (setting) => {
+  row("Show Paint and Quick add", "Show activity controls on the Clock, timelines and Blocks. Blocks opens Quick Add for free time unless you select a paint activity. Turn off to use the category picker on the Clock and timelines too.", (setting) => {
     setting.addToggle((toggle) => toggle.setValue(d.showPaintButton).onChange(async (value) => {
       d.showPaintButton = value;
       await plugin.persist();
@@ -12682,10 +12682,11 @@ var PlannerCalendarBindings = class {
   constructor(context) {
     this.context = context;
   }
-  createEntry(day, start, duration2) {
+  createEntry(day, start, duration2, blocks = false) {
     var _a;
     const { brush, plugin, contentEl } = this.context;
-    if (this.context.minimalBlocks || !plugin.data.showPaintButton) {
+    const paintReady = brush.open && brush.name.trim();
+    if (this.context.minimalBlocks || !plugin.data.showPaintButton || blocks && !paintReady) {
       const rules = enabledActivityColors(plugin.data);
       if (rules == null ? void 0 : rules.length) {
         return pickCategory(
@@ -12716,9 +12717,10 @@ var PlannerCalendarBindings = class {
     const blocks = minimalBlocks || (singleDay ? plugin.data.dayLayout : plugin.data.weekLayout) === "blocks";
     const hideAllDay = minimalBlocks || this.context.hideAllDay || singleDay && !!this.context.contentEl.querySelector(".tasktime-side-panel");
     if (!minimalBlocks) paintPalette(root, this.context, Object.values(plans).flat(), blocks);
+    const create = (day, start, duration2) => this.createEntry(day, start, duration2, blocks);
     drawWeek(root, {
       weeklyTarget: !minimalBlocks && !singleDay && plugin.data.weeklyTasksEnabled && !plugin.data.hideWeeklyNoteTasks ? weeklyKey(weekStart(days[0], plugin.data.weekStartsOn)) : void 0,
-      paint: blocks && brush.open ? { save: (day, start, duration2) => this.createEntry(day, start, duration2) } : void 0,
+      paint: blocks && !minimalBlocks && brush.open ? { save: create } : void 0,
       quickAdd: !blocks && brush.open,
       showDayHeaders: !singleDay,
       weekendDays: this.context.plugin.data.weekendDays,
@@ -12759,7 +12761,7 @@ var PlannerCalendarBindings = class {
       onMenu: (point, day, task) => this.context.plugin.showTaskMenu(point, day, task),
       onChildDone: (day, id, line, done) => this.context.plugin.markChildDone(day, id, line, done),
       onOpen: (date, a) => this.context.plugin.openActivityModal(date, a),
-      onNew: (date, start, duration2) => this.createEntry(date, start, duration2),
+      onNew: create,
       onCopy: (from, id, to, start) => void this.context.plugin.copyActivity(from, id, to, start),
       onMove: (from, id, to, start, duration2) => void this.context.plugin.moveActivityToDay(from, id, to, start, duration2),
       onOpenDay: (date) => {
