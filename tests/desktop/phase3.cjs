@@ -2144,9 +2144,12 @@ module.exports = class DesktopQA extends Plugin {
         await wait(280);
         const choices = modal.contentEl.querySelector(".tasktime-category-picker");
         const find = modal.contentEl.querySelector('input[type="search"]');
+        const nameInput = modal.contentEl.querySelector('[aria-label="Activity name"]');
+        assert.equal(nameInput.ownerDocument.activeElement, nameInput);
         const key = (el, value) => el.dispatchEvent(new KeyboardEvent("keydown", { key: value, bubbles: true }));
         for (const [width, columns] of [[360, 2], [540, 3], [740, 4]]) {
           modal.modalEl.style.width = width + "px";
+          assert.ok(nameInput.offsetWidth > find.offsetWidth, "Activity name takes priority at " + width);
           assert.equal(getComputedStyle(choices).gridTemplateColumns.split(" ").length, columns);
           assert.ok(choices.scrollWidth <= choices.clientWidth + 1);
           choices.firstElementChild.focus();
@@ -2178,6 +2181,9 @@ module.exports = class DesktopQA extends Plugin {
         await wait(280);
         for (const width of phoneWidths) {
           modal.containerEl.style.width = width + "px";
+          assert.ok(quick.querySelector('[aria-label="Activity name"]').offsetWidth > find.offsetWidth);
+          const customize = quick.querySelector(".tasktime-quick-toolbar button");
+          assert.ok(Math.abs(find.getBoundingClientRect().top - customize.getBoundingClientRect().top) < 10);
           assert.equal(getComputedStyle(choices).gridTemplateColumns.split(" ").length, 2);
           assert.ok([...choices.children].every(el => el.offsetHeight >= 44));
           assert.ok(quick.scrollWidth <= quick.clientWidth + 1 && dock.scrollWidth <= dock.clientWidth + 1, "Quick picker width " + width);

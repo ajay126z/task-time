@@ -12311,6 +12311,7 @@ function pickCategory(plugin, rules, day, start, duration2, openEditor, clearPre
   showPicker(plugin, rules, { day, start, duration: duration2, openEditor, clearPreview });
 }
 function showPicker(plugin, rules, choice) {
+  var _a;
   let timer = "recording" in choice ? choice : void 0;
   const slot = "day" in choice ? choice : void 0;
   const picker = new import_obsidian28.Modal(plugin.app);
@@ -12358,7 +12359,8 @@ function showPicker(plugin, rules, choice) {
     }));
   }
   let title = "";
-  new import_obsidian28.Setting(root).setName(timer && !rules.length ? "Name" : "Name (optional)").addText((field2) => {
+  const nameRow = new import_obsidian28.Setting(root).setClass("tasktime-quick-activity").setName(timer && !rules.length ? "Activity name" : "Activity name (optional)");
+  nameRow.addText((field2) => {
     field2.inputEl.setAttribute("aria-label", "Activity name");
     field2.setPlaceholder(timer && !rules.length ? "Activity name" : "Use category name").onChange((value) => {
       title = value.trim();
@@ -12387,7 +12389,7 @@ function showPicker(plugin, rules, choice) {
     const plan = modeButton("Schedule", "calendar-clock", true);
     const track = modeButton("Timer", "timer", false);
     const switchMode = (setup) => {
-      var _a;
+      var _a2;
       if (closed) return;
       const panel = picker.modalEl;
       const before = panel.offsetHeight;
@@ -12402,7 +12404,7 @@ function showPicker(plugin, rules, choice) {
       submit.buttonEl.toggleClass("mod-cta", !!timer);
       updateHint();
       const after = panel.offsetHeight;
-      if (before !== after && ((_a = panel.ownerDocument.defaultView) == null ? void 0 : _a.matchMedia("(prefers-reduced-motion: no-preference)").matches)) {
+      if (before !== after && ((_a2 = panel.ownerDocument.defaultView) == null ? void 0 : _a2.matchMedia("(prefers-reduced-motion: no-preference)").matches)) {
         panel.animate([{ height: before + "px" }, { height: after + "px" }], { duration: 150, easing: "ease-out" });
       }
     };
@@ -12450,14 +12452,14 @@ function showPicker(plugin, rules, choice) {
   if (!mobile) {
     const visible = () => Array.from(list2.querySelectorAll("button:not([hidden])"));
     if (search) search.onkeydown = (e) => {
-      var _a;
+      var _a2;
       if (e.key === "ArrowDown") {
         e.preventDefault();
-        (_a = visible()[0]) == null ? void 0 : _a.focus();
+        (_a2 = visible()[0]) == null ? void 0 : _a2.focus();
       }
     };
     list2.onkeydown = (e) => {
-      var _a;
+      var _a2;
       if (list2.classList.contains("is-ordering") || e.altKey || e.metaKey || e.ctrlKey) return;
       const buttons = visible();
       const index = buttons.findIndex((button) => button === e.target);
@@ -12476,7 +12478,7 @@ function showPicker(plugin, rules, choice) {
       e.preventDefault();
       e.stopPropagation();
       if (target < 0 && e.key === "ArrowUp") search == null ? void 0 : search.focus();
-      else (_a = buttons[target]) == null ? void 0 : _a.focus();
+      else (_a2 = buttons[target]) == null ? void 0 : _a2.focus();
     };
   }
   function identity(host, rule) {
@@ -12583,12 +12585,12 @@ function showPicker(plugin, rules, choice) {
       const parent = parents.get(rule);
       const label = (parent ? parent + " / " : "") + categoryLabel(rule);
       const move = (offset) => {
-        var _a;
+        var _a2;
         const from = rows2.indexOf(row), to = from + offset;
         if (!rows2[to]) return;
         ordered.splice(to, 0, ...ordered.splice(from, 1));
         rows2.splice(to, 0, ...rows2.splice(from, 1));
-        list2.insertBefore(row, (_a = rows2[to + 1]) != null ? _a : null);
+        list2.insertBefore(row, (_a2 = rows2[to + 1]) != null ? _a2 : null);
         useDefault = false;
         update();
         row.scrollIntoView({ block: "nearest" });
@@ -12672,6 +12674,7 @@ function showPicker(plugin, rules, choice) {
   });
   if (mobile) release = presentTaskSheet(picker, dock);
   picker.open();
+  (_a = nameRow.controlEl.querySelector("input")) == null ? void 0 : _a.focus({ preventScroll: true });
 }
 
 // src/ui/planner/calendar-bindings.ts

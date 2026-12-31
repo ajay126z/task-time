@@ -71,7 +71,9 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
       .setValue(event ? "event" : "task").onChange(value => { event = value === "event"; }));
   }
   let title = "";
-  new Setting(root).setName(timer && !rules.length ? "Name" : "Name (optional)").addText(field => {
+  const nameRow = new Setting(root).setClass("tasktime-quick-activity")
+    .setName(timer && !rules.length ? "Activity name" : "Activity name (optional)");
+  nameRow.addText(field => {
     field.inputEl.setAttribute("aria-label", "Activity name");
     field.setPlaceholder(timer && !rules.length ? "Activity name" : "Use category name").onChange(value => { title = value.trim(); });
   });
@@ -360,4 +362,5 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
     });
   if (mobile) release = presentTaskSheet(picker, dock);
   picker.open();
+  nameRow.controlEl.querySelector("input")?.focus({ preventScroll: true });
 }
