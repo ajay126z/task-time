@@ -5365,13 +5365,16 @@ var ActivityModal = class extends import_obsidian14.Modal {
     this.start = toTime(start);
   }
   onOpen() {
-    var _a, _b, _c, _d, _e;
+    var _a, _b, _c, _d, _e, _f;
     this.contentEl.addClass("tasktime-dialog", "tasktime-editor");
     const { contentEl } = this;
     const mobile = mobileUI(contentEl.ownerDocument);
-    (_a = this.releaseSheet) == null ? void 0 : _a.call(this);
-    (_b = this.noteSuggest) == null ? void 0 : _b.destroy();
-    (_c = this.nestedEditor) == null ? void 0 : _c.destroy();
+    (_a = this.editorEvents) == null ? void 0 : _a.abort();
+    this.editorEvents = new AbortController();
+    const { signal } = this.editorEvents;
+    (_b = this.releaseSheet) == null ? void 0 : _b.call(this);
+    (_c = this.noteSuggest) == null ? void 0 : _c.destroy();
+    (_d = this.nestedEditor) == null ? void 0 : _d.destroy();
     contentEl.empty();
     const header = contentEl.createEl("h3");
     const item = this.existing;
@@ -5422,9 +5425,9 @@ var ActivityModal = class extends import_obsidian14.Modal {
     if (item && showTimer) {
       header.addClass("tasktime-editor-timer-heading");
       timer = header.createEl("button", { cls: "tasktime-editor-timer", type: "button" });
-      (0, import_obsidian14.setIcon)(timer.createSpan(), "circle-play");
-      timer.createSpan({ text: "Start timer" });
-      timer.onclick = () => {
+      (0, import_obsidian14.setIcon)(timer.createSpan(), "timer");
+      timer.createSpan({ text: "Timer setup" });
+      timer.onclick = async () => {
         var _a2;
         if (this.saving) return;
         if (!canTime()) {
@@ -5436,8 +5439,23 @@ var ActivityModal = class extends import_obsidian14.Modal {
           new import_obsidian14.Notice("Save your changes and reopen the entry before starting a timer.");
           return;
         }
-        this.close();
-        this.plugin.activityTimer.open(item);
+        row.controlEl.inert = contentEl.inert = true;
+        try {
+          await this.plugin.activityTimer.fromEditor(item, () => {
+            if (signal.aborted || !header.isConnected) return;
+            this.releaseEditor();
+            this.containerEl.removeClass("tasktime-sheet-host");
+            this.modalEl.removeClass("tasktime-sheet");
+            contentEl.removeClass("tasktime-editor");
+            contentEl.inert = false;
+            contentEl.scrollTop = 0;
+            return this;
+          });
+        } catch (e) {
+          new import_obsidian14.Notice("Could not prepare the timer. Try again.");
+        } finally {
+          if (!signal.aborted) row.controlEl.inert = contentEl.inert = false;
+        }
       };
     }
     const typeName = (value) => {
@@ -5533,7 +5551,7 @@ var ActivityModal = class extends import_obsidian14.Modal {
     const repeatEnabled = !this.weekly && this.plugin.data.repeatsEnabled;
     const advanced = contentEl.createEl("details", { cls: "tasktime-editor-section tasktime-editor-advanced" });
     const advancedTitle = advanced.createEl("summary");
-    advanced.open = !!this.series || !!((_d = this.existing) == null ? void 0 : _d.repeat) || !this.selectedTime && this.plugin.data.prioritiesEnabled && !this.event && !!priorityChoice(this.name, this.plugin.data.priorityTags);
+    advanced.open = !!this.series || !!((_e = this.existing) == null ? void 0 : _e.repeat) || !this.selectedTime && this.plugin.data.prioritiesEnabled && !this.event && !!priorityChoice(this.name, this.plugin.data.priorityTags);
     if (this.plugin.data.prioritiesEnabled) {
       const { priorityTags: tags, priorityFormat } = this.plugin.data;
       prioritySetting = new import_obsidian14.Setting(advanced).setName("Priority").addDropdown((dd) => {
@@ -5571,7 +5589,7 @@ var ActivityModal = class extends import_obsidian14.Modal {
         const skips = chain.flatMap((r) => [...r.skipped]).filter((d) => d >= date).length;
         advanced.createEl("p", { cls: "tasktime-hint", text: "Replace the schedule from " + date + " \xB7 " + saved + " saved and " + skips + " skipped dates will stay unchanged." });
         this.repeats = new RepeatEditor(advanced, () => this.selectedDate, dayCodes.indexOf(rule.weekStart), remainingPattern(rule, date));
-      } else if ((_e = this.existing) == null ? void 0 : _e.repeat) {
+      } else if ((_f = this.existing) == null ? void 0 : _f.repeat) {
         const occurrence = this.existing;
         new import_obsidian14.Setting(advanced).setName("This occurrence").setDesc(this.existing.repeat.description).addButton((b) => b.setButtonText("Edit this and following\u2026").onClick(() => {
           if (this.saving) return;
@@ -5621,11 +5639,11 @@ var ActivityModal = class extends import_obsidian14.Modal {
     contentEl.addEventListener("input", () => {
       var _a2;
       return (_a2 = this.clearError) == null ? void 0 : _a2.call(this);
-    });
+    }, { signal });
     contentEl.addEventListener("change", () => {
       var _a2;
       return (_a2 = this.clearError) == null ? void 0 : _a2.call(this);
-    });
+    }, { signal });
     const row = new import_obsidian14.Setting(contentEl);
     row.settingEl.addClass("tasktime-editor-actions");
     if (this.existing && !this.series) row.addButton((b) => {
@@ -5665,7 +5683,7 @@ var ActivityModal = class extends import_obsidian14.Modal {
         event.preventDefault();
         void this.save();
       }
-    });
+    }, { signal });
   }
   hasEdits(item, initialName) {
     return this.name !== initialName || this.nested !== this.originalNested || this.selectedDate !== this.date || this.done !== !!item.done || this.event !== !!item.plainBullet || this.start !== toTime(item.start) || Number(this.duration) !== item.duration;
@@ -5769,14 +5787,19 @@ var ActivityModal = class extends import_obsidian14.Modal {
       this.saving = false;
     }
   }
-  onClose() {
-    var _a, _b, _c, _d;
-    (_a = this.releaseSheet) == null ? void 0 : _a.call(this);
+  releaseEditor() {
+    var _a, _b, _c, _d, _e, _f;
+    if ((_a = this.editorEvents) == null ? void 0 : _a.signal.aborted) return;
+    (_b = this.editorEvents) == null ? void 0 : _b.abort();
+    (_c = this.releaseSheet) == null ? void 0 : _c.call(this);
     this.releaseSheet = void 0;
-    (_b = this.noteSuggest) == null ? void 0 : _b.destroy();
-    (_c = this.nestedEditor) == null ? void 0 : _c.destroy();
+    (_d = this.noteSuggest) == null ? void 0 : _d.destroy();
+    (_e = this.nestedEditor) == null ? void 0 : _e.destroy();
     this.contentEl.empty();
-    (_d = this.onClosed) == null ? void 0 : _d.call(this);
+    (_f = this.onClosed) == null ? void 0 : _f.call(this);
+  }
+  onClose() {
+    this.releaseEditor();
   }
 };
 
@@ -11853,17 +11876,28 @@ function timerOptions(root, plugin, initial, editStart = false) {
   if (editStart) {
     const start = new import_obsidian26.Setting(root).setName("Start time").setClass("tasktime-timer-option");
     start.addText((field2) => {
+      var _a2, _b;
       field2.inputEl.type = "time";
       field2.inputEl.setAttribute("aria-label", "Start time");
       field2.setValue(toTime(minute)).onChange((value) => {
         minute = toMinutes(value);
         paint();
       });
-      start.addButton((button) => button.setButtonText("Now").onClick(() => {
-        minute = timerStart(/* @__PURE__ */ new Date()).start;
-        field2.setValue(toTime(minute));
+      const setStart = (value) => {
+        minute = value;
+        field2.setValue(toTime(value));
         paint();
-      }));
+      };
+      const scheduled = (_b = (_a2 = initial.scheduled) == null ? void 0 : _a2.start) != null ? _b : initial.start;
+      start.controlEl.addClass("tasktime-start-controls");
+      start.addButton((button) => {
+        button.setButtonText("Activity start").setTooltip("Restore " + formatClock(scheduled, plugin.data.clockFormat));
+        button.buttonEl.onclick = () => setStart(scheduled);
+      });
+      start.addButton((button) => {
+        button.setButtonText("Now");
+        button.buttonEl.onclick = () => setStart(timerStart(/* @__PURE__ */ new Date()).start);
+      });
     });
   }
   const data = plugin.data;
@@ -11931,14 +11965,24 @@ function pickCategory(plugin, rules, day, start, duration2, openEditor, clearPre
   showPicker(plugin, rules, { day, start, duration: duration2, openEditor, clearPreview });
 }
 function showPicker(plugin, rules, choice) {
-  var _a, _b, _c, _d;
-  const timer = "recording" in choice ? choice : void 0;
+  let timer = "recording" in choice ? choice : void 0;
   const slot = "day" in choice ? choice : void 0;
   const picker = new import_obsidian27.Modal(plugin.app);
   let release;
-  picker.onClose = () => {
+  let closed = false;
+  const cleanup = () => {
+    closed = true;
     release == null ? void 0 : release();
     if (slot) queueMicrotask(slot.clearPreview);
+  };
+  picker.onClose = cleanup;
+  const handoff = () => {
+    if (closed) return;
+    cleanup();
+    picker.containerEl.removeClass("tasktime-sheet-host");
+    picker.modalEl.removeClass("tasktime-quick-modal", "tasktime-sheet");
+    picker.contentEl.removeClass("tasktime-quick-sheet", "tasktime-quick-desktop", "is-arranging");
+    return picker;
   };
   const root = picker.contentEl;
   const mobile = mobileUI(root.ownerDocument);
@@ -11948,27 +11992,34 @@ function showPicker(plugin, rules, choice) {
     picker.modalEl.addClass("tasktime-quick-modal");
     root.addClass("tasktime-quick-desktop");
   }
-  picker.setTitle(timer ? "Start activity timer" : "Choose a category");
+  const switchable = slot && plugin.data.activityTimerEnabled && !plugin.activityTimer.active && currentFreeSlot(slot, plugin.timerSchedule(slot.day), /* @__PURE__ */ new Date());
+  picker.setTitle(switchable ? "Quick Add" : timer ? "Start activity timer" : "Choose a category");
   const clock = (minute) => formatClock(minute, plugin.data.clockFormat);
-  const options = timer && timerOptions(root, plugin, timer.recording);
+  const modes = switchable && root.createDiv({
+    cls: "tasktime-quick-modes",
+    attr: { role: "group", "aria-label": "Activity mode" }
+  });
+  let schedule;
   if (slot) {
     const { day, start, duration: duration2 } = slot;
-    root.createEl("p", { text: [day, clock(start) + "\u2013" + clock(start + duration2), formatDuration(duration2)].join(" \xB7 ") });
+    schedule = root.createEl("p", { text: [day, clock(start) + "\u2013" + clock(start + duration2), formatDuration(duration2)].join(" \xB7 ") });
   }
-  let event = (_b = (_a = timer == null ? void 0 : timer.preset) == null ? void 0 : _a.event) != null ? _b : newEntryType(plugin.data) === "event";
+  let event = newEntryType(plugin.data) === "event";
   if (plugin.data.timedTaskFormat === "mixed") {
     new import_obsidian27.Setting(root).setName("Add as").addDropdown((dd) => dd.addOption("task", "Task").addOption("event", "Event").setValue(event ? "event" : "task").onChange((value) => {
       event = value === "event";
     }));
   }
-  let title = (_d = (_c = timer == null ? void 0 : timer.preset) == null ? void 0 : _c.title) != null ? _d : "";
+  let title = "";
   new import_obsidian27.Setting(root).setName(timer && !rules.length ? "Title" : "Title (optional)").addText((field2) => {
     field2.inputEl.setAttribute("aria-label", "Activity title");
-    if (title) field2.setValue(title);
     field2.setPlaceholder(timer && !rules.length ? "Activity name" : "Use category name").onChange((value) => {
       title = value.trim();
     });
   });
+  const fields3 = root.createDiv({ cls: "tasktime-quick-timer-options" });
+  fields3.hidden = !timer;
+  let options = timer && timerOptions(fields3, plugin, timer.recording);
   function begin(name) {
     if (!timer) return;
     if (!name) {
@@ -11977,14 +12028,51 @@ function showPicker(plugin, rules, choice) {
     }
     const chosen = options == null ? void 0 : options();
     if (!chosen) return;
-    picker.close();
-    timer.start(name, event, chosen.limit, chosen.stopNext);
+    timer.start(name, event, chosen.limit, chosen.stopNext, handoff);
   }
-  if (slot && plugin.data.activityTimerEnabled && !plugin.activityTimer.active && currentFreeSlot(slot, plugin.timerSchedule(slot.day), /* @__PURE__ */ new Date())) {
-    const start = root.createEl("button", { cls: "tasktime-quick-timer", text: "Start timer now", type: "button" });
-    start.onclick = () => {
-      picker.close();
-      plugin.activityTimer.quickAdd(title, event, slot);
+  if (slot && modes && schedule) {
+    const modeButton = (label, icon, pressed) => {
+      const button = modes.createEl("button", { type: "button", attr: { "aria-pressed": String(pressed) } });
+      (0, import_obsidian27.setIcon)(button.createSpan(), icon);
+      button.createSpan({ text: label });
+      return button;
+    };
+    const plan = modeButton("Schedule", "calendar-clock", true);
+    const track = modeButton("Timer", "timer", false);
+    const switchMode = (setup) => {
+      var _a;
+      if (closed) return;
+      const panel = picker.modalEl;
+      const before = panel.offsetHeight;
+      timer = setup;
+      plan.setAttribute("aria-pressed", String(!timer));
+      track.setAttribute("aria-pressed", String(!!timer));
+      schedule.hidden = !!timer;
+      fields3.hidden = !timer;
+      fields3.empty();
+      options = timer && timerOptions(fields3, plugin, timer.recording);
+      submit.setButtonText(timer ? "Start timer" : "Open full dialog");
+      submit.buttonEl.toggleClass("mod-cta", !!timer);
+      updateHint();
+      const after = panel.offsetHeight;
+      if (before !== after && ((_a = panel.ownerDocument.defaultView) == null ? void 0 : _a.matchMedia("(prefers-reduced-motion: no-preference)").matches)) {
+        panel.animate([{ height: before + "px" }, { height: after + "px" }], { duration: 150, easing: "ease-out" });
+      }
+    };
+    plan.onclick = () => {
+      if (timer) switchMode();
+    };
+    track.onclick = async () => {
+      if (closed || timer || root.inert) return;
+      root.inert = actions.inert = true;
+      try {
+        await plugin.activityTimer.quickAdd(slot, switchMode);
+      } catch (e) {
+        new import_obsidian27.Notice("Could not prepare the timer. Try again.");
+      } finally {
+        root.inert = actions.inert = false;
+        if (!closed) track.focus({ preventScroll: true });
+      }
     };
   }
   const toolbar = root.createDiv({ cls: "tasktime-quick-toolbar" });
@@ -11996,6 +12084,8 @@ function showPicker(plugin, rules, choice) {
     placeholder: "Find category",
     attr: { "aria-label": "Find category" }
   }) : void 0;
+  const timerHelp = root.createDiv({ cls: "tasktime-quick-help", text: "Choose a category to start the timer." });
+  timerHelp.hidden = true;
   const list2 = root.createDiv({ cls: "tasktime-category-picker" });
   const empty = search && root.createDiv({ cls: "tasktime-hint", text: "No matching categories", attr: { role: "status" } });
   function filter() {
@@ -12012,14 +12102,14 @@ function showPicker(plugin, rules, choice) {
   if (!mobile) {
     const visible = () => Array.from(list2.querySelectorAll("button:not([hidden])"));
     if (search) search.onkeydown = (e) => {
-      var _a2;
+      var _a;
       if (e.key === "ArrowDown") {
         e.preventDefault();
-        (_a2 = visible()[0]) == null ? void 0 : _a2.focus();
+        (_a = visible()[0]) == null ? void 0 : _a.focus();
       }
     };
     list2.onkeydown = (e) => {
-      var _a2;
+      var _a;
       if (list2.classList.contains("is-ordering") || e.altKey || e.metaKey || e.ctrlKey) return;
       const buttons = visible();
       const index = buttons.findIndex((button) => button === e.target);
@@ -12038,7 +12128,7 @@ function showPicker(plugin, rules, choice) {
       e.preventDefault();
       e.stopPropagation();
       if (target < 0 && e.key === "ArrowUp") search == null ? void 0 : search.focus();
-      else (_a2 = buttons[target]) == null ? void 0 : _a2.focus();
+      else (_a = buttons[target]) == null ? void 0 : _a.focus();
     };
   }
   function option(host, rule) {
@@ -12065,16 +12155,23 @@ function showPicker(plugin, rules, choice) {
   }
   const dock = mobile ? root.createDiv({ cls: "tasktime-quick-dock" }) : root;
   const actions = dock.createDiv();
+  const shortcuts = () => quickCategories(rules, plugin.data.quickCategoryOrder, plugin.data.hiddenQuickCategories);
+  function updateHint() {
+    const count = shortcuts().length;
+    hint.setText(!count ? "No shortcuts shown. Choose Customize to restore them." : timer ? "Choose a category to start the timer." : mobile ? "Tap to save" : "Choose a category to save immediately.");
+    hint.hidden = count > 12;
+    if (search) {
+      search.hidden = !hint.hidden;
+      timerHelp.hidden = !timer || !hint.hidden;
+    }
+  }
   const draw = () => {
-    const visible = quickCategories(rules, plugin.data.quickCategoryOrder, plugin.data.hiddenQuickCategories);
-    hint.setText(!visible.length ? "No shortcuts shown. Choose Customize to restore them." : mobile ? "Tap to save" : "Choose a category to save immediately.");
-    if (timer && visible.length) hint.setText("Choose a category to start immediately.");
+    const visible = shortcuts();
+    updateHint();
     if (timer && !rules.length) {
       toolbar.remove();
       list2.remove();
     }
-    hint.hidden = visible.length > 12;
-    if (search) search.hidden = !hint.hidden;
     if (empty) empty.hidden = true;
     arrange.hidden = false;
     actions.hidden = false;
@@ -12084,11 +12181,12 @@ function showPicker(plugin, rules, choice) {
     filter();
   };
   arrange.onclick = () => {
+    timerHelp.hidden = true;
     actions.hidden = arrange.hidden = true;
     hint.hidden = false;
     if (search) search.hidden = true;
     if (empty) empty.hidden = true;
-    if (mobile) root.addClass("is-arranging");
+    root.addClass("is-arranging");
     hint.setText("Check shortcuts to show in Quick Add. Drag to reorder.");
     list2.addClass("is-ordering");
     list2.empty();
@@ -12120,12 +12218,12 @@ function showPicker(plugin, rules, choice) {
       const parent = parents.get(rule);
       const label = (parent ? parent + " / " : "") + categoryLabel(rule);
       const grip = orderHandle(row, row, () => rows2, (offset) => {
-        var _a2;
+        var _a;
         const from = rows2.indexOf(row), to = from + offset;
         if (!rows2[to]) return;
         ordered.splice(to, 0, ...ordered.splice(from, 1));
         rows2.splice(to, 0, ...rows2.splice(from, 1));
-        list2.insertBefore(row, (_a2 = rows2[to + 1]) != null ? _a2 : null);
+        list2.insertBefore(row, (_a = rows2[to + 1]) != null ? _a : null);
       });
       grip.setAttribute("aria-label", "Reorder " + label);
       const choice2 = row.createEl("label");
@@ -12173,14 +12271,19 @@ function showPicker(plugin, rules, choice) {
     };
   };
   draw();
-  new import_obsidian27.Setting(actions).addButton((button) => button.setButtonText("Cancel").onClick(() => picker.close())).addButton((button) => button.setButtonText(timer ? "Start timer" : "Open full dialog").onClick(() => {
-    if (timer) {
-      begin(title);
-      return;
-    }
-    picker.close();
-    slot == null ? void 0 : slot.openEditor(event, title);
-  }));
+  let submit;
+  new import_obsidian27.Setting(actions).addButton((button) => button.setButtonText("Cancel").onClick(() => picker.close())).addButton((button) => {
+    submit = button;
+    if (timer) button.setCta();
+    button.setButtonText(timer ? "Start timer" : "Open full dialog").onClick(() => {
+      if (timer) {
+        begin(title);
+        return;
+      }
+      picker.close();
+      slot == null ? void 0 : slot.openEditor(event, title);
+    });
+  });
   if (mobile) release = presentTaskSheet(picker, dock);
   picker.open();
 }
@@ -15409,6 +15512,7 @@ var ActivityTimer = class {
     this.refresh = refresh;
     this.busy = false;
     this.disposed = false;
+    this.finishing = false;
     this.screenState = "off";
     this.clocks = /* @__PURE__ */ new Set();
     this.reading = false;
@@ -15462,7 +15566,6 @@ var ActivityTimer = class {
       if ((r == null ? void 0 : r.stopNext) && (!r.stopped || shared.requested)) await this.plugin.syncDay(r.day);
       if (this.disposed) return;
       this.reading = false;
-      const reopen = !!this.dialog;
       this.current = r;
       this.update();
       this.refresh();
@@ -15470,7 +15573,7 @@ var ActivityTimer = class {
         const cutoff = scheduledStop(r, (_a = this.plugin.timerSchedule(r.day)) != null ? _a : []);
         const stopped = cutoff && cutoff < r.stopped ? { ...r, stopped: cutoff } : r;
         if (await this.store(stopped)) await this.save(stopped, r.start, recordedMinutes(stopped));
-      } else if (reopen && r && !r.stopped) this.open();
+      }
     } catch (error) {
       this.reportSync(error);
     } finally {
@@ -15598,7 +15701,8 @@ var ActivityTimer = class {
     if (this.interval !== void 0) window.clearInterval(this.interval);
     const r = this.current;
     this.clocks.clear();
-    (_a = this.dialog) == null ? void 0 : _a.close();
+    if (this.dialog && r && !r.stopped) this.showRecording(r, this.dialog);
+    else if (!r || !this.finishing) (_a = this.dialog) == null ? void 0 : _a.close();
     if (!r) {
       (_b = this.status) == null ? void 0 : _b.hide();
       return;
@@ -15675,25 +15779,23 @@ var ActivityTimer = class {
       new import_obsidian35.Notice(error);
       return;
     }
-    if (this.shared) {
-      void this.startShared(recording);
-    } else void this.store(recording);
+    return this.shared ? this.startShared(recording) : this.store(recording);
   }
   async startShared(recording) {
     if (this.reading) await this.pendingRead;
-    if (this.current || this.busy || !this.shared || this.disposed) return;
-    if (await this.store(recording) && this.current) this.open();
+    if (this.current || this.busy || !this.shared || this.disposed) return false;
+    return this.store(recording);
   }
-  quickAdd(title, event, slot) {
-    if (this.busy || !this.plugin.data.activityTimerEnabled) return;
-    if (this.current) {
-      this.open();
-      return;
-    }
-    void this.prepare(void 0, { title, event }, slot);
+  async quickAdd(slot, ready) {
+    if (this.busy || this.current || !this.plugin.data.activityTimerEnabled) return;
+    await this.prepare({ slot, ready });
   }
-  async prepare(task, preset, slot) {
-    var _a, _b;
+  async fromEditor(task, takeEditor) {
+    if (this.busy || this.current || !this.plugin.data.activityTimerEnabled) return;
+    await this.prepare({ task, takeEditor });
+  }
+  async prepare({ task, slot, ready, takeEditor }) {
+    var _a, _b, _c;
     this.busy = true;
     const day = dateKey(/* @__PURE__ */ new Date());
     try {
@@ -15709,9 +15811,13 @@ var ActivityTimer = class {
       if (slot && !currentFreeSlot(slot, this.plugin.timerSchedule(day), now)) return false;
       return !task || currentTimerTask(day, task, now) && this.plugin.getPlan(day).some((a) => a.id === task.id);
     };
-    if (!available()) return;
+    if (!available()) {
+      new import_obsidian35.Notice("That time is no longer current. Choose the current activity or free time.");
+      return;
+    }
     const recording = startRecording(data, /* @__PURE__ */ new Date(), (_a = task == null ? void 0 : task.name) != null ? _a : "", !!(task == null ? void 0 : task.plainBullet), data.activityTimerMinutes, task);
-    const begin = (name, event, limit, stopNext, minute) => {
+    const begin = (name, event, limit, stopNext, handoff, minute) => {
+      var _a2;
       if (dateKey(/* @__PURE__ */ new Date()) !== day || timerSource(this.plugin.data) !== recording.source) {
         new import_obsidian35.Notice("Day or settings changed. Reopen the activity timer.");
         return;
@@ -15720,15 +15826,21 @@ var ActivityTimer = class {
         new import_obsidian35.Notice("That time is no longer current. Choose the current activity or free time.");
         return;
       }
-      this.start(name, event, limit, task, stopNext, minute);
-      if (!this.shared && this.active) this.open();
+      void ((_a2 = this.start(name, event, limit, task, stopNext, minute)) == null ? void 0 : _a2.then((started) => {
+        if (!started || !this.current || this.disposed) return;
+        const existing = handoff();
+        if (existing) this.showRecording(this.current, existing);
+      }));
     };
     if (!task) {
-      showPicker(this.plugin, (_b = enabledActivityColors(data)) != null ? _b : [], { recording, start: begin, preset });
+      const setup = { recording, start: begin };
+      if (ready) ready(setup);
+      else showPicker(this.plugin, (_b = enabledActivityColors(data)) != null ? _b : [], setup);
       return;
     }
-    const modal = new import_obsidian35.Modal(this.plugin.app);
-    modal.setTitle("Start activity timer");
+    const modal = takeEditor ? takeEditor() : new import_obsidian35.Modal(this.plugin.app);
+    if (!modal) return;
+    modal.setTitle("Timer setup");
     const root = modal.contentEl;
     root.addClass("tasktime-dialog", "tasktime-timer-dialog");
     root.createEl("h3", { text: this.label(recording) });
@@ -15736,24 +15848,41 @@ var ActivityTimer = class {
     new import_obsidian35.Setting(root).setClass("tasktime-timer-actions").addButton((button) => button.setButtonText("Cancel").onClick(() => modal.close())).addButton((button) => button.setButtonText("Start timer").setCta().onClick(() => {
       const chosen = options();
       if (!chosen) return;
-      modal.close();
-      begin(task.name, !!task.plainBullet, chosen.limit, chosen.stopNext, chosen.minute);
+      begin(
+        task.name,
+        !!task.plainBullet,
+        chosen.limit,
+        chosen.stopNext,
+        () => root.isConnected ? modal : void 0,
+        chosen.minute
+      );
     }));
-    modal.open();
+    if (!takeEditor) modal.open();
+    else (_c = root.querySelector(".mod-cta")) == null ? void 0 : _c.focus({ preventScroll: true });
   }
   open(task) {
-    var _a, _b, _c;
     if (this.busy) return;
     this.tick();
     if (this.busy) return;
     const r = this.current;
-    const data = this.plugin.data;
     if (!r) {
-      if (data.activityTimerEnabled) void this.prepare(task);
+      const data = this.plugin.data;
+      if (data.activityTimerEnabled) void this.prepare({ task });
       return;
     }
-    (_a = this.dialog) == null ? void 0 : _a.close();
-    const modal = this.dialog = new import_obsidian35.Modal(this.plugin.app);
+    this.showRecording(r, this.dialog);
+  }
+  showRecording(r, existing) {
+    var _a, _b, _c;
+    const data = this.plugin.data;
+    const modal = this.dialog = existing != null ? existing : new import_obsidian35.Modal(this.plugin.app);
+    if (existing) {
+      this.paintStage = void 0;
+      this.screenButton = void 0;
+      modal.contentEl.empty();
+      modal.contentEl.scrollTop = 0;
+      modal.modalEl.removeClass("tasktime-timer-live", "tasktime-timer-fullscreen");
+    }
     modal.onClose = () => {
       if (this.dialog === modal) {
         this.dialog = void 0;
@@ -15785,7 +15914,6 @@ var ActivityTimer = class {
         this.tick();
         if (this.current !== r) return;
         await this.store({ ...r, limit: chosen.limit, stopNext: chosen.stopNext, deadline: timerDeadline(r.started, chosen.limit) });
-        if (!this.busy && this.current) this.open();
       };
       this.screenButton = controls.createEl("button", { cls: "tasktime-timer-awake" });
       this.paintScreen();
@@ -15814,12 +15942,11 @@ var ActivityTimer = class {
     actions.addButton((button) => button.setButtonText("Discard").onClick(async () => {
       if (!this.busy && await confirmAction(this.plugin.app, "Discard recording?", "Your schedule will stay unchanged.", "Discard") && !this.busy && this.current === r) await this.store();
     }));
-    const nextStop = scheduledStop(r, (_b = this.plugin.timerSchedule(r.day)) != null ? _b : []);
+    const nextStop = scheduledStop(r, (_a = this.plugin.timerSchedule(r.day)) != null ? _a : []);
     if (r.stopped && duration2 < MIN_ACTIVITY && Date.now() < (nextStop != null ? nextStop : r.deadline)) {
       actions.addButton((button) => button.setButtonText("Continue").onClick(async () => {
         if (!this.busy && this.current === r) {
           await this.store({ ...r, stopped: void 0 });
-          this.open();
         }
       }));
     }
@@ -15828,7 +15955,8 @@ var ActivityTimer = class {
       else void this.finish(r);
     }));
     if (controls) root.appendChild(controls);
-    modal.open();
+    if (!existing) modal.open();
+    else if (r.stopped) (_b = root.querySelector(".mod-cta")) == null ? void 0 : _b.focus({ preventScroll: true });
     if (!r.stopped) (_c = root.querySelector('[role="timer"]')) == null ? void 0 : _c.focus({ preventScroll: true });
   }
   // Done takes the recording private before saving. Other devices see only
@@ -15867,9 +15995,13 @@ var ActivityTimer = class {
     this.tick();
     if (this.current !== r || this.busy || this.reading) return;
     const stopped = { ...r, stopped: Math.min(r.deadline, Math.max(now, r.started)) };
-    const ok = this.shared ? await this.finishShared(this.shared, stopped) : await this.store(stopped);
-    if (!ok) return;
-    await this.save(stopped, r.start, recordedMinutes(stopped));
+    this.finishing = true;
+    try {
+      const ok = this.shared ? await this.finishShared(this.shared, stopped) : await this.store(stopped);
+      if (ok) await this.save(stopped, r.start, recordedMinutes(stopped));
+    } finally {
+      this.finishing = false;
+    }
   }
   async save(r, start, duration2, automatic = false) {
     var _a;
@@ -15911,7 +16043,7 @@ var ActivityTimer = class {
       }
       this.busy = false;
       this.settled();
-      if (!this.disposed && this.current === r && !this.dialog) {
+      if (!this.disposed && this.current === r && (!this.dialog || this.finishing)) {
         if (automatic) new import_obsidian35.Notice("Timer stopped \xB7 Review the recording before saving.", 9e3);
         else this.open();
       }

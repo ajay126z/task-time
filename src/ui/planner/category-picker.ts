@@ -4,7 +4,7 @@ import { newEntryType } from "../../core/config";
 import { addCategoryIcon } from "../category-icon";
 import { mobileUI, presentTaskSheet } from "../mobile";
 import { orderHandle } from "../category-order";
-import { Modal, Notice, Setting } from "obsidian";
+import { Modal, Notice, setIcon, Setting, type ButtonComponent } from "obsidian";
 import type { ActivityColor } from "../../core/types";
 import { categoryLabel, categoryTree, quickCategories, withCategory } from "../../domain/activity-colors";
 import { categoryTitle } from "../../domain/block-paint";
@@ -18,15 +18,32 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
 }
 
 type Slot = TimerSlot & { openEditor: (event: boolean, title: string) => void; clearPreview: () => void };
-type Timer = { recording: Recording; preset?: { title: string; event?: boolean }; start: (name: string, event: boolean, limit: number, stopNext: boolean) => void };
+export type TimerSetup = {
+  recording: Recording;
+  start: (name: string, event: boolean, limit: number, stopNext: boolean, handoff: () => Modal | undefined) => void;
+};
 
-export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choice: Slot | Timer) {
-  const timer = "recording" in choice ? choice : undefined;
+export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choice: Slot | TimerSetup) {
+  let timer = "recording" in choice ? choice : undefined;
   const slot = "day" in choice ? choice : undefined;
   const picker = new Modal(plugin.app);
   // Let a synchronous handoff to the full editor claim the selection first.
   let release: (() => void) | undefined;
-  picker.onClose = () => { release?.(); if (slot) queueMicrotask(slot.clearPreview); };
+  let closed = false;
+  const cleanup = () => {
+    closed = true;
+    release?.();
+    if (slot) queueMicrotask(slot.clearPreview);
+  };
+  picker.onClose = cleanup;
+  const handoff = () => {
+    if (closed) return;
+    cleanup();
+    picker.containerEl.removeClass("tasktime-sheet-host");
+    picker.modalEl.removeClass("tasktime-quick-modal", "tasktime-sheet");
+    picker.contentEl.removeClass("tasktime-quick-sheet", "tasktime-quick-desktop", "is-arranging");
+    return picker;
+  };
   const root = picker.contentEl;
   const mobile = mobileUI(root.ownerDocument);
   root.addClass("tasktime-dialog");
@@ -35,38 +52,77 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
     picker.modalEl.addClass("tasktime-quick-modal");
     root.addClass("tasktime-quick-desktop");
   }
-  picker.setTitle(timer ? "Start activity timer" : "Choose a category");
+  const switchable = slot && plugin.data.activityTimerEnabled && !plugin.activityTimer.active &&
+    currentFreeSlot(slot, plugin.timerSchedule(slot.day), new Date());
+  picker.setTitle(switchable ? "Quick Add" : timer ? "Start activity timer" : "Choose a category");
   const clock = (minute: number) => formatClock(minute, plugin.data.clockFormat);
-  const options = timer && timerOptions(root, plugin, timer.recording);
+  const modes = switchable && root.createDiv({ cls: "tasktime-quick-modes",
+    attr: { role: "group", "aria-label": "Activity mode" } });
+  let schedule: HTMLElement | undefined;
   if (slot) {
     const { day, start, duration } = slot;
-    root.createEl("p", { text: [day, clock(start) + "–" + clock(start + duration), formatDuration(duration)].join(" · ") });
+    schedule = root.createEl("p", { text: [day, clock(start) + "–" + clock(start + duration), formatDuration(duration)].join(" · ") });
   }
-  let event = timer?.preset?.event ?? (newEntryType(plugin.data) === "event");
+  let event = newEntryType(plugin.data) === "event";
   if (plugin.data.timedTaskFormat === "mixed") {
     new Setting(root).setName("Add as").addDropdown(dd => dd.addOption("task", "Task").addOption("event", "Event")
       .setValue(event ? "event" : "task").onChange(value => { event = value === "event"; }));
   }
-  let title = timer?.preset?.title ?? "";
+  let title = "";
   new Setting(root).setName(timer && !rules.length ? "Title" : "Title (optional)").addText(field => {
     field.inputEl.setAttribute("aria-label", "Activity title");
-    if (title) field.setValue(title);
     field.setPlaceholder(timer && !rules.length ? "Activity name" : "Use category name").onChange(value => { title = value.trim(); });
   });
+  const fields = root.createDiv({ cls: "tasktime-quick-timer-options" });
+  fields.hidden = !timer;
+  let options = timer && timerOptions(fields, plugin, timer.recording);
   function begin(name: string) {
     if (!timer) return;
     if (!name) { new Notice("Enter a title or choose a category."); return; }
     const chosen = options?.();
     if (!chosen) return;
-    picker.close();
-    timer.start(name, event, chosen.limit, chosen.stopNext);
+    timer.start(name, event, chosen.limit, chosen.stopNext, handoff);
   }
-  if (slot && plugin.data.activityTimerEnabled && !plugin.activityTimer.active &&
-    currentFreeSlot(slot, plugin.timerSchedule(slot.day), new Date())) {
-    const start = root.createEl("button", { cls: "tasktime-quick-timer", text: "Start timer now", type: "button" });
-    start.onclick = () => {
-      picker.close();
-      plugin.activityTimer.quickAdd(title, event, slot);
+  if (slot && modes && schedule) {
+    const modeButton = (label: string, icon: string, pressed: boolean) => {
+      const button = modes.createEl("button", { type: "button", attr: { "aria-pressed": String(pressed) } });
+      setIcon(button.createSpan(), icon);
+      button.createSpan({ text: label });
+      return button;
+    };
+    const plan = modeButton("Schedule", "calendar-clock", true);
+    const track = modeButton("Timer", "timer", false);
+    const switchMode = (setup?: TimerSetup) => {
+      if (closed) return;
+      const panel = picker.modalEl;
+      const before = panel.offsetHeight;
+      timer = setup;
+      plan.setAttribute("aria-pressed", String(!timer));
+      track.setAttribute("aria-pressed", String(!!timer));
+      schedule.hidden = !!timer;
+      fields.hidden = !timer;
+      fields.empty();
+      options = timer && timerOptions(fields, plugin, timer.recording);
+      submit.setButtonText(timer ? "Start timer" : "Open full dialog");
+      submit.buttonEl.toggleClass("mod-cta", !!timer);
+      updateHint();
+      const after = panel.offsetHeight;
+      if (before !== after && panel.ownerDocument.defaultView?.matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+        panel.animate([{ height: before + "px" }, { height: after + "px" }], { duration: 150, easing: "ease-out" });
+      }
+    };
+    plan.onclick = () => { if (timer) switchMode(); };
+    track.onclick = async () => {
+      if (closed || timer || root.inert) return;
+      root.inert = actions.inert = true;
+      try {
+        await plugin.activityTimer.quickAdd(slot, switchMode);
+      } catch {
+        new Notice("Could not prepare the timer. Try again.");
+      } finally {
+        root.inert = actions.inert = false;
+        if (!closed) track.focus({ preventScroll: true });
+      }
     };
   }
   const toolbar = root.createDiv({ cls: "tasktime-quick-toolbar" });
@@ -76,6 +132,8 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
     children.map(child => [child, categoryLabel(rule)] as const)));
   const search = rules.length > 12 ? toolbar.createEl("input", { type: "search", placeholder: "Find category",
     attr: { "aria-label": "Find category" } }) : undefined;
+  const timerHelp = root.createDiv({ cls: "tasktime-quick-help", text: "Choose a category to start the timer." });
+  timerHelp.hidden = true;
   const list = root.createDiv({ cls: "tasktime-category-picker" });
   const empty = search && root.createDiv({ cls: "tasktime-hint", text: "No matching categories", attr: { role: "status" } });
   function filter() {
@@ -134,14 +192,21 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
   }
   const dock = mobile ? root.createDiv({ cls: "tasktime-quick-dock" }) : root;
   const actions = dock.createDiv();
+  const shortcuts = () => quickCategories(rules, plugin.data.quickCategoryOrder, plugin.data.hiddenQuickCategories);
+  function updateHint() {
+    const count = shortcuts().length;
+    hint.setText(!count ? "No shortcuts shown. Choose Customize to restore them."
+      : timer ? "Choose a category to start the timer." : mobile ? "Tap to save" : "Choose a category to save immediately.");
+    hint.hidden = count > 12;
+    if (search) {
+      search.hidden = !hint.hidden;
+      timerHelp.hidden = !timer || !hint.hidden;
+    }
+  }
   const draw = () => {
-    const visible = quickCategories(rules, plugin.data.quickCategoryOrder, plugin.data.hiddenQuickCategories);
-    hint.setText(!visible.length ? "No shortcuts shown. Choose Customize to restore them."
-      : mobile ? "Tap to save" : "Choose a category to save immediately.");
-    if (timer && visible.length) hint.setText("Choose a category to start immediately.");
+    const visible = shortcuts();
+    updateHint();
     if (timer && !rules.length) { toolbar.remove(); list.remove(); }
-    hint.hidden = visible.length > 12;
-    if (search) search.hidden = !hint.hidden;
     if (empty) empty.hidden = true;
     arrange.hidden = false;
     actions.hidden = false;
@@ -151,11 +216,12 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
     filter();
   };
   arrange.onclick = () => {
+    timerHelp.hidden = true;
     actions.hidden = arrange.hidden = true;
     hint.hidden = false;
     if (search) search.hidden = true;
     if (empty) empty.hidden = true;
-    if (mobile) root.addClass("is-arranging");
+    root.addClass("is-arranging");
     hint.setText("Check shortcuts to show in Quick Add. Drag to reorder.");
     list.addClass("is-ordering");
     list.empty();
@@ -234,12 +300,17 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
     };
   };
   draw();
+  let submit: ButtonComponent;
   new Setting(actions).addButton(button => button.setButtonText("Cancel").onClick(() => picker.close()))
-    .addButton(button => button.setButtonText(timer ? "Start timer" : "Open full dialog").onClick(() => {
-      if (timer) { begin(title); return; }
-      picker.close();
-      slot?.openEditor(event, title);
-    }));
+    .addButton(button => {
+      submit = button;
+      if (timer) button.setCta();
+      button.setButtonText(timer ? "Start timer" : "Open full dialog").onClick(() => {
+        if (timer) { begin(title); return; }
+        picker.close();
+        slot?.openEditor(event, title);
+      });
+    });
   if (mobile) release = presentTaskSheet(picker, dock);
   picker.open();
 }

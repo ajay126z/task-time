@@ -205,13 +205,13 @@ it("ranks three category shortcuts from cached week entries, including aliases a
   expect(plugin.getPlan).toHaveBeenCalledTimes(7);
 });
 
-it.each([false, true])("starts timing only an unchanged active editor entry (event=%s)", plainBullet => {
+it.each([false, true])("starts timing only an unchanged active editor entry (event=%s)", async plainBullet => {
   vi.useFakeTimers();
   vi.stubGlobal("window", { setTimeout: vi.fn() });
   try {
     vi.setSystemTime(new Date(2026, 11, 9, 9, 10));
     const plugin = { data: configuration({ activityTimerEnabled: true, timedTaskFormat: "mixed" }),
-      activityTimer: { open: vi.fn(), active: false } };
+      activityTimer: { fromEditor: vi.fn(), active: false } };
     const entry = { id: "1", start: 540, duration: 30, name: "Walk", plainBullet };
     const edit = () => {
       const dialog = new ActivityModal({} as never, plugin as never, "2026-12-09", entry);
@@ -224,13 +224,13 @@ it.each([false, true])("starts timing only an unchanged active editor entry (eve
     };
     const { button, close } = edit();
     rows.get("Name")!.change("Unsaved");
-    button.onclick!();
+    await button.onclick!();
     expect(close).not.toHaveBeenCalled();
-    expect(plugin.activityTimer.open).not.toHaveBeenCalled();
+    expect(plugin.activityTimer.fromEditor).not.toHaveBeenCalled();
     rows.get("Name")!.change("Walk");
-    button.onclick!();
-    expect(close).toHaveBeenCalledOnce();
-    expect(plugin.activityTimer.open).toHaveBeenCalledWith(entry);
+    await button.onclick!();
+    expect(close).not.toHaveBeenCalled();
+    expect(plugin.activityTimer.fromEditor).toHaveBeenCalledWith(entry, expect.any(Function));
     plugin.activityTimer.active = true;
     expect(edit().button.onclick).toBeUndefined();
     plugin.activityTimer.active = false;
@@ -238,7 +238,7 @@ it.each([false, true])("starts timing only an unchanged active editor entry (eve
     vi.setSystemTime(new Date(2026, 11, 9, 9, 30));
     stale.button.onclick!();
     expect(stale.close).not.toHaveBeenCalled();
-    expect(plugin.activityTimer.open).toHaveBeenCalledOnce();
+    expect(plugin.activityTimer.fromEditor).toHaveBeenCalledOnce();
     expect(edit().button.onclick).toBeUndefined();
   } finally { vi.useRealTimers(); }
 });

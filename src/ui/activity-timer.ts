@@ -11,7 +11,7 @@ import { dateKey, formatClock, MIN_ACTIVITY, toMinutes, toTime } from "../domain
 import { enabledActivityColors } from "./activity-tint";
 import { confirmAction } from "./confirm-action";
 import { renderDurationFields } from "./duration-fields";
-import { showPicker } from "./planner/category-picker";
+import { showPicker, type TimerSetup } from "./planner/category-picker";
 
 const key = "tasktime:activity-timer:v1";
 
@@ -20,6 +20,7 @@ export class ActivityTimer {
   private paintStage?: (now: number) => void;
   private busy = false;
   private disposed = false;
+  private finishing = false;
   private dialog?: Modal;
   private status?: HTMLElement;
   private interval?: number;
@@ -84,7 +85,6 @@ export class ActivityTimer {
       if (r?.stopNext && (!r.stopped || shared.requested)) await this.plugin.syncDay(r.day);
       if (this.disposed) return;
       this.reading = false;
-      const reopen = !!this.dialog;
       this.current = r;
       this.update();
       this.refresh();
@@ -94,7 +94,7 @@ export class ActivityTimer {
         const cutoff = scheduledStop(r, this.plugin.timerSchedule(r.day) ?? []);
         const stopped = cutoff && cutoff < r.stopped ? { ...r, stopped: cutoff } : r;
         if (await this.store(stopped)) await this.save(stopped, r.start, recordedMinutes(stopped));
-      } else if (reopen && r && !r.stopped) this.open();
+      }
     } catch (error) {
       this.reportSync(error);
     } finally {
@@ -221,7 +221,8 @@ export class ActivityTimer {
     if (this.interval !== undefined) window.clearInterval(this.interval);
     const r = this.current;
     this.clocks.clear();
-    this.dialog?.close();
+    if (this.dialog && r && !r.stopped) this.showRecording(r, this.dialog);
+    else if (!r || !this.finishing) this.dialog?.close();
     if (!r) {
       this.status?.hide();
       return;
@@ -298,24 +299,31 @@ export class ActivityTimer {
       new Notice(error);
       return;
     }
-    if (this.shared) {
-      void this.startShared(recording);
-    } else void this.store(recording);
+    return this.shared ? this.startShared(recording) : this.store(recording);
   }
 
   private async startShared(recording: Recording) {
     if (this.reading) await this.pendingRead;
-    if (this.current || this.busy || !this.shared || this.disposed) return;
-    if (await this.store(recording) && this.current) this.open();
+    if (this.current || this.busy || !this.shared || this.disposed) return false;
+    return this.store(recording);
   }
 
-  quickAdd(title: string, event?: boolean, slot?: TimerSlot) {
-    if (this.busy || !this.plugin.data.activityTimerEnabled) return;
-    if (this.current) { this.open(); return; }
-    void this.prepare(undefined, { title, event }, slot);
+  async quickAdd(slot: TimerSlot, ready: (setup: TimerSetup) => void) {
+    if (this.busy || this.current || !this.plugin.data.activityTimerEnabled) return;
+    await this.prepare({ slot, ready });
   }
 
-  private async prepare(task?: Activity, preset?: { title: string; event?: boolean }, slot?: TimerSlot) {
+  async fromEditor(task: Activity, takeEditor: () => Modal | undefined) {
+    if (this.busy || this.current || !this.plugin.data.activityTimerEnabled) return;
+    await this.prepare({ task, takeEditor });
+  }
+
+  private async prepare({ task, slot, ready, takeEditor }: {
+    task?: Activity;
+    slot?: TimerSlot;
+    ready?: (setup: TimerSetup) => void;
+    takeEditor?: () => Modal | undefined;
+  }) {
     this.busy = true;
     const day = dateKey(new Date());
     try {
@@ -329,9 +337,12 @@ export class ActivityTimer {
       if (slot && !currentFreeSlot(slot, this.plugin.timerSchedule(day), now)) return false;
       return !task || (currentTimerTask(day, task, now) && this.plugin.getPlan(day).some(a => a.id === task.id));
     };
-    if (!available()) return;
+    if (!available()) {
+      new Notice("That time is no longer current. Choose the current activity or free time.");
+      return;
+    }
     const recording = startRecording(data, new Date(), task?.name ?? "", !!task?.plainBullet, data.activityTimerMinutes, task);
-    const begin = (name: string, event: boolean, limit: number, stopNext: boolean, minute?: number) => {
+    const begin = (name: string, event: boolean, limit: number, stopNext: boolean, handoff: () => Modal | undefined, minute?: number) => {
       if (dateKey(new Date()) !== day || timerSource(this.plugin.data) !== recording.source) {
         new Notice("Day or settings changed. Reopen the activity timer.");
         return;
@@ -340,15 +351,21 @@ export class ActivityTimer {
         new Notice("That time is no longer current. Choose the current activity or free time.");
         return;
       }
-      this.start(name, event, limit, task, stopNext, minute);
-      if (!this.shared && this.active) this.open();
+      void this.start(name, event, limit, task, stopNext, minute)?.then(started => {
+        if (!started || !this.current || this.disposed) return;
+        const existing = handoff();
+        if (existing) this.showRecording(this.current, existing);
+      });
     };
     if (!task) {
-      showPicker(this.plugin, enabledActivityColors(data) ?? [], { recording, start: begin, preset });
+      const setup = { recording, start: begin };
+      if (ready) ready(setup);
+      else showPicker(this.plugin, enabledActivityColors(data) ?? [], setup);
       return;
     }
-    const modal = new Modal(this.plugin.app);
-    modal.setTitle("Start activity timer");
+    const modal = takeEditor ? takeEditor() : new Modal(this.plugin.app);
+    if (!modal) return;
+    modal.setTitle("Timer setup");
     const root = modal.contentEl;
     root.addClass("tasktime-dialog", "tasktime-timer-dialog");
     root.createEl("h3", { text: this.label(recording) });
@@ -358,10 +375,11 @@ export class ActivityTimer {
       .addButton(button => button.setButtonText("Start timer").setCta().onClick(() => {
         const chosen = options();
         if (!chosen) return;
-        modal.close();
-        begin(task.name, !!task.plainBullet, chosen.limit, chosen.stopNext, chosen.minute);
+        begin(task.name, !!task.plainBullet, chosen.limit, chosen.stopNext,
+          () => root.isConnected ? modal : undefined, chosen.minute);
       }));
-    modal.open();
+    if (!takeEditor) modal.open();
+    else root.querySelector<HTMLButtonElement>(".mod-cta")?.focus({ preventScroll: true });
   }
 
   open(task?: Activity) {
@@ -369,13 +387,24 @@ export class ActivityTimer {
     this.tick();
     if (this.busy) return;
     const r = this.current;
-    const data = this.plugin.data;
     if (!r) {
-      if (data.activityTimerEnabled) void this.prepare(task);
+      const data = this.plugin.data;
+      if (data.activityTimerEnabled) void this.prepare({ task });
       return;
     }
-    this.dialog?.close();
-    const modal = this.dialog = new Modal(this.plugin.app);
+    this.showRecording(r, this.dialog);
+  }
+
+  private showRecording(r: Recording, existing?: Modal) {
+    const data = this.plugin.data;
+    const modal = this.dialog = existing ?? new Modal(this.plugin.app);
+    if (existing) {
+      this.paintStage = undefined;
+      this.screenButton = undefined;
+      modal.contentEl.empty();
+      modal.contentEl.scrollTop = 0;
+      modal.modalEl.removeClass("tasktime-timer-live", "tasktime-timer-fullscreen");
+    }
     modal.onClose = () => {
       if (this.dialog === modal) {
         this.dialog = undefined;
@@ -408,7 +437,6 @@ export class ActivityTimer {
         this.tick();
         if (this.current !== r) return;
         await this.store({ ...r, limit: chosen.limit, stopNext: chosen.stopNext, deadline: timerDeadline(r.started, chosen.limit) });
-        if (!this.busy && this.current) this.open();
       };
       this.screenButton = controls.createEl("button", { cls: "tasktime-timer-awake" });
       this.paintScreen();
@@ -440,7 +468,6 @@ export class ActivityTimer {
       actions.addButton(button => button.setButtonText("Continue").onClick(async () => {
         if (!this.busy && this.current === r) {
           await this.store({ ...r, stopped: undefined });
-          this.open();
         }
       }));
     }
@@ -449,7 +476,8 @@ export class ActivityTimer {
       else void this.finish(r);
     }));
     if (controls) root.appendChild(controls);
-    modal.open();
+    if (!existing) modal.open();
+    else if (r.stopped) root.querySelector<HTMLButtonElement>(".mod-cta")?.focus({ preventScroll: true });
     if (!r.stopped) root.querySelector<HTMLElement>('[role="timer"]')?.focus({ preventScroll: true });
   }
 
@@ -491,9 +519,15 @@ export class ActivityTimer {
     this.tick();
     if (this.current !== r || this.busy || this.reading) return;
     const stopped = { ...r, stopped: Math.min(r.deadline, Math.max(now, r.started)) };
-    const ok = this.shared ? await this.finishShared(this.shared, stopped) : await this.store(stopped);
-    if (!ok) return;
-    await this.save(stopped, r.start, recordedMinutes(stopped));
+    // Keep the stopwatch mounted during the note write. A short or conflicting
+    // recording can switch straight to review without dismissing the backdrop.
+    this.finishing = true;
+    try {
+      const ok = this.shared ? await this.finishShared(this.shared, stopped) : await this.store(stopped);
+      if (ok) await this.save(stopped, r.start, recordedMinutes(stopped));
+    } finally {
+      this.finishing = false;
+    }
   }
 
   private async save(r: Recording, start: number, duration: number, automatic = false) {
@@ -533,7 +567,7 @@ export class ActivityTimer {
       }
       this.busy = false;
       this.settled();
-      if (!this.disposed && this.current === r && !this.dialog) {
+      if (!this.disposed && this.current === r && (!this.dialog || this.finishing)) {
         if (automatic) new Notice("Timer stopped · Review the recording before saving.", 9000);
         else this.open();
       }

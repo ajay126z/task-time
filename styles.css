@@ -1503,10 +1503,11 @@
 }
 .tasktime-editor button.tasktime-editor-timer {
   display: inline-flex; align-items: center; gap: 6px; padding-inline: 10px; min-height: 32px;
-  font-size: var(--tt-body); font-weight: var(--tt-strong); border-radius: var(--radius-m);
-  color: var(--text-accent); background: var(--background-modifier-hover); box-shadow: none;
+  font-size: var(--tt-body); font-weight: 500; border-radius: var(--radius-m);
+  color: var(--text-normal); background: var(--background-modifier-hover); box-shadow: none;
 }
-.tasktime-editor-timer svg { display: block; width: 16px; height: 16px; }
+.tasktime-editor button.tasktime-editor-timer:hover { background: var(--background-modifier-active-hover); }
+.tasktime-editor-timer svg { color: var(--text-accent); display: block; width: 16px; height: 16px; }
 .tasktime-sheet .tasktime-editor button.tasktime-editor-timer { min-height: 44px; }
 .tasktime-editor :is(.tasktime-editor-title, .tasktime-editor-identity, .tasktime-editor-schedule, .tasktime-editor-details) .setting-item {
   padding: 0; border: 0; gap: var(--tt-space-1); min-width: 0;
@@ -3184,6 +3185,11 @@ body:not(.is-mobile) .tasktime-rule-head { display: none; }
 .tasktime-dialog .tasktime-timer-option { text-align: start; gap: 8px; }
 .is-mobile .tasktime-quick-sheet .setting-item.tasktime-timer-option { grid-template-columns: minmax(0, 1fr) auto; }
 .tasktime-dialog .tasktime-timer-option input[type=number] { width: 6em; }
+.tasktime-timer-option .tasktime-start-controls { flex-wrap: wrap; gap: 6px; }
+.tasktime-start-controls > button { flex: none; }
+.is-mobile .tasktime-timer-option .tasktime-start-controls { width: 100%; }
+.is-mobile .tasktime-start-controls > input[type=time] { flex: 1 0 100%; min-height: 44px; }
+.is-mobile .tasktime-start-controls > button { flex: 1 0 auto; min-height: 44px; }
 .tasktime-timer-dialog > button { margin: 4px; }
 
 /* Activity timer shares Focus's viewport and safe areas. */
@@ -3238,10 +3244,26 @@ body:not(.is-mobile) .tasktime-rule-head { display: none; }
 .tasktime-timer-controls summary:hover, .tasktime-timer-live button.tasktime-timer-awake:hover,
 .tasktime-timer-live button.tasktime-timer-awake[aria-pressed=true] { color: var(--text-accent); }
 .tasktime-timer-controls .tasktime-timer-option { padding: 8px 0; }
-.tasktime-dialog button.tasktime-quick-timer {
-  color: var(--text-accent); background: var(--background-modifier-hover); font-weight: 600; flex: none;
+.tasktime-quick-modes {
+  display: flex; gap: 3px; padding: 3px; margin-bottom: 10px; border-radius: var(--radius-m);
+  background: var(--background-modifier-hover);
 }
-.tasktime-dialog button.tasktime-quick-timer { width: 100%; margin-block: 4px; }
+.tasktime-quick-modes button {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;
+  background: transparent; color: var(--text-muted); box-shadow: none; font-weight: 500;
+}
+.tasktime-quick-modes button:hover { color: var(--text-normal); }
+.tasktime-quick-modes button[aria-pressed=true] {
+  background: var(--background-primary); color: var(--text-normal); box-shadow: var(--input-shadow); font-weight: 600;
+}
+.tasktime-quick-modes button[aria-pressed=true] svg { color: var(--text-accent); }
+.tasktime-quick-modes button svg { display: block; width: 16px; height: 16px; }
+.tasktime-quick-modes ~ .setting-item { padding-block: 9px; align-items: center; }
+.tasktime-quick-timer-options {
+  padding: 8px 12px; margin-block: 6px; background: var(--background-secondary); border-radius: var(--radius-m);
+}
+.tasktime-quick-timer-options .setting-item { padding-block: 6px; align-items: center; }
+.tasktime-quick-help { font-size: var(--font-ui-small); color: var(--text-muted); margin-bottom: 6px; }
 @media (max-height: 520px) {
   .tasktime-timer-live .tasktime-timer-ring { width: min(85%, 160px); margin: 8px auto; gap: 4px; }
   .tasktime-timer-live .tasktime-timer-actions { margin-top: 8px; }
@@ -3251,4 +3273,11 @@ body:not(.is-mobile) .tasktime-rule-head { display: none; }
   }
 }
 .tasktime-timer-ring [role=timer]:focus { outline: none; box-shadow: none; }
-.is-mobile .tasktime-quick-sheet.is-arranging > .tasktime-quick-timer { display: none; }
+.tasktime-dialog.is-arranging > :is(.tasktime-quick-modes, .tasktime-quick-timer-options) { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .tasktime-quick-timer-options, .tasktime-timer-stage { animation: tasktime-reveal 140ms ease-out; }
+}
+@keyframes tasktime-reveal {
+  from { opacity: 0.65; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}

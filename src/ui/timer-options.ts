@@ -13,11 +13,22 @@ export function timerOptions(root: HTMLElement, plugin: TaskTimePlugin, initial:
       field.inputEl.type = "time";
       field.inputEl.setAttribute("aria-label", "Start time");
       field.setValue(toTime(minute)).onChange(value => { minute = toMinutes(value); paint(); });
-      start.addButton(button => button.setButtonText("Now").onClick(() => {
-        minute = timerStart(new Date()).start;
-        field.setValue(toTime(minute));
+      const setStart = (value: number) => {
+        minute = value;
+        field.setValue(toTime(value));
         paint();
-      }));
+      };
+      const scheduled = initial.scheduled?.start ?? initial.start;
+      start.controlEl.addClass("tasktime-start-controls");
+      // Presets are repeatable, even when switching back immediately.
+      start.addButton(button => {
+        button.setButtonText("Activity start").setTooltip("Restore " + formatClock(scheduled, plugin.data.clockFormat));
+        button.buttonEl.onclick = () => setStart(scheduled);
+      });
+      start.addButton(button => {
+        button.setButtonText("Now");
+        button.buttonEl.onclick = () => setStart(timerStart(new Date()).start);
+      });
     });
   }
   const data = plugin.data;

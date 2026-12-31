@@ -37,6 +37,7 @@ export class ActivityModal extends Modal {
   private showError?: (field: ErrorField, message: string) => void;
   private clearError?: () => void;
   private releaseSheet?: () => void;
+  private editorEvents?: AbortController;
   private noteSuggest?: NoteLinkSuggest;
   private nestedEditor?: NestedEditor;
   private nested: string;
@@ -64,6 +65,9 @@ export class ActivityModal extends Modal {
     this.contentEl.addClass("tasktime-dialog", "tasktime-editor");
     const { contentEl } = this;
     const mobile = mobileUI(contentEl.ownerDocument);
+    this.editorEvents?.abort();
+    this.editorEvents = new AbortController();
+    const { signal } = this.editorEvents;
     this.releaseSheet?.();
     this.noteSuggest?.destroy();
     this.nestedEditor?.destroy();
@@ -112,9 +116,9 @@ export class ActivityModal extends Modal {
     if (item && showTimer) {
       header.addClass("tasktime-editor-timer-heading");
       timer = header.createEl("button", { cls: "tasktime-editor-timer", type: "button" });
-      setIcon(timer.createSpan(), "circle-play");
-      timer.createSpan({ text: "Start timer" });
-      timer.onclick = () => {
+      setIcon(timer.createSpan(), "timer");
+      timer.createSpan({ text: "Timer setup" });
+      timer.onclick = async () => {
         if (this.saving) return;
         if (!canTime()) {
           timer?.hide();
@@ -125,8 +129,23 @@ export class ActivityModal extends Modal {
           new Notice("Save your changes and reopen the entry before starting a timer.");
           return;
         }
-        this.close();
-        this.plugin.activityTimer.open(item);
+        row.controlEl.inert = contentEl.inert = true;
+        try {
+          await this.plugin.activityTimer.fromEditor(item, () => {
+            if (signal.aborted || !header.isConnected) return;
+            this.releaseEditor();
+            this.containerEl.removeClass("tasktime-sheet-host");
+            this.modalEl.removeClass("tasktime-sheet");
+            contentEl.removeClass("tasktime-editor");
+            contentEl.inert = false;
+            contentEl.scrollTop = 0;
+            return this;
+          });
+        } catch {
+          new Notice("Could not prepare the timer. Try again.");
+        } finally {
+          if (!signal.aborted) row.controlEl.inert = contentEl.inert = false;
+        }
       };
     }
     const typeName = (value: string) => { categoryTitle.typed(); updateName(value); };
@@ -305,8 +324,8 @@ export class ActivityModal extends Modal {
       alert.setText(message);
       alert.scrollIntoView({ block: "nearest" });
     };
-    contentEl.addEventListener("input", () => this.clearError?.());
-    contentEl.addEventListener("change", () => this.clearError?.());
+    contentEl.addEventListener("input", () => this.clearError?.(), { signal });
+    contentEl.addEventListener("change", () => this.clearError?.(), { signal });
 
     const row = new Setting(contentEl);
     row.settingEl.addClass("tasktime-editor-actions");
@@ -347,7 +366,7 @@ export class ActivityModal extends Modal {
         event.preventDefault();
         void this.save();
       }
-    });
+    }, { signal });
   }
 
   private hasEdits(item: Activity, initialName: string) {
@@ -448,5 +467,16 @@ export class ActivityModal extends Modal {
     } finally { this.saving = false; }
   }
 
-  onClose() { this.releaseSheet?.(); this.releaseSheet = undefined; this.noteSuggest?.destroy(); this.nestedEditor?.destroy(); this.contentEl.empty(); this.onClosed?.(); }
+  private releaseEditor() {
+    if (this.editorEvents?.signal.aborted) return;
+    this.editorEvents?.abort();
+    this.releaseSheet?.();
+    this.releaseSheet = undefined;
+    this.noteSuggest?.destroy();
+    this.nestedEditor?.destroy();
+    this.contentEl.empty();
+    this.onClosed?.();
+  }
+
+  onClose() { this.releaseEditor(); }
 }
