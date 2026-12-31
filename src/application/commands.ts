@@ -16,6 +16,11 @@ export function registerPlannerCommands(plugin: TaskTimePlugin, openSidebar: () 
       return true;
     },
   });
+  plugin.addCommand({ id: "activity-timer", name: "Activity timer", checkCallback: checking => {
+    if (!plugin.data.activityTimerEnabled && !plugin.activityTimer?.active) return false;
+    if (!checking) plugin.activityTimer.open();
+    return true;
+  } });
   plugin.addCommand({ id: "open-focus", name: "Open focus mode", callback: () => plugin.openFocus() });
   plugin.addCommand({ id: "add-activity", name: "Add timed task for today", callback: () => plugin.openActivityModal(dateKey(new Date())) });
   plugin.addCommand({ id: "sync-daily-notes", name: "Reload Daily Notes", callback: () => void plugin.syncAll() });

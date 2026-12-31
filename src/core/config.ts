@@ -95,6 +95,11 @@ export function configuration(raw: unknown): TaskTimeData {
   const monthDuration = duration("month", 60);
   return {
     schemaVersion: DATA_VERSION,
+    activityTimerStopNext: d.activityTimerStopNext !== false,
+    activityTimerAwake: d.activityTimerAwake === true,
+    activityTimerEnabled: d.activityTimerEnabled === true,
+    activityTimerMinutes: typeof d.activityTimerMinutes === "number" && Number.isInteger(d.activityTimerMinutes) && d.activityTimerMinutes >= 10 && d.activityTimerMinutes <= 1440
+      ? d.activityTimerMinutes : 180,
     focusFullScreen: d.focusFullScreen === true,
     showPlannerTooltips: d.showPlannerTooltips !== false,
     showNotifications: d.showNotifications !== false,

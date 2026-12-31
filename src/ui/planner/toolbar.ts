@@ -49,6 +49,9 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
   if (!useHeader) {
     const actions = toolbar.createDiv({ cls: "tasktime-nav tasktime-actions", attr: { role: "group", "aria-label": "View options and tasks" } });
     if (!mobile && context.plugin.canUndoSchedule) iconButton(actions, "undo-2", "Undo last schedule change", () => void context.plugin.undoSchedule());
+    if (!mobile && context.plugin.data.activityTimerEnabled && !context.plugin.activityTimer?.active) {
+      iconButton(actions, "circle-play", "Start activity timer", () => context.plugin.activityTimer.open());
+    }
     renderVisibilityControls(actions, context, mobile);
     exitScreen(actions);
     if (!mobile) {

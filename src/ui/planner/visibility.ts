@@ -137,6 +137,9 @@ export function populateViewOptions(menu: Menu, context: VisibilityContext, mobi
   if (mobile && plugin.canUndoSchedule) {
     menu.addItem(item => item.setTitle("Undo last schedule change").setIcon("undo-2").onClick(select(() => void plugin.undoSchedule())));
   }
+  if (plugin.data.activityTimerEnabled || plugin.activityTimer?.active) {
+    menu.addItem(item => item.setTitle("Activity timer").setIcon("circle-play").onClick(select(() => plugin.activityTimer.open())));
+  }
   menu.addItem(item => item.setTitle("Open focus mode").setIcon("focus").onClick(select(() => plugin.openFocus())));
   const screen = context.screen;
   if (screen) menu.addItem(item => item.setTitle(screen.active ? "Exit full screen" : "Full screen")

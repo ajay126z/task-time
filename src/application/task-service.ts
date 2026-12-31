@@ -95,6 +95,11 @@ export class TaskService {
     const hide = !includeHidden && !this.data.showFutureRepeats && date > dateKey(new Date());
     return this.preview.display(date, entries, this.data).filter(entry => this.acceptsEntry(entry) && !(hide && entry.repeat));
   }
+  // Hidden timed entries still reserve time, just as they do in the write guard.
+  timerSchedule(date: string) {
+    const entries = this.plans.get(date);
+    return entries && this.preview.display(date, entries, this.data);
+  }
   getPlan(date: string): Activity[] { return this.displayDay(date).filter(entry => !entry.allDay); }
   getAllDay(date: string): Activity[] { return this.displayDay(date).filter(entry => entry.allDay); }
   getWeeklyTasks(start: string): Activity[] { return this.data.weeklyTasksEnabled ? this.weeklyPlans.get(start) ?? [] : []; }

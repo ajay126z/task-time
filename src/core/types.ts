@@ -22,6 +22,10 @@ export type Slot = Activity & { empty?: boolean };
 /** The only values written to data.json. */
 export interface TaskTimeData {
   schemaVersion: number;
+  activityTimerEnabled: boolean;
+  activityTimerAwake: boolean;
+  activityTimerMinutes: number;
+  activityTimerStopNext: boolean;
   focusFullScreen: boolean;
   showPlannerTooltips: boolean;
   showNotifications: boolean;

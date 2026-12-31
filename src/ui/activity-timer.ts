@@ -1,0 +1,331 @@
+import { timerOptions } from "./timer-options";
+import { displayTaskName, effectivePriorityTags } from "../domain/priority";
+import { keepFocusAwake, type ScreenState } from "./focus-wake-lock";
+import { Modal, Notice, Platform, Setting } from "obsidian";
+import type TaskTimePlugin from "../main";
+import type { Activity } from "../core/types";
+import { scheduledStop, timerDeadline, timerSource, recordedMinutes, restoreRecording, startRecording, stopwatch, timerTarget, type Recording } from "../domain/activity-timer";
+import { dateKey, formatClock, MIN_ACTIVITY, toMinutes, toTime } from "../domain/plan";
+import { enabledActivityColors } from "./activity-tint";
+import { confirmAction } from "./confirm-action";
+import { renderDurationFields } from "./duration-fields";
+import { showPicker } from "./planner/category-picker";
+
+const key = "tasktime:activity-timer:v1";
+
+export class ActivityTimer {
+  private current?: Recording;
+  private busy = false;
+  private disposed = false;
+  private dialog?: Modal;
+  private status?: HTMLElement;
+  private interval?: number;
+  private wake?: ReturnType<typeof keepFocusAwake>;
+  private screenState: ScreenState = "off";
+  private screenButton?: HTMLButtonElement;
+  private clocks = new Set<HTMLElement>();
+
+  constructor(private plugin: TaskTimePlugin, private refresh: () => void) {}
+
+  restore() {
+    try {
+      this.current = restoreRecording(this.plugin.app.loadLocalStorage?.(key));
+    } catch {
+      new Notice("Unable to read the activity timer on this device.");
+      return;
+    }
+    const r = this.current;
+    if (!r) return;
+    if (r.stopped) new Notice("Activity timer · Review your unsaved recording.");
+    if (!r.stopNext || r.stopped) { this.update(); return; }
+    // A returning timer can have passed both cutoffs. Read the schedule before deciding which came first.
+    this.busy = true;
+    this.plugin.app.workspace.onLayoutReady(() => {
+      if (this.disposed || this.current !== r) return;
+      void this.plugin.syncDay(r.day).finally(() => {
+        if (this.disposed || this.current !== r) return;
+        this.busy = false;
+        this.update();
+        this.refresh();
+      });
+    });
+  }
+
+  syncScreen() {
+    if (!this.current || this.current.stopped || !this.plugin.data.activityTimerAwake) {
+      this.wake?.dispose();
+      this.wake = undefined;
+      this.screenState = "off";
+      this.paintScreen();
+    } else if (!this.wake) {
+      this.wake = keepFocusAwake(this.plugin.app.workspace.containerEl.ownerDocument, state => {
+        this.screenState = state;
+        this.paintScreen();
+      });
+    }
+  }
+
+  private paintScreen() {
+    if (!this.screenButton) return;
+    this.screenButton.setText({
+      off: "Keep screen on", awake: "Screen stays on · Allow sleep", pending: "Requesting screen lock…",
+      released: "Screen lock declined · Retry", unsupported: "Screen lock unavailable",
+    }[this.screenState]);
+    this.screenButton.disabled = this.screenState === "pending" || this.screenState === "unsupported";
+    this.screenButton.setAttribute("aria-pressed", String(this.screenState === "awake"));
+  }
+
+  dispose() {
+    this.disposed = true;
+    this.wake?.dispose();
+    this.wake = undefined;
+    if (this.interval !== undefined) window.clearInterval(this.interval);
+    this.dialog?.close();
+    this.clocks.clear();
+    this.status?.remove();
+  }
+
+  get active() { return !!this.current; }
+
+  private label(r: Recording) {
+    const data = this.plugin.data;
+    return displayTaskName(r.name, effectivePriorityTags(data), r.event, enabledActivityColors(data));
+  }
+
+  private store(next?: Recording) {
+    try {
+      this.plugin.app.saveLocalStorage(key, next ?? null);
+    } catch {
+      new Notice("Activity timer storage is unavailable. Check device storage.");
+      if (next && !this.current) return false;
+    }
+    this.current = next;
+    this.update();
+    this.refresh();
+    return true;
+  }
+
+  private update() {
+    this.syncScreen();
+    if (this.interval !== undefined) window.clearInterval(this.interval);
+    const r = this.current;
+    this.clocks.clear();
+    this.dialog?.close();
+    if (!r) {
+      this.status?.hide();
+      return;
+    }
+    if (!Platform.isMobile) {
+      this.status ??= this.plugin.addStatusBarItem();
+      this.status.show();
+      this.status.empty();
+      const button = this.status.createEl("button", { cls: "tasktime-timer-status", attr: { title: r.name } });
+      button.onclick = () => this.open();
+      button.createSpan({ text: r.stopped ? "Review timer" : "◉ " });
+      if (!r.stopped) this.clock(button, r);
+    }
+    if (!r.stopped) {
+      this.interval = window.setInterval(() => this.tick(), 1000);
+      this.tick();
+    }
+  }
+
+  private clock(parent: HTMLElement, r: Recording) {
+    const node = parent.createSpan({ cls: "tasktime-stopwatch", text: stopwatch(r, Date.now()) });
+    if (!r.stopped) this.clocks.add(node);
+  }
+
+  private tick() {
+    const r = this.current;
+    if (this.disposed || this.busy || !r || r.stopped) return;
+    const now = Date.now();
+    const at = timerSource(this.plugin.data) === r.source && r.stopNext
+      ? scheduledStop(r, this.plugin.timerSchedule(r.day) ?? []) : undefined;
+    if (at && now >= at) {
+      const stopped = { ...r, stopped: at };
+      this.store(stopped);
+      void this.save(stopped, r.start, recordedMinutes(stopped), true);
+      return;
+    }
+    if (now >= r.deadline) {
+      this.store({ ...r, stopped: r.deadline });
+      new Notice("Activity timer stopped at its limit or midnight. Review the recording before saving.", 10000);
+      return;
+    }
+    const label = stopwatch(r, now);
+    for (const node of this.clocks) {
+      if (node.isConnected) node.setText(label);
+      else this.clocks.delete(node);
+    }
+  }
+
+  render(root: HTMLElement) {
+    const r = this.current;
+    if (!r) return;
+    const bar = root.createDiv({ cls: "tasktime-activity-timer" });
+    const details = bar.createEl("button", { attr: { title: r.name, "aria-label": "Activity timer · " + r.name } });
+    details.createSpan({ text: this.label(r) });
+    this.clock(details, r);
+    details.onclick = () => this.open();
+    const action = bar.createEl("button", { text: r.stopped ? "Review" : "Done", cls: "mod-cta" });
+    action.onclick = () => { if (r.stopped) this.open(); else void this.finish(r); };
+  }
+
+  start(name: string, event: boolean, limit: number, task?: Activity, stopNext = this.plugin.data.activityTimerStopNext) {
+    if (this.disposed || this.current || this.busy || !this.plugin.data.activityTimerEnabled) return;
+    if (!name.trim() || !Number.isInteger(limit) || limit < MIN_ACTIVITY || limit > 1440) return;
+    const now = new Date();
+    const recording = startRecording(this.plugin.data, now, name, event, limit, task);
+    recording.stopNext = stopNext;
+    if (recording.start + MIN_ACTIVITY > 1440) {
+      new Notice("Less than 10 minutes remain before midnight.");
+      return;
+    }
+    if (this.store(recording) && this.plugin.data.showNotifications) new Notice("Timer started · " + this.label(recording));
+  }
+
+  private async prepare(task?: Activity) {
+    this.busy = true;
+    const day = dateKey(new Date());
+    try {
+      await this.plugin.syncDay(day);
+    } finally { this.busy = false; }
+    const data = this.plugin.data;
+    if (this.disposed || this.current || !data.activityTimerEnabled || day !== dateKey(new Date())) return;
+    const recording = startRecording(data, new Date(), task?.name ?? "", !!task?.plainBullet, data.activityTimerMinutes, task);
+    const begin = (name: string, event: boolean, limit: number, stopNext: boolean) => {
+      if (dateKey(new Date()) !== day || timerSource(this.plugin.data) !== recording.source) {
+        new Notice("Day or settings changed. Reopen the activity timer.");
+        return;
+      }
+      this.start(name, event, limit, task, stopNext);
+    };
+    if (!task) {
+      showPicker(this.plugin, enabledActivityColors(data) ?? [], { recording, start: begin });
+      return;
+    }
+    const modal = new Modal(this.plugin.app);
+    modal.setTitle("Start activity timer");
+    const root = modal.contentEl;
+    root.addClass("tasktime-dialog", "tasktime-timer-dialog");
+    root.createEl("h3", { text: this.label(recording) });
+    const options = timerOptions(root, this.plugin, recording);
+    new Setting(root).setClass("tasktime-timer-actions")
+      .addButton(button => button.setButtonText("Cancel").onClick(() => modal.close()))
+      .addButton(button => button.setButtonText("Start timer").setCta().onClick(() => {
+        const chosen = options();
+        if (!chosen) return;
+        modal.close();
+        begin(task.name, !!task.plainBullet, chosen.limit, chosen.stopNext);
+      }));
+    modal.open();
+  }
+
+  open(task?: Activity) {
+    if (this.busy) return;
+    this.tick();
+    if (this.busy) return;
+    const r = this.current;
+    const data = this.plugin.data;
+    if (!r) {
+      if (data.activityTimerEnabled) void this.prepare(task);
+      return;
+    }
+    this.dialog?.close();
+    const modal = this.dialog = new Modal(this.plugin.app);
+    modal.onClose = () => {
+      if (this.dialog === modal) {
+        this.dialog = undefined;
+        this.screenButton = undefined;
+      }
+    };
+    const root = modal.contentEl;
+    root.addClass("tasktime-dialog", "tasktime-timer-dialog");
+    modal.setTitle(r.stopped ? "Review recording" : "Activity timer");
+    root.createEl("h3", { text: this.label(r) });
+    this.clock(root, r);
+    root.createEl("p", { text: r.day + " · " + formatClock(r.start, data.clockFormat) +
+      (r.stopped === r.deadline ? " · Automatically stopped" : "") });
+    if (!r.stopped) {
+      const options = timerOptions(root, this.plugin, r);
+      root.createEl("button", { text: "Apply limits" }).onclick = () => {
+        const chosen = options();
+        if (!chosen || this.current !== r || this.busy) return;
+        this.tick();
+        if (this.current !== r) return;
+        this.store({ ...r, ...chosen, deadline: timerDeadline(r.started, chosen.limit) });
+      };
+      this.screenButton = root.createEl("button");
+      this.paintScreen();
+      this.screenButton.onclick = () => {
+        if (this.wake && this.screenState === "released") { this.wake.setEnabled(true); return; }
+        data.activityTimerAwake = !data.activityTimerAwake;
+        void this.plugin.persist();
+      };
+    }
+    if (r.scheduled) root.createEl("p", { text: "Updates the scheduled entry at " + toTime(r.scheduled.start) + "." });
+    let start = r.start, duration = recordedMinutes(r);
+    if (r.stopped) {
+      const editor = root.createDiv({ cls: "tasktime-editor" }).createDiv({ cls: "tasktime-editor-schedule" });
+      renderDurationFields(editor, data.clockFormat, toTime(start), String(duration), (from, length) => {
+        start = toMinutes(from);
+        duration = Number(length);
+      });
+    }
+    const actions = new Setting(root).setClass("tasktime-timer-actions");
+    actions.addButton(button => button.setButtonText("Discard").onClick(async () => {
+      if (!this.busy && await confirmAction(this.plugin.app, "Discard recording?", "Your schedule will stay unchanged.", "Discard")
+        && !this.busy && this.current === r) this.store();
+    }));
+    const nextStop = scheduledStop(r, this.plugin.timerSchedule(r.day) ?? []);
+    if (r.stopped && duration < MIN_ACTIVITY && Date.now() < (nextStop ?? r.deadline)) {
+      actions.addButton(button => button.setButtonText("Continue").onClick(() => {
+        if (!this.busy && this.current === r) this.store({ ...r, stopped: undefined });
+      }));
+    }
+    actions.addButton(button => button.setButtonText(r.stopped ? "Save" : "Done").setCta().onClick(() => {
+      if (r.stopped) void this.save(r, start, duration);
+      else void this.finish(r);
+    }));
+    modal.open();
+  }
+
+  private async finish(r: Recording) {
+    if (this.busy || r !== this.current || r.stopped) return;
+    const now = Date.now();
+    this.tick();
+    if (this.current !== r) return;
+    const stopped = { ...r, stopped: Math.max(now, r.started) };
+    this.store(stopped);
+    await this.save(stopped, r.start, recordedMinutes(stopped));
+  }
+
+  private async save(r: Recording, start: number, duration: number, automatic = false) {
+    if (this.busy || this.current !== r || !r.stopped) return;
+    this.busy = true;
+    try {
+      const plugin = this.plugin;
+      await plugin.syncDays([r.day]);
+      if (this.disposed) return;
+      if (automatic && scheduledStop(r, plugin.timerSchedule(r.day) ?? []) !== r.stopped) {
+        throw new Error("Your schedule changed. Review the recording before saving.");
+      }
+      const target = timerTarget(r, plugin.data, plugin.getPlan(r.day), start, duration);
+      const saved = target
+        ? await plugin.saveActivityEdit(r.day, r.day, { ...target, start, duration })
+        : await plugin.addActivity(r.day, { name: r.name, plainBullet: r.event, start, duration });
+      if (saved) {
+        this.store();
+        if (automatic && plugin.data.showNotifications) new Notice("Timer saved at the next activity · " + this.label(r));
+      }
+    } catch (error) {
+      new Notice(error instanceof Error ? error.message : String(error), 9000);
+    } finally {
+      this.busy = false;
+      if (!this.disposed && this.current === r && !this.dialog) {
+        if (automatic) new Notice("Timer stopped · Review the recording before saving.", 9000);
+        else this.open();
+      }
+    }
+  }
+}

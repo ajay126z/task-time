@@ -275,6 +275,26 @@ Use the **Day**, **Week** and optional **Cycle** buttons to switch views. The ar
 - In Blocks, consecutive rectangles for the same activity connect visually by default. Each block still opens its original note entry. Week progress fills from top to bottom, and Day progress fills from left to right.
 - Cycle task lists show wiki link aliases. The highlighted agenda heading follows the selected date as you scroll a continuous agenda.
 
+### Activity timer
+
+Enable **Settings → TaskTime → Appearance → Activity timer** to record an activity without estimating its duration. It starts off. Select the play button on desktop, **Activity timer** in View options or the command palette. On mobile, use View options or the native menu.
+
+- Type a name and choose **Start timer**, or select a Quick Add category to start immediately. A blank title uses the category name. Mixed mode lets you choose a task or event.
+- To replace an estimate, open the context menu of a saved timed entry for today and select **Start activity timer**. Review the session limits and select **Start timer**. The timer starts at the current time. A successful save replaces the range, keeps nested notes and leaves checkbox completion unchanged. Future repeat previews and all-day entries are excluded.
+- The running strip stays visible as you navigate. Tap its title to see the start, elapsed time and cutoff, change the screen preference or discard the recording. Desktop also shows the stopwatch in Obsidian’s status bar.
+- Select **Done** to save to the starting Daily Note. For example, starting Shower at 08:00 and finishing at 08:20 saves `- 08:00 - 08:20 Shower #task/personal` in event mode with the Personal tag. Times use whole clock minutes. The calendar and totals update after saving.
+- A conflict, a declined note creation or a recording shorter than 10 minutes leaves the recording in **Review**. Adjust the start or duration, or resolve the conflict in the note and retry. For a short recording you can also choose **Continue** to count from the original start, including time spent in review. Closing review keeps the recording.
+
+**Maximum timer duration** defaults to 180 minutes. Set 10–1440 minutes in Appearance. You can override the duration for any new or scheduled activity. During a recording, tap its title, edit the limits and select **Apply limits**. The maximum counts from the original start. Session changes leave the defaults untouched. At the limit or local midnight, whichever comes first, the timer stops for review. Check the duration before saving. A forgotten timer never writes the maximum automatically.
+
+**Stop at next scheduled activity** is on by default. The timer shows the next timed task or event and the time until it starts. All-day tasks and the entry being timed are skipped. Hidden timed entries still reserve time. Change this setting in Appearance or for one session.
+
+If the next activity starts before the maximum or midnight, TaskTime stops at its start and saves a valid recording. For example, a shower starting at 08:00 automatically ends at 08:20 when Breakfast starts. TaskTime leaves Breakfast unchanged. A tie with the maximum requires review. Disabling the option lets the timer run past the next start, but you must resolve any overlaps before saving.
+
+**Keep screen on while timing** is optional. You can also change this preference from the running timer. Obsidian requests it only while visible and timing. Device support and power-saving settings can limit it. The stopwatch uses timestamps even when the display sleeps.
+
+One running or unsaved recording is kept in vault-local storage on this device. Reopen TaskTime on the same device to recover it. If Obsidian was suspended or closed at the cutoff, TaskTime applies the cutoff when it resumes. Turning off the feature prevents new timers and leaves any existing recording accessible.
+
 ### Focus mode
 
 Run **TaskTime: Open focus mode** from the command palette, even when the planner is closed. You can also select **Open focus mode** from the eye menu or an active entry’s action menu, or tap the **Now** label below today’s Clock.

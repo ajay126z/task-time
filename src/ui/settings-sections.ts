@@ -9,7 +9,7 @@ const fields = {
   "Notes and storage": ["noteHeading", "dailyHeadingLevel", "dailyHeadingSeparator", "timedTaskFormat", "defaultEntryType",
     "weeklyTasksEnabled", "weeklyTaskHeading", "weeklyHeadingLevel", "weeklyHeadingSeparator"],
   "Calendar preferences": ["weekStartsOn", "weekendDays", "shadeWeekends", "clockFormat"],
-  Appearance: ["focusFullScreen", "showPlannerTooltips", "showNotifications", "desktopViewOptions", "desktopTaskPanel", "gridInterval", "gridLightVisibility", "gridDarkVisibility"],
+  Appearance: ["activityTimerEnabled", "activityTimerAwake", "activityTimerMinutes", "activityTimerStopNext", "focusFullScreen", "showPlannerTooltips", "showNotifications", "desktopViewOptions", "desktopTaskPanel", "gridInterval", "gridLightVisibility", "gridDarkVisibility"],
   Day: ["showDayTimeline", "ringHours", "clockTickInterval", "clockLabelInterval"],
   Week: ["weekDaysShown", "mobileWeekDaysShown", "enableWeekHorizontal"],
   Cycle: ["cycleEnabled", "cyclePanelMode", "continuousCycleAgenda", "cycleLayout", "timeInsightsEnabled", "cyclePeriod", "cycleWeeks", "cycleAnchor", "excludeCycleWeekends", "showCycleActivityDots", "showCycleWeekNumbers", "hideCycleWeekNumbers"],

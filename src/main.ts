@@ -28,8 +28,11 @@ import type { TaskMenuPoint } from "./ui/task-actions";
 import type { PlannerTarget } from "./ui/view";
 import { TaskTimeView, VIEW_TYPE } from "./ui/view";
 
+import { ActivityTimer } from "./ui/activity-timer";
+
 export default class TaskTimePlugin extends Plugin {
   data!: TaskTimeData;
+  readonly activityTimer = new ActivityTimer(this, () => this.refreshViews());
   private tasks = new TaskService({
     getApp: () => this.app, getData: () => this.data, onChange: changed => this.refreshViews(changed),
     onCommit: (message, current, completed, slot) => {
@@ -120,6 +123,7 @@ export default class TaskTimePlugin extends Plugin {
       this.app.workspace.detachLeavesOfType("tasktime-logbook-view");
     });
     this.registerView(VIEW_TYPE, (leaf) => new TaskTimeView(leaf, this));
+    this.activityTimer.restore();
     registerPlannerCommands(this, () => this.activateView());
     const settings = new TaskTimeSettingTab(this.app, this);
     this.addSettingTab(settings);
@@ -162,12 +166,14 @@ export default class TaskTimePlugin extends Plugin {
   }
   onunload() {
     this.stopped = true;
+    this.activityTimer.dispose();
     this.feedback?.hide();
     this.focusModal?.close();
     this.futureRepeats?.stop();
     if (this.generationTimer !== undefined) window.clearTimeout(this.generationTimer);
     if (this.refreshTimer !== undefined) window.clearTimeout(this.refreshTimer);
   }
+  timerSchedule(date: string) { return this.tasks.timerSchedule(date); }
   getPlan(date: string): Activity[] { return this.tasks.getPlan(date); }
   getAllDay(date: string): Activity[] { return this.tasks.getAllDay(date); }
   getWeeklyTasks(start: string): Activity[] { return this.tasks.getWeeklyTasks(start); }
@@ -192,6 +198,7 @@ export default class TaskTimePlugin extends Plugin {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) if (leaf.view instanceof TaskTimeView) leaf.view.refresh(changed);
   }
   async persist() {
+    this.activityTimer.syncScreen();
     if (!this.data.showNotifications) {
       this.feedback?.hide();
       this.feedback = undefined;
@@ -449,6 +456,12 @@ export default class TaskTimePlugin extends Plugin {
     const menu = new Menu();
     menu.addItem((item) => item.setTitle(task.plainBullet ? "Edit event…" : "Edit task…").setIcon("pencil").onClick(() => this.openActivityModal(date, task)));
     const now = new Date();
+    if (this.data.activityTimerEnabled && date === dateKey(now) && !task.allDay && !task.repeat && !this.activityTimer.active) {
+      menu.addItem(item => item.setTitle("Start activity timer").setIcon("circle-play").onClick(() => {
+        if (date !== dateKey(new Date())) { new Notice("Choose an entry from today."); return; }
+        this.activityTimer.open(task);
+      }));
+    }
     if (date === dateKey(now) && activeAt(task, now.getHours() * 60 + now.getMinutes())) {
       menu.addItem(item => item.setTitle("Open focus mode").setIcon("focus").onClick(() => this.openFocus(task.id)));
     }

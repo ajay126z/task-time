@@ -242,3 +242,7 @@ A single undo button appears when there is a schedule change to restore. The sam
 Calendar keeps the month and weekday labels together while scrolling on phones. Grid keeps its weekday ruler and, in Weekly distribution, its horizontally scrollable legend. Date jumps account for these headers. The visualization menu wraps when space runs out so the mode buttons retain their touch targets.
 
 Weekly distribution uses one filter shared by the legend and the Overview category list. Matching dates show category hours and a proportional tint. The weekly bar and percentage use the same counted minutes. Switching metrics clears the filter. Task lists and checkbox status remain independent of the selected category.
+
+### Activity timer
+
+The optional timer reuses Quick Add ordering, category visibility, entry type and title defaults. A play icon distinguishes starting a recording from the existing day-hours control. Running timers use a compact strip across planner layouts, with Done accessible directly and details available on tap. A stopped review replaces Done with Review. The setup and running dialogs share a next-activity preview and per-session duration and stopping controls. Time is reserved only on successful save. Keep-screen-on is a separate opt-in preference.

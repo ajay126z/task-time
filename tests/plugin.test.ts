@@ -3,7 +3,7 @@ vi.mock("../src/integrations/weekly-notes", async original => ({ ...await origin
 import { weeklyNote } from "../src/integrations/weekly-notes";
 import { beforeEach, expect, it, vi } from "vitest";
 const menuState = vi.hoisted(() => ({ actions: new Map<string, () => void>(), point: {} }));
-vi.mock("obsidian", () => ({ Plugin: class {}, Modal: class {}, Notice: vi.fn(), TFile: class {}, Menu: class {
+vi.mock("obsidian", () => ({ Platform: { isMobile: true }, Plugin: class {}, Modal: class {}, Notice: vi.fn(), TFile: class {}, Menu: class {
   addItem(build: (item: any) => void) {
     let title = "";
     const item = { setTitle(value: string) { title = value; return item; }, setIcon() { return item; }, onClick(fn: () => void) { menuState.actions.set(title, fn); return item; } };
@@ -1120,4 +1120,102 @@ it("skips startup configuration rewrites and avoids note reads for presentation 
   await plugin.persist();
   expect(findDailyNote).toHaveBeenCalledOnce();
   expect(plugin.getPlan(sunday)).toHaveLength(0);
+});
+
+it("keeps one timer, releases its screen request at the cap and retains the review without writing", async () => {
+  const { plugin, process } = fixture();
+  vi.useFakeTimers();
+  vi.stubGlobal("window", globalThis);
+  try {
+    vi.setSystemTime(new Date(2026, 11, 6, 8));
+    const release = vi.fn(async () => {});
+    const request = vi.fn(async () => Object.assign(new EventTarget(), { released: false, release }));
+    const ownerDocument = Object.assign(new EventTarget(), { hidden: false, defaultView: { navigator: { wakeLock: { request } } } });
+    Object.assign(plugin.app.workspace, { containerEl: { ownerDocument } });
+    const save = vi.fn();
+    Object.assign(plugin.app, { saveLocalStorage: save });
+    Object.assign(plugin.data, { activityTimerEnabled: true, activityTimerAwake: true });
+    plugin.activityTimer.start("Walk", true, 10);
+    plugin.activityTimer.start("Second", true, 60);
+    await Promise.resolve();
+    expect(request).toHaveBeenCalledExactlyOnceWith("screen");
+    expect(save).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(600000);
+    expect(release).toHaveBeenCalledOnce();
+    expect(save.mock.calls.at(-1)![1]).toMatchObject({ name: "Walk", stopped: Date.now() });
+    expect(plugin.activityTimer.active).toBe(true);
+    expect(process).not.toHaveBeenCalled();
+  } finally {
+    plugin.activityTimer.dispose();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each(["scheduled", "new", "disabled", "short", "rescheduled"] as const)(
+  "handles the next timed entry for a %s timer", async scenario => {
+    const { plugin, notes, process } = fixture();
+    vi.useFakeTimers();
+    vi.stubGlobal("window", globalThis);
+    try {
+      vi.setSystemTime(new Date(2026, 11, 6, 8, scenario === "short" ? 55 : 40, 37));
+      const storage = vi.fn();
+      Object.assign(plugin.app, { saveLocalStorage: storage });
+      Object.assign(plugin.data, { activityTimerEnabled: true, timedTaskFormat: "mixed", activityTimerStopNext: scenario !== "disabled" });
+      if (scenario === "scheduled") notes.set(sunday, original + "- 08:40 - 08:50 Shower\n    - [ ] Child\n");
+      await plugin.syncDay(sunday);
+      const estimate = plugin.getPlan(sunday).find(a => a.name === "Shower");
+      plugin.activityTimer.start("Shower", true, 180, estimate);
+      if (scenario === "rescheduled") {
+        notes.set(sunday, original.replace("09:00", "08:55"));
+        await plugin.syncDay(sunday);
+      }
+      await vi.advanceTimersByTimeAsync(21 * 60000);
+      if (scenario === "disabled" || scenario === "short") {
+        expect(process).not.toHaveBeenCalled();
+        const last = storage.mock.calls.at(-1)![1];
+        expect(!!last.stopped).toBe(scenario === "short");
+        return;
+      }
+      expect(plugin.activityTimer.active).toBe(false);
+      const text = notes.get(sunday)!;
+      expect(text).toContain(scenario === "rescheduled" ? "08:40 - 08:55 Shower" : "08:40 - 09:00 Shower");
+      expect(text.match(/Shower/g)).toHaveLength(1);
+      expect(text).toContain("Work #priority/high");
+      if (estimate) expect(text).toContain("Shower\n    - [ ] Child");
+      expect(process).toHaveBeenCalledOnce();
+    } finally {
+      plugin.activityTimer.dispose();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+it("reloads the schedule before resolving a timer that passed both cutoffs while closed", async () => {
+  const { plugin, notes } = fixture();
+  vi.useFakeTimers();
+  vi.stubGlobal("window", globalThis);
+  try {
+    vi.setSystemTime(new Date(2026, 11, 6, 8, 30));
+    const storage = vi.fn();
+    Object.assign(plugin.app, { saveLocalStorage: storage });
+    Object.assign(plugin.data, { activityTimerEnabled: true, timedTaskFormat: "mixed" });
+    plugin.activityTimer.start("Walk", true, 180);
+    const pending = storage.mock.calls[0][1];
+    plugin.activityTimer.dispose();
+    const { plugin: restarted, notes: recovered } = fixture();
+    restarted.data = plugin.data;
+    Object.assign(restarted.app, { saveLocalStorage: storage, loadLocalStorage: () => pending });
+    Object.assign(restarted.app.workspace, { onLayoutReady: (run: () => void) => run() });
+    recovered.set(sunday, notes.get(sunday)!);
+    vi.setSystemTime(new Date(2026, 11, 6, 12));
+    restarted.activityTimer.restore();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(recovered.get(sunday)).toContain("08:30 - 09:00 Walk");
+    expect(restarted.activityTimer.active).toBe(false);
+    restarted.activityTimer.dispose();
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
 });

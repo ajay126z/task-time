@@ -288,3 +288,9 @@ See [performance checks](PERFORMANCE.md) for the benchmark fixtures and desktop 
 ## Cycle rendering
 
 Each Cycle refresh reads timed entries for the period, calculates time totals and combines those entries with all-day tasks for date markers. Calendar, Grid and Overview share the resulting daily status and completion counts for that render. The next refresh rebuilds them from the task service.
+
+### Activity timer
+
+`domain/activity-timer.ts` computes elapsed time and the earlier of the configured deadline and local midnight. `ui/activity-timer.ts` manages a single vault-local recording with Obsidian local storage. Only preferences go through the configuration allowlist. Start and stop timestamps survive restart, while the one-second interval updates only connected clock labels. Focus and the timer own independent screen requests through the same visibility-aware helper.
+
+A manual stop persists a pending review before calling the normal guarded scheduling APIs. Existing targets must match one saved entry by source, date, name, type and original range after a fresh sync. Repeat previews are excluded. No transient entry IDs are stored. The timer checks the cached schedule including hidden timed entries and reloads it on restart. When the next scheduled start precedes the safety deadline, it saves after rechecking that boundary against a fresh schedule. Maximum duration, midnight and unsuccessful saves leave the recording available for review.

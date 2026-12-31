@@ -427,6 +427,7 @@ export class TaskTimeView extends ItemView {
       const toolbar = root.querySelector(".tasktime-toolbar");
       if (toolbar) root.prepend(toolbar);
     }
+    this.plugin.activityTimer?.render(root);
     if (this.insights.open) {
       this.insights.draw(root, this.renderContext, today, nowMin);
       const pane = root.querySelector<HTMLElement>(".tasktime-insights");

@@ -223,6 +223,44 @@ export class TaskTimeSettingTab extends PluginSettingTab {
         await this.plugin.persist();
       }));
     });
+    group("Activity timer");
+    row("Enable activity timer", "Time an activity from now and save its range to today’s Daily Note. Turning this off leaves an existing timer available until saved or discarded.", setting => {
+      setting.addToggle(toggle => toggle.setValue(d.activityTimerEnabled).onChange(async value => {
+        d.activityTimerEnabled = value;
+        await this.plugin.persist();
+      }));
+    });
+    row("Stop at next scheduled activity", "Finish and save at the next timed task or event when the range is valid. You can override this for each timer.", setting => {
+      setting.addToggle(toggle => toggle.setValue(d.activityTimerStopNext).onChange(async value => {
+        d.activityTimerStopNext = value;
+        await this.plugin.persist();
+      }));
+    });
+    row("Keep screen on while timing", "Request an awake screen while a timer runs and Obsidian is visible. May increase battery use.", setting => {
+      setting.addToggle(toggle => toggle.setValue(d.activityTimerAwake).onChange(async value => {
+        d.activityTimerAwake = value;
+        await this.plugin.persist();
+      }));
+    });
+    row("Maximum timer duration (minutes)", "Stop for review at this limit or midnight, whichever comes first. Defaults to 180 minutes. Applies to new timers.", setting => {
+      setting.addText(field => {
+        const input = field.inputEl;
+        input.type = "number";
+        input.min = "10";
+        input.max = "1440";
+        field.setValue(String(d.activityTimerMinutes));
+        input.onchange = () => {
+          const minutes = Number(input.value);
+          if (!Number.isInteger(minutes) || minutes < 10 || minutes > 1440) {
+            new Notice("Enter 10 to 1440 whole minutes.");
+            field.setValue(String(d.activityTimerMinutes));
+            return;
+          }
+          d.activityTimerMinutes = minutes;
+          void this.plugin.persist();
+        };
+      });
+    });
     group("Focus mode");
     row("Open Focus mode in full screen", "Fill the Obsidian window when you open Focus mode. Turn off to use the compact dialog.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.focusFullScreen).onChange(async value => {

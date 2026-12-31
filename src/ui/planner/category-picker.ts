@@ -1,3 +1,5 @@
+import { timerOptions } from "../timer-options";
+import type { Recording } from "../../domain/activity-timer";
 import { newEntryType } from "../../core/config";
 import { addCategoryIcon } from "../category-icon";
 import { mobileUI, presentTaskSheet } from "../mobile";
@@ -12,10 +14,19 @@ import type TaskTimePlugin from "../../main";
 /** A single selection, independent of the pane's persistent Paint gesture. */
 export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day: string,
   start: number, duration: number, openEditor: (event: boolean, title: string) => void, clearPreview: () => void) {
+  showPicker(plugin, rules, { day, start, duration, openEditor, clearPreview });
+}
+
+type Slot = { day: string; start: number; duration: number; openEditor: (event: boolean, title: string) => void; clearPreview: () => void };
+type Timer = { recording: Recording; start: (name: string, event: boolean, limit: number, stopNext: boolean) => void };
+
+export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choice: Slot | Timer) {
+  const timer = "recording" in choice ? choice : undefined;
+  const slot = "day" in choice ? choice : undefined;
   const picker = new Modal(plugin.app);
   // Let a synchronous handoff to the full editor claim the selection first.
   let release: (() => void) | undefined;
-  picker.onClose = () => { release?.(); queueMicrotask(clearPreview); };
+  picker.onClose = () => { release?.(); if (slot) queueMicrotask(slot.clearPreview); };
   const root = picker.contentEl;
   const mobile = mobileUI(root.ownerDocument);
   root.addClass("tasktime-dialog");
@@ -24,19 +35,31 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
     picker.modalEl.addClass("tasktime-quick-modal");
     root.addClass("tasktime-quick-desktop");
   }
-  picker.setTitle("Choose a category");
+  picker.setTitle(timer ? "Start activity timer" : "Choose a category");
   const clock = (minute: number) => formatClock(minute, plugin.data.clockFormat);
-  root.createEl("p", { text: [day, clock(start) + "–" + clock(start + duration), formatDuration(duration)].join(" · ") });
+  const options = timer && timerOptions(root, plugin, timer.recording);
+  if (slot) {
+    const { day, start, duration } = slot;
+    root.createEl("p", { text: [day, clock(start) + "–" + clock(start + duration), formatDuration(duration)].join(" · ") });
+  }
   let event = newEntryType(plugin.data) === "event";
   if (plugin.data.timedTaskFormat === "mixed") {
     new Setting(root).setName("Add as").addDropdown(dd => dd.addOption("task", "Task").addOption("event", "Event")
       .setValue(plugin.data.defaultEntryType).onChange(value => { event = value === "event"; }));
   }
   let title = "";
-  new Setting(root).setName("Title (optional)").addText(field => {
+  new Setting(root).setName(timer && !rules.length ? "Title" : "Title (optional)").addText(field => {
     field.inputEl.setAttribute("aria-label", "Activity title");
-    field.setPlaceholder("Use category name").onChange(value => { title = value.trim(); });
+    field.setPlaceholder(timer && !rules.length ? "Activity name" : "Use category name").onChange(value => { title = value.trim(); });
   });
+  function begin(name: string) {
+    if (!timer) return;
+    if (!name) { new Notice("Enter a title or choose a category."); return; }
+    const chosen = options?.();
+    if (!chosen) return;
+    picker.close();
+    timer.start(name, event, chosen.limit, chosen.stopNext);
+  }
   const toolbar = root.createDiv({ cls: "tasktime-quick-toolbar" });
   const hint = toolbar.createSpan({ cls: "tasktime-hint" });
   const arrange = toolbar.createEl("button", { text: "Customize", type: "button" });
@@ -94,9 +117,10 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
     addCategoryIcon(button, rule.icon);
     button.style.setProperty("--tt-tint", color);
     button.onclick = () => {
-      picker.close();
       const name = title ? withCategory(title, tag, rules) : defaultName;
-      void plugin.addActivity(day, { name, start, duration, plainBullet: event });
+      if (timer) { begin(name); return; }
+      picker.close();
+      if (slot) void plugin.addActivity(slot.day, { name, start: slot.start, duration: slot.duration, plainBullet: event });
     };
   }
   const dock = mobile ? root.createDiv({ cls: "tasktime-quick-dock" }) : root;
@@ -105,6 +129,8 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
     const visible = quickCategories(rules, plugin.data.quickCategoryOrder, plugin.data.hiddenQuickCategories);
     hint.setText(!visible.length ? "No shortcuts shown. Choose Customize to restore them."
       : mobile ? "Tap to save" : "Choose a category to save immediately.");
+    if (timer && visible.length) hint.setText("Choose a category to start immediately.");
+    if (timer && !rules.length) { toolbar.remove(); list.remove(); }
     hint.hidden = visible.length > 12;
     if (search) search.hidden = !hint.hidden;
     if (empty) empty.hidden = true;
@@ -200,9 +226,10 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
   };
   draw();
   new Setting(actions).addButton(button => button.setButtonText("Cancel").onClick(() => picker.close()))
-    .addButton(button => button.setButtonText("Open full dialog").onClick(() => {
+    .addButton(button => button.setButtonText(timer ? "Start timer" : "Open full dialog").onClick(() => {
+      if (timer) { begin(title); return; }
       picker.close();
-      openEditor(event, title);
+      slot?.openEditor(event, title);
     }));
   if (mobile) release = presentTaskSheet(picker, dock);
   picker.open();

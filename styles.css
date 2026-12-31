@@ -3119,3 +3119,56 @@ body:not(.is-mobile) .tasktime-rule-head { display: none; }
 @container (max-width: 400px) {
   .tasktime-history .tasktime-trend button { font-size: 10px; }
 }
+
+/* A running recording is independent of the displayed date and layout. */
+.tasktime-activity-timer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  background: var(--background-secondary);
+  border-radius: var(--radius-m);
+}
+.tasktime-activity-timer button:first-child, button.tasktime-timer-status {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+  background: transparent;
+  box-shadow: none;
+}
+.tasktime-activity-timer button:first-child span:first-child {
+  flex: 1;
+  text-align: start;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tasktime-stopwatch {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-accent);
+  font-weight: 600;
+}
+.tasktime-timer-dialog { text-align: center; overflow-wrap: anywhere; }
+.tasktime-timer-dialog > .tasktime-stopwatch { font-size: 2em; }
+.tasktime-timer-dialog .tasktime-editor-fields { text-align: start; }
+.is-mobile .tasktime-activity-timer button { min-height: 44px; }
+.tasktime-timer-actions .setting-item-info { display: none; }
+.tasktime-timer-actions .setting-item-control { flex-wrap: wrap; }
+.tasktime-timer-dialog .tasktime-editor-fields input { min-width: 0; width: 100%; }
+.is-mobile .tasktime-timer-dialog button { min-height: 44px; }
+.tasktime-timer-hint {
+  white-space: pre-line;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  line-height: 1.5;
+  padding: 8px;
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  overflow-wrap: anywhere;
+}
+.tasktime-dialog .tasktime-timer-option { text-align: start; gap: 8px; }
+.is-mobile .tasktime-quick-sheet .setting-item.tasktime-timer-option { grid-template-columns: minmax(0, 1fr) auto; }
+.tasktime-dialog .tasktime-timer-option input[type=number] { width: 6em; }
+.tasktime-timer-dialog > button { margin: 4px; }
