@@ -502,8 +502,9 @@ To organize existing categories, open **Settings → TaskTime → Categories**. 
 - Drop at the top or bottom edge to insert before or after a row. The bottom edge of an expanded parent inserts its first child. Dropping in the center appends the last child.
 - Drag a child to a top-level insertion line or the left edge of a child row, or select **Move to top level**. Dragging a parent moves its entire group. Only two levels are allowed below the root.
 - Focus the grip and use the up and down arrows to reorder. Press Enter to access move options. Escape cancels a drag. Choose **Undo move** before saving to reverse the last move.
-- Select Work and choose **+** or **Add subcategory** to create a child. The name suggests a tag until you edit the tag directly. Newly created children inherit color and icon. Moving an existing category preserves its appearance. Enable **Use parent color** or **Use parent icon** to follow the new parent.
-- Move or remove the children before removing their parent. Removing a category leaves its Markdown in place. Reordering, changing names and styling alone leave notes unchanged. Custom Quick Add order and visibility follow moved categories.
+- Use the pencil to edit a category and the chevron to show or hide its children. Neither changes the selected parent.
+- Select **Health**, choose **Add category** and type **Exercise**. Select **Health** again to clear the highlight and add at the top level. If Exercise already exists, drag it onto Health. Check the full tag and choose **Save all**. The name suggests a tag until you edit the tag directly. Newly created children inherit color and icon. Moving an existing category preserves its appearance. Enable **Use parent color** or **Use parent icon** to follow the new parent.
+- Move or remove the children before removing their parent. Deleting a new category discards it immediately. For a saved category, you can undo removal until you choose **Save all**. Its Markdown stays in place. Reordering, changing names and styling alone leave notes unchanged. Custom Quick Add order and visibility follow moved categories.
 
 Select **Work › Meetings** in the task editor or choose **Work / Meetings** directly in Quick Add. The child tag alone is enough. If a title has both Work and Meetings tags, the more specific child wins within that group.
 

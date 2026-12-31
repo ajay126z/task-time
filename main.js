@@ -9419,15 +9419,16 @@ function isChanged(draft) {
   if (!original2) return !draft.removed && !!(draft.name.trim() || draft.tag.trim());
   return draft.removed || draft.name.trim() !== categoryLabel(original2) || normalizeActivityTag(draft.tag) !== original2.tag || draft.color !== original2.color || draft.icon !== original2.icon || !!draft.inheritIcon !== !!original2.inheritIcon || !!draft.inheritColor !== !!original2.inheritColor;
 }
-function categoryRow(plugin, list2, draft, root, updateStatus, preview) {
+function categoryRow(plugin, list2, draft, root, updateStatus, discard, preview) {
   const row = list2.createDiv({ cls: "tasktime-color-rule" });
-  const phone = mobileUI(list2.ownerDocument);
   const head = row.createDiv({ cls: "tasktime-rule-head" });
   const toggle = head == null ? void 0 : head.createEl("button", { type: "button", cls: "tasktime-rule-toggle" });
   const symbol = toggle == null ? void 0 : toggle.createSpan();
   const caption = toggle == null ? void 0 : toggle.createSpan();
   const count = toggle == null ? void 0 : toggle.createSpan();
   const fullTag = toggle == null ? void 0 : toggle.createSpan({ cls: "tasktime-rule-path" });
+  const edit = head.createEl("button", { type: "button", cls: "tasktime-rule-edit" });
+  (0, import_obsidian20.setIcon)(edit, "pencil");
   const fields3 = row.createDiv({ cls: "tasktime-category-fields" });
   const picker = categoryColorPicker(fields3, row, draft.color, (color) => {
     draft.inheritColor = false;
@@ -9461,10 +9462,6 @@ function categoryRow(plugin, list2, draft, root, updateStatus, preview) {
   const tools = row.createDiv({ cls: "tasktime-tree-tools" });
   const fold = head.createEl("button", { cls: "tasktime-category-fold", type: "button" });
   head.prepend(fold);
-  const add = actions.createEl("button", { cls: "tasktime-category-add", type: "button", title: "Add subcategory" });
-  actions.prepend(add);
-  if (phone) add.setText("Add subcategory");
-  else (0, import_obsidian20.setIcon)(add, "plus");
   const inherit = (key2, label) => {
     const button = tools.createEl("button", { type: "button", text: label });
     button.onclick = () => {
@@ -9502,8 +9499,6 @@ function categoryRow(plugin, list2, draft, root, updateStatus, preview) {
     useColor.setAttribute("aria-pressed", String(!!draft.inheritColor));
     useIcon.setAttribute("aria-pressed", String(!!draft.inheritIcon));
     const normalized = normalizeActivityTag(draft.tag);
-    add.hidden = !!parent || !validActivityTag(normalized) || normalized.split("/").length !== 2;
-    add.setAttribute("aria-label", "Add subcategory to " + draft.name);
     tools.hidden = draft.removed || !parent;
     const current = { name: draft.name.trim(), tag: validActivityTag(normalized) ? normalized : "#activity", color: draft.color, icon: draft.icon };
     const label = categoryLabel(current);
@@ -9516,7 +9511,7 @@ function categoryRow(plugin, list2, draft, root, updateStatus, preview) {
     icon.title = (_e = icon.getAttribute("aria-label")) != null ? _e : "";
     (0, import_obsidian20.setIcon)(icon, draft.icon || "image-plus");
     (_f = order.querySelector("button")) == null ? void 0 : _f.setAttribute("aria-label", "Move " + label);
-    const action = draft.removed ? "Undo removal" : "Remove category";
+    const action = !draft.original ? "Discard new category" : draft.removed ? "Undo removal" : "Remove category";
     row.toggleClass("is-pending-removal", draft.removed);
     remove.setAttribute("aria-label", action + " \xB7 " + label);
     remove.title = action;
@@ -9546,6 +9541,7 @@ function categoryRow(plugin, list2, draft, root, updateStatus, preview) {
   };
   remove.onclick = () => {
     picker.collapse();
+    if (!draft.original) return discard(draft);
     draft.removed = !draft.removed;
     render();
   };
@@ -9553,12 +9549,16 @@ function categoryRow(plugin, list2, draft, root, updateStatus, preview) {
   function disclose(open, children) {
     if (!toggle || !count) return;
     row.toggleClass("is-open", open || draft.removed);
-    toggle.setAttribute("aria-expanded", String(open || draft.removed));
+    edit.disabled = draft.removed;
+    edit.setAttribute("aria-expanded", String(open || draft.removed));
+    edit.setAttribute("aria-label", (open ? "Close editor for " : "Edit ") + caption.textContent);
+    if (draft.parent) toggle.setAttribute("aria-expanded", String(open || draft.removed));
+    else toggle.removeAttribute("aria-expanded");
     toggle.disabled = draft.removed;
     count.setText(children ? String(children) : "");
     if (!open) picker.collapse();
   }
-  return { row, name, tag, order, fold, add, render, disclose, toggle };
+  return { row, name, tag, order, fold, render, disclose, toggle, edit };
 }
 function categorySettings(plugin, row, save, refreshSettings, preview) {
   const d = plugin.data;
@@ -9604,7 +9604,7 @@ function categorySettings(plugin, row, save, refreshSettings, preview) {
   if (pending) row("Previous category tags", "Review the one-time update before organizing categories. Only enabled note sources are included. Sync your vault first.", (setting) => {
     setting.addButton((button) => button.setButtonText("Review note updates").onClick(() => review()));
   });
-  row("Category list", "Drag between rows to reorder or onto a category to nest. Tap a grip for move options. Select a name to edit.", (setting) => {
+  row("Category list", "Select a parent, then choose Add category. Select it again to clear. Use the pencil to edit or drag the grip to reorder or nest.", (setting) => {
     setting.settingEl.addClass("tasktime-category-editor");
     const list2 = setting.controlEl.createDiv({ cls: "tasktime-category-rows" });
     const status = setting.controlEl.createSpan({ cls: "tasktime-category-status", attr: { role: "status" } });
@@ -9614,6 +9614,7 @@ function categorySettings(plugin, row, save, refreshSettings, preview) {
     if (phone) list2.addClass("tasktime-mobile-rules");
     const collapsed = new Set(drafts);
     const editing = /* @__PURE__ */ new Set();
+    let selected2;
     const undoMoves = [];
     const undo = setting.controlEl.createEl("button", { type: "button", text: "Undo move" });
     undo.hidden = true;
@@ -9626,6 +9627,7 @@ function categorySettings(plugin, row, save, refreshSettings, preview) {
     const children = (draft) => drafts.filter((item) => item.parent === draft);
     const updateStatus = () => {
       var _a;
+      if ((selected2 == null ? void 0 : selected2.parent) || (selected2 == null ? void 0 : selected2.removed)) selected2 = void 0;
       const groups = /* @__PURE__ */ new Map();
       for (const item of drafts) {
         if (!item.parent) continue;
@@ -9644,14 +9646,65 @@ function categorySettings(plugin, row, save, refreshSettings, preview) {
         buttons.fold.setAttribute("aria-expanded", String(!closed));
         buttons.row.toggleClass("is-subcategory", !!item.parent);
         buttons.row.hidden = !!item.parent && !item.parent.removed && collapsed.has(item.parent);
+        buttons.row.toggleClass("is-selected-parent", item === selected2);
+        if (item.parent) buttons.toggle.removeAttribute("aria-pressed");
+        else buttons.toggle.setAttribute("aria-pressed", String(item === selected2));
         buttons.render(false);
         buttons.disclose(editing.has(item), nested.filter((child) => !child.removed).length);
       }
       const count = drafts.filter(isChanged).length + Number(reordered()) + Number(root !== d.categoryRootTag);
-      status.setText(count ? count + (count === 1 ? " unsaved change" : " unsaved changes") : "");
+      const changes = count ? count + (count === 1 ? " unsaved change" : " unsaved changes") : "";
+      status.setText([changes, selected2 && "Adding under " + (selected2.name.trim() || selected2.segment || "new category")].filter(Boolean).join(" \xB7 "));
     };
+    function arrange(items) {
+      drafts.splice(0, drafts.length, ...items);
+      for (const item of items) list2.appendChild(controls.get(item).row);
+      updateStatus();
+    }
+    function moveDraft(draft, target, zone, expanded = false) {
+      const dest = destination(drafts, draft, target, zone, expanded);
+      if (!dest || dest.parent === draft.parent && dest.order.every((x, i) => x === drafts[i])) return;
+      const before = [...drafts], parent = draft.parent, edited = draft.edited;
+      const style = { inheritIcon: draft.inheritIcon, inheritColor: draft.inheritColor, icon: draft.icon, color: draft.color };
+      undoMoves.push(() => {
+        var _a, _b;
+        draft.parent = parent;
+        draft.edited = edited || draft.segment !== ((_b = (_a = draft.original) == null ? void 0 : _a.tag.split("/").pop()) == null ? void 0 : _b.replace(/^#/, ""));
+        if (style.color === draft.color) draft.inheritColor = style.inheritColor;
+        if (style.icon === draft.icon) draft.inheritIcon = style.inheritIcon;
+        if (!parent) draft.inheritColor = draft.inheritIcon = false;
+        if (parent) collapsed.delete(parent);
+        arrange(before);
+      });
+      undo.hidden = false;
+      if (parent !== dest.parent) {
+        draft.parent = dest.parent;
+        draft.edited = true;
+        draft.inheritColor = draft.inheritIcon = false;
+      }
+      if (dest.parent) collapsed.delete(dest.parent);
+      arrange(dest.order);
+    }
+    function discard(draft) {
+      if (children(draft).length) {
+        collapsed.delete(draft);
+        updateStatus();
+        new import_obsidian20.Notice("Move or remove the subcategories before removing their parent.");
+        return;
+      }
+      undoMoves.length = 0;
+      undo.hidden = true;
+      if (selected2 === draft) selected2 = void 0;
+      editing.delete(draft);
+      collapsed.delete(draft);
+      drafts.splice(drafts.indexOf(draft), 1);
+      controls.get(draft).row.remove();
+      controls.delete(draft);
+      updateStatus();
+      preview();
+    }
     function addRow(draft) {
-      const buttons = categoryRow(plugin, list2, draft, () => root, updateStatus, preview);
+      const buttons = categoryRow(plugin, list2, draft, () => root, updateStatus, discard, preview);
       controls.set(draft, buttons);
       const expand = () => {
         if (collapsed.has(draft)) collapsed.delete(draft);
@@ -9660,66 +9713,17 @@ function categorySettings(plugin, row, save, refreshSettings, preview) {
       };
       buttons.fold.onclick = expand;
       if (!draft.original) editing.add(draft);
-      buttons.toggle.onclick = () => {
+      buttons.edit.onclick = () => {
         if (editing.has(draft)) editing.delete(draft);
-        else {
-          editing.add(draft);
-          collapsed.delete(draft);
-        }
+        else editing.add(draft);
         updateStatus();
       };
-      buttons.add.onclick = () => {
-        collapsed.delete(draft);
-        undoMoves.length = 0;
-        undo.hidden = true;
-        const child = {
-          parent: draft,
-          segment: "",
-          name: "",
-          tag: "",
-          removed: false,
-          color: draft.color,
-          icon: draft.icon,
-          inheritColor: true,
-          inheritIcon: true
-        };
-        const index = drafts.indexOf(draft) + children(draft).length + 1;
-        const next = drafts[index];
-        drafts.splice(index, 0, child);
-        const field2 = addRow(child);
-        if (next) list2.insertBefore(controls.get(child).row, controls.get(next).row);
+      buttons.toggle.onclick = () => {
+        if (draft.parent) return buttons.edit.click();
+        selected2 = selected2 === draft ? void 0 : draft;
         updateStatus();
-        field2.focus();
       };
-      function arrange(items) {
-        drafts.splice(0, drafts.length, ...items);
-        for (const item of items) list2.appendChild(controls.get(item).row);
-        updateStatus();
-      }
-      function move(target, zone, expanded = false) {
-        const dest = destination(drafts, draft, target, zone, expanded);
-        if (!dest || dest.parent === draft.parent && dest.order.every((x, i) => x === drafts[i])) return;
-        const before = [...drafts], parent = draft.parent, edited = draft.edited;
-        const style = { inheritIcon: draft.inheritIcon, inheritColor: draft.inheritColor, icon: draft.icon, color: draft.color };
-        undoMoves.push(() => {
-          var _a, _b;
-          draft.parent = parent;
-          draft.edited = edited || draft.segment !== ((_b = (_a = draft.original) == null ? void 0 : _a.tag.split("/").pop()) == null ? void 0 : _b.replace(/^#/, ""));
-          if (style.color === draft.color) draft.inheritColor = style.inheritColor;
-          if (style.icon === draft.icon) draft.inheritIcon = style.inheritIcon;
-          if (!parent) draft.inheritColor = draft.inheritIcon = false;
-          if (parent) collapsed.delete(parent);
-          arrange(before);
-        });
-        undo.hidden = false;
-        if (parent !== dest.parent) {
-          draft.parent = dest.parent;
-          draft.edited = true;
-          draft.inheritColor = draft.inheritIcon = false;
-        }
-        if (dest.parent) collapsed.delete(dest.parent);
-        arrange(dest.order);
-      }
+      const move = (target, zone, expanded = false) => moveDraft(draft, target, zone, expanded);
       orderHandle(buttons.order, buttons.row, () => siblings(draft).map((peer) => controls.get(peer).row), (direction) => {
         const peers = siblings(draft);
         const target = peers[peers.indexOf(draft) + direction];
@@ -9753,15 +9757,34 @@ function categorySettings(plugin, row, save, refreshSettings, preview) {
     refresh = updateStatus;
     drafts.forEach(addRow);
     updateStatus();
-    setting.addButton((button) => button.setButtonText("Add category").onClick(() => {
+    const add = setting.controlEl.createEl("button", { type: "button", text: "Add category" });
+    add.onclick = () => {
+      var _a, _b;
+      const parent = selected2;
+      if (parent && (!validActivityTag(parent.tag) || parent.tag.split("/").length !== 2)) {
+        new import_obsidian20.Notice("Enter a valid parent tag before adding a subcategory.");
+        (_a = controls.get(parent)) == null ? void 0 : _a.tag.focus();
+        return;
+      }
+      if (parent) collapsed.delete(parent);
       undoMoves.length = 0;
       undo.hidden = true;
-      const draft = { segment: "", name: "", tag: "", color: "#4789e6", removed: false };
-      drafts.push(draft);
+      const draft = {
+        segment: "",
+        name: "",
+        tag: "",
+        color: (_b = parent == null ? void 0 : parent.color) != null ? _b : "#4789e6",
+        removed: false,
+        ...parent && { parent, icon: parent.icon, inheritColor: true, inheritIcon: true }
+      };
+      const index = parent ? drafts.indexOf(parent) + children(parent).length + 1 : drafts.length;
+      const next = drafts[index];
+      drafts.splice(index, 0, draft);
       const field2 = addRow(draft);
+      if (next) list2.insertBefore(controls.get(draft).row, controls.get(next).row);
       updateStatus();
       field2.focus();
-    }));
+    };
     let busy = false;
     setting.addButton((button) => {
       const submit = async (migration) => {
@@ -9785,7 +9808,7 @@ function categorySettings(plugin, row, save, refreshSettings, preview) {
             editing.add(item);
             updateStatus();
             control.tag.focus();
-            new import_obsidian20.Notice("Enter one tag segment without # or /. Use + for a subcategory.");
+            new import_obsidian20.Notice("Enter one tag segment without # or /. Select a parent before choosing Add category.");
             return;
           }
         }

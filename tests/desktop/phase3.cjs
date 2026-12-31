@@ -2848,7 +2848,7 @@ module.exports = class DesktopQA extends Plugin {
         assert.ok(list.scrollWidth <= list.clientWidth + 1, "Category overflow at " + width);
         const stacked = list.clientWidth <= 375;
         const existing = categoryRows()[0];
-        const disclosure = existing.querySelector(".tasktime-rule-toggle");
+        const disclosure = existing.querySelector(".tasktime-rule-edit");
         assert.ok(disclosure.offsetWidth);
         if (stacked) {
           assert.equal(categoryName(existing).offsetWidth, 0);
@@ -2897,7 +2897,17 @@ module.exports = class DesktopQA extends Plugin {
       categoryButton("Add category").click();
       const second = categoryRows().at(-1);
       typeName(second, "Side projects");
-      second.querySelector('[aria-label="Add subcategory to Side projects"]').click();
+      const parentToggle = second.querySelector(".tasktime-rule-toggle");
+      parentToggle.click();
+      assert.equal(parentToggle.getAttribute("aria-pressed"), "true");
+      categoryButton("Add category").click();
+      const accidental = categoryRows().at(-1);
+      typeName(accidental, "Accidental");
+      accidental.querySelector(".tasktime-remove-category").click();
+      assert.ok(!accidental.isConnected);
+      assert.equal(categoryRows().at(-1), second);
+      assert.equal(parentToggle.getAttribute("aria-pressed"), "true");
+      categoryButton("Add category").click();
       const nestedRule = categoryRows().at(-1);
       typeName(nestedRule, "Planning");
       assert.equal(categoryTag(nestedRule).value, "planning");
@@ -3007,16 +3017,23 @@ module.exports = class DesktopQA extends Plugin {
         const child = categoryByTag("planning");
         for (const width of phoneWidths) {
           editor.style.maxWidth = width - 40 + "px";
-          const toggle = parent.querySelector(".tasktime-rule-toggle");
+          const toggle = parent.querySelector(".tasktime-rule-edit");
           const grip = parent.querySelector(".tasktime-order-grip");
           assert.ok(toggle.offsetHeight >= 44 && grip.offsetWidth >= 44,
             "Mobile category touch size " + [width, editor.clientWidth, toggle.offsetHeight, grip.offsetWidth, grip.offsetHeight]);
           assert.equal(toggle.getAttribute("aria-expanded"), "false");
           if (!child.hidden) parent.querySelector(".tasktime-category-fold").click();
           assert.ok(child.hidden && !categoryTag(parent).offsetHeight);
-          if (!child.hidden) parent.querySelector(".tasktime-category-fold").click();
+          const select = parent.querySelector(".tasktime-rule-toggle");
+          select.click();
+          assert.equal(select.getAttribute("aria-pressed"), "true");
+          assert.ok(child.hidden && !categoryTag(parent).offsetHeight);
           toggle.click();
-          assert.ok(!child.hidden && categoryTag(parent).offsetHeight >= 44);
+          assert.ok(child.hidden && categoryTag(parent).offsetHeight >= 44);
+          assert.equal(select.getAttribute("aria-pressed"), "true");
+          select.click();
+          assert.ok(categoryTag(parent).offsetHeight >= 44);
+          parent.querySelector(".tasktime-category-fold").click();
           child.querySelector(".tasktime-rule-toggle").click();
           assert.ok(categoryTag(child).offsetHeight >= 44);
           child.querySelector(".tasktime-color-toggle").click();
