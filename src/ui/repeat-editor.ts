@@ -40,6 +40,8 @@ export class RepeatEditor {
     if (initial || ruleOnly) this.render(); else this.refresh();
   }
 
+  get enabled() { return !!this.preset; }
+
   pattern() {
     if (!this.preset) return;
     const custom = this.preset === "custom";

@@ -1,6 +1,7 @@
 import { confirmSlot } from "./ui/calendar/confirm-slot";
 import { GettingStarted } from "./ui/getting-started";
 import { FocusModal } from "./ui/focus-modal";
+import { currentTimerTask } from "./domain/activity-timer";
 import { activeAt } from "./domain/focus";
 import { SeriesManager } from "./ui/series-manager";
 import { activeSegment, type SeriesEdit } from "./notes/series";
@@ -124,6 +125,10 @@ export default class TaskTimePlugin extends Plugin {
     });
     this.registerView(VIEW_TYPE, (leaf) => new TaskTimeView(leaf, this));
     this.activityTimer.restore();
+    const doc = this.app.workspace.containerEl?.ownerDocument;
+    if (doc) this.registerDomEvent(doc, "visibilitychange", () => {
+      if (!doc.hidden) void this.activityTimer.receive();
+    });
     registerPlannerCommands(this, () => this.activateView());
     const settings = new TaskTimeSettingTab(this.app, this);
     this.addSettingTab(settings);
@@ -199,6 +204,7 @@ export default class TaskTimePlugin extends Plugin {
   }
   async persist() {
     this.activityTimer.syncScreen();
+    this.activityTimer.configureSync();
     if (!this.data.showNotifications) {
       this.feedback?.hide();
       this.feedback = undefined;
@@ -456,9 +462,9 @@ export default class TaskTimePlugin extends Plugin {
     const menu = new Menu();
     menu.addItem((item) => item.setTitle(task.plainBullet ? "Edit event…" : "Edit task…").setIcon("pencil").onClick(() => this.openActivityModal(date, task)));
     const now = new Date();
-    if (this.data.activityTimerEnabled && date === dateKey(now) && !task.allDay && !task.repeat && !this.activityTimer.active) {
+    if (this.data.activityTimerEnabled && currentTimerTask(date, task, now) && !this.activityTimer.active) {
       menu.addItem(item => item.setTitle("Start activity timer").setIcon("circle-play").onClick(() => {
-        if (date !== dateKey(new Date())) { new Notice("Choose an entry from today."); return; }
+        if (!currentTimerTask(date, task, new Date())) return;
         this.activityTimer.open(task);
       }));
     }

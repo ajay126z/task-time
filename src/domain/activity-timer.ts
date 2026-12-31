@@ -1,6 +1,19 @@
+import { activeAt } from "./focus";
 import type { Activity, TaskTimeData } from "../core/types";
 import { dateKey, findOverlap, MIN_ACTIVITY, toTime } from "./plan";
 import { validActivityInput } from "./activity-input";
+
+export interface TimerSlot { day: string; start: number; duration: number }
+
+export function currentFreeSlot(slot: TimerSlot, schedule: readonly Activity[] | undefined, now: Date) {
+  const minute = now.getHours() * 60 + now.getMinutes();
+  return slot.day === dateKey(now) && slot.start <= minute && minute < slot.start + slot.duration &&
+    !!schedule && !schedule.some(a => !a.allDay && a.start <= minute && minute < a.start + a.duration);
+}
+
+export function currentTimerTask(day: string, task: Activity, now: Date) {
+  return day === dateKey(now) && !task.repeat && activeAt(task, now.getHours() * 60 + now.getMinutes());
+}
 
 export interface Recording {
   name: string;
@@ -20,10 +33,31 @@ export function timerSource(data: TaskTimeData) {
   return JSON.stringify([data.noteSource, data.journalName, data.noteHeading, data.timedTaskFormat]);
 }
 
-export function startRecording(data: TaskTimeData, now: Date, name: string, event: boolean, limit: number, task?: Activity): Recording {
+// Keep the original schedule as the edit target even when actual timing differs.
+export function timerStart(now: Date, minute?: number) {
+  const start = minute ?? now.getHours() * 60 + now.getMinutes();
+  const started = minute === undefined ? now.getTime() : new Date(now).setHours(0, start, 0, 0);
+  return { start, started };
+}
+
+export function timerStartError(r: Recording, plan: readonly Activity[], now: Date) {
+  const local = new Date(r.started);
+  if (!Number.isInteger(r.start) || r.start < 0 || r.start >= 1440 || dateKey(local) !== r.day ||
+    local.getHours() * 60 + local.getMinutes() !== r.start || r.started > now.getTime()) {
+    return "Choose a start time today at or before now.";
+  }
+  if (r.start + MIN_ACTIVITY > 1440) return "Less than 10 minutes remain before midnight.";
+  if (r.deadline <= now.getTime()) return "Increase the maximum duration or choose a later start time.";
+  const minute = now.getHours() * 60 + now.getMinutes();
+  const clash = plan.find(a => !a.allDay && !original(r, a) && a.start <= minute && a.start + a.duration > r.start);
+  if (clash) return "Overlaps " + clash.name + ". Choose a later start time.";
+}
+
+export function startRecording(data: TaskTimeData, now: Date, name: string, event: boolean, limit: number, task?: Activity, minute = task?.start): Recording {
+  const { start, started } = timerStart(now, minute);
   return {
-    name, event, day: dateKey(now), start: now.getHours() * 60 + now.getMinutes(),
-    started: now.getTime(), deadline: timerDeadline(now.getTime(), limit), limit, stopNext: data.activityTimerStopNext,
+    name, event, day: dateKey(now), start, started,
+    deadline: timerDeadline(started, limit), limit, stopNext: data.activityTimerStopNext,
     source: timerSource(data),
     scheduled: task && { start: task.start, duration: task.duration },
   };

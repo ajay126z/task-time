@@ -41,7 +41,7 @@ Open **Settings → TaskTime**. Each row opens a page. Editable pages show a cur
 | --- | --- |
 | General | Notes and storage, Calendar preferences, Appearance |
 | Views | Day, Week, Cycle, Blocks |
-| Planning | Day hours, Time blocks, Categories, Priorities, Repeating activities |
+| Planning | Day hours, Time blocks, Activity timer, Categories, Priorities, Repeating activities |
 | Advanced | Integrations, Troubleshooting |
 
 Turn on optional features to reveal their controls. For example, enable **Weekly Tasks** in **Notes and storage** to set the heading and choose the provider in **Integrations**. **Troubleshooting → Sync now** rereads loaded notes without editing them.
@@ -277,23 +277,31 @@ Use the **Day**, **Week** and optional **Cycle** buttons to switch views. The ar
 
 ### Activity timer
 
-Enable **Settings → TaskTime → Appearance → Activity timer** to record an activity without estimating its duration. It starts off. Select the play button on desktop, **Activity timer** in View options or the command palette. On mobile, use View options or the native menu.
+Enable **Settings → TaskTime → Planning → Activity timer** to record an activity without estimating its duration. It starts off. Choose **Activity timer** from **View options**, the native mobile three-dot menu or the command palette. When desktop View options expand into toolbar buttons, use the play icon. These controls start a timer now, even when browsing another date.
 
+- The calendar category picker offers **Start timer now** only for free time containing the current minute. A timer starts when you confirm, even if the block began earlier.
 - Type a name and choose **Start timer**, or select a Quick Add category to start immediately. A blank title uses the category name. Mixed mode lets you choose a task or event.
-- To replace an estimate, open the context menu of a saved timed entry for today and select **Start activity timer**. Review the session limits and select **Start timer**. The timer starts at the current time. A successful save replaces the range, keeps nested notes and leaves checkbox completion unchanged. Future repeat previews and all-day entries are excluded.
+- To replace an estimate, tap or click a saved task or event currently in progress. Choose **Start timer** beside the editor heading. Save any edits and reopen the entry first. You can also choose **Start activity timer** from the entry’s actions menu. Review the session limits and select **Start timer**. For a scheduled entry, **Start time** defaults to its scheduled start. Edit it or tap **Now** to use the current minute. Elapsed time and the maximum duration count from the chosen start. Unscheduled timers start when you press Start timer. A successful save replaces the range, keeps nested notes and leaves checkbox completion unchanged. Completed tasks, repeat previews and all-day entries are excluded.
+- Starting a recording opens the stopwatch in full screen by default. Disable **Open activity timer in full screen** under **Planning → Activity timer** for a compact dialog. This is independent of Focus mode. The category-colored ring shows elapsed time toward the next automatic stop. Close the dialog to keep recording while you work.
 - The running strip stays visible as you navigate. Tap its title to see the start, elapsed time and cutoff, change the screen preference or discard the recording. Desktop also shows the stopwatch in Obsidian’s status bar.
 - Select **Done** to save to the starting Daily Note. For example, starting Shower at 08:00 and finishing at 08:20 saves `- 08:00 - 08:20 Shower #task/personal` in event mode with the Personal tag. Times use whole clock minutes. The calendar and totals update after saving.
 - A conflict, a declined note creation or a recording shorter than 10 minutes leaves the recording in **Review**. Adjust the start or duration, or resolve the conflict in the note and retry. For a short recording you can also choose **Continue** to count from the original start, including time spent in review. Closing review keeps the recording.
 
-**Maximum timer duration** defaults to 180 minutes. Set 10–1440 minutes in Appearance. You can override the duration for any new or scheduled activity. During a recording, tap its title, edit the limits and select **Apply limits**. The maximum counts from the original start. Session changes leave the defaults untouched. At the limit or local midnight, whichever comes first, the timer stops for review. Check the duration before saving. A forgotten timer never writes the maximum automatically.
+**Maximum timer duration** defaults to 180 minutes. Set 10–1440 minutes in **Planning → Activity timer**. You can override the duration for any new or scheduled activity. During a recording, tap its title, expand **Timer limits**, edit the limits and select **Apply limits**. The maximum counts from the original start. Session changes leave the defaults untouched. At the limit or local midnight, whichever comes first, the timer stops for review. Check the duration before saving. A forgotten timer never writes the maximum automatically.
 
-**Stop at next scheduled activity** is on by default. The timer shows the next timed task or event and the time until it starts. All-day tasks and the entry being timed are skipped. Hidden timed entries still reserve time. Change this setting in Appearance or for one session.
+**Stop at next scheduled activity** is on by default. The timer shows the next timed task or event and the time until it starts. All-day tasks and the entry being timed are skipped. Hidden timed entries still reserve time. Change this setting in **Planning → Activity timer** or for one session.
 
 If the next activity starts before the maximum or midnight, TaskTime stops at its start and saves a valid recording. For example, a shower starting at 08:00 automatically ends at 08:20 when Breakfast starts. TaskTime leaves Breakfast unchanged. A tie with the maximum requires review. Disabling the option lets the timer run past the next start, but you must resolve any overlaps before saving.
 
 **Keep screen on while timing** is optional. You can also change this preference from the running timer. Obsidian requests it only while visible and timing. Device support and power-saving settings can limit it. The stopwatch uses timestamps even when the display sleeps.
 
-One running or unsaved recording is kept in vault-local storage on this device. Reopen TaskTime on the same device to recover it. If Obsidian was suspended or closed at the cutoff, TaskTime applies the cutoff when it resumes. Turning off the feature prevents new timers and leaves any existing recording accessible.
+By default, one running or unsaved recording is kept in vault-local storage on this device. Reopen TaskTime on the same device to recover it. If Obsidian was suspended or closed at the cutoff, TaskTime applies the cutoff when it resumes. Turning off the feature prevents new timers and leaves any existing recording accessible.
+
+**Sync activity timer across devices** is off by default. Enable it in **Planning → Activity timer** on each device using the same vault and Daily Note settings. Finish any existing local recording first. Your vault sync service must include `ActivityTimer.json` beside `data.json` in the plugin folder (normally `.obsidian/plugins/tasktime/`). Use the same configuration folder on both devices and ensure your sync service includes hidden folders and this JSON file. When sync is enabled and `ActivityTimer.json` is missing, TaskTime migrates a valid `TaskTime Timer.json` from the plugin folder or, for earlier versions, the vault root. The file contains the current activity name and tags, timing, entry type and note settings in plain text. A finished or discarded timer leaves only a format identifier and session ID.
+
+Start on one device and open TaskTime on another. After the file arrives, the elapsed time updates locally every second. Tap **Done** to stop the timer and save to the Daily Note on the device you are using, even if the starting device is offline. Done clears the timer on other devices when they sync. If the recording is too short or overlaps another entry, review and save it on the device where you tapped Done. The unsaved review stays local, including if you choose Continue. Automatic saves at the next scheduled activity still use the starting device. If another device is saving, wait for sync. An interrupted save can be retried after a minute. Check the Daily Note before retrying. Discarding a running shared timer clears it for everyone.
+
+Wait for vault sync before switching devices or starting another timer. Independent offline starts or saves can conflict because a file sync service cannot lock both devices. Turning timer sync off disconnects that device without deleting the shared timer. Re-enable it to reconnect.
 
 ### Focus mode
 

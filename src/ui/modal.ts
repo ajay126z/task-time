@@ -1,3 +1,4 @@
+import { currentTimerTask } from "../domain/activity-timer";
 import { newEntryType } from "../core/config";
 import { history, remainingPattern, type SeriesEdit } from "../notes/series";
 import { dayCodes } from "../domain/recurrence";
@@ -13,7 +14,7 @@ import { categoryShortcuts, editorCategoryTitle, renderCategories } from "./edit
 import { enabledActivityColors } from "./activity-tint";
 import { priorityChoice, TASKS_EMOJIS, withPriority } from "../domain/priority";
 import { validActivityInput } from "../domain/activity-input";
-import { App, Modal, Notice, Setting } from "obsidian";
+import { App, Modal, Notice, Setting, setIcon } from "obsidian";
 import type { ButtonComponent, DropdownComponent, TextComponent, ToggleComponent } from "obsidian";
 import type TaskTimePlugin from "../main";
 import type { NoteEntry } from "../notes/note-store";
@@ -67,7 +68,13 @@ export class ActivityModal extends Modal {
     this.noteSuggest?.destroy();
     this.nestedEditor?.destroy();
     contentEl.empty();
-    const heading = contentEl.createEl("h3");
+    const header = contentEl.createEl("h3");
+    const item = this.existing;
+    const canTime = () => !this.weekly && !this.series && this.plugin.data.activityTimerEnabled &&
+      !this.plugin.activityTimer.active && !!item && currentTimerTask(this.date, item, new Date());
+    const showTimer = canTime();
+    const heading = showTimer ? header.createSpan() : header;
+    let timer: HTMLButtonElement | undefined;
     let submit: ButtonComponent;
     let typeSetting: Setting | undefined;
     let typePicker: DropdownComponent | undefined;
@@ -102,6 +109,26 @@ export class ActivityModal extends Modal {
     const rules = enabledActivityColors(this.plugin.data);
     const categoryTitle = editorCategoryTitle(this.name, rules ?? []);
     this.name = categoryTitle.initialName;
+    if (item && showTimer) {
+      header.addClass("tasktime-editor-timer-heading");
+      timer = header.createEl("button", { cls: "tasktime-editor-timer", type: "button" });
+      setIcon(timer.createSpan(), "circle-play");
+      timer.createSpan({ text: "Start timer" });
+      timer.onclick = () => {
+        if (this.saving) return;
+        if (!canTime()) {
+          timer?.hide();
+          new Notice("This entry is no longer available for timing.");
+          return;
+        }
+        if (this.hasEdits(item, categoryTitle.initialName) || this.repeats?.enabled) {
+          new Notice("Save your changes and reopen the entry before starting a timer.");
+          return;
+        }
+        this.close();
+        this.plugin.activityTimer.open(item);
+      };
+    }
     const typeName = (value: string) => { categoryTitle.typed(); updateName(value); };
     const title = contentEl.createDiv({ cls: "tasktime-editor-title" });
     new Setting(title).setName("Name").addText((t) => {
@@ -133,7 +160,7 @@ export class ActivityModal extends Modal {
     }
     if (!this.series && this.existing && (!this.existing.plainBullet || typeSetting)) {
       completedSetting = new Setting(identity).setName("Completed")
-        .addToggle((toggle) => toggle.setValue(this.done).onChange((done) => { this.done = done; }));
+        .addToggle((toggle) => toggle.setValue(this.done).onChange((done) => { this.done = done; timer?.toggle(!done && canTime()); }));
     }
     if (rules?.length) {
       const details = contentEl.createDiv({ cls: "tasktime-editor-details" });
@@ -323,11 +350,14 @@ export class ActivityModal extends Modal {
     });
   }
 
-  private async switchScope(item: Activity) {
-    const changed = this.name !== item.name || this.nested !== this.originalNested ||
+  private hasEdits(item: Activity, initialName: string) {
+    return this.name !== initialName || this.nested !== this.originalNested ||
       this.selectedDate !== this.date || this.done !== !!item.done || this.event !== !!item.plainBullet ||
       this.start !== toTime(item.start) || Number(this.duration) !== item.duration;
-    if (changed && !await confirmAction(this.app, "Switch to the series template?",
+  }
+
+  private async switchScope(item: Activity) {
+    if (this.hasEdits(item, item.name) && !await confirmAction(this.app, "Switch to the series template?",
       "Discard unsaved edits to this occurrence and open the series template?", "Switch")) return;
     this.close();
     await this.plugin.editFollowing(item);

@@ -380,7 +380,7 @@ it("groups settings into native pages with live summaries and no nested navigati
   const pages = groups.flatMap(g => g.items as SettingDefinitionPage[]);
   expect(pages.map(page => page.name)).toEqual([
     "Notes and storage", "Calendar preferences", "Appearance", "Day", "Week", "Cycle", "Blocks",
-    "Day hours", "Time blocks", "Categories", "Priorities", "Repeating activities", "Integrations", "Troubleshooting",
+    "Day hours", "Time blocks", "Activity timer", "Categories", "Priorities", "Repeating activities", "Integrations", "Troubleshooting",
   ]);
   for (const page of pages) {
     expect(page.type).toBe("page");
@@ -529,7 +529,7 @@ it("confirms page resets, preserves unrelated settings and skips Markdown action
   expect(f.plugin.persist).toHaveBeenCalledTimes(1);
   expect(f.plugin.data).toEqual(configuration({ blockShape: "circle", noteHeading: "Plan" }));
   expect(f.definitions().some(d => d.name === "Category preview")).toBe(false);
-  expect(f.definitions().filter(d => String(d.name).startsWith("Reset "))).toHaveLength(13);
+  expect(f.definitions().filter(d => String(d.name).startsWith("Reset "))).toHaveLength(14);
 });
 
 it("keeps existing settings when a reset fails", async () => {
@@ -552,6 +552,30 @@ it("shows only applicable provider and range options and refreshes without savin
   await f.render("Enable day hours").change(true);
   expect(names()).toContain("Weekly note source");
   expect(names()).toContain("Day block calculation range");
+});
+
+it("keeps shared timers opt-in and resets the preference independently of Appearance", async () => {
+  const f = fixture();
+  expect(f.plugin.data.activityTimerSync).toBe(false);
+  await f.render("Sync activity timer across devices").change(true);
+  expect(configuration(f.plugin.data).activityTimerSync).toBe(true);
+  vi.mocked(confirmAction).mockResolvedValueOnce(true);
+  await f.render("Reset Appearance").click();
+  expect(f.plugin.data.activityTimerSync).toBe(true);
+  vi.mocked(confirmAction).mockResolvedValueOnce(true);
+  await f.render("Reset Activity timer").click();
+  expect(f.plugin.data.activityTimerSync).toBe(false);
+});
+
+it("defaults Activity Timer to full screen independently of Focus and restores it on reset", async () => {
+  const f = fixture();
+  expect(f.plugin.data.activityTimerFullScreen).toBe(true);
+  await f.render("Open activity timer in full screen").change(false);
+  expect(configuration(f.plugin.data).activityTimerFullScreen).toBe(false);
+  vi.mocked(confirmAction).mockResolvedValueOnce(true);
+  await f.render("Reset Activity timer").click();
+  expect(f.plugin.data.activityTimerFullScreen).toBe(true);
+  expect(f.plugin.data.focusFullScreen).toBe(false);
 });
 
 it("opens Focus in a compact dialog by default and resets full screen with Appearance", async () => {

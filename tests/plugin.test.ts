@@ -1219,3 +1219,152 @@ it("reloads the schedule before resolving a timer that passed both cutoffs while
     vi.unstubAllGlobals();
   }
 });
+
+it("only offers the timer for active saved tasks and events and rejects an expired menu", () => {
+  const { plugin } = fixture();
+  plugin.data.activityTimerEnabled = true;
+  const open = vi.spyOn(plugin.activityTimer, "open").mockImplementation(() => {});
+  const task = { id: "task", name: "Breakfast", start: 540, duration: 30 };
+  const action = (date = sunday, fields = {}) => {
+    menuState.actions.clear();
+    plugin.showTaskMenu({ x: 1, y: 2 }, date, { ...task, ...fields });
+    return menuState.actions.get("Start activity timer");
+  };
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date(2026, 11, 6, 8, 59));
+    expect(action()).toBeUndefined();
+    vi.setSystemTime(new Date(2026, 11, 6, 9));
+    expect(action(saturday)).toBeUndefined();
+    expect(action("2026-12-07")).toBeUndefined();
+    expect(action(sunday, { done: true })).toBeUndefined();
+    expect(action(sunday, { allDay: true })).toBeUndefined();
+    expect(action(sunday, { plainBullet: true })).toBeDefined();
+    const start = action()!;
+    start();
+    expect(open).toHaveBeenCalledWith(task);
+    vi.setSystemTime(new Date(2026, 11, 6, 9, 30));
+    start();
+    expect(open).toHaveBeenCalledOnce();
+    expect(action()).toBeUndefined();
+  } finally { vi.useRealTimers(); }
+});
+
+it.each([".custom/plugins/tasktime/TaskTime Timer.json", "TaskTime Timer.json"])(
+  "migrates %s and saves a remote stop once despite stale actions and replay", async legacy => {
+  vi.useFakeTimers();
+  vi.stubGlobal("window", globalThis);
+  vi.setSystemTime(new Date(2026, 11, 6, 8));
+  const path = ".custom/plugins/tasktime/ActivityTimer.json";
+  const local = new Map<string, unknown>();
+  const { plugin, notes, process } = fixture();
+  const { TimerSync } = await import("../src/application/timer-sync");
+  Object.assign(plugin.data, { activityTimerEnabled: true, activityTimerSync: true, timedTaskFormat: "mixed" });
+  Object.assign(plugin.app.workspace, { onLayoutReady: (run: () => void) => run() });
+  Object.assign(plugin.app, {
+    loadLocalStorage: (key: string) => local.get(key),
+    saveLocalStorage: (key: string, value: unknown) => local.set(key, value),
+  });
+  Object.assign(plugin.app.vault, {
+    configDir: ".custom",
+    adapter: {
+      exists: async (key: string) => notes.has(key),
+      read: async (key: string) => notes.get(key),
+      write: async (key: string, text: string) => { notes.set(key, text); },
+      rename: async (from: string, to: string) => { notes.set(to, notes.get(from)!); notes.delete(from); },
+      process: async (key: string, fn: (text: string) => string) => { notes.set(key, fn(notes.get(key)!)); },
+    },
+  });
+  const peer = () => {
+    const storage = new Map<string, unknown>();
+    return new TimerSync({
+      vault: plugin.app.vault,
+      loadLocalStorage: (key: string) => storage.get(key),
+      saveLocalStorage: (key: string, value: unknown) => storage.set(key, value),
+    } as never);
+  };
+  try {
+    const remoteDone = legacy.startsWith(".");
+    const laptop = remoteDone ? peer() : new TimerSync(plugin.app);
+    const { startRecording } = await import("../src/domain/activity-timer");
+    const r = startRecording(plugin.data, new Date(), "Walk", true, 180);
+    notes.set("TaskTime Timer.json", "personal file");
+    await laptop.write(r);
+    expect(notes.get("TaskTime Timer.json")).toBe("personal file");
+    // Simulate upgrading a vault containing an active legacy timer.
+    notes.set(legacy, notes.get(path)!);
+    notes.delete(path);
+    expect(laptop.owner).toBe(true);
+    const phone = peer();
+    await phone.pull();
+    expect(notes.has(legacy)).toBe(false);
+    expect(notes.has(path)).toBe(true);
+    expect(phone.recording?.started).toBe(r.started);
+    expect(phone.owner).toBe(false);
+    vi.setSystemTime(new Date(2026, 11, 6, 8, 23));
+    if (!remoteDone) await phone.write({ ...r, stopped: Date.now() }, true);
+    const pending = notes.get(path)!;
+    expect(notes.get(sunday)).toBe(original);
+    plugin.activityTimer.restore();
+    await vi.advanceTimersByTimeAsync(1);
+    if (remoteDone) {
+      expect(local.has("tasktime:timer-owner:v1")).toBe(false);
+      expect(notes.get(sunday)).toBe(original);
+      const timer = plugin.activityTimer;
+      const active = timer["current"]!;
+      await Promise.all([timer["finish"](active), timer["finish"](active)]);
+    }
+    await expect(laptop.write({ ...r, stopped: Date.now() })).rejects.toThrow("another device");
+    await laptop.pull();
+    expect(laptop.recording).toBeUndefined();
+    expect(notes.get(sunday)).toContain("08:00 - 08:23 Walk");
+    expect(notes.get(path)).not.toContain("Walk");
+    await phone.pull();
+    expect(phone.recording).toBeUndefined();
+    notes.set(path, pending);
+    await plugin.activityTimer.receive();
+    expect(plugin.activityTimer.active).toBe(false);
+    expect(process.mock.calls.filter(([file]) => file.path === sunday)).toHaveLength(1);
+    if (remoteDone) {
+      // A short recording needs review, but no peer should ever see that draft.
+      await laptop.pull();
+      const short = startRecording(plugin.data, new Date(), "Groceries", true, 180);
+      await laptop.write(short);
+      const timer = plugin.activityTimer;
+      await timer.receive();
+      const review = vi.spyOn(timer, "open").mockImplementation(() => {});
+      vi.setSystemTime(Date.now() + 120000);
+      await timer["finish"](timer["current"]!);
+      expect(review).toHaveBeenCalledOnce();
+      expect(local.get("tasktime:activity-timer:v1")).toMatchObject({ name: "Groceries", stopped: Date.now() });
+      await laptop.pull();
+      expect(laptop.recording).toBeUndefined();
+      expect(notes.get(path)).not.toContain("Groceries");
+      expect(notes.get(sunday)).not.toContain("Groceries");
+      await timer["save"](timer["current"]!, short.start, 10);
+      expect(notes.get(sunday)?.match(/Groceries/g)).toHaveLength(1);
+      expect(local.get("tasktime:activity-timer:v1")).toBeNull();
+    }
+    const stopped = { ...r, stopped: Date.now() };
+    await laptop.pull();
+    await laptop.write(stopped);
+    await phone.pull();
+    await phone.claimSave();
+    await expect(laptop.claimSave()).rejects.toThrow("another device");
+    await laptop.pull();
+    await expect(laptop.claimSave()).rejects.toThrow("Another device is saving");
+    vi.setSystemTime(Date.now() + 61000);
+    await laptop.claimSave();
+    await expect(phone.check()).rejects.toThrow("another device");
+    await laptop.releaseSave();
+    await phone.pull();
+    await phone.claimSave();
+    notes.set(path, '{"unrelated":true}');
+    await expect(phone.pull()).rejects.toThrow("Invalid shared timer");
+    expect(notes.get(path)).toBe('{"unrelated":true}');
+  } finally {
+    plugin.activityTimer.dispose();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});

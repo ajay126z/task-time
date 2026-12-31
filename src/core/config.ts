@@ -96,7 +96,9 @@ export function configuration(raw: unknown): TaskTimeData {
   return {
     schemaVersion: DATA_VERSION,
     activityTimerStopNext: d.activityTimerStopNext !== false,
+    activityTimerFullScreen: d.activityTimerFullScreen !== false,
     activityTimerAwake: d.activityTimerAwake === true,
+    activityTimerSync: d.activityTimerSync === true,
     activityTimerEnabled: d.activityTimerEnabled === true,
     activityTimerMinutes: typeof d.activityTimerMinutes === "number" && Number.isInteger(d.activityTimerMinutes) && d.activityTimerMinutes >= 10 && d.activityTimerMinutes <= 1440
       ? d.activityTimerMinutes : 180,

@@ -8,7 +8,7 @@ type VisibilityContext = Pick<PlannerContext, "insights" | "inSidebar" | "date" 
 interface Option {
   title: string;
   icon: string;
-  checked: boolean;
+  checked?: boolean;
   toggle: () => void;
 }
 
@@ -38,6 +38,13 @@ function visibilityOptions(context: VisibilityContext, parent?: HTMLElement) {
     return button;
   }
 
+  if (data.activityTimerEnabled || plugin.activityTimer?.active) {
+    const title = "Activity timer";
+    const icon = "circle-play";
+    const toggle = () => plugin.activityTimer.open();
+    options.push({ title, icon, toggle });
+    if (parent) iconButton(parent, icon, title, toggle).addClass("tasktime-visibility-shortcut");
+  }
   if (mode === "cycle" && data.cycleEnabled && data.timeInsightsEnabled && context.insights) {
     const insights = context.insights;
     const toggle = () => insights.toggle();
@@ -131,14 +138,15 @@ export function populateViewOptions(menu: Menu, context: VisibilityContext, mobi
     menu.addSeparator();
   }
   for (const option of options) {
-    menu.addItem(item => item.setTitle(option.title).setIcon(option.icon).setChecked(option.checked).onClick(select(option.toggle)));
+    menu.addItem(item => {
+      item.setTitle(option.title).setIcon(option.icon);
+      if (option.checked !== undefined) item.setChecked(option.checked);
+      item.onClick(select(option.toggle));
+    });
   }
   if (mobile && options.length) menu.addSeparator();
   if (mobile && plugin.canUndoSchedule) {
     menu.addItem(item => item.setTitle("Undo last schedule change").setIcon("undo-2").onClick(select(() => void plugin.undoSchedule())));
-  }
-  if (plugin.data.activityTimerEnabled || plugin.activityTimer?.active) {
-    menu.addItem(item => item.setTitle("Activity timer").setIcon("circle-play").onClick(select(() => plugin.activityTimer.open())));
   }
   menu.addItem(item => item.setTitle("Open focus mode").setIcon("focus").onClick(select(() => plugin.openFocus())));
   const screen = context.screen;

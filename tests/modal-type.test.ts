@@ -17,6 +17,7 @@ const rows = vi.hoisted(() => new Map<string, {
 vi.mock("obsidian", () => ({
   Modal: class { close() {} },
   Notice: vi.fn(),
+  setIcon: vi.fn(),
   Setting: class {
     visible = true;
     desc = "";
@@ -202,4 +203,42 @@ it("ranks three category shortcuts from cached week entries, including aliases a
   };
   expect(categoryShortcuts(plugin as never, "2026-12-09", rules)).toEqual([rules[3], rules[2], rules[0]]);
   expect(plugin.getPlan).toHaveBeenCalledTimes(7);
+});
+
+it.each([false, true])("starts timing only an unchanged active editor entry (event=%s)", plainBullet => {
+  vi.useFakeTimers();
+  vi.stubGlobal("window", { setTimeout: vi.fn() });
+  try {
+    vi.setSystemTime(new Date(2026, 11, 9, 9, 10));
+    const plugin = { data: configuration({ activityTimerEnabled: true, timedTaskFormat: "mixed" }),
+      activityTimer: { open: vi.fn(), active: false } };
+    const entry = { id: "1", start: 540, duration: 30, name: "Walk", plainBullet };
+    const edit = () => {
+      const dialog = new ActivityModal({} as never, plugin as never, "2026-12-09", entry);
+      const close = vi.spyOn(dialog, "close");
+      const button = { ...editorNode(), onclick: undefined as undefined | (() => void), hide: vi.fn() };
+      const header = { ...editorNode(), createEl: () => button };
+      Object.assign(dialog, { contentEl: { ...editorNode(), createEl: (tag: string) => tag === "h3" ? header : editorNode() } });
+      dialog.onOpen();
+      return { button, close };
+    };
+    const { button, close } = edit();
+    rows.get("Name")!.change("Unsaved");
+    button.onclick!();
+    expect(close).not.toHaveBeenCalled();
+    expect(plugin.activityTimer.open).not.toHaveBeenCalled();
+    rows.get("Name")!.change("Walk");
+    button.onclick!();
+    expect(close).toHaveBeenCalledOnce();
+    expect(plugin.activityTimer.open).toHaveBeenCalledWith(entry);
+    plugin.activityTimer.active = true;
+    expect(edit().button.onclick).toBeUndefined();
+    plugin.activityTimer.active = false;
+    const stale = edit();
+    vi.setSystemTime(new Date(2026, 11, 9, 9, 30));
+    stale.button.onclick!();
+    expect(stale.close).not.toHaveBeenCalled();
+    expect(plugin.activityTimer.open).toHaveBeenCalledOnce();
+    expect(edit().button.onclick).toBeUndefined();
+  } finally { vi.useRealTimers(); }
 });

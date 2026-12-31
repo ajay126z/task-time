@@ -23,6 +23,8 @@ export type Slot = Activity & { empty?: boolean };
 export interface TaskTimeData {
   schemaVersion: number;
   activityTimerEnabled: boolean;
+  activityTimerSync: boolean;
+  activityTimerFullScreen: boolean;
   activityTimerAwake: boolean;
   activityTimerMinutes: number;
   activityTimerStopNext: boolean;

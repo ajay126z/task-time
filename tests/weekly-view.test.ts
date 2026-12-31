@@ -771,6 +771,23 @@ it("restores Weekly Tasks visibility after reloading independently of the daily 
   expect(reopen().querySelector(".tasktime-weekly-note-tasks")).not.toBeNull();
 });
 
+it.each(["vertical", "blocks"])("puts the timer in adaptive controls only for %s", dayLayout => {
+  vi.stubGlobal("document", { activeElement: null });
+  const data = configuration({ activityTimerEnabled: true, dayLayout, showPaintButton: true });
+  const plugin = { data, activityTimer: { open: vi.fn(), render: vi.fn() }, getPlan: () => [], getAllDay: () => [] };
+  const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+  Object.assign(view, { contentEl: root, mode: "day", date: "2026-12-09" });
+  view.refresh();
+  const shortcuts = root.querySelectorAll(".tasktime-visibility-shortcut").filter(n => n.attrs["aria-label"] === "Activity timer");
+  expect(shortcuts).toHaveLength(1);
+  shortcuts[0].onclick!();
+  expect(plugin.activityTimer.open).toHaveBeenCalledOnce();
+  expect(root.querySelector(".tasktime-paint")).toBeTruthy();
+  expect(root.querySelector(".tasktime-quick-timer")).toBeNull();
+  root.querySelector(".tasktime-visibility-menu")!.onclick!();
+  expect(menuItems.filter(item => item.title === "Activity timer")).toHaveLength(1);
+});
+
 it.each([false, true])("keeps shared Day and Week actions in order with day hours enabled = %s", dayHoursEnabled => {
   vi.stubGlobal("document", { activeElement: null });
   const data = configuration({ weeklyTasksEnabled: true, dayHoursEnabled });
@@ -1720,19 +1737,20 @@ it.each(["day", "week"] as const)("closes the %s Tasks list once through a mobil
 
 it.each(["day", "week", "cycle"] as const)("handles each mobile %s view option once per opening", mode => {
   const data = configuration({ dayLayout: "blocks", weekLayout: "vertical", weeklyTasksEnabled: true, activityColorsEnabled: true,
-    timeBlocksEnabled: true, dayHoursEnabled: true });
-  const plugin = { data, persist: vi.fn(), canUndoSchedule: true, undoSchedule: vi.fn(), openFocus: vi.fn(), openInMainPane: vi.fn(),
+    timeBlocksEnabled: true, dayHoursEnabled: true, activityTimerEnabled: true });
+  const plugin = { data, activityTimer: { open: vi.fn() }, persist: vi.fn(), canUndoSchedule: true, undoSchedule: vi.fn(), openFocus: vi.fn(), openInMainPane: vi.fn(),
     openTaskFromList: vi.fn(), openDailyNote: vi.fn(), openWeeklyNote: vi.fn() };
   const screen = { active: false, toggle: vi.fn() };
   const render = vi.fn();
   const context = { plugin, mode, inSidebar: true, date: "2026-12-09", displayedDays: ["2026-12-07", "2026-12-08"], showTasks: true, hideAllDay: false, screen, render } as unknown as PlannerContext;
   const open = () => populateViewOptions(new Menu(), context, true);
-  const commands = new Map([["Add task", plugin.openTaskFromList], ["Open daily note", plugin.openDailyNote],
+  const commands = new Map([["Activity timer", plugin.activityTimer.open], ["Add task", plugin.openTaskFromList], ["Open daily note", plugin.openDailyNote],
     ["Open weekly note", plugin.openWeeklyNote], ["Undo last schedule change", plugin.undoSchedule], ["Open focus mode", plugin.openFocus],
     ["Open in main pane", plugin.openInMainPane], ["Full screen", screen.toggle]]);
   open();
   const titles = menuItems.map(item => item.title);
   expect(titles.slice(0, 2)).toEqual(["Add task", mode === "week" ? "Open weekly note" : "Open daily note"]);
+  expect(titles).toContain("Activity timer");
   expect(titles.includes("Show categories")).toBe(mode !== "cycle");
   expect(new Set(titles).size).toBe(titles.length);
   for (const title of titles) {

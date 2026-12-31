@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { configuration } from "../src/core/config";
-import { nextActivity, scheduledStop, timerDeadline, recordedMinutes, restoreRecording, startRecording, stopwatch, timerTarget } from "../src/domain/activity-timer";
+import { currentFreeSlot, timerStartError, nextActivity, scheduledStop, timerDeadline, recordedMinutes, restoreRecording, startRecording, stopwatch, timerTarget } from "../src/domain/activity-timer";
 
 const data = configuration({ timedTaskFormat: "mixed" });
 const morning = new Date(2026, 11, 30, 8, 0, 23);
@@ -63,4 +63,49 @@ it("measures changes from the original start and keeps the user's defaults", () 
   expect(restoreRecording({ ...saved, stopNext: "true" })).toBeUndefined();
   expect(restoreRecording({ ...saved, limit: 0 })).toBeUndefined();
   expect(configuration({ activityTimerStopNext: false }).activityTimerStopNext).toBe(false);
+});
+
+it("offers a contextual timer only during today's free segment, including its start but excluding its end", () => {
+  const slot = { day: "2026-12-30", start: 480, duration: 20 };
+  const at = (minute: number) => new Date(2026, 11, 30, 8, minute);
+  expect(currentFreeSlot(slot, [], at(-1))).toBe(false);
+  expect(currentFreeSlot(slot, [], at(0))).toBe(true);
+  expect(currentFreeSlot(slot, [task], at(9))).toBe(false);
+  expect(currentFreeSlot(slot, [task], at(10))).toBe(true);
+  expect(currentFreeSlot(slot, [{ ...task, allDay: true }], at(0))).toBe(true);
+  expect(currentFreeSlot(slot, [{ ...task, done: true }], at(0))).toBe(false);
+  expect(currentFreeSlot(slot, [], at(19))).toBe(true);
+  expect(currentFreeSlot(slot, [], at(20))).toBe(false);
+  expect(currentFreeSlot(slot, undefined, at(10))).toBe(false);
+  for (const day of ["2026-12-29", "2026-12-31"]) expect(currentFreeSlot({ ...slot, day }, [], at(10))).toBe(false);
+});
+
+it.each([true, false])("counts from the scheduled or adjusted start without losing the original event=%s", event => {
+  const now = new Date(2026, 11, 30, 8, 20, 37);
+  const entry = { ...task, duration: 60, plainBullet: event };
+  for (const minute of [undefined, 485, 470]) {
+    const session = startRecording(data, now, entry.name, event, 180, entry, minute);
+    const start = minute ?? entry.start;
+    expect(session.scheduled).toEqual({ start: 480, duration: 60 });
+    expect(session.start).toBe(start);
+    expect(session.deadline).toBe(new Date(2026, 11, 30, 0, start + 180).getTime());
+    expect(stopwatch(session, now.getTime())).toBe("00:" + (500 - start) + ":37");
+    expect(timerStartError(session, [entry], now)).toBeUndefined();
+    const length = recordedMinutes({ ...session, stopped: now.getTime() });
+    expect(length).toBe(500 - start);
+    expect(timerTarget(session, data, [entry], start, length)).toBe(entry);
+  }
+  expect(startRecording(data, now, "Quick", event, 180).started).toBe(now.getTime());
+});
+
+it("rejects future, conflicting and already expired starts", () => {
+  const now = new Date(2026, 11, 30, 8, 20);
+  const entry = { ...task, duration: 60 };
+  const session = (minute: number, limit = 180) => startRecording(data, now, entry.name, true, limit, entry, minute);
+  const plan = [entry, { ...task, id: "old", name: "Breakfast", start: 470 }];
+  expect(timerStartError(session(501), plan, now)).toContain("before now");
+  expect(timerStartError(session(NaN), plan, now)).toContain("before now");
+  expect(timerStartError(session(479), plan, now)).toContain("Breakfast");
+  expect(timerStartError(session(480, 20), plan, now)).toContain("maximum duration");
+  expect(timerStartError(session(480, 21), plan, now)).toBeUndefined();
 });

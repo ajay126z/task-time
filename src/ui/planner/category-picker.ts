@@ -1,5 +1,5 @@
 import { timerOptions } from "../timer-options";
-import type { Recording } from "../../domain/activity-timer";
+import { currentFreeSlot, type Recording, type TimerSlot } from "../../domain/activity-timer";
 import { newEntryType } from "../../core/config";
 import { addCategoryIcon } from "../category-icon";
 import { mobileUI, presentTaskSheet } from "../mobile";
@@ -17,8 +17,8 @@ export function pickCategory(plugin: TaskTimePlugin, rules: ActivityColor[], day
   showPicker(plugin, rules, { day, start, duration, openEditor, clearPreview });
 }
 
-type Slot = { day: string; start: number; duration: number; openEditor: (event: boolean, title: string) => void; clearPreview: () => void };
-type Timer = { recording: Recording; start: (name: string, event: boolean, limit: number, stopNext: boolean) => void };
+type Slot = TimerSlot & { openEditor: (event: boolean, title: string) => void; clearPreview: () => void };
+type Timer = { recording: Recording; preset?: { title: string; event?: boolean }; start: (name: string, event: boolean, limit: number, stopNext: boolean) => void };
 
 export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choice: Slot | Timer) {
   const timer = "recording" in choice ? choice : undefined;
@@ -42,14 +42,15 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
     const { day, start, duration } = slot;
     root.createEl("p", { text: [day, clock(start) + "–" + clock(start + duration), formatDuration(duration)].join(" · ") });
   }
-  let event = newEntryType(plugin.data) === "event";
+  let event = timer?.preset?.event ?? (newEntryType(plugin.data) === "event");
   if (plugin.data.timedTaskFormat === "mixed") {
     new Setting(root).setName("Add as").addDropdown(dd => dd.addOption("task", "Task").addOption("event", "Event")
-      .setValue(plugin.data.defaultEntryType).onChange(value => { event = value === "event"; }));
+      .setValue(event ? "event" : "task").onChange(value => { event = value === "event"; }));
   }
-  let title = "";
+  let title = timer?.preset?.title ?? "";
   new Setting(root).setName(timer && !rules.length ? "Title" : "Title (optional)").addText(field => {
     field.inputEl.setAttribute("aria-label", "Activity title");
+    if (title) field.setValue(title);
     field.setPlaceholder(timer && !rules.length ? "Activity name" : "Use category name").onChange(value => { title = value.trim(); });
   });
   function begin(name: string) {
@@ -59,6 +60,14 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
     if (!chosen) return;
     picker.close();
     timer.start(name, event, chosen.limit, chosen.stopNext);
+  }
+  if (slot && plugin.data.activityTimerEnabled && !plugin.activityTimer.active &&
+    currentFreeSlot(slot, plugin.timerSchedule(slot.day), new Date())) {
+    const start = root.createEl("button", { cls: "tasktime-quick-timer", text: "Start timer now", type: "button" });
+    start.onclick = () => {
+      picker.close();
+      plugin.activityTimer.quickAdd(title, event, slot);
+    };
   }
   const toolbar = root.createDiv({ cls: "tasktime-quick-toolbar" });
   const hint = toolbar.createSpan({ cls: "tasktime-hint" });
