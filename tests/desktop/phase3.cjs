@@ -2823,6 +2823,41 @@ module.exports = class DesktopQA extends Plugin {
       const categoryTag = row => row.querySelector('[aria-label="Category tag"]');
       const categoryByTag = value => categoryRows().find(row => categoryTag(row).value === value);
       const categoryName = row => row.querySelector('[aria-label="Category name"]');
+      {
+        const [first, next] = categoryRows();
+        const grip = first.querySelector(".tasktime-order-grip");
+        const doc = grip.ownerDocument;
+        doc.body.addClass("is-mobile");
+        // Synthetic pointers do not create native capture sessions.
+        grip.setPointerCapture = () => {};
+        try {
+          next.scrollIntoView({ block: "center", behavior: "instant" });
+          await wait(100);
+          const start = grip.getBoundingClientRect(), end = next.getBoundingClientRect();
+          const x = start.left + start.width / 2;
+          const pointer = (type, y) => grip.dispatchEvent(new PointerEvent("pointer" + type, {
+            pointerType: "touch", isPrimary: true, pointerId: 53, bubbles: true, clientX: x, clientY: y,
+          }));
+          const pan = el => el.dispatchEvent(new Event("touchmove", { bubbles: true, cancelable: true }));
+          assert.equal(pan(next), true);
+          assert.equal(getComputedStyle(grip).touchAction, "none");
+          for (const finish of ["cancel", "up"]) {
+            pointer("down", start.top + start.height / 2);
+            assert.equal(pan(grip), false);
+            pointer("move", end.bottom - 4);
+            assert.ok(next.classList.contains("is-drop-after"));
+            pointer(finish, end.bottom - 4);
+            assert.ok(!doc.querySelector(".tasktime-drop-hint"));
+            assert.ok(categoryRows()[finish === "cancel" ? 0 : 1] === first);
+          }
+          categoryButton("Undo move").click();
+          assert.ok(categoryRows()[0] === first);
+          pass("Mobile category grip captures downward drag, supports cancel and leaves rows scrollable");
+        } finally {
+          delete grip.setPointerCapture;
+          doc.body.removeClass("is-mobile");
+        }
+      }
       const typeName = (row, value) => {
         const field = categoryName(row);
         field.value = value;

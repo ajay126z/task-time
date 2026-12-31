@@ -336,7 +336,8 @@ export function categorySettings(plugin: TaskTimePlugin,
             ? controls.get(children(target.parent).slice(-1)[0])!.row : el;
           const hint = zone === "outside" ? "Move to top level" : first ? "First under " + target.name :
             (zone === "inside" ? "Nest under " : zone === "before" ? "Before " : "After ") + target.name;
-          return { target: row, marker: "is-drop-" + marker, hint, commit: () => move(target, zone, expanded) };
+          const label = event.pointerType === "touch" && draft.name ? draft.name + " · " + hint : hint;
+          return { target: row, marker: "is-drop-" + marker, hint: label, commit: () => move(target, zone, expanded) };
         },
       });
       return buttons.name;

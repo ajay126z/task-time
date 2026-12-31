@@ -3,8 +3,20 @@ import { orderHandle } from "../src/ui/category-order";
 
 vi.mock("obsidian", () => ({ setIcon: vi.fn() }));
 
+function mockGrip() {
+  return Object.assign(new EventTarget(), { setPointerCapture: vi.fn(), focus: vi.fn() }) as unknown as HTMLButtonElement;
+}
+
+it("keeps grip taps available but prevents native touch scrolling on drag", () => {
+  const grip = mockGrip();
+  const host = { createEl: () => grip } as unknown as HTMLElement;
+  orderHandle(host, host, () => [host], vi.fn());
+  expect(grip.dispatchEvent(new Event("touchstart", { cancelable: true }))).toBe(true);
+  expect(grip.dispatchEvent(new Event("touchmove", { cancelable: true }))).toBe(false);
+});
+
 it("commits a grip drag only on release over a sibling and clears drop feedback", () => {
-  const grip = { setPointerCapture: vi.fn(), focus: vi.fn() } as unknown as HTMLButtonElement;
+  const grip = mockGrip();
   const host = { createEl: () => grip } as unknown as HTMLElement;
   const peer = () => ({ addClass: vi.fn(), removeClass: vi.fn(), contains: (el: object): boolean => el === target });
   const target = peer();
@@ -43,7 +55,7 @@ it("continues scrolling a mobile reorder near an edge until cancellation", () =>
     getBoundingClientRect: () => ({ top: 0, left: 0, bottom: 320, right: 320 }) };
   const ownerDocument = { addEventListener: vi.fn(), removeEventListener: vi.fn(), defaultView: win, body: { classList: { contains: (name: string) => name === "is-mobile" } },
     elementFromPoint: () => null };
-  const grip = { setPointerCapture: vi.fn() } as unknown as HTMLButtonElement;
+  const grip = mockGrip();
   const row = { ownerDocument, isConnected: true, parentElement: pane, createEl: () => grip,
     addClass: vi.fn(), removeClass: vi.fn() } as unknown as HTMLElement;
   Object.assign(grip, { isConnected: true });
@@ -61,7 +73,7 @@ it("continues scrolling a mobile reorder near an edge until cancellation", () =>
 });
 
 it("previews a nested drop, cancels on Escape and commits only the next confirmed move", () => {
-  const grip = { setPointerCapture: vi.fn(), focus: vi.fn() } as unknown as HTMLButtonElement;
+  const grip = mockGrip();
   const hint = { setText: vi.fn(), style: {}, offsetWidth: 45, offsetHeight: 15, remove: vi.fn() };
   const doc = Object.assign(new EventTarget(), { body: { createDiv: () => hint }, elementFromPoint: () => ({}) });
   const row = { ownerDocument: doc, parentElement: { contains: () => true }, createEl: () => grip,

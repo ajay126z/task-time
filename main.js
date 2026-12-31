@@ -9195,6 +9195,11 @@ function orderHandle(host, row, peers, move, tree) {
   const handle = host.createEl("button", { type: "button", cls: "tasktime-order-grip" });
   (0, import_obsidian18.setIcon)(handle, "grip-vertical");
   handle.title = "Drag to reorder or use the arrow keys";
+  handle.addEventListener("touchstart", (event) => event.stopPropagation(), { passive: true });
+  handle.addEventListener("touchmove", (event) => {
+    if (event.cancelable) event.preventDefault();
+    event.stopPropagation();
+  }, { passive: false });
   const step = (offset) => {
     move(offset);
     handle.focus({ preventScroll: true });
@@ -9218,6 +9223,7 @@ function orderHandle(host, row, peers, move, tree) {
   };
   handle.onpointerdown = (e) => {
     if (!e.isPrimary || e.button !== 0) return;
+    if (e.pointerType === "touch") e.stopPropagation();
     dragged = false;
     handle.setPointerCapture(e.pointerId);
     let target;
@@ -9266,11 +9272,17 @@ function orderHandle(host, row, peers, move, tree) {
       target.addClass(offset < 0 ? "is-drop-before" : "is-drop-after");
     };
     const scroll = () => {
+      var _a;
       frame = 0;
       if (!scroller || !win || !handle.isConnected) return;
       const rect = scroller.getBoundingClientRect();
       const y = point.clientY;
-      const delta = y < rect.top + 40 ? -6 : y > rect.bottom - 40 ? 6 : 0;
+      const list2 = (_a = row.parentElement) == null ? void 0 : _a.getBoundingClientRect();
+      if (!list2 || y < rect.top || y > rect.bottom) return;
+      const ownScroll = scroller === row.parentElement;
+      const up = ownScroll ? 6 : Math.max(0, rect.top - list2.top);
+      const down = ownScroll ? 6 : Math.max(0, list2.bottom - rect.bottom);
+      const delta = y < rect.top + 40 ? -Math.min(6, up) : y > rect.bottom - 40 ? Math.min(6, down) : 0;
       if (!delta || point.clientX < rect.left || point.clientX > rect.right) return;
       const before = scroller.scrollTop;
       scroller.scrollTop += delta;
@@ -9280,6 +9292,7 @@ function orderHandle(host, row, peers, move, tree) {
     };
     handle.onpointermove = (event) => {
       if (event.pointerId !== e.pointerId || !dragged && Math.hypot(event.clientY - e.clientY, event.clientX - e.clientX) < 4) return;
+      if (event.pointerType === "touch") event.stopPropagation();
       dragged = true;
       point = event;
       row.addClass("is-reordering");
@@ -9791,7 +9804,8 @@ function categorySettings(plugin, row, save, refreshSettings, preview) {
           const marker = first ? "first" : zone === "outside" ? "after" : zone;
           const row2 = zone === "outside" && target.parent && !collapsed.has(target.parent) ? controls.get(children(target.parent).slice(-1)[0]).row : el;
           const hint = zone === "outside" ? "Move to top level" : first ? "First under " + target.name : (zone === "inside" ? "Nest under " : zone === "before" ? "Before " : "After ") + target.name;
-          return { target: row2, marker: "is-drop-" + marker, hint, commit: () => move(target, zone, expanded) };
+          const label = event.pointerType === "touch" && draft.name ? draft.name + " \xB7 " + hint : hint;
+          return { target: row2, marker: "is-drop-" + marker, hint: label, commit: () => move(target, zone, expanded) };
         }
       });
       return buttons.name;

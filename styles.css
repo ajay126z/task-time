@@ -2999,6 +2999,7 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
 .is-mobile .tasktime-cycle-panel .tasktime-tree-label { --tt-disclosure: 44px; }
 .is-mobile .tasktime-cycle-panel .tasktime-cycle-panel-head button { min-width: 44px; }
 .is-mobile :is(.tasktime-rule-head, .tasktime-quick-row) button.tasktime-order-grip {
+  touch-action: none; user-select: none; -webkit-touch-callout: none;
   min-height: 44px; min-width: 44px; width: 44px; height: 44px;
 }
 .is-mobile :is(.tasktime-mobile-rules, .tasktime-quick-sheet, .tasktime-quick-dock) button:active {
