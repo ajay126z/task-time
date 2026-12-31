@@ -1,10 +1,16 @@
 # TaskTime architecture
 
-TaskTime combines Daily Notes, optional Weekly Notes and an optional Markdown repeat rules note. Series IDs and original occurrence dates persist in Markdown. Display IDs, caches, selection and drag state are transient. `data.json` contains configuration only. Zoom preferences use vault-specific local storage.
+Daily Notes and optional Weekly Notes hold entries. The repeat rules note holds templates and occurrence history. `data.json` stores settings. Entry IDs, caches and drag state stay in memory.
+
+## Start here
+
+- [Read notes](#reads-and-projections) → [move entries safely](#writes-and-conflict-handling) → [undo](#copy-and-undo)
+- [Project repeats](#recurrence-calendar) → [generate copies](#copy-generation) → [recover interrupted writes](#repeat-transaction-boundary)
+- [Record and sync time](#activity-timer) · [Find a module](#module-map) · [Check what persists](#configuration-versus-transient-state)
 
 ## Timed entry formats
 
-The configuration allowlist persists `timedTaskFormat`, defaulting to `mixed`. The note parser derives `plainBullet` from the parent line and omits `done` for plain bullets. The task service filters timed entries in single-format modes. Mixed mode accepts both markers and resolves the write format from the explicit dialog choice, falling back to the existing entry. Context menu conversions use the same guarded daily and weekly edit methods as the dialog. For a type-only edit, `editedLines` changes only the parent checkbox in the guarded source line and preserves all child lines. New timed entries in the daily dialog default to checkbox tasks in Mixed mode. The separate Create repeat rule dialog starts with an event. Overlap checks still inspect the full source. Changing the format invalidates cached entries and outstanding writes. Lists and Cycle use `completionCounts` to exclude events from checkbox totals. Time Blocks uses the filtered timed plan. Save-time overlap checks also inspect hidden timed entries and hidden repeat previews.
+In `mixed` mode (the default), timed checkboxes are tasks and plain bullets are events. New timed drafts and the repeat rule dialog use `newEntryType` from `core/config.ts`. Mixed mode uses `defaultEntryType` (task unless set to event). Existing entries keep their type unless converted. Events do not count toward checkbox totals. Single-format views filter timed entries. Scheduling still checks hidden entries and repeat previews.
 
 ## Repeat storage
 
@@ -22,7 +28,7 @@ Weekly schedules use the week containing the start date as the first active week
 
 `domain/recurrence.ts` checks each requested local calendar date against the same cadence used for occurrence validation. It counts calendar days across daylight-saving changes and skips nonexistent monthly dates. The rule controls the week boundary independently of the visible Week page.
 
-`application/recurrence-service.ts` reads one rules snapshot per sync batch and merges each requested day on demand. The original series ID and date suppress generated, skipped and pending occurrences. The service compares the full rules text and path with the previous successful read. It reuses unchanged projections and invalidates a date when its source entries change. A changed rules snapshot clears all projections. Sorted intervals detect conflicts using the maximum previous end time and the next start time. Only real note entries enter the writable cache. The service checks occupied times against fresh rules before offering to create a missing note and again against the destination text before saving.
+`application/recurrence-service.ts` reads one rules snapshot per sync batch and merges each requested day on demand. The original series ID and date suppress generated, skipped and pending occurrences. The service compares the full rules text and path with the previous successful read. It reuses unchanged projections and invalidates a date when its source entries change. A changed rules snapshot clears all projections. Sorted intervals detect conflicts using the maximum previous end time and the next start time. Only real note entries enter the writable cache. TaskService checks repeat conflicts before prompting for a missing destination on cross-date scheduling and again before writing.
 
 ```mermaid
 flowchart LR
@@ -53,10 +59,44 @@ Both palette commands and automatic generation use `TaskService.generateDay`. Ea
 
 With today’s automation enabled, the plugin checks today’s templates at layout readiness and local date rollover. A debounced vault creation listener also checks when today’s Daily Note appears. Choosing a rules note or adding a template does not itself run the batch. Optional catch-up covers existing notes from the preceding seven days. The task service filters conflicts and uses the same serialized mutation path for automatic and manual copies.
 
-1. Validate the template version, original date, provider, destination and overlapping times. Reject previously generated or skipped dates. Prepare the complete destination Markdown in memory.
-2. Reserve the occurrence with a temporary `pending` field. Its scope includes provider information, file paths and SHA-256 fingerprints of the Daily Note before and after the write. A `new:` prefix suppresses a new template until its first copy commits.
-3. Write ordinary Markdown with an exact-text guard. Verify the result, clear the reservation and record the original date in `generated`. Subsequent moves, edits and deletes operate on the ordinary entry alone.
-4. Roll back known failures only if the latest contents still match. For uncertain writes, confirmed recovery compares both fingerprints, refuses ambiguous changes and updates only the rules note. An unfinished new template with no first copy is stopped.
+The service prepares the copy before reserving its date. The rules note’s `pending` field stores the original and target dates, provider, journal when applicable, heading, target path and two SHA-256 fingerprints. A `new:` prefix marks a new template. Writes check the previous text and skip unchanged content.
+
+```mermaid
+sequenceDiagram
+    participant S as TaskService
+    participant R as Rules note
+    participant D as Daily Note
+    participant U as User
+    S->>S: Validate occurrence, destination and conflicts
+    S->>R: Reserve original date with pending
+    S->>D: Write ordinary Markdown
+    S->>S: Verify destination and written files
+    alt Verified
+        S->>R: Clear pending and record generated date when applicable
+    else Known failure before commit
+        S->>S: Reverse completed writes while exact text matches
+    else Uncertain write
+        S->>U: Report uncertainty and skip automatic rollback
+    end
+    opt Pending remains after failure or interruption
+        U->>S: Request recovery
+        S->>R: Read first pending rule
+        S->>D: Resolve target and check scope and fingerprint
+        alt Missing target, changed scope or neither hash matches
+            S-->>U: Stop for manual review without writing
+        else After hash matches
+            S-->>U: Propose finishing the copy
+        else Before hash matches
+            S-->>U: Propose cancellation and stop any unfinished new template
+        end
+        opt User confirms a proposal
+            S->>S: Recompute plan and reject changed inputs
+            S->>R: Apply confirmed change only if rules text still matches
+        end
+    end
+```
+
+Recovery changes only the rules note. Canceling the prompt leaves the reservation in place. If both hashes match, the after case wins. For a new template based on an existing entry outside the schedule, finishing clears `pending` without marking the first scheduled date as generated. A lost final acknowledgement counts as success if the rules note already matches the intended result.
 
 Writes are serialized locally. Obsidian Sync cannot supply a cross-device atomic transaction. Manual duplicates outside the checked paths are outside this guarantee. A newly created provider note can remain empty after failure. TaskTime never deletes that file during rollback.
 
@@ -69,14 +109,14 @@ Automated tests cover interrupted writes, lost acknowledgements, conflicting pro
 | Location | Responsibility |
 | --- | --- |
 | `src/main.ts` | Plugin lifecycle, configuration persistence, workspace routing, dialogs and a stable public facade for task operations. |
-| `src/application/` | Command registration and `TaskService`: read caches, serialized guarded mutations, note creation confirmation and projection refresh. |
-| `src/core/` | Shared task/configuration types and the configuration persistence allowlist. |
-| `src/domain/` | Pure scheduling, date/week calculations, visible-hour constraints, priority interpretation, validation and display data. No Obsidian or DOM calls. |
-| `src/notes/` | Markdown parsing, heading boundaries, nested items and exact-entry replacement helpers. No vault writes. |
-| `src/integrations/` | Daily/Periodic Notes and Journals lookup/creation. Weekly provider access is separate from weekly Markdown parsing. |
-| `src/ui/` | Planner view, settings, task dialog, nested editor, note-link suggestions, task actions and reusable task presentation. |
-| `src/ui/planner/` | Toolbar, task lists, calendar bindings and pane resizing, connected through typed live view adapters. |
-| `src/ui/calendar/` | Clock, horizontal timeline, Week renderer and calendar month helpers; fitting, zoom, pointer interactions and drop previews. |
+| `src/application/` | Commands, queued note edits, repeat projections, copy recovery, future generation, category rewrites, schedule undo and shared timer storage. |
+| `src/core/` | Types, settings migration and allowlist, display overrides and repeat path validation. |
+| `src/domain/` | Scheduling, recurrence, week and Cycle boundaries, categories, priorities, time calculations, Focus and recording rules. |
+| `src/notes/` | Parse and transform Markdown entries, nested items, category tags, repeat templates, series and reservations. No vault writes. |
+| `src/integrations/` | Daily and weekly provider access, Journals, Moment and editor indentation. |
+| `src/ui/` | Planner view, settings and previews, editors, shared activity labels, Focus and the timer controller. |
+| `src/ui/planner/` | Navigation, task lists, calendar bindings, Quick Add, Paint, panels, Cycle layouts, agenda and Time Insights. |
+| `src/ui/calendar/` | Clock, timelines, vertical calendars, Blocks, month cells, legends, fitting, zoom and gestures. |
 | `tests/` | All automated tests. `tests/support/obsidian.ts` is the runtime resolution stub; individual integration tests mock the host APIs they use. |
 | `docs/` | Architecture and user-interaction design documentation. |
 
@@ -101,13 +141,18 @@ flowchart TD
     Providers --> Vault[(Obsidian vault)]
     Service -->|guarded reads and writes| Vault
     Main -->|configuration only| JSON[(data.json)]
+    UI --> Timer[ui/activity-timer.ts]
+    Timer -->|schedule edits| Main
+    Timer --> Local[Obsidian local storage]
+    Timer --> Sync[application/timer-sync.ts]
+    Sync -->|vault adapter| Shared[ActivityTimer.json]
 ```
 
 ## Time insights
 
 Cycle owns a per-pane report in `src/ui/planner/time-insights.ts`. Only the opt-in setting persists. The report reuses planner navigation and loads the union of both date ranges through TaskService on demand. The queue checks the active request before each read. Closing the report or changing periods invalidates stale results. A failed read offers a retry and suppresses incomplete totals.
 
-`src/domain/time-insights.ts` resolves consecutive cycles, months, quarters or years using the same settings as Cycle overview. A contribution callback records the same clipped minutes used for category totals, keeping overlap handling consistent with the expandable activity lists. Completion counts are separate from scheduled minutes.
+`src/domain/time-insights.ts` resolves comparison periods, including a chosen cycle or custom date range. `ui/planner/insight-history.ts` loads historical trends on demand. Scheduled minutes and checkbox counts are separate.
 
 ## Cycle overview
 
@@ -119,11 +164,11 @@ Cycle is an opt-in planner mode. Its settings are allowlisted by `configuration(
 
 `src/ui/appearance-preview.ts` renders examples when Obsidian mounts a searchable setting. Each settings tab reuses sample elements on conditional updates and releases its references when the tab closes. The clock and blocks examples call `drawDial` and `drawWeek` with inert sample schedules. The grid examples share the planner’s light and dark contrast variables. Color drafts stay local to the editor until validated and saved. Previews never read the vault.
 
-`clockTickInterval`, `clockLabelInterval`, `blockLabelMode` and `showBlockProgress` pass through the configuration allowlist. Calendar bindings forward these options to Day and Week renderers. The time strip and snapping logic use independent inputs. Legacy `showBlockLabels: false` maps to `none`. Categories store an optional Obsidian icon ID in configuration. The picker reads registered icons on demand. Day and Week resolve the icon only on the first tile of a run, using the same category match as the tint. Icon changes alone never trigger a note rewrite. The Blocks preview and both live grids share the same renderer. The first tile draws the configured task indicator or event diamond. Completion remains available on every tile, independently of the optional softer fill and elapsed time. These preferences change presentation only.
+`ui/settings.ts` uses one selector for shared settings and layout previews. `core/config.ts` resolves the shared Block preferences and `activityDisplayOverrides` for Blocks, Vertical, Horizontal, Clock, task lists and Focus. `ui/activity-display.ts` supplies label and status helpers. Clock ticks and labels are independent of grid snapping.
 
 ## View composition and state ownership
 
-`domain/weekly.ts` separates the full planning week (`weekDays`) from the dates displayed in Week (`visibleWeekDays`). The planner adapter in `ui/planner/week-display.ts` uses `Platform.isMobile` to choose `mobileWeekDaysShown` or the existing desktop `weekDaysShown`. Calendar layouts, list groups, the default Time Blocks scope, date selection and weekly scheduling menus share this filter. For one to six consecutive days, the view keeps a transient page start separate from the selected task date. Arrows shift that start by the device’s page size. The view synchronizes the first date’s calendar week plus any visible dates across the boundary. The Weekly Tasks section uses the week of the first displayed date. Its scheduling menu filters out other weeks. Time-grid drops check the source week, and weekly transfers check the Weekly Note’s week. Dialog edits, Cycle dates and list date headings allow cross-week moves.
+`domain/weekly.ts` separates the full planning week (`weekDays`) from the dates displayed in Week (`visibleWeekDays`). The planner adapter in `ui/planner/week-display.ts` uses `Platform.isMobile` to choose `mobileWeekDaysShown` or the existing desktop `weekDaysShown`. Calendar layouts, list groups, the default Time Blocks scope, date selection and weekly scheduling menus share this filter. For one to six consecutive days, the view keeps a transient page start separate from the selected task date. Arrows shift that start by the device’s page size. The view synchronizes the first date’s calendar week plus any visible dates across the boundary. The Weekly Tasks section uses the week of the first displayed date. Its scheduling menu filters out other weeks. Time-grid drops check the source week. Weekly transfers must stay in the Weekly Note’s week. Dialog edits, Cycle dates and list date headings allow daily entries to move across weeks.
 
 
 `ui/view.ts` remains the Obsidian view entry point. It owns lifecycle, layout composition, selected date, separate Day and Week zoom scales, scroll positions, disclosure state and active interactions. `ui/planner/context.ts` describes a live adapter to that state; each component accepts a narrower `Pick` of the fields and callbacks it uses. Getters and setters retain live state across event callbacks rather than copying a render-time snapshot.
@@ -150,9 +195,9 @@ The UI modules delegate task persistence to the task service. The public plugin 
 
 The time strip in `ui/planner/block-summary.ts` reads each included date from the in-memory plan once per render. `periodSchedule` merges clipped intervals to measure scheduled minutes, reuses whole-day block occupancy for reservations and counts timed checkboxes separately from events. The native disclosure records its state synchronously before a pending note refresh can replace it. Each open view holds independent Day, Week and Cycle expansion flags in memory.
 
-The planner strip uses `periodBlocks` and `timeBlocks` in `src/domain/time-blocks.ts`. Future dates use a null minute. Past dates count toward elapsed time and contribute no remaining blocks. `visibleHours(timeBlockHours(data, mode))` resolves `timeBlockCalculationRanges[mode]` for each view. Day slices use Day and date tooltips use Cycle. The default `calendar` follows the shared timer state. In `day-hours` mode the calculator uses a copy of the configured hours with clipping enabled. In `full-day` mode it uses all 24 hours. Only Cycle’s own range determines whether its visible strip can offer the timer. Missing view choices inherit the former shared `timeBlockCalculationRange` or, for older configurations, `full-day` if `timeBlocksFollowTimer` was false. Disabled day hours always yield a full day. Block 1 begins at the window start and the end is exclusive. Each displayed timed interval marks the remaining blocks it touches, counting overlaps once. Cropping the grid alone does not filter the stored plan. The existing timer updates this preference for all layouts.
+`domain/time-blocks.ts` counts occupied slots once even when bookings overlap. `domain/hours.ts` resolves the planning window from `timeBlockCalculationRanges` for Day and Week and `cycleRange` for Cycle. Follow calendar visibility uses the active clipping setting. Day hours forces clipping and Full day uses 24 hours. Disabled day hours always give a full day.
 
-`configuration` copies a legacy `blockDuration` into missing view settings and allowlists only day and week in `blockDurations`. A zero value disables that view. `viewBlockDuration` resolves the master switch and the view choice before rendering.
+`core/config.ts` reads legacy `blockDuration` for missing Day and Week durations. `viewBlockDuration` checks the master switch, visibility and nonzero duration. Cycle uses `cycleBlockDuration` and `showCycleBlocks`.
 
 On mobile, `ui/mobile.ts` adapts the shared task dialog to the visual viewport and releases keyboard resize listeners on close. `ui/planner/mobile-navigation.ts` routes date swipes through period navigation and temporarily moves the same planner into a full-screen modal. `ui/calendar/touch-hold.ts` coordinates pending holds with `zoom.ts` through a document-scoped pointer registration. A swipe cancels a pending edit, a held edit owns movement, and a second pointer cancels the edit for pinch zoom. These interactions add no persisted state.
 
@@ -170,7 +215,7 @@ The planner's `block-summary.ts` calls `periodBlocks` with the selected Day or t
 
 ## Reads and projections
 
-1. A view selects a day, week or month and requests the corresponding note dates.
+1. A view requests the dates for its day, visible week page or Cycle period.
 2. The configured provider resolves existing files. Background reads never create notes and never silently switch providers.
 3. The Markdown helpers identify timed entries, untimed checkboxes and nested items. Weekly entries are restricted to their configured heading.
 4. The task service holds in-memory projections and refreshes open views. Renderers receive task data and callbacks, not ownership of persistence.
@@ -216,7 +261,7 @@ sequenceDiagram
 
 Declining creation ends the operation before any destination write. Provider lookup and repeat conflict checks may have already run. Creation may include provider-owned template/path prompts. Rollback is conditional and never overwrites an intervening external edit. The task and its nested content move together. TaskTime preserves Tasks metadata as text. Its own repeat engine reads the selected rules note and never invokes Tasks recurrence or completion-date automation.
 
-`ui/settings.ts` returns 14 native pages across four groups with dynamic summaries and searchable setting definitions for Obsidian 1.13.4+ search indexing. The per-page key lists in `ui/settings-sections.ts` scope confirmed resets to fields from a fresh configuration. Resetting bypasses the category tag rewrite workflow. Custom render callbacks preserve provider lookup, validation and configuration-only persistence. Building definitions has no write or provider-query side effects; async journal lookups start only when their rows render and ignore detached rows.
+`ui/settings.ts` builds 15 pages in four groups. `ui/settings-sections.ts` scopes confirmed resets to each editable page’s keys. Resetting categories bypasses the tag rewrite workflow.
 
 `ui/calendar/range-selection.ts` shares empty-space gestures across the Clock and timelines. The renderer supplies its own pointer-to-minute mapping and transient preview. `freeGapAt` and `selectedSpan` in `domain/plan.ts` constrain the selection to one gap on the starting date. A 350 ms touch hold lets selection take precedence over panning. Pinch, Escape, blur and disposal cancel the gesture. Release forwards the range through `focusCapture` to the existing editor and guarded save path.
 
@@ -261,13 +306,13 @@ Day and Week share the vertical calendar header, all-day band and scroll surface
 
 `ui/calendar/block-appearance.ts` identifies adjacent entries within one date. The grid supplies the connection axis and keeps one button per tile entry. CSS joins the fills without changing pointer targets. A non-interactive content box starts at the first button’s edge and scales subsequent tile lengths relative to that button, ending at the final occupied fraction. Container queries adapt the label to that area without measuring the DOM. The label renderer derives initials from the title and keeps the full accessible name on each button.
 
-`ui/calendar/week.ts` reserves the body scrollbar width in the date and all-day rows after rendering either grid. For narrow columns it requests a count for each date and a single full-width list for the expanded date. `ui/planner/task-lists.ts` binds the counts and list to the same date-specific drop handlers. The view owns the expanded date independently of regular all-day collapse state. The Blocks preview uses the same renderer for both periods. Its Day or Week selection is local to settings, while `connectBlocks` persists across sessions.
+`ui/calendar/week.ts` reserves the body scrollbar width in the date and all-day rows after rendering either grid. For narrow columns it requests a count for each date and a single full-width list for the expanded date. `ui/planner/task-lists.ts` binds the counts and list to the same date-specific drop handlers. The view owns the expanded date independently of regular all-day collapse state. The Blocks preview uses the calendar renderer. `connectBlocks` persists across sessions.
 
 `ui/block-settings.ts` exposes the appearance controls. The category editor in `ui/category-settings.ts` stages additions, removals and edits until Save all. The organizer uses stable IDs, draft parent references and list order. Saved paths encode the two-level tree. `domain/category-organizer.ts` resolves move destinations, stages pending tag changes and remaps Quick Add preferences. Legacy aliases are read into pending replacements, with explicit paths taking priority. After review, the task service queues scoped updates in `application/category-update.ts`. `notes/category-update.ts` limits replacements to parsed entry and template lines. Settings checkpoint the new paths and pending replacements before writing notes and clear pending mappings only after success. File identities and contents are checked before the batch and again in each vault write. A retry only proposes remaining changes. No note snapshots are persisted. `domain/activity-colors.ts` resolves the first matching rule per activity and counts the union of visible intervals per rule and date. `ui/activity-tint.ts` passes enabled rules to calendar renderers and applies the matching color as a CSS variable on fresh SVG paths and HTML entries, including all-day and Weekly Tasks rows, Cycle and Focus mode. Cycle category markers use the same title matcher. No derived color is written to a note or cached in settings. `ui/calendar/activity-legend.ts` builds one legend per schedule before measurement. It maps rendered elements to matching tags with a WeakMap so clock redraws can discard old arcs. The Clock and its timeline share a tracker and one daily summary. `ui/calendar/block-appearance.ts` handles tile styling and label groups. The highlighted tag belongs to the open view and survives refreshes without being saved.
 
 `block-gestures.ts` maps tiles to dates and minute ranges within one grid. Each button captures its own activity ID, including continuations. The gesture checks actual destination intervals against the displayed plan and rechecks the pointer target on release. A timed move or resize uses `onMove`. Center drags also pass the hit element to `timedAllDayHover` in `all-day-drag.ts`, restricted to displayed dates and, for saved Week blocks, the matching weekly endpoint. Weekly transfers use the existing guarded note transfer service. An all-day drop calls `onToAllDay` once and uses the existing task service for conversion, note confirmation and undo. Cancellation clears both previews. The touch hold shares the scroll handoff in `range-selection.ts`, and `drag-lifecycle.ts` cancels active listeners when the view closes.
 
-The **Show Paint in Blocks** setting reuses the `showPaintButton` configuration key. When false, `paint-palette.ts` clears the active brush and hides the row. For the Clock, timelines and Blocks, `calendar-bindings.ts` routes free-time selections to `planner/category-picker.ts` when activity colors are enabled and rules exist. Otherwise it opens the standard editor. The picker uses `withCategory` for a custom title and `categoryTitle` for an empty or whitespace-only title. It calls `addActivity` for a single quick save or passes the draft title, original range and type through `focusCapture` to the full editor. The Category dropdown in `ui/modal.ts` synchronizes with title text using `activityColor` and `withCategory`. Only configuration is persisted outside Markdown.
+For ordinary time selections, `calendar-bindings.ts` opens Quick Add for enabled category rules or the full editor when no rules are available. In Schedule mode, `planner/category-picker.ts` saves on category selection, using the category name for a blank title. A named draft can also save without a category. `ui/editor-categories.ts` handles the full editor’s picker and shortcuts.
 
 ## Copy and undo
 
@@ -289,10 +334,42 @@ See [performance checks](PERFORMANCE.md) for the benchmark fixtures and desktop 
 
 Each Cycle refresh reads timed entries for the period, calculates time totals and combines those entries with all-day tasks for date markers. Calendar, Grid and Overview share the resulting daily status and completion counts for that render. The next refresh rebuilds them from the task service.
 
-### Activity timer
+## Activity timer
 
-`domain/activity-timer.ts` computes elapsed time and the earlier of the configured deadline and local midnight. `ui/activity-timer.ts` manages a single recording, using Obsidian local storage by default. Opt-in sharing uses application/timer-sync.ts and a versioned ActivityTimer.json beside data.json in the plugin directory. The vault adapter reads this unindexed file on foreground resume and every five seconds while visible. Changes use exact-content guards. The start receipt limits unattended saves to the original installation. Manual Done stages a local recording and conditionally closes the shared snapshot before writing the note. A failed close removes the local draft. Review after Done is device-local. Automatic and previously shared reviews use a one-minute save claim. A local completion receipt suppresses delayed replay. Vault file sync provides eventual delivery, without distributed locking. Only preferences go through the configuration allowlist. Start and stop timestamps survive restart, while the one-second interval updates only connected clock labels. Focus and the timer own independent screen requests through the same visibility-aware helper.
+The timer restores a private recording first. With sync enabled and no private recording, it reads `ActivityTimer.json` beside `data.json` on connection, on return to the foreground and every five seconds while visible. Enabling sync never publishes an existing private timer. Disconnecting leaves the shared file alone.
 
-A manual stop persists a pending review before calling the normal guarded scheduling APIs. Existing targets must match one saved entry by source, date, name, type and original range after a fresh sync. Repeat previews are excluded. No transient entry IDs are stored. The timer checks the cached schedule including hidden timed entries and reloads it on restart. When the next scheduled start precedes the safety deadline, it saves after rechecking that boundary against a fresh schedule. Maximum duration, midnight and unsuccessful saves leave the recording available for review.
+```mermaid
+stateDiagram-v2
+    [*] --> Idle
+    Idle --> Running : Start, restore or receive running timer
+    Idle --> Review : Restore or receive stopped recording
+    Running --> Checking : Private Done or earlier next activity
+    Running --> Closing : Done on any synced device
+    Closing --> Checking : Local draft staged and shared session closed
+    Closing --> Running : Close failed, drop draft and refresh
+    Running --> Review : Limit or midnight, including ties
+    Running --> Requested : Other device detects earlier next activity
+    Requested --> Checking : Owner consumes request
+    Requested --> Review : Request consumed but save interrupted
+    Running --> Checking : Owner detects earlier next activity
+    Review --> Checking : Save
+    Checking --> Review : Invalid range or changed target
+    Checking --> Saving : Private recording
+    Checking --> Claiming : Shared recording
+    Claiming --> Saving : Claim for 60 seconds and check snapshot
+    Claiming --> Review : Claim failed, refresh shared state
+    Saving --> Review : Conflict or failed note save
+    Saving --> Idle : Saved and cleared
+    Review --> Running : Continue short recording before cutoff
+    Running --> Idle : Discard or receive closure
+    Review --> Idle : Discard or receive closure
+    Requested --> Idle : Receive closure
+```
 
-The running dialog delegates its live display to the timer stage. The existing timer interval updates the elapsed label and progress toward the earlier cutoff without rebuilding the controls. Closing the dialog drops its update callback and leaves the recording active.
+`domain/activity-timer.ts` caps the recording at the earlier of the limit and local midnight. With stop-at-next enabled, only a strictly earlier booking triggers automatic saving. `ui/activity-timer.ts` stores the stop before saving. After shared Done, any review stays on the device that pressed it. Other devices receive a closed session.
+
+Only the device with the start receipt can save unattended. A shared review can be saved manually on any participating device. `application/timer-sync.ts` checks existing file contents on update and remembers the last closed ID locally to suppress replay. Vault sync provides no distributed lock.
+
+Before saving, refresh the schedule and verify the stop boundary for automatic saves. Require the same source settings and exactly one matching saved target for edits. Match date, type, name and original range, excluding repeat previews. Use the normal guarded add or edit path.
+
+Closing the timer dialog leaves the recording active. The timer stage updates elapsed time and progress without rebuilding the controls.
