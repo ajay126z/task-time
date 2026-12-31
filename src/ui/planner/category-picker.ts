@@ -67,15 +67,16 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
   }
   let event = newEntryType(plugin.data) === "event";
   if (plugin.data.timedTaskFormat === "mixed") {
-    new Setting(root).setName("Type").addDropdown(dd => dd.addOption("task", "Task").addOption("event", "Event")
+    new Setting(root).setClass("tasktime-primary-field").setName("Type").addDropdown(dd => dd.addOption("task", "Task").addOption("event", "Event")
       .setValue(event ? "event" : "task").onChange(value => { event = value === "event"; }));
   }
   let title = "";
   let saveButton: ButtonComponent | undefined;
-  const nameRow = new Setting(root).setClass("tasktime-quick-activity")
-    .setName(timer && !rules.length ? "Activity name" : "Activity name (optional)");
+  const nameLabel = timer && !rules.length ? "Name" : "Name (Optional)";
+  const nameRow = new Setting(root).setClass("tasktime-quick-activity").setName(nameLabel);
+  nameRow.settingEl.addClass("tasktime-primary-field");
   nameRow.addText(field => {
-    field.inputEl.setAttribute("aria-label", "Activity name");
+    field.inputEl.setAttribute("aria-label", nameLabel);
     field.setPlaceholder(timer && !rules.length ? "Activity name" : "Use category name").onChange(value => {
       title = value.trim();
       saveButton?.setDisabled(!title);

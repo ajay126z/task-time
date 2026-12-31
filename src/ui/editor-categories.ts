@@ -1,11 +1,8 @@
+import { mobileUI } from "./mobile";
 import { addCategoryIcon } from "./category-icon";
-import { Setting } from "obsidian";
+import { setIcon } from "obsidian";
 import type { ActivityColor } from "../core/types";
-import { activityColor, categoryLabel, categoryTree, compactBlockTitle, withCategory } from "../domain/activity-colors";
-import { addDays } from "../domain/plan";
-import { weekStart } from "../domain/weekly";
-import type TaskTimePlugin from "../main";
-
+import { activityColor, categoryLabel, categoryTree, compactBlockTitle, quickCategories, withCategory } from "../domain/activity-colors";
 /** Infer a generated title on reopen only for the exact label + tag saved in Markdown. */
 export function editorCategoryTitle(initial: string, rules: ActivityColor[]) {
   const match = activityColor(initial, rules);
@@ -26,47 +23,143 @@ export function editorCategoryTitle(initial: string, rules: ActivityColor[]) {
   };
 }
 
-/** Rank once on open. Use only the planner's in-memory week, with settings order for ties. */
-export function categoryShortcuts(plugin: TaskTimePlugin, date: string, rules: ActivityColor[]) {
-  const start = weekStart(date, plugin.data.weekStartsOn);
-  const counts = new Map<ActivityColor, number>();
-  const entries = [...plugin.getWeeklyTasks(start)];
-  for (let i = 0; i < 7; i++) {
-    const day = addDays(start, i);
-    entries.push(...plugin.getPlan(day), ...plugin.getAllDay(day));
-  }
-  for (const entry of entries) {
-    const match = activityColor(entry.name, rules);
-    if (match) counts.set(match, (counts.get(match) ?? 0) + 1);
-  }
-  return [...rules].sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0)).slice(0, 3);
+export function categoryShortcuts(rules: ActivityColor[], order: string[], hidden: string[]) {
+  return quickCategories(rules, order, hidden).slice(0, 3);
 }
 
-export function renderCategories(host: HTMLElement, rules: ActivityColor[], shortcuts: ActivityColor[], choose: (tag: string) => void) {
-  const setting = new Setting(host).setName("Category");
-  const dot = setting.controlEl.createSpan({ cls: "tasktime-category-dot", attr: { "aria-hidden": "true" } });
-  const list = host.createDiv({ cls: "tasktime-category-shortcuts", attr: { role: "group", "aria-label": "Quick categories" } });
-  const buttons = shortcuts.map(rule => {
+export function renderCategories(editor: HTMLElement, rules: ActivityColor[], shortcuts: ActivityColor[], choose: (tag: string) => void) {
+  const section = editor.createEl("details", { cls: "tasktime-editor-section tasktime-editor-category" });
+  section.open = true;
+  const summary = section.createEl("summary", { text: "Category" }).createSpan();
+  const host = section.createDiv({ cls: "tasktime-editor-details" });
+  const trigger = host.createEl("button", { cls: "tasktime-category-trigger", type: "button",
+    attr: { "aria-expanded": "false" } });
+  if (!shortcuts.length) trigger.addClass("is-wide");
+  const dot = trigger.createSpan({ cls: "tasktime-category-dot", attr: { "aria-hidden": "true" } });
+  const label = trigger.createSpan();
+  setIcon(trigger.createSpan(), "chevron-down");
+  const groups = categoryTree(rules);
+  const parents = new Map(groups.flatMap(({ rule, children }) => children.map(child => [child, categoryLabel(rule)] as const)));
+  const path = (rule: ActivityColor) => [parents.get(rule), categoryLabel(rule)].filter(Boolean).join(" › ");
+  const list = shortcuts.length ? host.createDiv({ cls: "tasktime-category-shortcuts", attr: { role: "group", "aria-label": "Quick Add shortcuts" } }) : undefined;
+  const buttons = list ? shortcuts.map(rule => {
     const button = list.createEl("button", { text: categoryLabel(rule), attr: { type: "button", title: rule.tag } });
+    button.setAttribute("aria-label", path(rule));
     addCategoryIcon(button, rule.icon);
     button.style.setProperty("--tt-tint", rule.color);
     button.onclick = () => choose(button.getAttribute("aria-pressed") === "true" ? "" : rule.tag);
     return { button, rule };
-  });
-  let sync: (name: string) => void = () => {};
-  setting.addDropdown(dd => {
-    dd.addOption("", "None");
-    for (const { rule, children } of categoryTree(rules)) {
-      dd.addOption(rule.tag, categoryLabel(rule));
-      for (const child of children) dd.addOption(child.tag, categoryLabel(rule) + " › " + categoryLabel(child));
-    }
-    dd.onChange(choose);
-    sync = name => {
-      const match = activityColor(name, rules);
-      dd.setValue(match?.tag ?? "");
-      dot.style.setProperty("--tt-tint", match?.color ?? "var(--text-faint)");
-      for (const { rule, button } of buttons) button.setAttribute("aria-pressed", String(rule === match));
+  }) : [];
+  let selected: ActivityColor | undefined;
+  let panel: HTMLElement | undefined;
+  const close = () => {
+    panel?.remove();
+    panel = undefined;
+    trigger.setAttribute("aria-expanded", "false");
+  };
+  section.ontoggle = () => { if (!section.open) close(); };
+  const expanded = new Set<ActivityColor>();
+  trigger.onclick = () => {
+    if (panel) return close();
+    trigger.setAttribute("aria-expanded", "true");
+    const picker = host.createDiv({ cls: "tasktime-category-options" });
+    panel = picker;
+    const search = picker.createEl("input", { type: "search", placeholder: "Find category",
+      attr: { "aria-label": "Find category" } });
+    const results = picker.createDiv({ cls: "tasktime-category-results" });
+    const empty = picker.createDiv({ cls: "tasktime-hint", text: "No matching categories", attr: { role: "status" } });
+    const option = (rule?: ActivityColor, container = results) => {
+      const name = rule ? path(rule) : "None";
+      const button = container.createEl("button", { type: "button", attr: {
+        "aria-label": name, "aria-pressed": String(selected === rule), title: rule?.tag ?? "Clear category",
+      } });
+      if (rule) {
+        button.style.setProperty("--tt-tint", rule.color);
+        button.toggleClass("is-child", parents.has(rule));
+        if (!addCategoryIcon(button, rule.icon)) button.createSpan({ cls: "tasktime-category-dot" });
+      } else setIcon(button.createSpan(), "circle-slash");
+      button.createSpan({ text: rule ? categoryLabel(rule) : name });
+      if (selected === rule) setIcon(button.createSpan({ cls: "tasktime-category-check" }), "check");
+      button.onclick = () => {
+        close();
+        choose(rule?.tag ?? "");
+        trigger.focus({ preventScroll: true });
+      };
+      return button;
     };
+    const none = option();
+    const rows = groups.map(({ rule, children }) => {
+      const row = results.createDiv({ cls: "tasktime-category-parent" });
+      const fold = children.length ? row.createEl("button", { type: "button", cls: "tasktime-category-disclosure",
+        attr: { "aria-label": "Subcategories of " + categoryLabel(rule) } }) : undefined;
+      option(rule, row);
+      const nested = children.map(child => ({ button: option(child), text: (path(child) + " " + child.tag).toLowerCase() }));
+      const text = (path(rule) + " " + rule.tag).toLowerCase();
+      let open = expanded.has(rule);
+      const update = (query: string, show: boolean) => {
+        open = show;
+        const match = text.includes(query);
+        let visible = match;
+        for (const child of nested) {
+          const found = match || child.text.includes(query);
+          child.button.hidden = !open || !found;
+          if (found) visible = true;
+        }
+        row.hidden = !visible;
+        if (fold) fold.setAttribute("aria-expanded", String(open));
+        return visible;
+      };
+      if (fold) {
+        setIcon(fold, "chevron-right");
+        fold.onclick = () => {
+          const query = search.value.trim().toLowerCase();
+          if (!query) {
+            if (open) expanded.delete(rule);
+            else expanded.add(rule);
+          }
+          update(query, !open);
+        };
+      }
+      update("", open);
+      return (query: string) => update(query, !!query || expanded.has(rule));
+    });
+    empty.hidden = true;
+    search.oninput = () => {
+      const query = search.value.trim().toLowerCase();
+      none.hidden = !!query;
+      let count = 0;
+      for (const filter of rows) if (filter(query)) count++;
+      empty.hidden = count > 0;
+      results.scrollTop = 0;
+    };
+    picker.onkeydown = e => {
+      if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      e.preventDefault();
+      const options = [search, ...Array.from(results.querySelectorAll<HTMLButtonElement>("button:not([hidden])")).filter(button => !button.closest("[hidden]"))];
+      const index = options.findIndex(el => el === e.target);
+      options[index + (e.key === "ArrowDown" ? 1 : -1)]?.focus();
+    };
+    if (!mobileUI(host.ownerDocument)) search.focus({ preventScroll: true });
+    picker.scrollIntoView({ block: "nearest" });
+    results.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest" });
+  };
+  host.addEventListener("focusout", e => {
+    if (panel && e.relatedTarget && !host.contains(e.relatedTarget as Node)) close();
   });
-  return sync;
+  return (name: string) => {
+    close();
+    const match = activityColor(name, rules);
+    if (match && match !== selected) {
+      const parent = groups.find(group => group.children.includes(match));
+      if (parent) expanded.add(parent.rule);
+    }
+    selected = match;
+    summary.setText(selected ? " · " + path(selected) : " · None");
+    trigger.value = selected?.tag ?? "";
+    trigger.title = selected ? path(selected) : "Choose a category";
+    label.setText(selected ? path(selected) : "None");
+    dot.style.setProperty("--tt-tint", selected?.color ?? "var(--text-faint)");
+    for (const { rule, button } of buttons) button.setAttribute("aria-pressed", String(rule === selected));
+  };
 }

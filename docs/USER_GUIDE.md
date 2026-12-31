@@ -162,12 +162,12 @@ If an entry seems to be missing, check the selected Daily Note provider, timed t
 Run **TaskTime: Create repeat rule** from the command palette. The dialog shows the selected rules note. For a meeting every Monday, Wednesday and Friday, follow these steps.
 
 1. Enter **Team meeting** as the name. Leave **Rule ID** blank to use the suggested `team-meeting`, or enter a unique ID.
-2. Set **Start date** to a Monday, such as 2026-12-14. Choose **Event (plain bullet)** and set the time to 09:00–09:30.
+2. Set **Start date** to a Monday, such as 2026-12-14. Choose **Event** and set the time to 09:00–09:30.
 3. Under **Every**, enter **1** and choose **Weeks** and **Week starts on** to **MO**. Select **MO**, **WE** and **FR**. You can start on any day. Only selected weekdays count.
 4. Leave **Ends** at **Never** or choose a limit. Check **First occurrence** and **Last occurrence**, then use **+ Bullet** to add **Review agenda**.
 5. Choose **Create rule**. TaskTime adds a `tasktime-repeat` block to your selected Markdown note. The command itself writes only the template. Automatic generation or a manual action can create the first copy.
 
-The rule dialog uses your **Default entry type** in Mixed mode, **Task (checkbox)** in Checkbox mode and **Event (plain bullet)** in Plain bullet mode. Choose **All-day task** for an untimed checkbox. The dialog also supports daily and monthly schedules. Your timed entry format determines which events and tasks appear on the calendar.
+The rule dialog uses your **Default entry type** in Mixed mode, **Task** in Checkbox mode and **Event** in Plain bullet mode. Choose **All-day task** for an untimed checkbox. The dialog also supports daily and monthly schedules. Your timed entry format determines which events and tasks appear on the calendar.
 
 ### Create a series
 
@@ -526,11 +526,11 @@ Each category has one tag. If you used aliases in an earlier version, sync your 
 
 If a note changes during the update, earlier files may already be updated. TaskTime retains pending replacements so you can review and retry the remaining files. After success, TaskTime clears the previous tags. To reuse a tag currently assigned to another category, finish the first move and save before assigning it again.
 
-With activity colors enabled and at least one rule configured, the task dialog includes **Category** for tasks, events, all-day entries and Weekly Tasks. A dot shows the selected color. If you choose a category with a blank name, the editor fills in the category title and tag, such as `Work #task/work`. Changing categories updates this title until you type your own. Clearing the category removes the automatic title and tag. Custom titles stay in place.
+With activity colors enabled and at least one rule configured, the task dialog includes **Category** for tasks, events, all-day entries and Weekly Tasks. Collapse **Category** to see just the selected path. Expand it and open the picker to browse all categories. Use the arrow beside a parent to show or hide its children, or select the parent name to apply it. Search by name, parent or tag to reveal matches inside collapsed groups. Clearing the search restores the previous groups. Press Escape to close the list without changing your selection. If you choose a category with a blank name, the editor fills in the category title and tag, such as `Work #task/work`. Changing categories updates this title until you type your own. Clearing the category removes the automatic title and tag. Custom titles stay in place.
 
 When you reopen an entry, TaskTime treats an exact match for the category name and tag as automatic. An entry containing only the category tag gets a suggested title in the editor. The note changes only when you save.
 
-Choose a shortcut to apply its category or select it again to clear it. Up to three shortcuts are ranked when the editor opens using entries already loaded for that week, including Weekly Tasks. Ties follow settings order. Typing a matching tag in **Name** updates the dropdown and shortcuts. Choosing a category replaces all configured category tags in the name with one tag. Choose **None** to clear them. Other tags, links and trailing block IDs stay in place. Saving without changing the category preserves titles with multiple tags.
+Choose a shortcut to apply its category or select it again to clear it. The first three visible categories in **Quick Add → Customize** appear as shortcuts. Reorder or hide shortcuts there to change them. Hidden categories are still available in the full picker. Typing a matching tag in **Name** updates the picker and shortcuts. Choosing a category replaces all configured category tags in the name with one tag. Choose **None** to clear them. Other tags, links and trailing block IDs stay in place. Saving without changing the category preserves titles with multiple tags.
 
 **Show activity legend** displays parent categories on the Clock, Day and Week timelines, Blocks and the Week task list. On mobile, enable **Show categories** in View options. A + count shows how many subcategories have entries. Select Work to reveal its children and Work only. Choose **← All** to return to the full list. Select a child to narrow the list to those entries. Other scheduled activities stay dimmed on the calendar so occupied time remains visible. Select the active category again to clear the filter. In narrow panes, the selected category shows its scheduled duration. Scroll horizontally to see more categories. Your filter stays selected across dates, even when a date has no matching entries. The Clock and its timeline share one highlight and one daily total across both rings. The legend uses the displayed dates and calendar hours. A 15-minute meeting in an hourly tile counts as 15 minutes. Overlapping entries with the same color rule count shared minutes once. Completed tasks still count.
 
@@ -564,7 +564,7 @@ Enable **Activity colors** and configure your tags in **Settings → TaskTime �
 Tap free time on the Clock or a timeline for up to 30 minutes, or drag to select a range. In Blocks, select one or more free tiles. In Week, start on the date you want. The picker shows the date, time and duration before anything is saved. In Mixed mode, **Type** uses your default entry type. Choose **Event** for a plain bullet.
 
 - To save without adding a category, type an activity name and choose **Save**. On desktop or with an external keyboard on mobile, press **⌘ Enter** or **Ctrl + Enter**. This keeps any tags and links you typed. The shortcut applies only to scheduling.
-- Quick Add focuses **Activity name (optional)** when it opens. Type a name and choose a category to save immediately. For example, enter `Review proposal` and choose **Work** to save `Review proposal #task/work`. Leave the name blank to save `Work #task/work`. The category you choose replaces configured category tags in the name and keeps unrelated tags and note links.
+- Quick Add focuses **Name (Optional)** when it opens. Type a name and choose a category to save immediately. For example, enter `Review proposal` and choose **Work** to save `Review proposal #task/work`. Leave the name blank to save `Work #task/work`. The category you choose replaces configured category tags in the name and keeps unrelated tags and note links.
 - Choose **Open editor** to keep the name, selected date, time, duration and type while adding details or subtasks.
 - Choose **Cancel** to leave the note unchanged. With activity colors off or no configured tags, selection opens the full dialog directly.
 
@@ -573,7 +573,7 @@ Tap free time on the Clock or a timeline for up to 30 minutes, or drag to select
 Enable **Show Paint in Blocks** in Categories or use the **Paint** toggle in the Blocks toolbar or View options.
 
 1. Choose **Paint** above the Day or Week Blocks grid. Pick **Work**, **Meeting** or **Break**, reuse a timed entry from the displayed dates, or type a title such as `Write [[Proposal]] #task/work`. If activity colors are enabled and configured, your tags supply the suggested activities in place of the three defaults.
-2. In Mixed mode choose **Task** or **Event**. A quick choice reuses the title and type only. Completion, nested items and repeat rules stay with the original entry. Single-format modes use the configured type.
+2. In Mixed mode choose **Task** or **Event**. A diamond marks an event. Category colors and icons match your settings. The divider separates presets from reusable entries. A quick choice reuses the title and type only. Completion, nested items and repeat rules stay with the original entry. Single-format modes use the configured type.
 3. Tap a free tile or a dashed gap of at least 10 minutes. Drag in either direction within one day to cover several tiles. On a touchscreen, hold before dragging. The preview stops at the next occupied minute. Release outside the date column or press Escape during a drag to cancel.
 4. Each stroke saves one timed Markdown entry immediately. TaskTime asks before creating a missing Daily Note. **Undo last schedule change** reverses the latest stroke. Choose **×** to stop painting and resume normal editing.
 

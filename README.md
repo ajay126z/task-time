@@ -12,7 +12,7 @@ Plan a day, a week or a longer cycle from your Daily Notes. Drag a task onto the
 
 **Mobile fix in 1.2.1.** Drag the six-dot grip to move a category. Swipe elsewhere on the row to scroll through settings.
 
-**Select time first.** Tap or drag free time in Day or Week. With categories enabled, [Quick Add](docs/USER_GUIDE.md#quick-add) puts the cursor in Activity name. Type a title and tap a category to save, or just tap a category to use its name. For repeated entries, choose **Paint** in Blocks.
+**Select time first.** Tap or drag free time in Day or Week. With categories enabled, [Quick Add](docs/USER_GUIDE.md#quick-add) puts the cursor in **Name (Optional)**. Type a title and tap a category to save, or just tap a category to use its name. For repeated entries, choose **Paint** in Blocks.
 
 **Organize existing categories.** Drag Meeting onto Work to nest it, or select Work and choose **Add category** to create a child. Pick from 16 new two-tone icons. In **Quick Add → Customize**, choose which shortcuts appear and set their positions independently of category order.
 

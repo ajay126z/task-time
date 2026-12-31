@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-vi.mock("obsidian", () => ({ Modal: class { constructor(public app: unknown) {} close() {} }, Notice: vi.fn() }));
+vi.mock("obsidian", () => ({ Scope: class { register() {} }, Modal: class { constructor(public app: unknown) {} close() {} }, Notice: vi.fn() }));
 vi.mock("../src/ui/confirm-action", () => ({ confirmAction: vi.fn() }));
 import { confirmAction } from "../src/ui/confirm-action";
 import { ActivityModal } from "../src/ui/modal";

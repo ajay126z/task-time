@@ -3,11 +3,18 @@ import { configuration } from "../src/core/config";
 import { categoryShortcuts, editorCategoryTitle } from "../src/ui/editor-categories";
 import { ActivityModal } from "../src/ui/modal";
 
+const categoryControls = new Map<string, { value?: string; onclick?: () => void }>();
 function editorNode() {
   return {
     addClass() {}, removeClass() {}, empty() {}, remove() {}, setAttribute() {}, setText() {}, toggle() {},
-    style: { setProperty() {} }, scrollIntoView() {}, querySelector() { return null; }, addEventListener() {},
-    createDiv: editorNode, createEl: editorNode, createSpan: editorNode,
+    style: { setProperty() {} }, querySelector() { return null; }, addEventListener() {},
+    createDiv: editorNode, createSpan: editorNode, toggleClass() {}, focus() {}, scrollIntoView() {},
+    createEl(tag: string, options?: { cls?: string; attr?: { title?: string } }): object {
+      const node = editorNode();
+      if (tag === "button") categoryControls.set(options?.cls ?? options?.attr?.title ?? "", node);
+      return node;
+    },
+    value: "",
   };
 }
 
@@ -16,6 +23,7 @@ const rows = vi.hoisted(() => new Map<string, {
 }>());
 vi.mock("obsidian", () => ({
   Modal: class { close() {} },
+  Scope: class { register() {} },
   Notice: vi.fn(),
   setIcon: vi.fn(),
   Setting: class {
@@ -47,7 +55,7 @@ vi.mock("../src/ui/note-link-suggest", () => ({ NoteLinkSuggest: class {} }));
 vi.mock("../src/ui/nested-editor", () => ({ NestedEditor: class {} }));
 vi.mock("../src/ui/confirm-action", () => ({ confirmAction: vi.fn() }));
 
-afterEach(() => { rows.clear(); vi.unstubAllGlobals(); });
+afterEach(() => { categoryControls.clear(); rows.clear(); vi.unstubAllGlobals(); });
 function openEditor(plainBullet: boolean, timedTaskFormat = "mixed", allDay = false, repeatsEnabled = false, prioritiesEnabled = false, activityColorsEnabled = false) {
   vi.stubGlobal("window", { setTimeout: vi.fn() });
   const plugin = { data: configuration({ timedTaskFormat, prioritiesEnabled, activityColorsEnabled, activityColors: ["work", "health", "personal"].map(name => ({ tag: "#" + name, color: "#123456" })), repeatsEnabled, repeatNotePath: "Rules.md" }), startSeries: vi.fn(async () => true), saveActivityEdit: vi.fn(async () => true), getPlan: () => [], getWeeklyTasks: () => [], getAllDay: () => [] };
@@ -58,11 +66,22 @@ function openEditor(plainBullet: boolean, timedTaskFormat = "mixed", allDay = fa
   return { plugin, save: () => (dialog as unknown as { save(): Promise<void> }).save() };
 }
 
+function categoryControl() {
+  const trigger = categoryControls.get("tasktime-category-trigger")!;
+  return {
+    get value() { return trigger.value; },
+    change(tag: string) {
+      trigger.onclick!();
+      categoryControls.get(tag || "Clear category")!.onclick!();
+    },
+  };
+}
+
 it.each([true, false])("synchronizes category with the title for event=%s", async event => {
   openEditor(event);
   expect(rows.has("Category")).toBe(false);
   const { save, plugin } = openEditor(event, "mixed", false, false, false, true);
-  const category = rows.get("Category")!;
+  const category = categoryControl();
   expect(category.value).toBe("#work");
   rows.get("Name")!.change("Plan [[File]] #HEALTH #custom");
   expect(category.value).toBe("#health");
@@ -76,7 +95,7 @@ it.each([true, false])("synchronizes category with the title for event=%s", asyn
 
 it.each([true, false])("uses the category title until the user types a name for event=%s", async event => {
   const { plugin, save } = openEditor(event, "mixed", false, false, false, true);
-  const category = rows.get("Category")!, name = rows.get("Name")!;
+  const category = categoryControl(), name = rows.get("Name")!;
   name.change("  ");
   category.change("#work");
   expect(name.value).toBe("Work #work");
@@ -193,16 +212,13 @@ it("shows priority only for tasks during conversion and preserves markers on eve
     expect.objectContaining({ plainBullet: true, name: "Plan #work 🔺" }));
 });
 
-it("ranks three category shortcuts from cached week entries, including pending tags and stable ties", () => {
-  const rules = ["a", "b", "c", "d"].map(tag => ({ tag: "#" + tag, color: "#123456", pendingTags: ["#old-" + tag] }));
-  const plugin = {
-    data: { weekStartsOn: 1 },
-    getWeeklyTasks: () => [{ name: "Work #c" }],
-    getPlan: vi.fn((day: string) => day === "2026-12-07" ? [{ name: "Meeting #old-d" }] : []),
-    getAllDay: (day: string) => day === "2026-12-13" ? [{ name: "Trip #d" }] : [],
-  };
-  expect(categoryShortcuts(plugin as never, "2026-12-09", rules)).toEqual([rules[3], rules[2], rules[0]]);
-  expect(plugin.getPlan).toHaveBeenCalledTimes(7);
+it("uses the first three visible Quick Add shortcuts, including reordered children", () => {
+  const rules = ["work", "work/call", "health", "rest"].map(tag => ({ tag: "#task/" + tag, color: "#123456" }));
+  const order = [rules[3].tag, rules[1].tag];
+  expect(categoryShortcuts(rules, [], [])).toEqual(rules.slice(0, 3));
+  expect(categoryShortcuts(rules, order, [])).toEqual([rules[3], rules[1], rules[0]]);
+  expect(categoryShortcuts(rules, order, [rules[3].tag, rules[0].tag])).toEqual([rules[1], rules[2]]);
+  expect(categoryShortcuts(rules, [], rules.map(rule => rule.tag))).toEqual([]);
 });
 
 it.each([false, true])("starts timing only an unchanged active editor entry (event=%s)", async plainBullet => {

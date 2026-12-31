@@ -834,10 +834,15 @@ module.exports = class DesktopQA extends Plugin {
             const old = { activityColorsEnabled: t.data.activityColorsEnabled, activityColors: t.data.activityColors };
             try {
               t.data.activityColorsEnabled = true;
-              t.data.activityColors = ["Work", "Meeting", "Health"].map(name => ({ name, tag: "#task/" + name.toLowerCase(), color: "#476abc" }));
+              t.data.activityColors = ["Work", "Meeting", "Health"].map(name => ({ name, tag: "#task/" + name.toLowerCase(), color: "#476abc", icon: "briefcase" }));
               t.openActivityModal(day(1), { id: "draft", name: "Work #task/work", start: 240, duration: 60, done: false });
               const form = modal.contentEl;
               form.querySelector(".tasktime-editor-advanced").open = true;
+              const categoryWeight = getComputedStyle(form.querySelector(".tasktime-editor-category summary")).fontWeight;
+              const labels = form.querySelectorAll(".tasktime-primary-field .setting-item-name");
+              assert.deepEqual([...labels].map(el => el.textContent), ["Name", "Type"]);
+              assert.ok([...labels].every(el => getComputedStyle(el).fontWeight === categoryWeight));
+              assert.equal(getComputedStyle(form.querySelector(".tasktime-category-shortcuts svg")).color, "rgb(71, 106, 188)");
               const centerY = el => { const box = el.getBoundingClientRect(); return box.top + box.height / 2; };
               const aligned = (a, b) => assert.ok(Math.abs(centerY(a) - centerY(b)) < 3,
                 [skin.name, theme, a.outerHTML.slice(0, 80), centerY(a), centerY(b)].join(" "));
@@ -849,7 +854,7 @@ module.exports = class DesktopQA extends Plugin {
                 assert.ok(form.scrollWidth <= form.clientWidth + 1, skin.name + " editor overflow " + width);
                 if (form.clientWidth >= 440) {
                   aligned(type, toggle);
-                  aligned(form.querySelector(".tasktime-editor-details select"), form.querySelector(".tasktime-category-shortcuts button"));
+                  aligned(form.querySelector(".tasktime-category-trigger"), form.querySelector(".tasktime-category-shortcuts button"));
                 }
                 for (const row of form.querySelectorAll(".tasktime-editor-identity > .setting-item, .tasktime-editor-advanced > .setting-item")) {
                   const control = row.querySelector("select, .checkbox-container");
@@ -2134,7 +2139,7 @@ module.exports = class DesktopQA extends Plugin {
           await until(() => button("Work"));
           assert.ok(root.querySelector(clock ? ".tasktime-selection-arc" : ".tasktime-selection"), mode + " preview behind picker");
           assert.equal(await read(target), saved);
-          input('input[aria-label="Activity name"]', "Write [[Draft]]");
+          input('input[aria-label="Name (Optional)"]', "Write [[Draft]]");
           input("select", "task");
           await click("Work");
           const name = "Write [[Draft]] #task/work";
@@ -2175,8 +2180,11 @@ module.exports = class DesktopQA extends Plugin {
         await wait(280);
         const choices = modal.contentEl.querySelector(".tasktime-category-picker");
         const find = modal.contentEl.querySelector('input[type="search"]');
-        const nameInput = modal.contentEl.querySelector('[aria-label="Activity name"]');
+        const nameInput = modal.contentEl.querySelector('[aria-label="Name (Optional)"]');
         assert.equal(nameInput.ownerDocument.activeElement, nameInput);
+        const quickLabels = modal.contentEl.querySelectorAll(".tasktime-primary-field .setting-item-name");
+        assert.deepEqual([...quickLabels].map(el => el.textContent), ["Type", "Name (Optional)"]);
+        assert.ok([...quickLabels].every(el => Number(getComputedStyle(el).fontWeight) >= 600));
         const key = (el, value) => el.dispatchEvent(new KeyboardEvent("keydown", { key: value, bubbles: true }));
         for (const [width, columns] of [[360, 2], [540, 3], [740, 4]]) {
           modal.modalEl.style.width = width + "px";
@@ -2212,7 +2220,7 @@ module.exports = class DesktopQA extends Plugin {
         await wait(280);
         for (const width of phoneWidths) {
           modal.containerEl.style.width = width + "px";
-          assert.ok(quick.querySelector('[aria-label="Activity name"]').offsetWidth > find.offsetWidth);
+          assert.ok(quick.querySelector('[aria-label="Name (Optional)"]').offsetWidth > find.offsetWidth);
           const customize = quick.querySelector(".tasktime-quick-toolbar button");
           assert.ok(Math.abs(find.getBoundingClientRect().top - customize.getBoundingClientRect().top) < 10);
           assert.equal(getComputedStyle(choices).gridTemplateColumns.split(" ").length, 2);
@@ -2234,7 +2242,7 @@ module.exports = class DesktopQA extends Plugin {
         quick.querySelector(".tasktime-quick-toolbar button").click();
         assert.equal(quick.querySelectorAll(".tasktime-quick-row").length, t.data.activityColors.length);
         assert.ok(!find.offsetHeight);
-        assert.ok(!quick.querySelector('[aria-label="Activity name"]').offsetHeight);
+        assert.ok(!quick.querySelector('[aria-label="Name (Optional)"]').offsetHeight);
         const checks = () => [...quick.querySelectorAll('.tasktime-quick-row input[type="checkbox"]')];
         for (const width of phoneWidths) {
           modal.containerEl.style.width = width + "px";
@@ -2256,11 +2264,60 @@ module.exports = class DesktopQA extends Plugin {
         await wait(100);
         assert.deepEqual(t.data.hiddenQuickCategories, []);
         pass("Mobile Quick Add grid, visibility, search and pinned actions at five phone widths");
+        for (const editing of [false, true]) {
+          const entry = { id: "preview", name: "Review #task/work/research-1", start: 600, duration: 30, plainBullet: true };
+          t.openActivityModal(day(6), editing ? entry : undefined, editing ? undefined : entry);
+          const form = modal.contentEl;
+          const trigger = form.querySelector(".tasktime-category-trigger");
+          const section = form.querySelector(".tasktime-editor-category");
+          const summary = section.querySelector("summary");
+          summary.click();
+          assert.ok(!section.open && summary.textContent.includes("Work › Research project 1"));
+          summary.click();
+          assert.ok(section.open);
+          trigger.click();
+          await wait(200);
+          const results = form.querySelector(".tasktime-category-results");
+          const search = form.querySelector(".tasktime-category-options input");
+          assert.equal(results.querySelector('[aria-pressed="true"]').title, "#task/work/research-1");
+          for (const width of phoneWidths) {
+            modal.containerEl.style.width = width + "px";
+            assert.ok(form.scrollWidth <= form.clientWidth + 1 && results.scrollWidth <= results.clientWidth + 1);
+            assert.ok([...results.children].every(el => el.offsetHeight >= 44));
+          }
+          const fold = results.querySelector('[aria-label="Subcategories of Work"]');
+          assert.equal(fold.getAttribute("aria-expanded"), "true");
+          fold.click();
+          assert.ok(results.querySelector('[aria-pressed="true"]').hidden);
+          assert.equal(trigger.value, "#task/work/research-1");
+          const filterCategories = text => {
+            search.value = text;
+            search.dispatchEvent(new Event("input"));
+          };
+          filterCategories("project 12");
+          assert.equal(fold.getAttribute("aria-expanded"), "true");
+          assert.equal(results.querySelectorAll("button.is-child:not([hidden])").length, 1);
+          filterCategories("");
+          assert.equal(fold.getAttribute("aria-expanded"), "false");
+          filterCategories("project 12");
+          results.querySelector("button.is-child:not([hidden])").click();
+          assert.equal(trigger.value, "#task/work/research-12");
+          assert.ok(form.querySelector(".tasktime-editor-title input").value.includes("Review #task/work/research-12"));
+          trigger.click();
+          form.querySelector(".tasktime-category-options input").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+          assert.ok(trigger.isConnected, "Escape keeps the editor open");
+          assert.ok(!form.querySelector(".tasktime-category-results"), "Escape closes the category picker");
+          trigger.click();
+          form.querySelector('.tasktime-category-results [aria-label="None"]').click();
+          assert.equal(form.querySelector(".tasktime-editor-title input").value, "Review");
+          modal.close();
+        }
+        pass("Add and edit event category search, selection, Escape and clearing at five mobile widths");
         for (const [index, width] of phoneWidths.entries()) {
           selectBlock();
           modal.containerEl.style.width = width + "px";
           modal.containerEl.style.height = "360px";
-          const selector = '[aria-label="Activity name"]';
+          const selector = '[aria-label="Name (Optional)"]';
           const field = modal.contentEl.querySelector(selector);
           const save = modal.modalEl.querySelector(".tasktime-quick-dock .mod-cta");
           const enter = opts => field.dispatchEvent(new KeyboardEvent("keydown", {
@@ -2355,7 +2412,7 @@ module.exports = class DesktopQA extends Plugin {
       assert.ok(view.contentEl.querySelector(".tasktime-block-tile.is-selected"));
       await click("Cancel");
       assert.ok(!view.contentEl.querySelector(".tasktime-block-tile.is-selected"));
-      const quickTitle = 'input[aria-label="Activity name"]';
+      const quickTitle = 'input[aria-label="Name (Optional)"]';
       for (const method of ["metaKey", "ctrlKey", "button"]) {
         selectBlock();
         const field = modal.contentEl.querySelector(quickTitle);
@@ -2414,8 +2471,7 @@ module.exports = class DesktopQA extends Plugin {
       assert.equal(modal.contentEl.querySelector('input[placeholder="Deep work"]').value, "Review [[Plan]]");
       button("45m").click();
       input('input[placeholder="Deep work"]', "Report [[Plan]] #task/personal #other");
-      const category = [...modal.contentEl.querySelectorAll(".setting-item")].find(row =>
-        row.querySelector(".setting-item-name")?.textContent === "Category").querySelector("select");
+      const category = modal.contentEl.querySelector(".tasktime-category-trigger");
       assert.equal(category.value, "#task/personal");
       const shortcuts = modal.contentEl.querySelectorAll(".tasktime-category-shortcuts button");
       assert.equal(shortcuts.length, 3);
@@ -2425,8 +2481,8 @@ module.exports = class DesktopQA extends Plugin {
       shortcuts[0].click();
       assert.equal(category.value, "");
       assert.ok(modal.contentEl.querySelector(".tasktime-category-dot"));
-      category.value = "#task/work";
-      category.dispatchEvent(new Event("change", { bubbles: true }));
+      category.click();
+      modal.contentEl.querySelector('.tasktime-category-results [title="#task/work"]').click();
       await click("Add task");
       await until(() => plan(6).some(a => a.name === "Report [[Plan]] #other #task/work" && a.duration === 45 && !a.plainBullet));
       assert.ok(await t.undoSchedule());
@@ -2443,6 +2499,22 @@ module.exports = class DesktopQA extends Plugin {
         view.refresh();
         const root = view.contentEl;
         root.querySelector(".tasktime-paint-open").click();
+        const priorRules = t.data.activityColors;
+        t.data.activityColorsEnabled = true;
+        t.data.activityColors = [
+          { name: "Work", tag: "#task/work", icon: "briefcase", color: "#476abc" },
+          { name: "Rest", tag: "#task/rest", color: "#81ad46" },
+        ];
+        view.refresh();
+        const [work, rest] = root.querySelectorAll(".tasktime-paint-choices button");
+        assert.equal(getComputedStyle(work.querySelector("svg")).color, "rgb(71, 106, 188)");
+        assert.equal(work.textContent.trim(), "Work");
+        assert.ok(rest.querySelector(".tasktime-category-dot"));
+        assert.notEqual(getComputedStyle(work).backgroundColor, getComputedStyle(rest).backgroundColor);
+        assert.ok(root.querySelector(".tasktime-paint-divider"));
+        t.data.activityColors = priorRules;
+        t.data.activityColorsEnabled = false;
+        view.refresh();
         const firstChoice = root.querySelector(".tasktime-paint-choices button");
         firstChoice.click();
         assert.equal(firstChoice.getAttribute("aria-pressed"), "true");

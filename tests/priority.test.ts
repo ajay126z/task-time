@@ -10,7 +10,7 @@ vi.mock("obsidian", () => {
     setDisabled() { return this; }
     setDestructive() { return this; } setCta() { return this; } onClick() { return this; }
   }
-  return { Modal: class { contentEl = new Element(); close() {} }, Notice: vi.fn(), Setting: class {
+  return { Scope: class { register() {} }, Modal: class { contentEl = new Element(); close() {} }, Notice: vi.fn(), Setting: class {
     settingEl = new Element();
     setName(name: string) { ui.names.push(name); return this; } setDesc() { return this; }
     addText(fn: (control: Control) => void) { fn(new Control()); return this; }

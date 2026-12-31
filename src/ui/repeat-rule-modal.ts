@@ -33,7 +33,7 @@ export class RepeatRuleModal extends Modal {
       idInput = t.inputEl;
       t.setPlaceholder("team-meeting").onChange(value => { id = value.trim(); });
     });
-    new Setting(root).setName("Name").addText(t => {
+    new Setting(root).setClass("tasktime-primary-field").setName("Name").addText(t => {
       const update = (value: string) => { name = value.trim(); idInput.placeholder = suggestId() || "Enter a rule ID"; };
       t.setPlaceholder("Team meeting").onChange(update);
       this.suggest = new NoteLinkSuggest(this.app, t.inputEl, update);
@@ -42,8 +42,8 @@ export class RepeatRuleModal extends Modal {
       t.inputEl.type = "date";
       t.setValue(date).onChange(value => { date = value; repeat.refresh(); });
     });
-    new Setting(root).setName("Type").addDropdown(dd => dd.addOption("task", "Task (checkbox)")
-      .addOption("event", "Event (plain bullet)").addOption("all", "All-day task").setValue(kind)
+    new Setting(root).setClass("tasktime-primary-field").setName("Type").addDropdown(dd => dd.addOption("task", "Task")
+      .addOption("event", "Event").addOption("all", "All-day task").setValue(kind)
       .onChange(value => { kind = value; time.settingEl.toggle(value !== "all"); }));
     const time = new Setting(root).setName("Time").addText(t => {
       t.inputEl.type = "time";
@@ -55,7 +55,7 @@ export class RepeatRuleModal extends Modal {
       t.setValue(end).onChange(value => { end = value; });
     });
     const repeat = new RepeatEditor(root, () => date, this.first, undefined, true);
-    new Setting(root).setName("Subtasks and bullet lists");
+    new Setting(root).setName("Subtasks and notes");
     this.children = new NestedEditor(this.app, root.createDiv({ cls: "tasktime-nested-editor" }), "", value => { nested = value; });
 
     const save = async () => {

@@ -20,13 +20,16 @@ export function paintPalette(root: HTMLElement, context: Pick<PlannerContext, "b
   const rules = data.activityColorsEnabled ? data.activityColors : [];
   function choiceButton(list: HTMLElement, choice: typeof choices[number]) {
     const label = categoryDisplay(choice.name, rules);
-    const button = list.createEl("button", { text: (choice.event ? "◆ " : "□ ") + label,
-      attr: { title: choice.name, "aria-label": (choice.event ? "Event · " : "Task · ") + label } });
+    const kind = choice.event ? "Event" : "Task";
+    const button = list.createEl("button", { type: "button",
+      attr: { title: kind + " · " + choice.name, "aria-label": kind + " · " + label } });
     const rule = activityColor(choice.name, rules);
     if (rule) {
-      addCategoryIcon(button, rule.icon);
       button.style.setProperty("--tt-tint", rule.color);
+      if (!addCategoryIcon(button, rule.icon)) button.createSpan({ cls: "tasktime-category-dot" });
     }
+    button.createSpan({ text: label, cls: "tasktime-paint-label" });
+    if (choice.event) button.createSpan({ cls: "tasktime-paint-event", attr: { "aria-hidden": "true" } });
     return button;
   }
   const row = panel.createDiv({ cls: "tasktime-paint-row" });
@@ -56,7 +59,9 @@ export function paintPalette(root: HTMLElement, context: Pick<PlannerContext, "b
   close.addClass("tasktime-paint-close");
   const list = panel.createDiv({ cls: "tasktime-paint-choices" });
   const hint = panel.createDiv({ cls: "tasktime-paint-hint", attr: { role: "status" } });
-  const chips = choices.map(choice => {
+  const presets = rules.length || 3;
+  const chips = choices.map((choice, index) => {
+    if (index === presets) list.createSpan({ cls: "tasktime-paint-divider", attr: { "aria-hidden": "true" } });
     const button = choiceButton(list, choice);
     button.onclick = () => {
       brush.name = input.value = choice.name;

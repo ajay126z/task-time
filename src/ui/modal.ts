@@ -16,7 +16,7 @@ import { categoryShortcuts, editorCategoryTitle, renderCategories } from "./edit
 import { enabledActivityColors } from "./activity-tint";
 import { priorityChoice, TASKS_EMOJIS, withPriority } from "../domain/priority";
 import { validActivityInput } from "../domain/activity-input";
-import { App, Modal, Notice, Setting, setIcon } from "obsidian";
+import { App, Modal, Notice, Scope, Setting, setIcon } from "obsidian";
 import type { ButtonComponent, DropdownComponent, TextComponent, ToggleComponent } from "obsidian";
 import type TaskTimePlugin from "../main";
 import type { NoteEntry } from "../notes/note-store";
@@ -49,6 +49,17 @@ export class ActivityModal extends Modal {
 
   constructor(app: App, private plugin: TaskTimePlugin, private date: string, private existing?: Activity, preset?: ActivityPreset, private onSaved?: () => void, private onClosed?: () => void, private weekly = false, private series?: SeriesEdit) {
     super(app);
+    // Handle the picker before the parent modal's Escape binding.
+    this.scope = new Scope(this.scope);
+    this.scope.register([], "Escape", event => {
+      const trigger = this.contentEl.querySelector<HTMLButtonElement>('.tasktime-category-trigger[aria-expanded="true"]');
+      if (!trigger || event.isComposing) return;
+      event.preventDefault();
+      event.stopPropagation();
+      trigger.click();
+      trigger.focus();
+      return false;
+    });
     this.nested = this.originalNested = existing?.repeat?.nested ?? nestedDraft((existing as Partial<NoteEntry> | undefined)?.raw ?? []);
     if (!existing && preset?.nested) this.nested = preset.nested;
     this.name = existing?.name ?? preset?.name ?? "";
@@ -182,14 +193,14 @@ export class ActivityModal extends Modal {
       if (!mobile || !this.name) window.setTimeout(() => {
         if (t.inputEl.isConnected) t.inputEl.focus();
       }, 0);
-    });
+    }).settingEl.addClass("tasktime-primary-field");
 
     const identity = contentEl.createDiv({ cls: "tasktime-editor-identity" });
     const canChooseType = this.existing ? !this.allDay : !this.weekly;
     if (canChooseType && this.plugin.data.timedTaskFormat === "mixed") {
       typeSetting = new Setting(identity).setName("Type").addDropdown(dd => {
         typePicker = dd;
-        dd.addOption("task", "Task (checkbox)").addOption("event", "Event (plain bullet)")
+        dd.addOption("task", "Task").addOption("event", "Event")
           .onChange(value => {
             this.event = value === "event";
             if (this.event && this.allDay) {
@@ -201,6 +212,7 @@ export class ActivityModal extends Modal {
             updateType();
           });
       });
+      typeSetting.settingEl.addClass("tasktime-primary-field");
     }
     if (!this.series && this.existing && (!this.existing.plainBullet || typeSetting)) {
       completedSetting = new Setting(identity).setName("Completed")
@@ -211,8 +223,9 @@ export class ActivityModal extends Modal {
         }));
     }
     if (rules?.length) {
-      const details = contentEl.createDiv({ cls: "tasktime-editor-details" });
-      syncCategory = renderCategories(details, rules, categoryShortcuts(this.plugin, this.date, rules), tag => {
+      const { quickCategoryOrder, hiddenQuickCategories } = this.plugin.data;
+      const shortcuts = categoryShortcuts(rules, quickCategoryOrder, hiddenQuickCategories);
+      syncCategory = renderCategories(contentEl, rules, shortcuts, tag => {
         updateName(categoryTitle.choose(this.name, tag));
         nameInput?.setValue(this.name);
       });
