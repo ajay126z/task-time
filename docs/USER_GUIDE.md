@@ -840,9 +840,9 @@ Day and Week calendar drag moves stay within the selected week. Cycle date drops
 
 ## Dragging from task lists
 
-Task rows have a grip in the Day task pane, Week task lists, and Cycle agenda. Drag to another day’s list heading or timed-task area to move the Markdown entry while preserving its time and child items. Drop on **All-day** to remove the time. Week lists work even when Weekly Note planning is disabled; Cycle’s continuous agenda exposes multiple day groups. Missing destination notes still require confirmation, and occupied times are rejected.
+In Day, Week and Cycle lists, hover over a row or move keyboard focus into it to reveal the six-dot grip. This includes All-day and Weekly Tasks. Touch screens keep the grip visible. Drag to another day’s list heading or timed-task area to move the Markdown entry while preserving its time and child items. Drop on **All-day** to remove the time. Week lists work even when Weekly Note planning is disabled; Cycle’s continuous agenda exposes multiple day groups. Missing destination notes still require confirmation, and occupied times are rejected.
 
-Hold a list drag near the top or bottom of a scrollable pane to scroll to more days. Vertical calendar blocks with nested items have a separate grip along the left edge, so the checklist can scroll independently without blocking task movement.
+Hold a list drag near the top or bottom of a scrollable pane to scroll to more days. In vertical calendars, drag the title, time or empty space to move the activity. Scroll inside the checklist to read longer entries.
 
 ## Checklists, bullets, and weekly task lists
 

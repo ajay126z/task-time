@@ -684,6 +684,12 @@
 }
 .tasktime-month-task-grip { cursor: grab; touch-action: none; }
 .tasktime-month-task-grip { width: 18px; height: 18px; padding: 0; }
+/* Keep the drag target in place. Touch users need the grip to start a list drag. */
+@media (hover: hover) and (pointer: fine) {
+  body:not(.is-mobile) .tasktime-view :is(.tasktime-item, .tasktime-all-day-task, .tasktime-weekly-note-task):not(:hover, :focus-within) :is(.tasktime-month-task-grip, .tasktime-all-day-grip):not(:active) {
+    opacity: 0;
+  }
+}
 
 .tasktime-dial-minute { stroke: var(--text-faint); stroke-width: 1; pointer-events: none; }
 .tasktime-dial-minute.is-hour { stroke: var(--text-normal); stroke-width: 1.8; }
