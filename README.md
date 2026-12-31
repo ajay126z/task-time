@@ -2,19 +2,21 @@
 
 Plan a day, a week or a longer cycle from your Daily Notes. Drag a task onto the calendar to give it a time, resize it when plans change, or move it back to **All-day**. TaskTime updates the Markdown in your vault.
 
-[Install](#install-or-update) · [User guide](docs/USER_GUIDE.md) · [What’s new in 1.2.1](docs/releases/1.2.1.md) · [Latest release](https://github.com/ajay126z/task-time/releases/latest)
+[Install](#install-or-update) · [User guide](docs/USER_GUIDE.md) · [What’s new in 1.3.0](docs/releases/1.3.0.md) · [Latest release](https://github.com/ajay126z/task-time/releases/latest)
 
 ![Week in Vertical layout with five days of color-coded activities and 20 hours available](docs/images/week-vertical.png)
 
 *Week view with Workweek, day hours and category colors enabled. Requires Obsidian 1.13.4 or later on desktop or mobile.*
 
-## What’s new in 1.2
+## What’s new in 1.3.0
 
-**Mobile fix in 1.2.1.** Drag the six-dot grip to move a category. Swipe elsewhere on the row to scroll through settings.
+**Move activities with checklists.** In Day and Week vertical calendars, drag the title, time or empty space below the checklist. On touch screens, hold before dragging. The checklist moves with its parent, and you can still scroll through long lists.
 
-**Select time first.** Tap or drag free time in Day or Week. With categories enabled, [Quick Add](docs/USER_GUIDE.md#quick-add) puts the cursor in **Name (Optional)**. Type a title and tap a category to save, or just tap a category to use its name. For repeated entries, choose **Paint** in Blocks.
+**Choose how activities look.** Go to [Appearance → Activity display](docs/USER_GUIDE.md#shared-activity-display). Choose **All views** to edit the defaults, or select a layout to preview and customize it. Your existing Block preferences carry over.
 
-**Organize existing categories.** Drag Meeting onto Work to nest it, or select Work and choose **Add category** to create a child. Pick from 16 new two-tone icons. In **Quick Add → Customize**, choose which shortcuts appear and set their positions independently of category order.
+**Save with or without a category.** In [Quick Add](docs/USER_GUIDE.md#quick-add), type a name and choose **Save**, press **⌘ Enter** or **Ctrl + Enter**, or tap a category to save with its tag. The full editor now groups categories and offers your first three visible Quick Add shortcuts.
+
+**Focus on the current activity.** Open an active task or event and choose [Focus mode](docs/USER_GUIDE.md#focus-mode) for its scheduled countdown.
 
 **Upgrading with category aliases?** Sync your notes before opening **Settings → TaskTime → Categories → Review note updates**. [Review the affected files](docs/USER_GUIDE.md#reviewing-previous-category-tags) before approving. After migration, older tags in skipped files no longer match.
 

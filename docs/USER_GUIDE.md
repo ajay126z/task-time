@@ -4,9 +4,15 @@ Plan timed and all-day activities in Day, Week and Cycle. Daily Notes and option
 
 This standalone TaskTime plugin uses the `tasktime` plugin ID and `.obsidian/plugins/tasktime/` folder. Its default Daily Note heading is `TaskTime`; choose any existing heading in settings to read tasks from your current notes.
 
-**[New in 1.2.0](releases/1.2.0.md)** · [Activity timer](#activity-timer) · [Mobile controls](#find-the-controls) · [Touch gestures](#move-resize-and-schedule) · [Blocks layout](#blocks-layout) · [Category icons](#category-icons) · [Task status](#task-status-indicators) · [Focus mode](#focus-mode)
+**[New in 1.3.0](releases/1.3.0.md)** · [Activity timer](#activity-timer) · [Mobile controls](#find-the-controls) · [Touch gestures](#move-resize-and-schedule) · [Blocks layout](#blocks-layout) · [Category icons](#category-icons) · [Task status](#task-status-indicators) · [Focus mode](#focus-mode)
 
 [Time strip](#day-week-and-cycle-progress) · [Duplicate and undo](#duplicate-and-undo) · [Appearance previews](#appearance-previews) · [Drag to select a duration](#drag-to-select-a-duration) · [Choose your weekend](#weekend-days) · [Set exact day hours](#day-hours) · [Understand partial blocks](#partial-blocks) · [Privacy and network access](#privacy-and-network-access)
+
+## Upgrading to 1.3.0
+
+Upgrading from 1.2.x requires no note changes. Your existing Block display preferences now apply across layouts. To change a single layout, open [Appearance → Activity display](#shared-activity-display), select it and turn off **Use shared appearance**. Tile shape, spacing and progress remain under **Blocks**.
+
+If you skipped 1.2, review the category migration below before updating older tags.
 
 ## Upgrading to 1.2.0
 
@@ -16,7 +22,7 @@ This standalone TaskTime plugin uses the `tasktime` plugin ID and `.obsidian/plu
 
 ## Upgrading to 1.0.0
 
-These steps also apply if you upgrade directly from 0.7.x to 1.2.0. The [activity timer](#activity-timer) and cross-device timer sync are off by default.
+These steps also apply if you upgrade directly from 0.7.x to 1.3.0. The [activity timer](#activity-timer) and cross-device timer sync are off by default.
 
 The standalone **Month** tab is gone. To open a familiar monthly agenda, choose **Cycle → Period → Calendar month**, select the **Calendar** layout and switch to **Tasks**. Select a date for its entries or a week number for the week. The task panel holds the titles and drag handles. Switch to **Overview** to inspect totals for the same selection.
 
@@ -103,7 +109,7 @@ Dragging on the calendar keeps the exact selected duration. Turning **All-day** 
 
 Plain bullets reserve time and support nested checklists. They have no completion controls and do not affect completion totals. You can still check off their subtasks individually.
 
-In Day and Week vertical calendars, drag an activity by its title, time, grip or unused space to move it with its checklist and notes. On touch screens, hold before dragging. Drag the top or bottom edge to resize. Scroll longer checklists inside the activity. Small cards hide the grip to leave room for the title.
+In Day and Week vertical calendars, drag an activity by its title, time, grip or unused space to move it with its checklist and notes. On touch screens, hold before dragging. Drag the top or bottom edge to resize. Scroll longer checklists inside the activity. On desktop, hover over a card to reveal the six-dot grip. On mobile, cards with checklists or notes show a grip when space allows. You can still drag small cards from the middle. Small cards hide the grip to leave room for the title.
 
 In task lists, a checkbox marks a task and a diamond marks an event. When activity colors are on, matching tags appear as category labels. A checklist heading such as **Checklist 2/3** counts completed subtasks and excludes plain bullets. Select it to collapse or expand the details. Narrow panes keep the time range and hide the extra duration label.
 
@@ -462,7 +468,7 @@ Open **Settings → TaskTime → Appearance → Activity display**. The Blocks p
 
 **Show event diamond** adds ◆ to events and starts off. **Soften completed activities** starts on and reduces the fill across the whole completed activity. An elapsed task stays unfinished until you check it off.
 
-Choose **None** for the task indicator to keep category icons without task symbols. For identical fills, also disable **Soften completed activities**. Choosing **None** under **Activity labels** hides all titles, icons and symbols. The editor, task lists and accessible names still report completion. The indicators are visual only. Select the block to edit the entry.
+Choose **None** for the task indicator to keep category icons without task symbols. For identical fills, also disable **Soften completed activities**. Choosing **None** under **Activity labels** hides calendar titles, icons and symbols. Task lists and Focus keep readable titles. The editor, task lists and accessible names still report completion. The indicators are visual only. Select the block to edit the entry.
 
 #### Category icons
 
