@@ -1,3 +1,5 @@
+import { editorIndent } from "../src/integrations/indentation";
+import { nestedDraft, nestedLines } from "../src/notes/children";
 import { expect, it } from "vitest";
 import { NestedDraft } from "../src/ui/nested-editor";
 it("round trips untouched Markdown including numbering, tabs, blank lines, and fenced examples", () => {
@@ -53,3 +55,17 @@ it("uses four spaces for new levels and outdents to the actual parent", () => {
   draft.indent(2, true);
   expect(draft.text()).toBe("- List\n    - here\n    - More");
 });
+
+it.each([[true, 4, "\t"], [false, 4, "    "], [false, 2, "  "], [false, 3, "   "]] as const)(
+  "uses Obsidian indentation for new lists and their subtrees (tabs %s, width %i)", (tabs, width, unit) => {
+    const style = editorIndent({ getConfig: (key: string) => key === "useTab" ? tabs : width } as never);
+    const draft = new NestedDraft("- [ ] List\n- here\n- Detail\n- End", style);
+    draft.indent(2);
+    draft.indent(1);
+    expect(draft.depth(2)).toBe(width * 2);
+    const lines = nestedLines(draft.text(), [], style.unit);
+    expect(lines).toEqual([unit + "- [ ] List", unit.repeat(2) + "- here", unit.repeat(3) + "- Detail", unit + "- End"]);
+    expect(nestedDraft(["- Task", ...lines])).toBe(draft.text());
+    draft.indent(1, true);
+    expect(draft.text()).toBe("- [ ] List\n- here\n" + unit + "- Detail\n- End");
+  });

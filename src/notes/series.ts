@@ -36,14 +36,14 @@ export function remainingPattern(rule: RepeatRule, date: string): Pattern {
   return { ...rule, count: rule.count ? rule.count - occurrenceNumber(rule, date) + 1 : undefined };
 }
 
-export function splitSeries(edit: SeriesEdit, start: string, pattern: Pattern, task: Activity, format: RepeatFormat, nested?: string) {
+export function splitSeries(edit: SeriesEdit, start: string, pattern: Pattern, task: Activity, format: RepeatFormat, nested?: string, unit?: string) {
   const { snapshot, date, rule } = edit;
   const chain = history(snapshot.rules, rule);
   if (chain.some(r => r.pending)) throw new Error("Review recovery before editing this series.");
   if (rule.stop || snapshot.rules.some(r => r.previous === rule.id)) throw new Error("Choose the current segment of the series.");
   if (start < date) throw new Error("The new schedule cannot start before " + date + ".");
   const raw = editedLines(rule.template, { ...task, done: false }, "24h", task.plainBullet ? "bullet" : "checkbox");
-  if (nested !== undefined) raw.splice(1, raw.length - 1, ...nestedLines(nested, raw));
+  if (nested !== undefined) raw.splice(1, raw.length - 1, ...nestedLines(nested, raw, unit));
   const id = crypto.randomUUID();
   const { block, rule: successor } = seriesBlock(pattern, { id, date: start }, raw);
   const closed = changeSchedule(snapshot.text, { id: rule.id, date }, "stop");

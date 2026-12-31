@@ -1348,16 +1348,21 @@ function toggleChild(raw, line, done) {
   return raw.map((text, index) => index === line ? text.replace(/^(\s+(?:[-*+]|\d+[.)])\s+\[)[ xX](\])/, `$1${done ? "x" : " "}$2`) : text);
 }
 var childIndent = "    ";
-function outerIndent(raw) {
+function outerIndent(raw, fallback = childIndent) {
+  var _a;
   const children = raw.slice(1).filter((line) => line.trim());
   if (children.length && children.every((line) => line.startsWith("	"))) return "	";
-  return children.some((line) => /^ {1,3}\S/.test(line)) ? "  " : childIndent;
+  const spaces = children.map((line) => {
+    var _a2;
+    return (_a2 = line.match(/^ {2,}(?=\S)/)) == null ? void 0 : _a2[0];
+  }).filter((s) => !!s);
+  return spaces.reduce((a, b) => a.length <= b.length ? a : b, (_a = spaces[0]) != null ? _a : fallback);
 }
-function nestedLines(markdown, raw = []) {
+function nestedLines(markdown, raw = [], unit = childIndent) {
   const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
   while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
   if (!lines.some((line) => line.trim())) return [];
-  const indent = outerIndent(raw);
+  const indent = outerIndent(raw, unit);
   return lines.map((line) => line.trim() ? indent + line : "");
 }
 function nestedDraft(raw) {
@@ -1759,14 +1764,14 @@ function remainingPattern(rule, date) {
   if (!validOccurrence(rule, date)) throw new Error("Choose a date in the current schedule.");
   return { ...rule, count: rule.count ? rule.count - occurrenceNumber(rule, date) + 1 : void 0 };
 }
-function splitSeries(edit, start, pattern, task, format, nested) {
+function splitSeries(edit, start, pattern, task, format, nested, unit) {
   const { snapshot, date, rule } = edit;
   const chain = history(snapshot.rules, rule);
   if (chain.some((r) => r.pending)) throw new Error("Review recovery before editing this series.");
   if (rule.stop || snapshot.rules.some((r) => r.previous === rule.id)) throw new Error("Choose the current segment of the series.");
   if (start < date) throw new Error("The new schedule cannot start before " + date + ".");
   const raw = editedLines(rule.template, { ...task, done: false }, "24h", task.plainBullet ? "bullet" : "checkbox");
-  if (nested !== void 0) raw.splice(1, raw.length - 1, ...nestedLines(nested, raw));
+  if (nested !== void 0) raw.splice(1, raw.length - 1, ...nestedLines(nested, raw, unit));
   const id = crypto.randomUUID();
   const { block, rule: successor } = seriesBlock(pattern, { id, date: start }, raw);
   const closed = changeSchedule(snapshot.text, { id: rule.id, date }, "stop");
@@ -2895,6 +2900,15 @@ var weeklyKey = (start) => `weekly:${start}`;
 var isWeeklyKey = (key2) => key2.startsWith("weekly:");
 var endpointDate = (key2) => isWeeklyKey(key2) ? key2.slice(7) : key2;
 
+// src/integrations/indentation.ts
+function editorIndent(vault) {
+  var _a, _b;
+  const config = vault;
+  const size = (_a = config == null ? void 0 : config.getConfig) == null ? void 0 : _a.call(config, "tabSize");
+  const width = typeof size === "number" && Number.isInteger(size) && size >= 2 && size <= 16 ? size : 4;
+  return { width, unit: ((_b = config == null ? void 0 : config.getConfig) == null ? void 0 : _b.call(config, "useTab")) === true ? "	" : " ".repeat(width) };
+}
+
 // src/ui/confirm-note.ts
 var import_obsidian8 = require("obsidian");
 function confirmDailyNoteCreation(app, date, journal, kind = "daily") {
@@ -3303,7 +3317,7 @@ ${this.data.weekStartsOn}`;
   appendRepeatRule({ path }, link, pattern, item, nested) {
     return this.writeSeries(async (file) => {
       const parent = item.allDay ? "- [ ] " + item.name : serializeNoteBlock(item, "24h", item.plainBullet ? "bullet" : "checkbox");
-      const { block, rule } = seriesBlock(pattern, link, [parent, ...nestedLines(nested)]);
+      const { block, rule } = seriesBlock(pattern, link, [parent, ...nestedLines(nested, [], editorIndent(this.app.vault).unit)]);
       const vault = this.app.vault;
       await vault.process(file, (text) => {
         if (file.path !== path || ruleFile(vault, this.data).path !== path) {
@@ -3314,7 +3328,7 @@ ${this.data.weekStartsOn}`;
     });
   }
   reviseSeries(edit, start, pattern, task, nested) {
-    return this.updateSeries(edit.snapshot, async () => splitSeries(edit, start, pattern, task, this.data, nested));
+    return this.updateSeries(edit.snapshot, async () => splitSeries(edit, start, pattern, task, this.data, nested, editorIndent(this.app.vault).unit));
   }
   manageDate(edit, action) {
     const { snapshot, rule, date } = edit;
@@ -3461,7 +3475,7 @@ ${this.data.weekStartsOn}`;
           if (conflict) throw new Error("That time is occupied. Choose another time.");
         }
         const raw = !change ? null : entry && child ? toggleChild(entry.raw, child.line, child.done) : entry ? editedLines(entry, change, clockFormat, format) : change.allDay ? [`- [${change.done ? "x" : " "}] ${change.name.replace(/\s+/g, " ").trim()}`] : [serializeNoteBlock(change, clockFormat, format)];
-        if (raw && nested !== void 0) raw.splice(1, raw.length - 1, ...nestedLines(nested, raw));
+        if (raw && nested !== void 0) raw.splice(1, raw.length - 1, ...nestedLines(nested, raw, editorIndent(this.app.vault).unit));
         let updated;
         if (from === to && entry) {
           const section = sectionLines(splitEol(sourceText).lines, heading2);
@@ -4958,8 +4972,10 @@ function timedAllDayHover(doc, drop, days) {
 }
 
 // src/ui/nested-editor.ts
+var editorIndentDefaults = { unit: "    ", width: 4 };
 var NestedDraft = class {
-  constructor(text) {
+  constructor(text, indentStyle = editorIndentDefaults) {
+    this.indentStyle = indentStyle;
     this.prefix = [];
     this.rows = [];
     if (!text) return;
@@ -4972,7 +4988,7 @@ var NestedDraft = class {
     });
   }
   depth(i) {
-    return this.rows[i].indent.replace(/\t/g, "    ").length;
+    return this.rows[i].indent.replace(/\t/g, " ".repeat(this.indentStyle.width)).length;
   }
   end(i) {
     let end = i + 1;
@@ -4982,11 +4998,14 @@ var NestedDraft = class {
   text() {
     return [...this.prefix, ...this.rows.flatMap((row) => [row.dirty ? `${row.indent}${row.marker} ${row.checked === void 0 ? "" : `[${row.checked ? "x" : " "}] `}${row.text}` : row.raw, ...row.tail])].join("\n");
   }
-  shift(from, to, delta) {
+  shift(from, to, target) {
+    const prefix = this.rows[from].indent;
+    if (prefix === target) return;
+    const rebase = (line) => line.startsWith(prefix) ? target + line.slice(prefix.length) : line;
     for (let i = from; i < to; i++) {
       const row = this.rows[i];
-      row.indent = " ".repeat(Math.max(0, this.depth(i) + delta));
-      row.tail = row.tail.map((line) => !line.trim() ? line : delta >= 0 ? " ".repeat(delta) + line : line.replace(new RegExp(`^ {0,${-delta}}`), ""));
+      row.indent = rebase(row.indent);
+      row.tail = row.tail.map((line) => line.trim() ? rebase(line) : line);
       row.dirty = true;
     }
   }
@@ -5006,7 +5025,7 @@ var NestedDraft = class {
     const end = this.end(from);
     if (target >= from && target < end) return false;
     let at = after ? this.end(target) : target;
-    this.shift(from, end, this.depth(target) - this.depth(from));
+    this.shift(from, end, this.rows[target].indent);
     const group = this.rows.splice(from, end - from);
     if (at > from) at -= group.length;
     this.rows.splice(at, 0, ...group);
@@ -5031,18 +5050,18 @@ var NestedDraft = class {
   }
   indent(i, out = false) {
     const depth = this.depth(i);
-    let delta;
+    let target;
     if (out) {
       let parent = i - 1;
       while (parent >= 0 && this.depth(parent) >= depth) parent--;
-      delta = (parent < 0 ? 0 : this.depth(parent)) - depth;
+      target = parent < 0 ? "" : this.rows[parent].indent;
     } else {
       const previous = this.sibling(i, -1);
       if (previous < 0) return false;
-      delta = previous + 1 < i ? this.depth(previous + 1) - depth : childIndent.length;
+      target = previous + 1 < i ? this.rows[previous + 1].indent : this.rows[previous].indent + this.indentStyle.unit;
     }
-    if (!delta) return false;
-    this.shift(i, this.end(i), delta);
+    if (target === this.rows[i].indent) return false;
+    this.shift(i, this.end(i), target);
     return true;
   }
 };
@@ -5054,7 +5073,7 @@ var NestedEditor = class {
     this.suggestions = [];
     this.undo = [];
     this.disposed = false;
-    this.model = new NestedDraft(text);
+    this.model = new NestedDraft(text, editorIndent(this.app.vault));
     this.render();
   }
   get itemCount() {
@@ -5089,7 +5108,7 @@ var NestedEditor = class {
     undo.onclick = () => {
       const text = this.undo.pop();
       if (text !== void 0) {
-        this.model = new NestedDraft(text);
+        this.model = new NestedDraft(text, editorIndent(this.app.vault));
         this.commit();
         this.render();
       }
@@ -5129,12 +5148,25 @@ var NestedEditor = class {
       input.oninput = () => change(input.value);
       this.suggestions.push(new NoteLinkSuggest(this.app, input, change));
       input.addEventListener("keydown", (event) => {
-        var _a2, _b;
-        if (event.key !== "Enter" || event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+        var _a2, _b, _c;
+        if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (event.key === "Tab") {
+          const before = this.model.text();
+          if (!this.model.indent(i, event.shiftKey)) return;
+          event.preventDefault();
+          event.stopPropagation();
+          const start = input.selectionStart, end = input.selectionEnd;
+          this.undo.push(before);
+          this.commit();
+          this.render(i);
+          (_a2 = this.host.querySelectorAll(".tasktime-nested-text")[i]) == null ? void 0 : _a2.setSelectionRange(start, end);
+          return;
+        }
+        if (event.key !== "Enter" || event.shiftKey) return;
         event.preventDefault();
         event.stopPropagation();
         this.undo.push(this.model.text());
-        const next2 = this.model.split(i, (_a2 = input.selectionStart) != null ? _a2 : row.text.length, (_b = input.selectionEnd) != null ? _b : row.text.length);
+        const next2 = this.model.split(i, (_b = input.selectionStart) != null ? _b : row.text.length, (_c = input.selectionEnd) != null ? _c : row.text.length);
         this.commit();
         this.render(next2);
         const field2 = this.host.querySelector(`[data-row="${next2}"] .tasktime-nested-text`);
@@ -6270,18 +6302,21 @@ var MAX_ZOOM = 4;
 function clampZoom(value) {
   return Number.isFinite(value) ? Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, value)) : 1;
 }
-function loadZoom(app, mode) {
+function zoomKey(mode, mobile) {
+  return mobile ? `tasktime:zoom:mobile:${mode}` : `tasktime:zoom:${mode}`;
+}
+function loadZoom(app, mode, mobile = false) {
   const fallback = mode === "day" ? DAY_DEFAULT_ZOOM : 1;
   try {
-    const saved = app == null ? void 0 : app.loadLocalStorage(`tasktime:zoom:${mode}`);
+    const saved = app == null ? void 0 : app.loadLocalStorage(zoomKey(mode, mobile));
     return typeof saved === "number" && Number.isFinite(saved) && saved > 0 ? clampZoom(saved) : fallback;
   } catch (e) {
     return fallback;
   }
 }
-function saveZoom(app, mode, value) {
+function saveZoom(app, mode, value, mobile = false) {
   try {
-    app == null ? void 0 : app.saveLocalStorage(`tasktime:zoom:${mode}`, value);
+    app == null ? void 0 : app.saveLocalStorage(zoomKey(mode, mobile), value);
   } catch (e) {
   }
 }
@@ -7856,7 +7891,7 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
         tile.addClass("is-current");
         const fraction = (now - start) / duration2;
         const position = 100 * fraction + "%";
-        tile.style.setProperty("--tt-now", position);
+        tile.style.setProperty("--tt-now-position", position);
         if (o.blockShape === "circle") {
           tile.style.setProperty("--tt-rim", 100 * (0.5 - Math.sqrt(fraction * (1 - fraction))) + "%");
         }
@@ -14321,6 +14356,7 @@ function timelineScrollFor(minute, viewportWidth, trackWidth = 1440) {
 var VIEW_TYPE = "tasktime-view";
 var TaskTimeView = class extends import_obsidian33.ItemView {
   constructor(leaf, plugin) {
+    var _a;
     super(leaf);
     this.plugin = plugin;
     this.headerInUse = false;
@@ -14363,8 +14399,9 @@ var TaskTimeView = class extends import_obsidian33.ItemView {
     this.weekScroll = null;
     this.horizontalWeekScroll = null;
     this.horizontalWeekTop = 0;
-    this.dayZoom = loadZoom(plugin.app, "day");
-    this.weekZoom = loadZoom(plugin.app, "week");
+    this.mobileZoom = mobileUI((_a = this.contentEl) == null ? void 0 : _a.ownerDocument);
+    this.dayZoom = loadZoom(plugin.app, "day", this.mobileZoom);
+    this.weekZoom = loadZoom(plugin.app, "week", this.mobileZoom);
   }
   get zoom() {
     return this.mode === "day" ? this.dayZoom : this.weekZoom;
@@ -15205,7 +15242,7 @@ var TaskTimeView = class extends import_obsidian33.ItemView {
       layout === "vertical" ? verticalScale(next) : next
     );
     this.zoom = next;
-    saveZoom(this.plugin.app, this.mode, next);
+    saveZoom(this.plugin.app, this.mode, next, this.mobileZoom);
     this.centerTimeline = false;
     this.render();
     this.contentEl.querySelectorAll(selector).forEach((el) => {

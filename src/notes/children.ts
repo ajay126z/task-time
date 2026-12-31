@@ -35,17 +35,18 @@ export const childIndent = "    ";
 
 // Infer the outer level once so a deeper four-space line in a legacy list
 // keeps its two-space offset relative to a two-space sibling.
-function outerIndent(raw: string[]) {
+function outerIndent(raw: string[], fallback = childIndent) {
   const children = raw.slice(1).filter(line => line.trim());
   if (children.length && children.every(line => line.startsWith("\t"))) return "\t";
-  return children.some(line => /^ {1,3}\S/.test(line)) ? "  " : childIndent;
+  const spaces = children.map(line => line.match(/^ {2,}(?=\S)/)?.[0]).filter((s): s is string => !!s);
+  return spaces.reduce((a, b) => a.length <= b.length ? a : b, spaces[0] ?? fallback);
 }
 
-export function nestedLines(markdown: string, raw: string[] = []): string[] {
+export function nestedLines(markdown: string, raw: string[] = [], unit = childIndent): string[] {
   const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
   while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
   if (!lines.some(line => line.trim())) return [];
-  const indent = outerIndent(raw);
+  const indent = outerIndent(raw, unit);
   return lines.map(line => line.trim() ? indent + line : "");
 }
 

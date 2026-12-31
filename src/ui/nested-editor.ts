@@ -1,14 +1,15 @@
 import { confirmAction } from "./confirm-action";
 import type { App } from "obsidian";
-import { childIndent } from "../notes/children";
+import { editorIndent } from "../integrations/indentation";
 import { fencedLines } from "../notes/note";
 import { NoteLinkSuggest } from "./note-link-suggest";
 import { scrollDragPane } from "./calendar/all-day-drag";
+const editorIndentDefaults = { unit: "    ", width: 4 };
 export interface NestedRow { indent: string; marker: string; checked?: boolean; text: string; raw: string; tail: string[]; dirty?: boolean }
 export class NestedDraft {
   prefix: string[] = [];
   rows: NestedRow[] = [];
-  constructor(text: string) {
+  constructor(text: string, private readonly indentStyle = editorIndentDefaults) {
     if (!text) return;
     const lines = text.split("\n"), fenced = fencedLines(lines.map(line => line.trimStart()));
     lines.forEach((line, i) => {
@@ -17,14 +18,17 @@ export class NestedDraft {
       else (this.rows[this.rows.length - 1]?.tail ?? this.prefix).push(line);
     });
   }
-  depth(i: number) { return this.rows[i].indent.replace(/\t/g, "    ").length; }
+  depth(i: number) { return this.rows[i].indent.replace(/\t/g, " ".repeat(this.indentStyle.width)).length; }
   end(i: number) { let end = i + 1; while (end < this.rows.length && this.depth(end) > this.depth(i)) end++; return end; }
   text() { return [...this.prefix, ...this.rows.flatMap(row => [row.dirty ? `${row.indent}${row.marker} ${row.checked === undefined ? "" : `[${row.checked ? "x" : " "}] `}${row.text}` : row.raw, ...row.tail])].join("\n"); }
-  shift(from: number, to: number, delta: number) {
+  private shift(from: number, to: number, target: string) {
+    const prefix = this.rows[from].indent;
+    if (prefix === target) return;
+    const rebase = (line: string) => line.startsWith(prefix) ? target + line.slice(prefix.length) : line;
     for (let i = from; i < to; i++) {
       const row = this.rows[i];
-      row.indent = " ".repeat(Math.max(0, this.depth(i) + delta));
-      row.tail = row.tail.map(line => !line.trim() ? line : delta >= 0 ? " ".repeat(delta) + line : line.replace(new RegExp(`^ {0,${-delta}}`), ""));
+      row.indent = rebase(row.indent);
+      row.tail = row.tail.map(line => line.trim() ? rebase(line) : line);
       row.dirty = true;
     }
   }
@@ -38,7 +42,7 @@ export class NestedDraft {
     const end = this.end(from);
     if (target >= from && target < end) return false;
     let at = after ? this.end(target) : target;
-    this.shift(from, end, this.depth(target) - this.depth(from));
+    this.shift(from, end, this.rows[target].indent);
     const group = this.rows.splice(from, end - from);
     if (at > from) at -= group.length;
     this.rows.splice(at, 0, ...group); return true;
@@ -54,19 +58,19 @@ export class NestedDraft {
   }
   indent(i: number, out = false) {
     const depth = this.depth(i);
-    let delta: number;
+    let target: string;
     if (out) {
       let parent = i - 1;
       while (parent >= 0 && this.depth(parent) >= depth) parent--;
-      delta = (parent < 0 ? 0 : this.depth(parent)) - depth;
+      target = parent < 0 ? "" : this.rows[parent].indent;
     } else {
       const previous = this.sibling(i, -1);
       if (previous < 0) return false;
       // Align with existing children when indenting under a legacy sibling.
-      delta = previous + 1 < i ? this.depth(previous + 1) - depth : childIndent.length;
+      target = previous + 1 < i ? this.rows[previous + 1].indent : this.rows[previous].indent + this.indentStyle.unit;
     }
-    if (!delta) return false;
-    this.shift(i, this.end(i), delta); return true;
+    if (target === this.rows[i].indent) return false;
+    this.shift(i, this.end(i), target); return true;
   }
 }
 /** Draft-only editor. Persisting the parent remains the modal's guarded Save operation. */
@@ -77,7 +81,7 @@ export class NestedEditor {
   private cancelDrag?: () => void;
   private disposed = false;
   constructor(private app: App, private host: HTMLElement, text: string, private changed: (text: string) => void) {
-    this.model = new NestedDraft(text); this.render();
+    this.model = new NestedDraft(text, editorIndent(this.app.vault)); this.render();
   }
   get itemCount() { return this.model.rows.length; }
   private commit() { this.changed(this.model.text()); }
@@ -95,7 +99,7 @@ export class NestedEditor {
     }
     const undo = toolbar.createEl("button", { text: "Undo", attr: { "aria-label": "Undo list change" } });
     undo.disabled = !this.undo.length;
-    undo.onclick = () => { const text = this.undo.pop(); if (text !== undefined) { this.model = new NestedDraft(text); this.commit(); this.render(); } };
+    undo.onclick = () => { const text = this.undo.pop(); if (text !== undefined) { this.model = new NestedDraft(text, editorIndent(this.app.vault)); this.commit(); this.render(); } };
     if (this.model.prefix.length || this.model.rows.some(row => row.tail.some(line => line.trim()))) this.host.createDiv({ cls: "tasktime-hint", text: "Additional note content is preserved with its item. Edit that content in the note." });
     const list = this.host.createDiv({ cls: "tasktime-nested-rows" });
     if (!this.model.rows.length) list.createDiv({ cls: "tasktime-hint", text: "Add a subtask or bullet to get started." });
@@ -115,7 +119,18 @@ export class NestedEditor {
       input.oninput = () => change(input.value);
       this.suggestions.push(new NoteLinkSuggest(this.app, input, change));
       input.addEventListener("keydown", event => {
-        if (event.key !== "Enter" || event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+        if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (event.key === "Tab") {
+          const before = this.model.text();
+          if (!this.model.indent(i, event.shiftKey)) return;
+          event.preventDefault(); event.stopPropagation();
+          const start = input.selectionStart, end = input.selectionEnd;
+          this.undo.push(before);
+          this.commit(); this.render(i);
+          this.host.querySelectorAll<HTMLInputElement>(".tasktime-nested-text")[i]?.setSelectionRange(start, end);
+          return;
+        }
+        if (event.key !== "Enter" || event.shiftKey) return;
         event.preventDefault(); event.stopPropagation();
         this.undo.push(this.model.text());
         const next = this.model.split(i, input.selectionStart ?? row.text.length, input.selectionEnd ?? row.text.length);

@@ -168,3 +168,17 @@ it("validates stored zoom and keeps controls usable when local storage fails", (
   expect(loadZoom(host, "week")).toBe(1);
   expect(() => saveZoom(host, "day", 0.75)).not.toThrow();
 });
+
+it("keeps Day and Week zoom independent across desktop and mobile in one vault", () => {
+  const values = new Map([["tasktime:zoom:day", 2]]);
+  const app = { loadLocalStorage: (key: string) => values.get(key),
+    saveLocalStorage: (key: string, value: number) => values.set(key, value) } as never;
+  expect(loadZoom(app, "day", true)).toBe(0.5);
+  saveZoom(app, "day", 0.75, true);
+  saveZoom(app, "week", 3, false);
+  saveZoom(app, "week", 1.25, true);
+  expect(loadZoom(app, "day", false)).toBe(2);
+  expect(loadZoom(app, "day", true)).toBe(0.75);
+  expect(loadZoom(app, "week", false)).toBe(3);
+  expect(loadZoom(app, "week", true)).toBe(1.25);
+});

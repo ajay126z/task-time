@@ -2494,7 +2494,7 @@ module.exports = class DesktopQA extends Plugin {
       await until(() => !dialog.contentEl.isConnected);
       assert.ok((await read("Rules.md")).includes("Edit while creating a rule\n\n---\n\n### Team meeting\n\n```tasktime-repeat"));
       await until(async () => (await read("Rules.md")).includes("id: team-meeting"));
-      assert.ok((await read("Rules.md")).includes("days: MO,WE,FR\n\n- 09:00 - 09:30 Team meeting\n    - Review agenda"));
+      assert.ok((await read("Rules.md")).includes("days: MO,WE,FR\n\n- 09:00 - 09:30 Team meeting\n" + (vault.getConfig("useTab") ? "\t" : " ".repeat(vault.getConfig("tabSize"))) + "- Review agenda"));
       assert.deepEqual(files(), before);
       pass("Create repeat rule command writes only the requested Markdown block");
       assert.equal(plan(4).length, 0);

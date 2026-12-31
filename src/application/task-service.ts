@@ -11,6 +11,7 @@ import { endpointDate, isWeeklyKey, weekDays, weeklyKey, weekStart } from "../do
 import { createNoteFor, findDailyNote } from "../integrations/daily";
 import { journalPeriod } from "../integrations/journals";
 import { weeklyNote } from "../integrations/weekly-notes";
+import { editorIndent } from "../integrations/indentation";
 import { nestedDraft, nestedLines, toggleChild } from "../notes/children";
 import { sectionLines, serializeNoteBlock, splitEol } from "../notes/note";
 import type { NoteEntry } from "../notes/note-store";
@@ -356,7 +357,7 @@ export class TaskService {
   appendRepeatRule({ path }: Pick<SeriesSnapshot, "path">, link: OccurrenceRef, pattern: Pattern, item: Omit<Activity, "id">, nested: string) {
     return this.writeSeries(async file => {
       const parent = item.allDay ? "- [ ] " + item.name : serializeNoteBlock(item, "24h", item.plainBullet ? "bullet" : "checkbox");
-      const { block, rule } = seriesBlock(pattern, link, [parent, ...nestedLines(nested)]);
+      const { block, rule } = seriesBlock(pattern, link, [parent, ...nestedLines(nested, [], editorIndent(this.app.vault).unit)]);
       const vault = this.app.vault;
       await vault.process(file, text => {
         if (file.path !== path || ruleFile(vault, this.data).path !== path) {
@@ -368,7 +369,7 @@ export class TaskService {
   }
 
   reviseSeries(edit: SeriesEdit, start: string, pattern: Pattern, task: Activity, nested?: string) {
-    return this.updateSeries(edit.snapshot, async () => splitSeries(edit, start, pattern, task, this.data, nested));
+    return this.updateSeries(edit.snapshot, async () => splitSeries(edit, start, pattern, task, this.data, nested, editorIndent(this.app.vault).unit));
   }
 
   manageDate(edit: SeriesEdit, action: "skip" | "undo" | "stop") {
@@ -516,7 +517,7 @@ export class TaskService {
           : entry ? editedLines(entry, change, clockFormat, format)
           : change.allDay ? [`- [${change.done ? "x" : " "}] ${change.name.replace(/\s+/g, " ").trim()}`]
           : [serializeNoteBlock(change, clockFormat, format)];
-        if (raw && nested !== undefined) raw.splice(1, raw.length - 1, ...nestedLines(nested, raw));
+        if (raw && nested !== undefined) raw.splice(1, raw.length - 1, ...nestedLines(nested, raw, editorIndent(this.app.vault).unit));
         let updated: string;
         if (from === to && entry) {
           const section = sectionLines(splitEol(sourceText).lines, heading);

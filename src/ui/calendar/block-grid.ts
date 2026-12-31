@@ -172,7 +172,7 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
         tile.addClass("is-current");
         const fraction = (now - start) / duration;
         const position = (100 * fraction) + "%";
-        tile.style.setProperty("--tt-now", position);
+        tile.style.setProperty("--tt-now-position", position);
         if (o.blockShape === "circle") {
           // The position on the time axis is fixed. Follow the near semicircle.
           tile.style.setProperty("--tt-rim", 100 * (0.5 - Math.sqrt(fraction * (1 - fraction))) + "%");

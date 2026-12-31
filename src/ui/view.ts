@@ -47,6 +47,7 @@ export class TaskTimeView extends ItemView {
   private mobileLayoutAction?: HTMLElement;
   private headerInUse = false;
   private disposed = false;
+  private readonly mobileZoom: boolean;
   private dayZoom: number;
   private weekZoom: number;
   private get zoom() { return this.mode === "day" ? this.dayZoom : this.weekZoom; }
@@ -132,8 +133,9 @@ export class TaskTimeView extends ItemView {
 
   constructor(leaf: WorkspaceLeaf, private plugin: TaskTimePlugin) {
     super(leaf);
-    this.dayZoom = loadZoom(plugin.app, "day");
-    this.weekZoom = loadZoom(plugin.app, "week");
+    this.mobileZoom = mobileUI(this.contentEl?.ownerDocument);
+    this.dayZoom = loadZoom(plugin.app, "day", this.mobileZoom);
+    this.weekZoom = loadZoom(plugin.app, "week", this.mobileZoom);
   }
 
   private get renderContext(): PlannerContext {
@@ -748,7 +750,7 @@ export class TaskTimeView extends ItemView {
       layout === "vertical" ? verticalScale(this.zoom) : this.zoom,
       layout === "vertical" ? verticalScale(next) : next);
     this.zoom = next;
-    saveZoom(this.plugin.app, this.mode, next);
+    saveZoom(this.plugin.app, this.mode, next, this.mobileZoom);
     this.centerTimeline = false;
     this.render();
     this.contentEl.querySelectorAll<HTMLElement>(selector).forEach((el) => {

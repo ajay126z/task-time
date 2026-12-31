@@ -650,7 +650,7 @@ describe("Blocks calendar", () => {
   it.each([false, true])("balances shaped grids and places the minute marker on the circle rim (week %s)", weekly => {
     const { root, col } = grid(weekly, [], { blockShape: "circle", showBlockProgress: false });
     const tile = col.children[0];
-    const x = parseFloat(tile.style["--tt-now"]) / 100;
+    const x = parseFloat(tile.style["--tt-now-position"]) / 100;
     const y = parseFloat(tile.style["--tt-rim"]) / 100;
     expect(x).toBeCloseTo(10 / (weekly ? 60 : 15));
     expect(Math.hypot(x - 0.5, y - 0.5)).toBeCloseTo(0.5);
@@ -698,7 +698,7 @@ describe("Blocks calendar", () => {
     const tile = f.col.children[0], button = tile.children[0];
     expect(tile.classList.contains("is-current")).toBe(true);
     expect(tile.style["--tt-progress"]).toBeUndefined();
-    expect(parseFloat(tile.style["--tt-now"])).toBeCloseTo(100 * 10 / (weekly ? 60 : 15));
+    expect(parseFloat(tile.style["--tt-now-position"])).toBeCloseTo(100 * 10 / (weekly ? 60 : 15));
     expect(tile.querySelector(".tasktime-block-label")).toBeNull();
     expect(button.attrs["aria-label"]).toContain(source.name);
     button.onclick!({ detail: 0 });
@@ -819,7 +819,7 @@ describe("Blocks calendar", () => {
   it("scales elapsed shading to the occupied portion without changing the current minute", () => {
     const { col } = grid(true, [{ ...source, start: 520, duration: 20 }]);
     const tile = col.children[0];
-    expect(parseFloat(tile.style["--tt-now"])).toBeCloseTo(100 / 6);
+    expect(parseFloat(tile.style["--tt-now-position"])).toBeCloseTo(100 / 6);
     expect(tile.querySelector(".tasktime-block-task")?.style["--tt-progress"]).toBe("25%");
   });
 

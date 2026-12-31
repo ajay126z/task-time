@@ -1164,20 +1164,32 @@
 .tasktime-block-grid:not(.tasktime-shape-rectangle) .tasktime-block-tile.is-single button { border-radius: inherit; }
 .tasktime-block-grid .tasktime-block-tile button.tasktime-block-remainder.is-outside, .tasktime-block-tile.is-outside { background: var(--background-modifier-hover); }
 .tasktime-block-tile.is-elapsed { --tt-progress: 100%; }
-/* Mark the minute at the edge so the current tile cannot frame a longer title. */
+/* Time runs across Day tiles and down Week tiles. */
 .tasktime-block-tile.is-current { position: relative; }
+.tasktime-block-tile.is-current::before,
+.tasktime-block-tile.is-current::after {
+  content: ""; position: absolute; z-index: 2; pointer-events: none; background: var(--tt-now);
+}
 .tasktime-block-tile.is-current::before {
-  content: ""; position: absolute; z-index: 2; pointer-events: none;
-  width: 6px; height: 6px; border-radius: 50%; background: var(--interactive-accent);
+  width: 7px; height: 7px; border-radius: 50%; transform: translate(-50%, -50%);
   box-shadow: 0 0 0 1px var(--background-primary);
 }
-.tasktime-block-grid[data-period="week"] .is-current.tasktime-block-tile::before {
-  left: var(--tt-rim, 1px); top: var(--tt-now); transform: translate(-50%, -50%);
+.tasktime-block-grid[data-period="week"] .tasktime-block-tile.is-current::before {
+  left: var(--tt-rim, 1px); top: var(--tt-now-position);
 }
-.tasktime-block-grid[data-period="day"] .is-current.tasktime-block-tile::before {
-  top: var(--tt-rim, 1px); left: var(--tt-now); transform: translate(-50%, -50%);
+.tasktime-block-grid[data-period="week"] .tasktime-block-tile.is-current::after {
+  top: var(--tt-now-position); left: var(--tt-rim, 0px); right: var(--tt-rim, 0px);
+  height: 2px; transform: translateY(-50%);
 }
-.tasktime-block-tile.is-current:is(.is-block-invalid, .is-block-preview, .is-selected, .tasktime-all-day-drop-target)::before { display: none; }
+.tasktime-block-grid[data-period="day"] .tasktime-block-tile.is-current::before {
+  top: var(--tt-rim, 1px); left: var(--tt-now-position);
+}
+.tasktime-block-grid[data-period="day"] .tasktime-block-tile.is-current::after {
+  left: var(--tt-now-position); top: var(--tt-rim, 0px); bottom: var(--tt-rim, 0px);
+  width: 2px; transform: translateX(-50%);
+}
+.tasktime-block-tile.is-current:is(.is-block-invalid, .is-block-preview, .is-selected, .tasktime-all-day-drop-target)::before,
+.tasktime-block-tile.is-current:is(.is-block-invalid, .is-block-preview, .is-selected, .tasktime-all-day-drop-target)::after { display: none; }
 .tasktime-block-tile button {
   display: block; flex: 1 1 0; min-width: 0; height: 100%; padding: 0 2px;
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer;

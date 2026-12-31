@@ -11,20 +11,25 @@ export function clampZoom(value: number): number {
 }
 type ZoomMode = "day" | "week";
 
+// Retain existing desktop preferences. Mobile starts with its own defaults.
+function zoomKey(mode: ZoomMode, mobile: boolean) {
+  return mobile ? `tasktime:zoom:mobile:${mode}` : `tasktime:zoom:${mode}`;
+}
+
 // Each device can use its own scale without writing plugin settings during a pinch.
-export function loadZoom(app: App | undefined, mode: ZoomMode): number {
+export function loadZoom(app: App | undefined, mode: ZoomMode, mobile = false): number {
   const fallback = mode === "day" ? DAY_DEFAULT_ZOOM : 1;
   try {
-    const saved: unknown = app?.loadLocalStorage(`tasktime:zoom:${mode}`);
+    const saved: unknown = app?.loadLocalStorage(zoomKey(mode, mobile));
     return typeof saved === "number" && Number.isFinite(saved) && saved > 0 ? clampZoom(saved) : fallback;
   } catch {
     return fallback;
   }
 }
 
-export function saveZoom(app: App | undefined, mode: ZoomMode, value: number): void {
+export function saveZoom(app: App | undefined, mode: ZoomMode, value: number, mobile = false): void {
   try {
-    app?.saveLocalStorage(`tasktime:zoom:${mode}`, value);
+    app?.saveLocalStorage(zoomKey(mode, mobile), value);
   } catch {
     // Keep zoom usable in this pane when local storage is unavailable.
   }
