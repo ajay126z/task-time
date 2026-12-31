@@ -19,8 +19,14 @@ export interface Activity {
   repeat?: { occurrence?: { id: string; date: string }; version?: string; nested?: string; description: string; conflict?: boolean };
 }
 export type Slot = Activity & { empty?: boolean };
+export const displayViews = { blocks: "Blocks", vertical: "Vertical calendar", horizontal: "Horizontal timeline", clock: "Clock", lists: "Task lists", focus: "Focus mode" };
+export type DisplayView = keyof typeof displayViews;
+export type ActivityDisplay = Pick<TaskTimeData, "blockLabelMode" | "blockTaskStatus" | "showBlockTags" | "showBlockEventDiamond" | "softenCompletedBlocks" | "strikeCompletedTitles">;
+
 /** The only values written to data.json. */
 export interface TaskTimeData {
+  strikeCompletedTitles: boolean;
+  activityDisplayOverrides: Partial<Record<DisplayView, ActivityDisplay>>;
   schemaVersion: number;
   activityTimerEnabled: boolean;
   activityTimerSync: boolean;

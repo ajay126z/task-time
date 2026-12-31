@@ -4,6 +4,7 @@ import { repeatNotePath } from "./repeat-path";
 import { DEFAULT_SLICES, parseSlices } from "../domain/day-slices";
 import { DEFAULT_WEEKEND } from "../domain/weekly";
 import { DEFAULT_HOURS, validHours } from "../domain/hours";
+import { displayViews, type ActivityDisplay, type DisplayView } from "./types";
 import type { BlockDuration, BlockRange, HeadingLevel, TaskTimeData } from "./types";
 import { DEFAULT_PRIORITY_TAGS } from "../domain/priority";
 export const DATA_VERSION = 9;
@@ -25,6 +26,32 @@ export function normalizeBlockLabelMode(value: unknown): TaskTimeData["blockLabe
 export function normalizeBlockTaskStatus(value: unknown): TaskTimeData["blockTaskStatus"] {
   return value === "checkbox" || value === "dot" || value === "none" ? value : "completed";
 }
+// Keep the original keys for saved Block preferences and older plugin versions.
+export function displaySettings(d: Partial<ActivityDisplay> & { showBlockLabels?: unknown }): ActivityDisplay {
+  return {
+    showBlockTags: d.showBlockTags === true,
+    blockLabelMode: d.blockLabelMode === undefined && d.showBlockLabels === false
+      ? "none" : normalizeBlockLabelMode(d.blockLabelMode),
+    blockTaskStatus: normalizeBlockTaskStatus(d.blockTaskStatus),
+    showBlockEventDiamond: d.showBlockEventDiamond === true,
+    softenCompletedBlocks: d.softenCompletedBlocks !== false,
+    strikeCompletedTitles: d.strikeCompletedTitles === true,
+  };
+}
+
+function displayOverrides(d: Partial<TaskTimeData>) {
+  const result: TaskTimeData["activityDisplayOverrides"] = {};
+  for (const view of Object.keys(displayViews) as DisplayView[]) {
+    const value = d.activityDisplayOverrides?.[view];
+    if (value && typeof value === "object" && !Array.isArray(value)) result[view] = displaySettings(value);
+  }
+  return result;
+}
+
+export function activityDisplay(d: TaskTimeData, view: DisplayView): ActivityDisplay {
+  return d.activityDisplayOverrides?.[view] ?? displaySettings(d);
+}
+
 export function normalizeBlockRange(value: unknown): BlockRange {
   return value === "day-hours" || value === "full-day" ? value : "calendar";
 }
@@ -111,14 +138,10 @@ export function configuration(raw: unknown): TaskTimeData {
     timeBlocksEnabled: d.timeBlocksEnabled === true,
     blockDensity: d.blockDensity === "compact" || d.blockDensity === "roomy" ? d.blockDensity : "standard",
     showPaintButton: d.showPaintButton !== false,
-    showBlockTags: d.showBlockTags === true,
-    blockLabelMode: d.blockLabelMode === undefined && d.showBlockLabels === false
-      ? "none" : normalizeBlockLabelMode(d.blockLabelMode),
-    blockTaskStatus: normalizeBlockTaskStatus(d.blockTaskStatus),
-    showBlockEventDiamond: d.showBlockEventDiamond === true,
+    ...displaySettings(d),
+    activityDisplayOverrides: displayOverrides(d),
     enableMinimalBlocks: d.enableMinimalBlocks === true,
     connectBlocks: d.connectBlocks !== false,
-    softenCompletedBlocks: d.softenCompletedBlocks !== false,
     showBlockProgress: d.showBlockProgress !== false,
     blockSpacing: d.blockSpacing === 4 || d.blockSpacing === 6 ? d.blockSpacing : 2,
     activityColorsEnabled: d.activityColorsEnabled === true,

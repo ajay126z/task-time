@@ -2,8 +2,9 @@ import { timerLabels } from "./timer-labels";
 import { dateKey, parseKey } from "../domain/plan";
 import { weekStart } from "../domain/weekly";
 import { resetGroup, type Section } from "./settings-sections";
+import { displayViews, type DisplayView } from "../core/types";
 import { AppearancePreviews } from "./appearance-preview";
-import { blockSettings, activitySettings } from "./block-settings";
+import { activityDisplaySettings, blockSettings, activitySettings } from "./block-settings";
 import { repeatSettings } from "./repeat-settings";
 import { parseSlices } from "../domain/day-slices";
 import { calendarPeriodLabels, CALENDAR_PERIODS, normalizeCyclePeriod, MAX_CYCLE_WEEKS, normalizeCycleWeeks, BLOCK_DURATIONS, normalizeBlockRange, normalizeBlockDuration, HEADING_LEVELS, normalizeHeadingLevel, normalizeWeekDaysShown, WEEK_DAY_COUNTS } from "../core/config";
@@ -211,6 +212,28 @@ export class TaskTimeSettingTab extends PluginSettingTab {
     });
 
     page(general, "Appearance", () => d.gridInterval + " min", "Tooltips, notifications, view controls and grid");
+    group("Activity display");
+    const scope = previews.view;
+    row("Configure appearance", scope === "all" ? "Shared defaults for all layouts. Custom layouts keep their own settings."
+      : "Preview and configure " + displayViews[scope] + ".", setting => {
+      setting.settingEl.addClass("tasktime-block-preview-row");
+      setting.addDropdown(dd => {
+        dd.addOption("all", "All views");
+        for (const key of Object.keys(displayViews) as DisplayView[]) {
+          dd.addOption(key, displayViews[key] + (d.activityDisplayOverrides[key] ? " · Custom" : ""));
+        }
+        dd.setValue(scope).onChange(value => {
+          previews.view = value as typeof previews.view;
+          this.update();
+        });
+      });
+      previews.mount("activity", setting);
+    });
+    activityDisplaySettings(this.plugin, row, scope, () => this.update(), () => {
+      previews.paint("activity");
+      previews.paint("blocks");
+      previews.paint("clock");
+    });
     group("Feedback");
     row("Show planner tooltips", "Show task and event details on hover or keyboard focus, plus hints on planner controls. Drag previews stay visible.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.showPlannerTooltips).onChange(async value => {

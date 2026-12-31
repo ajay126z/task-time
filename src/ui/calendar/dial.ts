@@ -1,3 +1,8 @@
+import { getIcon } from "obsidian";
+import { activityColor } from "../../domain/activity-colors";
+import { displayTaskName } from "../../domain/priority";
+import { indicator, blockInitials } from "../activity-display";
+import type { ActivityDisplay } from "../../core/types";
 import type { Activity, ActivityColor, Slot, TaskPriority, TaskTimeData } from "../../core/types";
 import { applyActivityTint, tintActivity } from "../activity-tint";
 import { mobileUI } from "../mobile";
@@ -42,7 +47,7 @@ const HALF = 720; // minutes on one dial
 const EDGE_MIN = 15; // grab within this many minutes of an edge to resize
 const DRAG_MIN = 2;
 
-export interface DialOptions {
+export interface DialOptions extends Partial<ActivityDisplay> {
   date?: string;
   pastDay?: boolean;
   trackActivity?: import("./activity-legend").TrackActivity;
@@ -375,18 +380,40 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
       path.setAttribute("aria-label", `${original.plainBullet ? "Event · " : ""}${original.name} ${label}`);
       if (o.trackActivity) applyActivityTint(path, o.trackActivity(path, original));
       else tintActivity(path, original.name, o.activityColors);
-      if (original.plainBullet) {
-        path.classList.toggle("is-event", true);
-        const [x, y] = pt((R_IN + R_OUT) / 2, slot.start + slot.duration / 2, cycle);
-        const r = Math.min(4, 0.4 * slot.duration * Math.PI * (R_IN + R_OUT) / cycle);
-        svg(el, "polygon", {
-          points: `${x},${y - r} ${x + r},${y} ${x},${y + r} ${x - r},${y}`,
-          class: "tasktime-dial-event", "aria-hidden": "true",
-        });
+      if (original.plainBullet) path.classList.toggle("is-event", true);
+      if (o.blockLabelMode !== "none") {
+        const mid = slot.start + slot.duration / 2;
+        const radius = (R_IN + R_OUT) / 2;
+        const length = 2 * Math.PI * radius * slot.duration / cycle;
+        const status = indicator(original, o);
+        const rule = o.activityColors && activityColor(original.name, o.activityColors);
+        const icon = rule?.icon && o.blockLabelMode !== "text" && length >= 20 ? getIcon(rule.icon) : null;
+        // Space symbols along the arc so they stay upright even near noon.
+        const symbols = svg(el, "g", { class: "tt-clock-label", "aria-hidden": "true" });
+        const pair = !!status && length >= 36;
+        if (length >= 20 && (!status || pair)) {
+          const [x, y] = pt(radius, mid + (pair ? 8 * cycle / (2 * Math.PI * radius) : 0), cycle);
+          if (icon) {
+            const box = svg(symbols, "svg", { x: x - 7, y: y - 7, width: 14, height: 14, class: "tt-clock-symbol", "aria-hidden": "true" });
+            icon.setAttribute("width", "14");
+            icon.setAttribute("height", "14");
+            box.appendChild(icon);
+          } else {
+            const title = displayTaskName(original.name, o.priorityTags, original.plainBullet, o.activityColors, o.showBlockTags);
+            svg(symbols, "text", { x, y, class: "tt-clock-symbol" + (original.done && o.strikeCompletedTitles ? " tt-strike" : ""), "aria-hidden": "true" }).textContent = blockInitials(title);
+          }
+        }
+        if (status) {
+          const [x, y] = pt(radius, mid - (pair ? 8 * cycle / (2 * Math.PI * radius) : 0), cycle);
+          if (original.plainBullet) {
+            const r = Math.min(4, length / 3);
+            svg(symbols, "polygon", { points: `${x},${y - r} ${x + r},${y} ${x},${y + r} ${x - r},${y}`, class: "tasktime-dial-event" });
+          } else svg(symbols, "text", { x, y, class: "tt-clock-symbol" }).textContent = status;
+        }
       }
       bindTaskTooltip(path, original, label, o.priorityTags, o.activityColors);
       path.classList.toggle("is-past", taskIsPast(original, !!o.pastDay, o.nowMin));
-      if (original.done) path.classList.add("is-done");
+      if (original.done) path.classList.toggle("is-done", o.softenCompletedBlocks !== false);
       else if (o.nowMin !== null && o.nowMin >= original.start && o.nowMin < original.start + original.duration) path.classList.add("is-current");
       if (active) path.classList.add("is-dragging");
       if (active && !active.valid) path.classList.add("is-invalid-drop");

@@ -1537,6 +1537,7 @@ it("shows completion only for all-day checkboxes in timed bullet mode", () => {
   vi.stubGlobal("document", { activeElement: null });
   const data = configuration({ dayLayout: "circle", showDayTasks: true });
   const event = { id: "event", name: "Meeting", start: 540, duration: 30, plainBullet: true };
+  data.showBlockEventDiamond = true;
   data.timedTaskFormat = "bullet";
   const task = { id: "task", name: "Review", start: 0, duration: 0, allDay: true, done: true };
   const plugin = { data, getPlan: () => [event], getAllDay: () => [task] };

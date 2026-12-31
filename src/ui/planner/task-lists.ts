@@ -14,17 +14,19 @@ import type TaskTimePlugin from "../../main";
 import { bindAllDaySource, bindAllDayTarget } from "../calendar/all-day-drag";
 import { drawChildItems } from "../children-view";
 import { bindEntryKeys, bindTaskContext } from "../task-actions";
-import { renderTaskTitle } from "../task-links";
+import { calendarTitle, decorateTitle } from "../activity-display";
+import { activityDisplay } from "../../core/config";
 import type { PlannerContext } from "./context";
 type TaskListContext = Pick<PlannerContext, "displayedDays" | "plugin" | "date" | "mode" | "selectDate" | "hideAllDay" | "collapsedListDays" | "collapsedSchedules" | "collapsedAllDay" | "expandedAllDay" | "contentEl" | "render" | "busy" | "dirty" | "priorityTags" | "childDisclosure" | "weeklyTasksCollapsed">;
 
 /** Daily, weekly-note, and grouped task presentation; mutations stay in the plugin API. */
 export class PlannerTaskLists {
   constructor(private context: TaskListContext) { }
+  private get display() { return activityDisplay(this.context.plugin.data, "lists"); }
   private get colors() { return enabledActivityColors(this.context.plugin.data); }
   private eventMarker(row: HTMLElement) {
     row.addClass("is-event");
-    row.createSpan({ cls: "tasktime-event-marker", attr: { role: "img", "aria-label": "Event", title: "Event" } });
+    if (this.display.showBlockEventDiamond) row.createSpan({ cls: "tasktime-event-marker", attr: { role: "img", "aria-label": "Event", title: "Event" } });
   }
 
   drawPills(root: HTMLElement, plan: ReturnType<TaskTimePlugin["getPlan"]>, nowMin: number) {
@@ -44,8 +46,8 @@ export class PlannerTaskLists {
       } else card.createSpan({ cls: "tasktime-card-label", text: label });
       const title = card.createSpan({ cls: "tasktime-pill-name" });
       if (entry.plainBullet) card.addClass("is-event");
-      renderTaskTitle(title, displayTaskName(entry.name, this.context.priorityTags, entry.plainBullet, this.colors),
-        (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, this.context.date));
+      calendarTitle(title, entry, { ...this.display, priorityTags: this.context.priorityTags, activityColors: this.colors },
+        (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, this.context.date), true);
       card.createSpan({ cls: "tasktime-left", text: time });
     };
     if (current) row("Now", current, `${formatDuration(current.start + current.duration - nowMin)} left`);
@@ -104,8 +106,9 @@ export class PlannerTaskLists {
         if (!await this.context.plugin.markBlockDone(day, task.id, check.checked)) check.checked = !!task.done;
         check.disabled = false;
       };
-      const title = row.createSpan({ cls: task.done ? "tasktime-all-day-title is-done" : "tasktime-all-day-title" });
-      renderActivityLabel(title, displayTaskName(task.name, this.context.priorityTags, task.plainBullet), this.colors, (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, day));
+      const title = row.createSpan({ cls: task.done && this.display.softenCompletedBlocks ? "tasktime-all-day-title is-done" : "tasktime-all-day-title" });
+      renderActivityLabel(title, displayTaskName(task.name, this.context.priorityTags, task.plainBullet, undefined, this.display.showBlockTags), this.colors, (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, day));
+      decorateTitle(title, task, { ...this.display, activityColors: this.colors });
       const priority = !task.plainBullet && priorityFromTitle(task.name, this.context.priorityTags);
       if (priority) title.createSpan({ cls: "tasktime-priority", text: priority });
       if (task.repeat) title.title = task.repeat.description;
@@ -165,9 +168,10 @@ export class PlannerTaskLists {
         check.onclick = event => event.stopPropagation();
         check.onchange = () => void this.context.plugin.markWeeklyDone(start, task.id, check.checked);
       }
-      const title = row.createSpan({ cls: task.done ? "tasktime-weekly-title is-done" : "tasktime-weekly-title" });
+      const title = row.createSpan({ cls: task.done && this.display.softenCompletedBlocks ? "tasktime-weekly-title is-done" : "tasktime-weekly-title" });
       const tags = this.context.priorityTags;
-      renderActivityLabel(title, displayTaskName(task.name, tags, task.plainBullet), this.colors, (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, weeklyKey(start)));
+      renderActivityLabel(title, displayTaskName(task.name, tags, task.plainBullet, undefined, this.display.showBlockTags), this.colors, (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, weeklyKey(start)));
+      decorateTitle(title, task, { ...this.display, activityColors: this.colors });
       const priority = !task.plainBullet && tags && priorityFromTitle(task.name, tags);
       if (priority) title.createSpan({ cls: "tasktime-priority", text: priority });
       const plan = row.createEl("button", { attr: { "aria-label": `Choose a day for ${task.name}` } });
@@ -304,7 +308,7 @@ export class PlannerTaskLists {
       li.setAttribute("data-tt-slot", date + "/" + a.start);
       const tint = tintActivity(li, a.name, this.colors);
       markRepeat(li, a);
-      if (a.done) li.addClass("is-done");
+      if (a.done && this.display.softenCompletedBlocks) li.addClass("is-done");
       if (date < dateKey(new Date()) || (nowMin !== null && a.start + a.duration <= nowMin)) li.addClass("is-past");
       if (a.plainBullet) this.eventMarker(li);
       else {
@@ -336,7 +340,9 @@ export class PlannerTaskLists {
           this.context.busy = busy; if (!busy && this.context.dirty) this.context.render();
         });
       }
-      renderActivityLabel(label.createSpan({ cls: "tasktime-item-name" }), displayTaskName(a.name, this.context.priorityTags, a.plainBullet), this.colors, (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, date));
+      const title = label.createSpan({ cls: "tasktime-item-name" });
+      renderActivityLabel(title, displayTaskName(a.name, this.context.priorityTags, a.plainBullet, undefined, this.display.showBlockTags), this.colors, (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, date));
+      decorateTitle(title, a, { ...this.display, activityColors: this.colors });
       const priority = !a.plainBullet && priorityFromTitle(a.name, this.context.priorityTags);
       if (priority) label.createSpan({ cls: "tasktime-priority", text: priority, attr: { "aria-label": `${priority} priority` } });
       const time = li.createSpan({

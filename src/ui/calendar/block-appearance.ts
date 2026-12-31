@@ -1,26 +1,9 @@
+import { indicator, blockInitials } from "../activity-display";
+export { blockInitials } from "../activity-display";
 import type { Activity, ActivityColor } from "../../core/types";
 import { addCategoryIcon } from "../category-icon";
 import { activityLegend } from "./activity-legend";
 import type { WeekViewOptions } from "./week";
-
-/** Use title words rather than tag paths or the target of an aliased wikilink. */
-export function blockInitials(title: string): string {
-  const clean = title.replace(/\[\[([^\]]+)\]\]/gu, (_, link: string) =>
-    link.split("|")[1] ?? link.split("/").pop() ?? link).replace(/(?:^|\s)#[^\s]+/gu, " ");
-  const words = clean.match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu);
-  if (!words) return Array.from(clean.trim() || title.trim())[0] ?? "";
-  return words.slice(0, 2).map(word => word.match(/^.\p{M}*/u)?.[0]).join("").toLocaleUpperCase();
-}
-
-function indicator(activity: Activity, options: WeekViewOptions) {
-  if (activity.plainBullet) return options.showBlockEventDiamond ? "◆" : "";
-  switch (options.blockTaskStatus) {
-    case "checkbox": return activity.done ? "☑" : "☐";
-    case "dot": return activity.done ? "●" : "○";
-    case "none": return "";
-    default: return activity.done ? "✓" : "";
-  }
-}
 
 /** Attach the legend before measuring the grid so it shares the pane with the time axis. */
 export function blockAppearance(wrap: HTMLElement, o: WeekViewOptions, from: number, to: number) {
@@ -30,6 +13,7 @@ export function blockAppearance(wrap: HTMLElement, o: WeekViewOptions, from: num
     if (rule) button.style.setProperty("--tt-tint", rule.color);
     if (activity?.done && !activity.plainBullet) {
       button.addClass("is-block-done");
+      if (o.strikeCompletedTitles) button.addClass("tt-strike");
       if (o.softenCompletedBlocks !== false) button.addClass("is-block-softened");
     }
     return rule;

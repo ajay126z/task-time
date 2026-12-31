@@ -1,6 +1,7 @@
+import type { ActivityDisplay, DisplayView } from "../core/types";
 import { legendKey } from "./activity-tint";
 import type { Setting } from "obsidian";
-import { normalizeBlockLabelMode, normalizeBlockTaskStatus } from "../core/config";
+import { activityDisplay, normalizeBlockLabelMode, normalizeBlockTaskStatus } from "../core/config";
 import { categorySettings } from "./category-settings";
 import type { ActivityColor } from "../core/types";
 import type TaskTimePlugin from "../main";
@@ -34,45 +35,6 @@ export function blockSettings(plugin: TaskTimePlugin, row: Row, preview: () => v
   row("Connect consecutive blocks", "Join matching rectangles across a Day row or down a Week column. Each entry stays editable separately.", setting => {
     setting.addToggle(toggle => toggle.setValue(d.connectBlocks).onChange(async value => {
       d.connectBlocks = value;
-      preview();
-      await plugin.persist();
-    }));
-  });
-  row("Show tags in block titles", "Include tags and category names on Day and Week timelines and Blocks. Hiding them keeps colors, tooltips and Markdown unchanged.", setting => {
-    setting.addToggle(toggle => toggle.setValue(d.showBlockTags).onChange(async value => {
-      d.showBlockTags = value;
-      preview();
-      await plugin.persist();
-    }));
-  });
-  row("Block labels", "Choose titles and category icons for Day and Week tiles. None hides all labels and indicators.", setting => {
-    setting.addDropdown(dd => dd.addOption("icon", "Icon only").addOption("text", "Text only")
-      .addOption("both", "Icon and text").addOption("none", "None")
-      .setValue(d.blockLabelMode).onChange(async value => {
-        d.blockLabelMode = normalizeBlockLabelMode(value);
-        preview();
-        await plugin.persist();
-      }));
-  });
-  row("Task status indicator", "Mark completed tasks only, show both states, or hide task symbols. A filled dot means complete.", setting => {
-    setting.addDropdown(dd => dd.addOption("completed", "Completed only").addOption("checkbox", "Checkbox")
-      .addOption("dot", "Status dot").addOption("none", "None")
-      .setValue(d.blockTaskStatus).onChange(async value => {
-        d.blockTaskStatus = normalizeBlockTaskStatus(value);
-        preview();
-        await plugin.persist();
-      }));
-  });
-  row("Show event diamond", "Mark events with a diamond, independently of task status.", setting => {
-    setting.addToggle(toggle => toggle.setValue(d.showBlockEventDiamond).onChange(async value => {
-      d.showBlockEventDiamond = value;
-      preview();
-      await plugin.persist();
-    }));
-  });
-  row("Soften completed blocks", "Lighten the fill of completed tasks. Unfinished tasks keep their color even after their time has passed.", setting => {
-    setting.addToggle(toggle => toggle.setValue(d.softenCompletedBlocks).onChange(async value => {
-      d.softenCompletedBlocks = value;
       preview();
       await plugin.persist();
     }));
@@ -114,4 +76,89 @@ export function activitySettings(plugin: TaskTimePlugin, group: (name: string) =
     }));
   });
   categorySettings(plugin, row, save, refresh, preview);
+}
+
+export function activityDisplaySettings(plugin: TaskTimePlugin, row: Row, view: DisplayView | "all",
+  rebuild: () => void, preview: () => void) {
+  const data = plugin.data;
+  if (view === "all") return displayControls(plugin, data, row, preview, view);
+  const custom = data.activityDisplayOverrides[view];
+  row("Use shared appearance", custom ? "Turn on to reset this layout to the shared appearance and discard its custom settings."
+    : "Turn off to customize this layout using a copy of the shared settings.", setting => {
+    setting.addToggle(toggle => toggle.setValue(!custom).onChange(async shared => {
+      if (shared) delete data.activityDisplayOverrides[view];
+      else data.activityDisplayOverrides[view] = { ...activityDisplay(data, view) };
+      rebuild();
+      await plugin.persist();
+    }));
+  });
+  if (custom) displayControls(plugin, custom, row, preview, view);
+}
+
+function displayControls(plugin: TaskTimePlugin, d: ActivityDisplay, row: Row, preview: () => void, view: DisplayView | "all") {
+  const readable = view === "lists" || view === "focus";
+  if (view !== "clock") row("Show category tags", "Include tags and category names in titles. Colors, tooltips and Markdown stay unchanged.", setting => {
+    setting.addToggle(toggle => toggle.setValue(d.showBlockTags).onChange(async value => {
+      d.showBlockTags = value;
+      preview();
+      await plugin.persist();
+    }));
+  });
+  if (readable) {
+    row("Show category icons", "Keep the activity name visible alongside its category icon.", setting => {
+      setting.addToggle(toggle => toggle.setValue(d.blockLabelMode === "both" || d.blockLabelMode === "icon").onChange(async value => {
+        d.blockLabelMode = value ? "both" : "text";
+        preview();
+        await plugin.persist();
+      }));
+    });
+  } else if (view === "clock") {
+    row("Clock labels", "Short arcs prioritize status symbols. Initials appear when an icon is unavailable.", setting => {
+      setting.addDropdown(dd => dd.addOption("both", "Category icons").addOption("text", "Initials").addOption("none", "None")
+        .setValue(d.blockLabelMode === "icon" ? "both" : d.blockLabelMode).onChange(async value => {
+          d.blockLabelMode = normalizeBlockLabelMode(value);
+          preview();
+          await plugin.persist();
+        }));
+    });
+  } else row("Activity labels", view === "all" ? "Task lists and Focus keep readable names. Minimal Blocks use icons unless labels are off."
+    : "Choose how to show category icons and activity names.", setting => {
+    setting.addDropdown(dd => dd.addOption("icon", "Icon only").addOption("text", "Text only")
+      .addOption("both", "Icon and text").addOption("none", "None")
+      .setValue(d.blockLabelMode).onChange(async value => {
+        d.blockLabelMode = normalizeBlockLabelMode(value);
+        preview();
+        await plugin.persist();
+      }));
+  });
+  if (view !== "lists") row("Task status indicator", "Mark completed tasks only, show both states, or hide task symbols. A filled dot means complete.", setting => {
+    setting.addDropdown(dd => dd.addOption("completed", "Completed only").addOption("checkbox", "Checkbox")
+      .addOption("dot", "Status dot").addOption("none", "None")
+      .setValue(d.blockTaskStatus).onChange(async value => {
+        d.blockTaskStatus = normalizeBlockTaskStatus(value);
+        preview();
+        await plugin.persist();
+      }));
+  });
+  row("Show event diamond", "Mark events with a diamond, independently of task status.", setting => {
+    setting.addToggle(toggle => toggle.setValue(d.showBlockEventDiamond).onChange(async value => {
+      d.showBlockEventDiamond = value;
+      preview();
+      await plugin.persist();
+    }));
+  });
+  row("Soften completed activities", "Reduce the emphasis on completed tasks. Unfinished tasks keep their color even after their time has passed.", setting => {
+    setting.addToggle(toggle => toggle.setValue(d.softenCompletedBlocks).onChange(async value => {
+      d.softenCompletedBlocks = value;
+      preview();
+      await plugin.persist();
+    }));
+  });
+  if (view !== "clock") row("Strike through completed titles", "Draw a line through completed task names.", setting => {
+    setting.addToggle(toggle => toggle.setValue(d.strikeCompletedTitles).onChange(async value => {
+      d.strikeCompletedTitles = value;
+      preview();
+      await plugin.persist();
+    }));
+  });
 }

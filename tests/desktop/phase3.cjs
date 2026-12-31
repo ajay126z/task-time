@@ -1602,6 +1602,8 @@ module.exports = class DesktopQA extends Plugin {
           }
         } finally { t.data.activityColors = priorRules; t.getPlan = priorPlan; view.showPlanner("day-blocks"); view.refresh(); }
         report("Checking activity colors across planner layouts");
+        const oldOverrides = t.data.activityDisplayOverrides;
+        t.data.activityDisplayOverrides = { lists: { showBlockTags: true, showBlockEventDiamond: true, blockLabelMode: "both", blockTaskStatus: "completed", softenCompletedBlocks: true, strikeCompletedTitles: false } };
         for (const [mode, selectors] of [
           ["day-timeline", [".tasktime-seg", ".tasktime-bar"]],
           ["day-vertical", [".tasktime-week-block"]],
@@ -1662,6 +1664,7 @@ module.exports = class DesktopQA extends Plugin {
             else assert.equal(getComputedStyle(task).borderInlineStartColor, "rgb(71, 137, 230)", mode + selector);
           }
         }
+        t.data.activityDisplayOverrides = oldOverrides;
         assert.equal(root.querySelectorAll(".tasktime-cycle-dots span").length, 2);
         t.data.showPlannerTooltips = false;
         view.refresh();
@@ -1725,6 +1728,32 @@ module.exports = class DesktopQA extends Plugin {
           }
           assert.equal(getComputedStyle(short.querySelector(".tasktime-block-label")).fontSize, "0px");
           assert.ok(short.closest("button").getAttribute("aria-label").includes("Standup"));
+          view.showPlanner("day-timeline");
+          view.selectDate(day(1));
+          const clockIcon = root.querySelector(".tt-clock-label svg.tt-clock-symbol");
+          assert.ok(clockIcon && clockIcon.getBBox().width <= 16);
+          assert.equal(getComputedStyle(clockIcon).pointerEvents, "none");
+          const previousStyle = root.style.cssText;
+          const wasMobile = document.body.classList.contains("is-mobile");
+          try {
+            for (const mobile of [true, false]) {
+              document.body.classList.toggle("is-mobile", mobile);
+              for (const width of mobile ? phoneWidths : [320, 760, 1100]) {
+                root.style.minWidth = root.style.maxWidth = width + "px";
+                for (const [layout, selector] of [["day-vertical", ".tasktime-week-block-name"], ["week-horizontal", ".tasktime-bar-name"], ["week-list", ".tasktime-item-name"]]) {
+                  view.showPlanner(layout);
+                  view.selectDate(day(1));
+                  const entry = root.querySelector(selector + " .tasktime-category-icon");
+                  assert.ok(entry && entry.getBoundingClientRect().width > 0, layout + " icon at " + width);
+                }
+              }
+            }
+          } finally {
+            root.style.cssText = previousStyle;
+            document.body.classList.toggle("is-mobile", wasMobile);
+            view.showPlanner("week-blocks");
+          }
+          pass("Shared icons across mobile and desktop calendars and lists");
           pass("Partial Week fills contain their icons and compact labels retain accessible titles");
         } finally { t.data.activityColors = savedColors; }
         report("Checking proportional blocks, gap targets and real overlaps");
@@ -2917,28 +2946,107 @@ module.exports = class DesktopQA extends Plugin {
       const sampleGrid = () => preview(settingRow("Category preview") ? "Category" : "Block").querySelector(".tasktime-shape-circle");
       assert.equal(sampleGrid().style.getPropertyValue("--tt-gap"), "6px");
       assert.ok(sampleGrid().querySelector(".tasktime-block-label"));
-      const symbols = () => [...sampleGrid().querySelectorAll(".tasktime-block-label")].map(el => el.getAttribute("data-status"));
+      settingRow("Show block progress").querySelector(".checkbox-container").click();
+      assert.ok(!sampleGrid().querySelector(".is-elapsed"));
+      assert.ok(sampleGrid().querySelector(".is-current"));
+      app.setting.close();
+      await openAppearance("Appearance");
+      await until(() => settingRow("Activity labels"));
+      const appearanceRow = () => settingRow("Configure appearance");
+      const activityPreview = () => appearanceRow().querySelector(".tasktime-example");
+      const layout = () => appearanceRow().querySelector("select");
+      const chooseLayout = async key => {
+        selectValue(layout(), key);
+        await until(() => layout().value === key && (key === "all" ? settingRow("Activity labels") : settingRow("Use shared appearance")));
+      };
+      assert.equal(layout().value, "all");
+      assert.ok(!settingRow("Customize by view"));
+      const originalOverrides = JSON.stringify(t.data.activityDisplayOverrides);
+      for (const [key, selector] of [["vertical", ".tasktime-week-block"], ["horizontal", ".tasktime-bar"],
+        ["lists", ".tt-display-line input"], ["focus", ".tt-display-line"], ["clock", ".tt-clock-label"], ["blocks", ".tasktime-block-label"]]) {
+        await chooseLayout(key);
+        await until(() => activityPreview().querySelector(selector));
+        assert.ok(!settingRow("Activity labels"));
+      }
+      assert.equal(JSON.stringify(t.data.activityDisplayOverrides), originalOverrides);
+      await chooseLayout("all");
+      const symbols = () => [...activityPreview().querySelectorAll(".tasktime-block-label")].map(el => el.getAttribute("data-status"));
       assert.deepEqual(symbols(), [null, null, "✓"]);
-      assert.ok(sampleGrid().querySelector(".is-block-softened"));
+      assert.ok(activityPreview().querySelector(".is-block-softened"));
       const marker = settingRow("Task status indicator").querySelector("select");
       selectValue(marker, "checkbox");
       assert.deepEqual(symbols(), ["☐", null, "☑"]);
       selectValue(marker, "none");
       assert.deepEqual(symbols(), [null, null, null]);
       settingRow("Show event diamond").querySelector(".checkbox-container").click();
-      settingRow("Soften completed blocks").querySelector(".checkbox-container").click();
+      settingRow("Soften completed activities").querySelector(".checkbox-container").click();
       selectValue(marker, "dot");
       assert.deepEqual(symbols(), ["○", "◆", "●"]);
-      assert.ok(!sampleGrid().querySelector(".is-block-softened"));
-      assert.ok(sampleGrid().querySelector(".is-block-done"));
-      pass("Live task status, event diamond and completed fill previews");
-      selectValue(settingRow("Block labels").querySelector("select"), "none");
-      settingRow("Show block progress").querySelector(".checkbox-container").click();
-      assert.ok(!sampleGrid().querySelector(".tasktime-block-label"));
-      assert.ok(!sampleGrid().querySelector(".is-elapsed"));
-      assert.ok(sampleGrid().querySelector(".is-current"));
-      assert.ok(sampleGrid().querySelector(".tasktime-block-task").getAttribute("aria-label").includes("Plan"));
-      selectValue(settingRow("Block labels").querySelector("select"), "both");
+      assert.ok(!activityPreview().querySelector(".is-block-softened"));
+      assert.ok(activityPreview().querySelector(".is-block-done"));
+      const toggleShared = () => settingRow("Use shared appearance").querySelector(".checkbox-container").click();
+      await chooseLayout("vertical");
+      toggleShared();
+      await until(() => settingRow("Activity labels"));
+      assert.match(layout().selectedOptions[0].textContent, /Custom/);
+      selectValue(settingRow("Activity labels").querySelector("select"), "none");
+      assert.equal(activityPreview().querySelector(".tasktime-week-block-name").textContent, "");
+      assert.equal(t.data.blockLabelMode, "both");
+      const appearanceBody = settingsRoot.body;
+      const mobileBefore = appearanceBody.classList.contains("is-mobile");
+      appearanceBody.classList.add("is-mobile");
+      try {
+        await chooseLayout("lists");
+        const savedRules = t.data.activityColors, colorsOn = t.data.activityColorsEnabled;
+        t.data.activityColorsEnabled = true;
+        t.data.activityColors = ["health", "health/rest", "health/cardio"].map((path, index) => ({
+          tag: "#time/" + path, name: ["Health", "Rest", "Cardio"][index], color: "#26976c", icon: "heart"
+        }));
+        toggleShared();
+        await until(() => settingRow("Show category icons"));
+        assert.ok(!settingRow("Task status indicator"));
+        const toggleTags = () => settingRow("Show category tags").querySelector(".checkbox-container").click();
+        toggleTags();
+        assert.deepEqual([...activityPreview().querySelectorAll(".tasktime-category-chip")].map(chip => chip.textContent), ["Health", "Rest", "Cardio"]);
+        assert.ok(!activityPreview().textContent.includes("#"));
+        toggleTags();
+        assert.equal(activityPreview().querySelectorAll(".tasktime-category-chip").length, 0);
+        assert.ok(!activityPreview().textContent.includes("#"));
+        assert.equal(activityPreview().querySelectorAll(".tasktime-category-icon").length, 3);
+        t.data.activityColors = savedRules;
+        t.data.activityColorsEnabled = colorsOn;
+        for (const width of phoneWidths) {
+          const row = appearanceRow();
+          const previous = row.style.cssText;
+          row.style.width = width + "px";
+          row.style.maxWidth = width + "px";
+          assert.ok(row.scrollWidth <= row.clientWidth + 1, "Appearance at " + width);
+          assert.ok(activityPreview().querySelector("input[type=checkbox]"));
+          row.style.cssText = previous;
+        }
+        toggleShared();
+        await until(() => !settingRow("Show category icons"));
+      } finally { appearanceBody.classList.toggle("is-mobile", mobileBefore); }
+      await chooseLayout("clock");
+      toggleShared();
+      await until(() => settingRow("Clock labels"));
+      assert.ok(!settingRow("Show category tags"));
+      toggleShared();
+      await until(() => !settingRow("Clock labels"));
+      await chooseLayout("vertical");
+      await until(() => settingRow("Activity labels"));
+      assert.equal(settingRow("Activity labels").querySelector("select").value, "none");
+      toggleShared();
+      await until(() => !settingRow("Activity labels"));
+      assert.ok(activityPreview().querySelector(".tasktime-week-block-name").textContent.includes("Plan"));
+      assert.equal(JSON.stringify(t.data.activityDisplayOverrides), originalOverrides);
+      await chooseLayout("all");
+      pass("Live task status, event diamond, per-view overrides and completed fill previews");
+      selectValue(settingRow("Activity labels").querySelector("select"), "none");
+      assert.ok(!activityPreview().querySelector(".tasktime-block-label"));
+      assert.ok(activityPreview().querySelector(".is-current"));
+      assert.ok(activityPreview().querySelector(".tasktime-block-task").getAttribute("aria-label").includes("Plan"));
+      selectValue(settingRow("Activity labels").querySelector("select"), "both");
       app.setting.close();
       await openAppearance("Week");
       await until(() => settingRow("Week preview"));
@@ -3315,7 +3423,14 @@ module.exports = class DesktopQA extends Plugin {
         await vault.process(todayFile, () => sample);
         assert.ok(app.commands.executeCommandById("tasktime:open-focus"));
         await until(() => modal?.contentEl.querySelector(".tasktime-focus-time"));
+        assert.equal(modal.contentEl.querySelector("h2").textContent, "Focus work");
+        assert.ok(modal.contentEl.querySelector("h2 .tasktime-category-icon"));
+        assert.equal(modal.contentEl.querySelector("h2 a").textContent, "work");
+        t.data.showBlockTags = true;
+        modal.refresh();
         assert.equal(modal.contentEl.querySelector("h2").textContent, "Focus work · Visual design");
+        t.data.showBlockTags = false;
+        modal.refresh();
         assert.equal(modal.contentEl.querySelector(".tasktime-focus-stage").style.getPropertyValue("--tt-tint"), "#ab1234");
         const clock = () => modal.contentEl.querySelector(".tasktime-focus-time").textContent;
         const ring = modal.contentEl.querySelector(".tasktime-focus-ring");

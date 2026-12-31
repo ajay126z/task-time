@@ -20,7 +20,7 @@ vi.mock("../src/integrations/journals", () => ({ dailyJournals: vi.fn(async () =
 import { confirmAction } from "../src/ui/confirm-action";
 import { dailyJournals } from "../src/integrations/journals";
 import { TaskTimeSettingTab } from "../src/ui/settings";
-import { configuration } from "../src/core/config";
+import { activityDisplay, configuration } from "../src/core/config";
 
 function fixture(saved: unknown = null, app = {}) {
   const plugin = { app, data: configuration(saved), resetNoteCache: vi.fn(), persist: vi.fn(async () => {}), syncAll: vi.fn(async () => {}) };
@@ -488,7 +488,7 @@ it("keeps appearance independent of progress and retains colors when disabled", 
   await f.render("Show Paint in Blocks").change(false);
   expect(configuration(f.plugin.data).showPaintButton).toBe(false);
   expect(f.plugin.data.showBlockTags).toBe(false);
-  await f.render("Show tags in block titles").change(true);
+  await f.render("Show category tags").change(true);
   expect(configuration(f.plugin.data).showBlockTags).toBe(true);
   await f.render("Block density").change("roomy");
   await f.render("Block spacing").change("2");
@@ -509,7 +509,7 @@ it("keeps appearance defaults and saves independent clock and block preferences"
   expect(f.definitions().map(item => item.name)).toEqual(expect.arrayContaining(["Clock preview", "Grid preview", "Block preview"]));
   await f.render("Clock ticks").change("15");
   await f.render("Clock numbers").change("0");
-  await f.render("Block labels").change("none");
+  await f.render("Activity labels").change("none");
   await f.render("Show block progress").change(false);
   expect(configuration(f.plugin.data)).toMatchObject({
     clockTickInterval: 15, clockLabelInterval: 0, gridInterval: 30, blockDurations: { day: 10, week: 60 },
@@ -605,7 +605,7 @@ it("upgrades hidden block labels and saves all four display options", async () =
   const f = fixture({ showBlockLabels: false });
   expect(f.plugin.data.blockLabelMode).toBe("none");
   for (const mode of ["icon", "text", "both", "none"]) {
-    await f.render("Block labels").change(mode);
+    await f.render("Activity labels").change(mode);
     expect(configuration(f.plugin.data).blockLabelMode).toBe(mode);
   }
   expect(configuration({ blockLabelMode: "unknown" }).blockLabelMode).toBe("both");
@@ -623,10 +623,13 @@ it("saves task status, event diamonds and completed shading independently and re
   await f.render("Connect consecutive blocks").change(false);
   await f.render("Block spacing").change("4");
   expect(configuration(f.plugin.data)).toMatchObject({ connectBlocks: false, blockSpacing: 4 });
-  await f.render("Soften completed blocks").change(false);
+  await f.render("Soften completed activities").change(false);
   expect(configuration(f.plugin.data)).toMatchObject({ blockTaskStatus: "dot", showBlockEventDiamond: true, softenCompletedBlocks: false });
   vi.mocked(confirmAction).mockResolvedValueOnce(true);
   await f.render("Reset Blocks").click();
+  expect(f.plugin.data.blockTaskStatus).toBe("dot");
+  vi.mocked(confirmAction).mockResolvedValueOnce(true);
+  await f.render("Reset Appearance").click();
   expect(f.plugin.data).toMatchObject({ ...defaults, showBlockTags: false, blockLabelMode: "both" });
 });
 
@@ -717,4 +720,21 @@ it("places the independent Cycle range under Cycle blocks and preserves it when 
   expect(f.plugin.data.cycleRange).toBe("day-hours");
   await f.render("Enable day hours").change(false);
   expect(names()).not.toContain(label);
+});
+
+it("shares legacy preferences and saves only supported appearance overrides", async () => {
+  const legacy = configuration({ showBlockLabels: false, blockTaskStatus: "dot", softenCompletedBlocks: false });
+  const base = activityDisplay(legacy, "blocks");
+  expect(base).toMatchObject({ blockLabelMode: "none", blockTaskStatus: "dot", softenCompletedBlocks: false });
+  expect(activityDisplay(legacy, "clock")).toEqual(base);
+  const f = fixture({ ...legacy, activityDisplayOverrides: {
+    lists: { ...base, blockLabelMode: "both", id: "discard" }, other: base, clock: null,
+  } });
+  await f.render("Strike through completed titles").change(true);
+  const saved = configuration(f.plugin.data);
+  expect(saved.activityDisplayOverrides).toEqual({ lists: { ...base, blockLabelMode: "both" } });
+  expect(activityDisplay(saved, "horizontal").strikeCompletedTitles).toBe(true);
+  expect(activityDisplay(saved, "lists").strikeCompletedTitles).toBe(false);
+  delete saved.activityDisplayOverrides.lists;
+  expect(activityDisplay(saved, "lists")).toEqual(activityDisplay(saved, "blocks"));
 });

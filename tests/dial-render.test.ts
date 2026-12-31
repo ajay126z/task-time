@@ -302,13 +302,13 @@ it("marks both visible halves of a noon event with a diamond", () => {
     for (const half of [0, 1] as const) {
       const parent = new Node("div");
       drawDial(parent as unknown as HTMLElement, {
-        plan: [{ id: "e", name: "Lunch", start: 710, duration: 30, plainBullet: true }],
+        showBlockEventDiamond: true, plan: [{ id: "e", name: "Lunch", start: 710, duration: 30, plainBullet: true }],
         clockFormat: "24h", half, ringHours: 12, nowMin: null,
         onOpen() {}, onNew() {}, onMove() {}, onHalf() {}, onBusy() {},
       });
       const nodes = parent.children[0].children[0].children;
       expect(nodes.find(n => n.attrs.class?.includes("is-event"))?.attrs["aria-label"]).toContain("Event · Lunch");
-      expect(nodes.filter(n => n.attrs.class === "tasktime-dial-event")).toHaveLength(1);
+      expect(nodes.flatMap(n => n.children).filter(n => n.attrs.class === "tasktime-dial-event")).toHaveLength(1);
       expect(nodes.find(n => n.attrs.class === "tasktime-dial-center")!.children[2].textContent).toBe("1 event");
     }
   } finally { vi.unstubAllGlobals(); }

@@ -30,7 +30,7 @@
 
 .tasktime-dial { position: relative; }
 
-.tasktime-dial svg { width: 100%; max-width: 300px; height: auto; display: block; margin: 0 auto; }
+.tasktime-dial > svg { width: 100%; max-width: 300px; height: auto; display: block; margin: 0 auto; }
 
 .tasktime-plate { fill: none; stroke: var(--background-modifier-border); stroke-width: 1; pointer-events: none; }
 .tasktime-seg { fill: var(--interactive-accent); stroke: var(--interactive-accent); cursor: grab; touch-action: none; }
@@ -199,7 +199,7 @@
 
 .tasktime-completion { flex-shrink: 0; cursor: pointer; }
 
-.tasktime-item.is-done .tasktime-item-name { text-decoration: line-through; color: var(--text-muted); }
+.tasktime-item.is-done .tasktime-item-name { color: var(--text-muted); }
 
 .tasktime-capture-hint { margin: var(--size-4-1) 0 var(--size-4-2); }
 
@@ -316,7 +316,7 @@
 
 .tasktime-dial-viewport { overflow: auto; max-height: 60vh; width: 100%; }
 
-.tasktime-dial-viewport .tasktime-dial svg { max-width: none; }
+.tasktime-dial-viewport .tasktime-dial > svg { max-width: none; }
 
 .tasktime-tl-scroll,
 .tasktime-week-body,
@@ -378,7 +378,7 @@
 .tasktime-all-day-task { display: grid; grid-template-columns: 18px 18px minmax(0, 1fr) auto; align-items: start; gap: 4px; padding: 5px 0; }
 .tasktime-all-day-grip { cursor: grab; touch-action: none; padding: 0; }
 .tasktime-all-day-title { overflow-wrap: anywhere; font-size: var(--font-ui-small); }
-.tasktime-all-day-title.is-done { text-decoration: line-through; opacity: .65; }
+.tasktime-all-day-title.is-done { opacity: .65; }
 .tasktime-all-day-schedule { font-size: var(--font-ui-smaller); padding: 1px 4px; height: 20px; min-height: 0; line-height: 16px; width: max-content; min-width: 0; justify-self: start; align-self: start; white-space: nowrap; }
 .tasktime-all-day-task > .tasktime-children { grid-column: 3 / -1; }
 .tasktime-week-all-day-band { display: flex; border-bottom: 1px solid var(--background-modifier-border); }
@@ -698,7 +698,7 @@
 .tasktime-weekly-note-task { display: grid; grid-template-columns: 18px 18px minmax(0, 1fr) auto; gap: 5px; padding: 6px; margin-top: 4px; background: var(--background-primary); border-radius: var(--radius-s); align-items: start; }
 .tasktime-weekly-note-task > .tasktime-children { grid-column: 3 / -1; }
 .tasktime-weekly-title { overflow-wrap: anywhere; }
-.tasktime-weekly-title.is-done { text-decoration: line-through; opacity: .6; }
+.tasktime-weekly-title.is-done { opacity: .6; }
 
 /* Keep a drag surface reachable while the nested checklist scrolls. */
 .tasktime-week-block.has-children { padding-inline-start: 17px; }
@@ -1066,9 +1066,7 @@
 .tasktime-week-block.is-event.is-past, .tasktime-bar.is-event.is-past {
   border-inline-start-color: color-mix(in srgb, var(--tasktime-event) 55%, var(--background-primary));
 }
-.tasktime-event-marker,
-.tasktime-card.is-event .tasktime-pill-name::before,
-.tasktime-bar.is-event::before, .tasktime-week-block.is-event::before {
+.tasktime-event-marker {
   content: "";
   display: inline-block;
   width: 6px;
@@ -1083,12 +1081,6 @@
   width: 9px; height: 9px; justify-self: center; margin-top: 4px;
 }
 .tasktime-item > .tasktime-event-marker { grid-column: 1; grid-row: 1; }
-.tasktime-card.is-event .tasktime-pill-name::before, .tasktime-bar.is-event::before { margin-inline-end: 6px; }
-.tasktime-week-block.is-event { padding-inline-start: 13px; }
-.tasktime-week-block.is-event.has-children { padding-inline-start: 27px; }
-.tasktime-week-block.is-event::before { position: absolute; inset-inline-start: 3px; top: 4px; }
-.tasktime-week-block.is-event.has-children::before { inset-inline-start: 17px; }
-
 /* Recurrence keeps the task/event color and uses a dashed edge for unsaved dates. */
 .is-repeat > .tasktime-bar-name::before,
 .is-repeat > .tasktime-week-block-name::before,
@@ -2065,7 +2057,7 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
 .tasktime-card.tasktime-tinted, .tasktime-focus-stage.tasktime-tinted { padding-inline-start: 5px; }
 
 .tasktime-highlightable.is-muted-activity:is(.tasktime-seg, .tasktime-week-block, .tasktime-bar):not(:hover, :focus-visible, .is-dragging),
-.tasktime-seg.is-muted-activity + .tasktime-dial-event { opacity: .25; }
+.tasktime-seg.is-muted-activity + .tt-clock-label { opacity: .25; }
 .tasktime-category-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .tasktime-category-picker button {
   max-width: 100%; height: auto; min-height: 36px; white-space: normal; overflow-wrap: anywhere;
@@ -3393,3 +3385,31 @@ body:not(.is-mobile) .tasktime-category-fields .tasktime-color-toggle { grid-col
   from { opacity: 0.65; transform: translateY(3px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* Shared activity appearance */
+.tt-display-line { display: flex; gap: 8px; align-items: center; padding: 5px; }
+.tt-soft { opacity: .6; }
+.tt-strike, .tt-strike .tasktime-block-label { text-decoration: line-through; }
+.tasktime-weekly-title { grid-column: 3; }
+.tt-clock-label { pointer-events: none; color: var(--background-primary); }
+text.tt-clock-symbol { text-anchor: middle; dominant-baseline: central; font-size: 9px; font-weight: 700; fill: currentColor; }
+[data-tt-status]::before { content: attr(data-tt-status) " "; }
+.is-repeat > [data-tt-status]::before { content: "↻ " attr(data-tt-status) " "; }
+.tt-title-icon > .tasktime-category-icon { color: var(--tt-icon-color); }
+:is(.tasktime-week-block-name, .tasktime-bar-name) .tasktime-category-icon { width: 1em; height: 1em; vertical-align: -.12em; }
+.tasktime-bar { container: tt-entry / inline-size; }
+@container tt-entry (width < 52px) {
+  :is(.tasktime-week-block-name, .tasktime-bar-name)[data-tt-initials] { font-size: 0; }
+  :is(.tasktime-week-block-name, .tasktime-bar-name)[data-tt-initials]::after { content: attr(data-tt-initials); font-size: 10px; }
+  :is(.tasktime-week-block-name, .tasktime-bar-name)[data-tt-status]::before { font-size: 10px; }
+  .tasktime-week-block-time { display: none; }
+}
+.tt-bar-time { display: none; pointer-events: none; }
+@container tt-entry (width >= 210px) {
+  .tt-bar-time { display: block; flex: none; margin-inline-start: auto; padding-inline-start: 8px; font-size: 10px; }
+}
+@container tt-entry (width < 52px) {
+  :is(.tasktime-week-block-name, .tasktime-bar-name).tt-title-icon { font-size: 0; }
+  :is(.tasktime-week-block-name, .tasktime-bar-name).tt-title-icon .tasktime-category-icon { width: 11px; height: 11px; margin: 0; vertical-align: middle; }
+}
+.tt-no-label { display: none; }

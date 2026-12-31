@@ -1,3 +1,4 @@
+import { activityDisplay } from "../../core/config";
 import { mobileUI } from "../mobile";
 import { pickCategory } from "./category-picker";
 import { weeklyKey, weekStart } from "../../domain/weekly";
@@ -34,6 +35,8 @@ export class PlannerCalendarBindings {
     const { brush, plugin, minimalBlocks } = this.context;
     const blocks = minimalBlocks || (singleDay ? plugin.data.dayLayout : plugin.data.weekLayout) === "blocks";
     const hideAllDay = minimalBlocks || this.context.hideAllDay || (singleDay && !!this.context.contentEl.querySelector(".tasktime-side-panel"));
+    const isHorizontal = !minimalBlocks && !singleDay && plugin.data.enableWeekHorizontal && plugin.data.weekLayout === "horizontal";
+    const display = activityDisplay(plugin.data, blocks ? "blocks" : isHorizontal ? "horizontal" : "vertical");
     if (blocks && !minimalBlocks) paintPalette(root, this.context, Object.values(plans).flat());
     const create = (day: string, start: number, duration: number) => this.createEntry(day, start, duration);
     drawWeek(root, {
@@ -52,17 +55,14 @@ export class PlannerCalendarBindings {
       gridInterval: this.context.plugin.data.gridInterval,
       zoom: this.context.zoom,
       selection: this.context.captureSpan ? { date: this.context.date, ...this.context.captureSpan } : undefined,
-      layout: !minimalBlocks && !singleDay && this.context.plugin.data.enableWeekHorizontal && this.context.plugin.data.weekLayout === "horizontal" ? "horizontal" : "vertical",
+      layout: isHorizontal ? "horizontal" : "vertical",
       blockShape: this.context.plugin.data.blockShape,
       blockDensity: this.context.plugin.data.blockDensity,
       blockSpacing: this.context.plugin.data.blockSpacing,
-      showBlockTags: plugin.data.showBlockTags,
+      ...display,
       minimalBlocks,
-      blockLabelMode: minimalBlocks ? (plugin.data.blockLabelMode === "none" ? "none" : "icon") : plugin.data.blockLabelMode,
-      blockTaskStatus: plugin.data.blockTaskStatus,
-      showBlockEventDiamond: plugin.data.showBlockEventDiamond,
+      blockLabelMode: minimalBlocks && display.blockLabelMode !== "none" ? "icon" : display.blockLabelMode,
       connectBlocks: !minimalBlocks && plugin.data.connectBlocks,
-      softenCompletedBlocks: plugin.data.softenCompletedBlocks,
       showBlockProgress: this.context.plugin.data.showBlockProgress,
       showActivityLegend: !minimalBlocks && plugin.data[legendKey(this.context.contentEl.ownerDocument)],
       blockHighlight: minimalBlocks ? undefined : this.context.blockHighlight,
@@ -121,6 +121,7 @@ export class PlannerCalendarBindings {
 
   renderDial(root: HTMLElement, plan: Activity[], half: 0 | 1, nowMin: number | null) {
     drawDial(root, {
+      ...activityDisplay(this.context.plugin.data, "clock"),
       date: this.context.date,
       onMenu: (point, task) => this.context.plugin.showTaskMenu(point, this.context.date, task),
       onToAllDay: (id, to) => this.context.plugin.moveTimedToAllDay(this.context.date, id, to),
@@ -162,7 +163,7 @@ export class PlannerCalendarBindings {
   drawTimeline(root: HTMLElement, plan: Activity[], nowMin: number | null) {
     const scroll = drawTimeline(root, {
       date: this.context.date,
-      showBlockTags: this.context.plugin.data.showBlockTags,
+      ...activityDisplay(this.context.plugin.data, "horizontal"),
       gridInterval: this.context.plugin.data.gridInterval,
       onMenu: (point, task) => this.context.plugin.showTaskMenu(point, this.context.date, task),
       onToAllDay: (id, to) => this.context.plugin.moveTimedToAllDay(this.context.date, id, to),

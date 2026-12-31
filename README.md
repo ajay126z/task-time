@@ -86,7 +86,7 @@ On desktop, turn on **Tasks list** in Day or Week to plan beside your calendar. 
 | See how much time is free | Enable [Time blocks](docs/USER_GUIDE.md#time-blocks). See unscheduled minutes in Day, Week and Cycle. Expand the strip to compare total bookings with time booked ahead. |
 | Color activities by project | In [Categories](docs/USER_GUIDE.md#activity-colors), give a tag like `#task/work` a name and color. Select it in the legend to highlight matching entries. |
 | Schedule recurring meetings | Enable [Repeating activities](docs/USER_GUIDE.md#repeating-tasks-and-events) and choose a rules note. Preview future dates before creating copies. |
-| Show [category icons](docs/USER_GUIDE.md#category-icons) | Choose an icon beside the category color, then select **Icon only** or **Icon and text** under **Blocks → Block labels**. |
+| Show [category icons](docs/USER_GUIDE.md#category-icons) | Choose an icon beside the category color, then select **Icon only** or **Icon and text** under **Appearance → Activity display → Activity labels**. Choose a layout in **Configure appearance** to customize it. |
 | Show [task status](docs/USER_GUIDE.md#task-status-indicators) | In **Blocks**, choose completed-only checks, checkboxes, dots or no task symbol. Preview event diamonds and softer completed fills separately. |
 | See what’s next | Open [Focus mode](docs/USER_GUIDE.md#focus-mode) for a countdown and the next activity. Choose full screen in Appearance and keep the screen awake on supported devices. |
 | Adjust a schedule | Drag a task or its edge to move or resize it. Hold Option or Alt while dragging to copy. [Undo](docs/USER_GUIDE.md#duplicate-and-undo) can reverse the last eligible change in this session. |

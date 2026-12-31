@@ -1,3 +1,4 @@
+import type { ActivityDisplay } from "../../core/types";
 import { bindEntryKeys } from "../task-actions";
 import { applyLane, calendarLanes } from "./lanes";
 import { activityLegend } from "./activity-legend";
@@ -16,7 +17,7 @@ import type { BlockDuration, GridInterval, TaskTimeData } from "../../core/types
 import { fittedHorizontalScale, fittedVerticalScale, weekFixedWidth } from "./fit";
 import { bindTaskTooltip, markRepeat, taskIsPast } from "../task-tooltip";
 import { edgeScroll } from "./edge-scroll";
-import { displayTaskName } from "../../domain/priority";
+import { calendarTitle } from "../activity-display";
 import type { TaskPriority } from "../../core/types";
 import { bindTimelineTask } from "./timed-touch";
 import type { TaskMenuPoint } from "../task-actions";
@@ -26,7 +27,6 @@ import { outsideHours, visibleHours, hourBoundedPlan } from "../../domain/hours"
 import type { DayHours } from "../../domain/hours";
 import { clampZoom } from "./zoom";
 import { drawTimeline, PX_PER_MIN } from "./timeline";
-import { renderTaskTitle } from "../task-links";
 
 import type { Activity } from "../../core/types";
 import type { Span } from "../../domain/plan";
@@ -43,7 +43,7 @@ import { isWeekend } from "../../domain/weekly";
 
 export const WEEK_HOUR_PX = 44;
 
-export interface WeekViewOptions {
+export interface WeekViewOptions extends Partial<ActivityDisplay> {
   hideAllDay?: boolean;
   childDisclosure?(day: string, id: string): { collapsed: boolean; onChange(collapsed: boolean): void };
   gridInterval?: GridInterval;
@@ -54,13 +54,8 @@ export interface WeekViewOptions {
   blockDensity?: TaskTimeData["blockDensity"];
   blockSpacing?: TaskTimeData["blockSpacing"];
   minimalBlocks?: boolean;
-  blockLabelMode?: TaskTimeData["blockLabelMode"];
-  blockTaskStatus?: TaskTimeData["blockTaskStatus"];
-  showBlockEventDiamond?: boolean;
   connectBlocks?: boolean;
-  softenCompletedBlocks?: boolean;
   showBlockProgress?: boolean;
-  showBlockTags?: boolean;
   activityColors?: TaskTimeData["activityColors"];
   showActivityLegend?: boolean;
   blockHighlight?: { tag?: string };
@@ -148,7 +143,9 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
         pixelsPerMinute: pxPerMin, hideTimeLabels: true, pastDay: day < o.todayKey,
         quickAdd: o.quickAdd,
         trackActivity,
-        showBlockTags: o.showBlockTags,
+        showBlockTags: o.showBlockTags, blockLabelMode: o.blockLabelMode, blockTaskStatus: o.blockTaskStatus,
+        showBlockEventDiamond: o.showBlockEventDiamond, softenCompletedBlocks: o.softenCompletedBlocks,
+        strikeCompletedTitles: o.strikeCompletedTitles,
         activityColors: o.activityColors,
         priorityTags: o.priorityTags,
         onMenu: o.onMenu ? (point, task) => o.onMenu!(point, day, task) : undefined,
@@ -338,7 +335,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
       block.style.height = `${Math.max((a.duration / 60) * hourPx, 12)}px`;
       block.classList.add("tasktime-task-background");
       block.classList.add("tasktime-task-foreground");
-      block.classList.toggle("is-done", !!a.done);
+      block.classList.toggle("is-done", !!a.done && !a.plainBullet && o.softenCompletedBlocks !== false);
       block.classList.toggle("is-past", taskIsPast(a, day < o.todayKey, day === o.todayKey ? o.nowMin : null));
       bindEntryKeys(block, () => o.onOpen(day, a));
       block.setAttribute("aria-label", titleFor(a, a.start, a.duration));
@@ -346,10 +343,10 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
         + " · " + formatDuration(a.duration), o.priorityTags, o.activityColors);
       if (a.plainBullet) block.classList.add("is-event");
       // CSS uses the actual rendered size, including changes during zoom and resize.
-      renderTaskTitle(block.createDiv({ cls: "tasktime-week-block-name" }),
-        displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors, o.showBlockTags),
+      calendarTitle(block.createDiv({ cls: "tasktime-week-block-name" }),
+        a, o,
         o.onLink ? (target, newLeaf) => o.onLink!(day, target, newLeaf) : undefined);
-      block.createDiv({ cls: "tasktime-week-block-time",
+      if (o.blockLabelMode !== "none" && o.blockLabelMode !== "icon") block.createDiv({ cls: "tasktime-week-block-time",
         text: formatClock(a.start, fmt) + "–" + formatClock(a.start + a.duration, fmt) });
 
       if (a.children?.length) {

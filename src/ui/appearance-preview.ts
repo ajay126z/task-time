@@ -1,4 +1,7 @@
-import { newEntryType } from "../core/config";
+import { displayTaskName } from "../domain/priority";
+import { renderActivityLabel } from "./activity-label";
+import { calendarTitle, decorateTitle } from "./activity-display";
+import { activityDisplay, displaySettings, newEntryType } from "../core/config";
 import { legendKey } from "./activity-tint";
 import type { Setting } from "obsidian";
 import type { Activity, ActivityColor, TaskTimeData } from "../core/types";
@@ -8,18 +11,19 @@ import { formatClock, parseKey, toMinutes, toTime } from "../domain/plan";
 import { drawDial } from "./calendar/dial";
 import { drawWeek } from "./calendar/week";
 
-type Preview = "clock" | "grid" | "blocks" | "categories" | "daily" | "weekly" | "calendar" | "week" | "hours";
+type Preview = "activity" | "clock" | "grid" | "blocks" | "categories" | "daily" | "weekly" | "calendar" | "week" | "hours";
 const sampleDay = "2026-01-05";
 const noop = () => undefined;
 const readOnly = { onOpen: noop, onMove: noop, onNew: noop, onBusy: noop };
 
 /** Each settings page owns its examples. No vault reads, command handlers or planner state. */
 export class AppearancePreviews {
+  view: import("../core/types").DisplayView | "all" = "all";
   blockPeriod: "day" | "week" | "narrow" = "day";
   private hosts = new Map<Preview, HTMLElement>();
   constructor(private data: () => TaskTimeData) {}
 
-  clear() { this.hosts.clear(); }
+  clear() { this.hosts.clear(); this.view = "all"; }
 
   mount(key: Preview, setting: Setting) {
     setting.settingEl.addClass("tasktime-example-row");
@@ -102,22 +106,44 @@ export class AppearancePreviews {
       }
       return;
     }
-    if (key === "clock") {
+    const rules = d.activityColorsEnabled ? d.activityColors.filter(rule => rule.tag !== draft?.tag) : [];
+    if (draft) rules.unshift(draft);
+    const plan: Activity[] = ["Plan", "Call", "Walk"].map((name, i) => ({
+      id: String(i), name: name + (rules[i] ? " " + rules[i].tag : i === 0 && !(key === "activity" && this.view === "lists") ? " #work" : ""),
+      start: [545, 580, 620][i], duration: i === 2 ? 15 : 30, plainBullet: i === 1, done: i === 2,
+    }));
+    const shared = key === "activity" && this.view === "all";
+    const view = key === "activity" && this.view !== "all" ? this.view : "blocks";
+    if (key === "activity") {
+      host.toggleClass("tasktime-example-blocks", view !== "clock");
+      host.toggleClass("tasktime-example-clock", view === "clock");
+    }
+    if (view === "lists" || view === "focus") {
+      const options = { ...activityDisplay(d, view), activityColors: rules };
+      for (const item of plan) {
+        const line = host.createDiv({ cls: "tt-display-line" });
+        if (view === "lists" && item.done && options.softenCompletedBlocks) line.addClass("tt-soft");
+        if (view === "lists") {
+          if (!item.plainBullet) line.createEl("input", { type: "checkbox" }).checked = !!item.done;
+          else if (options.showBlockEventDiamond) line.createSpan({ cls: "tasktime-event-marker" });
+          const title = line.createSpan({ cls: "tasktime-item-name" });
+          const name = displayTaskName(item.name, undefined, item.plainBullet, undefined, options.showBlockTags);
+          renderActivityLabel(title, name, rules);
+          decorateTitle(title, item, options);
+        } else calendarTitle(line.createSpan(), item, options, undefined, true);
+      }
+      return;
+    }
+    if (key === "clock" || view === "clock") {
       drawDial(host, {
-        ...readOnly, half: 0, onHalf: noop, nowMin: 565, clockFormat: d.clockFormat, ringHours: d.ringHours,
+        ...readOnly, ...activityDisplay(d, "clock"), activityColors: rules, half: 0, onHalf: noop, nowMin: 565, clockFormat: d.clockFormat, ringHours: d.ringHours,
         clockTickInterval: d.clockTickInterval, clockLabelInterval: d.clockLabelInterval,
-        plan: [{ id: "1", name: "Planning", start: 480, duration: 120 },
+        plan: view === "clock" ? plan.map((a, index) => ({ ...a, start: 420 + index * 90, duration: 75 })) : [{ id: "1", name: "Planning", start: 480, duration: 120 },
           { id: "2", name: "Review", start: 630, duration: 60, plainBullet: true }],
       });
       host.createSpan({ text: formatClock(565, d.clockFormat) + " · " + d.ringHours + "-hour ring" });
       return;
     }
-    const rules = d.activityColorsEnabled ? d.activityColors.filter(rule => rule.tag !== draft?.tag) : [];
-    if (draft) rules.unshift(draft);
-    const plan: Activity[] = ["Plan", "Call", "Walk"].map((name, i) => ({
-      id: String(i), name: name + (rules[i] ? " " + rules[i].tag : i === 0 ? " #work" : ""),
-      start: [545, 580, 620][i], duration: i === 2 ? 15 : 30, plainBullet: i === 1, done: i === 2,
-    }));
     const narrow = key === "blocks" && this.blockPeriod === "narrow";
     const week = key === "blocks" && this.blockPeriod !== "day";
     host.toggleClass("is-narrow-week", narrow);
@@ -139,14 +165,11 @@ export class AppearancePreviews {
         const count = [1, 0, 2, 0, 1, 0, 0][index];
         cell.createEl("button", { cls: "tasktime-all-day-toggle" + (count ? "" : " is-empty-count"), text: String(count) });
       } : undefined,
-      showDayHeaders: week, clockFormat: d.clockFormat, nowMin: 585, blockSize: week ? 30 : 10, zoom: week ? 1 : 0.65,
+      showDayHeaders: week, clockFormat: d.clockFormat, nowMin: 585, layout: view === "horizontal" ? "horizontal" : "vertical", blockSize: view === "blocks" ? (week ? 30 : 10) : undefined, zoom: week ? 1 : 0.65,
       hours: { startHour: 9, endHour: 11, hideOutsideHours: true },
       blockShape: d.blockShape, blockSpacing: d.blockSpacing, blockDensity: d.blockDensity,
-      showBlockTags: d.showBlockTags,
-      blockTaskStatus: d.blockTaskStatus, showBlockEventDiamond: d.showBlockEventDiamond,
-      connectBlocks: d.connectBlocks,
-      softenCompletedBlocks: d.softenCompletedBlocks,
-      blockLabelMode: d.blockLabelMode, showBlockProgress: d.showBlockProgress,
+      ...(shared ? displaySettings(d) : activityDisplay(d, view)),
+      connectBlocks: d.connectBlocks, showBlockProgress: d.showBlockProgress,
       activityColors: rules, showActivityLegend: d[legendKey(host.ownerDocument)],
     });
   }

@@ -5,8 +5,9 @@ import type TaskTimePlugin from "../main";
 import type { Activity } from "../core/types";
 import { activeAt, countdown, focusProgress, focusSchedule, focusTransition } from "../domain/focus";
 import { addDays, dateKey, formatClock, formatDuration } from "../domain/plan";
-import { displayTaskName, effectivePriorityTags } from "../domain/priority";
-import { renderTaskTitle } from "./task-links";
+import { effectivePriorityTags } from "../domain/priority";
+import { calendarTitle } from "./activity-display";
+import { activityDisplay } from "../core/config";
 
 /** A live projection of the schedule. Only an explicit completion can write to a note. */
 export class FocusModal extends Modal {
@@ -103,11 +104,11 @@ export class FocusModal extends Modal {
       next && !state.tomorrow ? next.start : 1440);
     const clock = (m: number) => formatClock(m, plugin.data.clockFormat);
     const title = (el: HTMLElement, task: Activity, date: string) => {
-      const name = displayTaskName(task.name, effectivePriorityTags(plugin.data), task.plainBullet, enabledActivityColors(plugin.data));
-      renderTaskTitle(el, name, (target, newLeaf) => {
+      calendarTitle(el, task, { ...activityDisplay(plugin.data, "focus"), priorityTags: effectivePriorityTags(plugin.data),
+        activityColors: enabledActivityColors(plugin.data) }, (target, newLeaf) => {
         this.close();
         void plugin.openTaskLink(target, newLeaf, date);
-      });
+      }, true);
     };
     root.empty();
     this.updateTime = undefined;

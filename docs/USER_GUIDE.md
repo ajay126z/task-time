@@ -407,11 +407,20 @@ Open **Settings → TaskTime** and choose a page below. The examples use sample 
 | **Calendar preferences** and **Week** | Check the week start and shading, then compare desktop and mobile day counts. |
 | **Day hours** | Check the selected range and its duration before saving. |
 | **Categories** | Preview a draft category color on the sample schedule before saving. |
-| **Blocks** | Switch between Day (10-minute tiles), Week (30-minute tiles) and Narrow week (seven dates in a sidebar). Try different shapes, densities and spacing. **Block labels** defaults to **Icon and text**. **Show block progress** starts on. |
+| **Blocks** | Switch between Day (10-minute tiles), Week (30-minute tiles) and Narrow week (seven dates in a sidebar). Try different shapes, densities and spacing. **Activity labels** defaults to **Icon and text**. **Show block progress** starts on. |
 
-In **Settings → TaskTime → Blocks**, turn on **Show tags in block titles** to include tags and category names on Day and Week timeline bars and block tiles. Colors, tooltips and Markdown stay intact. With tags hidden, titles containing only tags show **Task** or **Event**. New installations hide tags by default. Existing preferences carry over.
+#### Shared activity display
 
-Choose **None** under **Block labels** to hide names and symbols. You can still focus or hover over tiles for details and select them to edit. Turn off **Show block progress** to remove elapsed fills while keeping the current time visible. The calendar’s current-time dot and line track the minute inside the active block. The line runs vertically in Day and horizontally in Week. Keyboard focus and valid drops use a solid outline. Invalid drops use a dashed error outline. These controls apply to Day and Week Blocks even if you hide the progress summary. They leave task durations, drag snapping, scheduling and the elapsed percentage in the time strip unchanged.
+Open **Settings → TaskTime → Appearance → Activity display**. Your saved Block label, status, tag, event and shading choices become the shared defaults. Choose **All views** in **Configure appearance** to edit the shared settings. The preview uses sample Blocks, even if your Blocks layout has its own settings.
+
+Choose a layout in the same dropdown to preview it. Turn off **Use shared appearance** to copy the current defaults and reveal the controls for that layout. The dropdown marks it **Custom**. Turn the switch back on to discard its custom settings and follow shared changes again. Day and Week share each layout. Minimal Blocks follows Blocks and uses icons unless labels are off.
+
+- Vertical calendars and horizontal timelines show titles when space allows. Narrow entries use icons or initials. The Clock uses icons or initials on arcs with room, with status taking priority on short arcs.
+- Daily, weekly, all-day and Cycle task lists retain readable names and working checkboxes. Focus also keeps the activity name.
+- **Show category tags** includes tags and category names in titles. When hidden, tag-only titles show **Task** or **Event**. Colors, tooltips and Markdown stay intact.
+- **Strike through completed titles** is off by default. It works independently of **Soften completed activities**.
+
+Choose **None** under **Activity labels** to hide names and symbols. You can still focus or hover over tiles for details and select them to edit. Turn off **Show block progress** under **Blocks** to remove elapsed fills while keeping the current time visible. The calendar’s current-time dot and line track the minute inside the active block. The line runs vertically in Day and horizontally in Week. Keyboard focus and valid drops use a solid outline. Invalid drops use a dashed error outline. These controls apply to Day and Week Blocks even if you hide the progress summary. They leave task durations, drag snapping, scheduling and the elapsed percentage in the time strip unchanged.
 
 ### Blocks layout
 
@@ -440,7 +449,7 @@ Choosing **Off** for a period uses the layout default of 10 minutes in Day or 60
 
 #### Task status indicators
 
-Open **Settings → TaskTime → Blocks**. The live preview shows partial bookings for an unfinished task, an event and a completed task. Select **Narrow week** in the preview to check all-day counts and how small blocks use icons or initials. **Task status indicator** controls the first tile of each activity in Day and Week Blocks.
+Open **Settings → TaskTime → Appearance → Activity display**. The Blocks preview shows partial bookings for an unfinished task, an event and a completed task. Select **Narrow week** in the separate **Blocks → Block preview** to check all-day counts and how small blocks use icons or initials. **Task status indicator** controls calendar symbols and the first tile of each activity in Blocks.
 
 | Indicator | Unfinished | Completed |
 | --- | --- | --- |
@@ -449,15 +458,15 @@ Open **Settings → TaskTime → Blocks**. The live preview shows partial bookin
 | Status dot | ○ | ● |
 | None | No symbol | No symbol |
 
-**Show event diamond** adds ◆ to events and starts off. **Soften completed blocks** starts on and reduces the fill across the whole completed activity. An elapsed task stays unfinished until you check it off.
+**Show event diamond** adds ◆ to events and starts off. **Soften completed activities** starts on and reduces the fill across the whole completed activity. An elapsed task stays unfinished until you check it off.
 
-Choose **None** for the task indicator to keep category icons without task symbols. For identical fills, also disable **Soften completed blocks**. Choosing **None** under **Block labels** hides all titles, icons and symbols. The editor, task lists and accessible names still report completion. The indicators are visual only. Select the block to edit the entry.
+Choose **None** for the task indicator to keep category icons without task symbols. For identical fills, also disable **Soften completed activities**. Choosing **None** under **Activity labels** hides all titles, icons and symbols. The editor, task lists and accessible names still report completion. The indicators are visual only. Select the block to edit the entry.
 
 #### Category icons
 
 1. In **Settings → TaskTime → Categories**, turn on **Enable activity colors** and select the icon button beside a category’s color.
 2. The grid previews icons in your category color. Choose one of the 16 two-tone TaskTime icons or browse Obsidian’s library. Search by name, such as `briefcase`, `coffee` or `heart`. Choose **No icon** to clear a selection. Choose **Save all** when you finish editing the list.
-3. In **Settings → TaskTime → Blocks → Block labels**, choose how Day and Week tiles appear.
+3. In **Settings → TaskTime → Appearance → Activity display → Activity labels**, choose how Day and Week tiles appear.
 
 | Choice | First tile of each activity |
 | --- | --- |

@@ -1,3 +1,4 @@
+import type { ActivityDisplay } from "../../core/types";
 import { bindEntryKeys } from "../task-actions";
 import { applyLane, calendarLanes } from "./lanes";
 import type { Activity, ActivityColor, GridInterval, TaskPriority } from "../../core/types";
@@ -13,14 +14,13 @@ import { DEFAULT_GRID_INTERVAL } from "../../core/config";
 import { trackTaskDrag } from "./drag-lifecycle";
 import { fittedHorizontalScale } from "./fit";
 import { markRepeat, bindTaskTooltip, taskIsPast } from "../task-tooltip";
-import { displayTaskName } from "../../domain/priority";
+import { calendarTitle } from "../activity-display";
 import { bindTimelineTask } from "./timed-touch";
 import type { TaskMenuPoint } from "../task-actions";
 import { bindAllDayTimeTarget, timedAllDayHover } from "./all-day-drag";
 import type { Span as AllDaySpan } from "../../domain/plan";
 import { outsideHours, visibleHours, hourBoundedPlan } from "../../domain/hours";
 import type { DayHours } from "../../domain/hours";
-import { renderTaskTitle } from "../task-links";
 import type { OpenTaskLink } from "../task-links";
 import {
   DragMode, applyDrag, snap, findOverlap, formatClock, formatDuration, freeSlotAt, moveTarget, neighbours,
@@ -34,14 +34,13 @@ export interface TimelineDayTarget {
   track: HTMLElement;
   start: number;
 }
-export interface TimelineOptions {
+export interface TimelineOptions extends Partial<ActivityDisplay> {
   date?: string;
   pixelsPerMinute?: number;
   hideTimeLabels?: boolean;
   pastDay?: boolean;
   gridInterval?: GridInterval;
   trackActivity?: import("./activity-legend").TrackActivity;
-  showBlockTags?: boolean;
   activityColors?: ActivityColor[];
   priorityTags?: Record<TaskPriority, string>;
   onMenu?(point: TaskMenuPoint, task: Activity): void;
@@ -167,14 +166,17 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
     place(bar, a.start, a.duration);
     bar.classList.add("tasktime-task-background");
     bar.classList.add("tasktime-task-foreground");
-    bar.classList.toggle("is-done", !!a.done);
+    bar.classList.toggle("is-done", !!a.done && !a.plainBullet && o.softenCompletedBlocks !== false);
     if (!a.plainBullet) bar.setAttribute("aria-label", (a.done ? "Completed task" : "Task") + " · " + a.name + " · " + range(a.start, a.duration));
     if (a.plainBullet) {
       bar.classList.add("is-event");
       bar.setAttribute("aria-label", `Event · ${a.name} · ${range(a.start, a.duration)}`);
     }
     bindEntryKeys(bar, () => o.onOpen(a));
-    renderTaskTitle(bar.createSpan({ cls: "tasktime-bar-name" }), displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors, o.showBlockTags), o.onLink);
+    calendarTitle(bar.createSpan({ cls: "tasktime-bar-name" }), a, o, o.onLink);
+    if (o.blockLabelMode !== "icon" && o.blockLabelMode !== "none") {
+      bar.createSpan({ cls: "tt-bar-time", text: formatClock(a.start, fmt) + "–" + formatClock(a.start + a.duration, fmt) });
+    }
     bindTaskTooltip(bar, a, range(a.start, a.duration), o.priorityTags, o.activityColors);
     bar.classList.toggle("is-past", taskIsPast(a, !!o.pastDay, o.nowMin));
 
