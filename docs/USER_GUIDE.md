@@ -4,13 +4,19 @@ Plan timed and all-day activities in Day, Week and Cycle. Daily Notes and option
 
 This standalone TaskTime plugin uses the `tasktime` plugin ID and `.obsidian/plugins/tasktime/` folder. Its default Daily Note heading is `TaskTime`; choose any existing heading in settings to read tasks from your current notes.
 
-**[New in 1.1.0](releases/1.1.0.md)** · [Activity timer](#activity-timer) · [Mobile controls](#find-the-controls) · [Touch gestures](#move-resize-and-schedule) · [Blocks layout](#blocks-layout) · [Category icons](#category-icons) · [Task status](#task-status-indicators) · [Focus mode](#focus-mode)
+**[New in 1.2.0](releases/1.2.0.md)** · [Activity timer](#activity-timer) · [Mobile controls](#find-the-controls) · [Touch gestures](#move-resize-and-schedule) · [Blocks layout](#blocks-layout) · [Category icons](#category-icons) · [Task status](#task-status-indicators) · [Focus mode](#focus-mode)
 
 [Time strip](#day-week-and-cycle-progress) · [Duplicate and undo](#duplicate-and-undo) · [Appearance previews](#appearance-previews) · [Drag to select a duration](#drag-to-select-a-duration) · [Choose your weekend](#weekend-days) · [Set exact day hours](#day-hours) · [Understand partial blocks](#partial-blocks) · [Privacy and network access](#privacy-and-network-access)
 
+## Upgrading to 1.2.0
+
+- **Category aliases** are now a one-time migration. Sync the vault and enable all sources you want to update before reviewing [previous category tags](#reviewing-previous-category-tags). You can cancel the preview and continue using the previous tags until you’re ready.
+- **Quick Add** opens after you select free time when activity colors and categories are configured. The lightning button and activity row are gone from the Clock and timelines. Your previous toolbar preference now controls [Paint in Blocks](#paint-activities) only.
+- **Zoom** keeps your existing desktop values. Mobile starts with separate defaults for Day and Week. Adjust each once on your phone.
+
 ## Upgrading to 1.0.0
 
-These steps also apply if you upgrade directly from 0.7.x to 1.1.0. Upgrading from 1.0.x requires no settings changes. The [activity timer](#activity-timer) and cross-device timer sync are off by default.
+These steps also apply if you upgrade directly from 0.7.x to 1.2.0. The [activity timer](#activity-timer) and cross-device timer sync are off by default.
 
 The standalone **Month** tab is gone. To open a familiar monthly agenda, choose **Cycle → Period → Calendar month**, select the **Calendar** layout and switch to **Tasks**. Select a date for its entries or a week number for the week. The task panel holds the titles and drag handles. Switch to **Overview** to inspect totals for the same selection.
 
@@ -470,24 +476,22 @@ Cycle shows up to three category dots under each date. Select a date in **Tasks*
 
 To change the root, enter a single tag such as `#area` and choose **Save all**. Review the old and new tags and the affected files. **Cancel** leaves the saved root and notes intact. **Update notes** changes matching tags in TaskTime task and event titles in the configured Daily Notes, enabled Weekly Notes and repeat templates. It leaves child bullets, unrelated text and other notes alone.
 
-1. Edit any number of category rows. New configurations start with `#task/work`, `#task/meeting`, `#task/health`, `#task/personal` and `#task/break`. Existing settings stay unchanged.
-2. Choose **Add category**. Enter a **Category name** such as **Deep work**. TaskTime suggests `deep-work`. Edit this segment without a slash or hash. Once you edit it, changing the name leaves your tag alone. Select the color dot at the start of a row. Pick one of 12 common colors in a single tap or use **Custom color** for the full color picker. A check mark identifies the selected preset. The panel shows the current color code and a preview of the category name. Press Escape to close it. The preview updates immediately and **Save all** applies your choices.
-3. Add more rows or use the trash icon to mark a category for removal. Use the undo icon to restore it before saving. An accent line marks edited rows. Check the unsaved change count and choose **Save all** once. Invalid or duplicate tags leave the entire batch available to correct. Removing a category keeps its tags in Markdown.
+1. Select the pencil beside a category to edit it. New configurations start with `#task/work`, `#task/meeting`, `#task/health`, `#task/personal` and `#task/break`. Existing settings stay unchanged.
+2. With no parent selected, choose **Add category** to create a top-level category. Enter a **Category name** such as **Deep work**. TaskTime suggests `deep-work`. Edit this segment without a slash or hash. Once you edit it, changing the name leaves your tag alone. Select the color dot in the editor. Pick one of 12 common colors in a single tap or use **Custom color** for the full color picker. A check mark identifies the selected preset. The panel shows the current color code and a preview of the category name. Press Escape to close it. The preview updates immediately and **Save all** applies your choices.
+3. The trash icon discards a new category immediately. For a saved category, it marks the row for removal. Use the undo icon to restore it before saving. An accent line marks edited rows. Check the unsaved change count and choose **Save all** once. Invalid or duplicate tags leave the entire batch available to correct. Removing a category keeps its tags in Markdown.
 4. Use a standalone tag in a title. For example, `- [ ] 09:00 - 09:30 Review proposal #task/meeting` appears as **Review proposal · Meeting**. `Meeting #task/meeting` appears as **Meeting**. TaskTime keeps the full tag in Markdown and the editable name. Matching ignores case and requires a whole tag. The first matching rule determines the color. Drag the grip in **Category list** to change the order, then choose **Save all**. You can also tap the grip for move options or focus it and press the up or down arrow key. Parents move with their children. You can also move a child between parents or back to the top level. Reordering alone leaves note text unchanged.
 
 TaskTime uses the category name in the planner, legend, task dialog and quick picker. Leaving it blank uses the last part of the tag. Changing only the display name never edits existing notes.
 
 ### Categories on phones
 
-Tap a category row to edit its name, tag, color or icon and reveal its subcategories. Drag the grip to reorder or nest a category. Hold near the top or bottom of the list to scroll, or tap the grip for move options.
+Tap a parent name to select it for **Add category**. Tap the pencil to edit its name, tag, color or icon. Tap the chevron to show or hide its children. Drag the grip to reorder or nest a category. Hold near the top or bottom of the list to scroll, or tap the grip for move options.
 
 The Quick Add sheet shows two buttons per row. A smaller parent name distinguishes children with similar names. With more than 12 visible shortcuts, search by name, parent or tag. The footer stays within reach while you scroll.
 
 Swipe the category row horizontally in Day, Week or Cycle. Tap **← All** to clear a filter. The selected category stays visible when you navigate to dates with no matching activity. In the Cycle grid, compact durations such as **30m**, **1h** and **1:30** appear below the date. **1:30** means one hour and thirty minutes.
 
 On desktop, Quick Add fits two, three or four columns to the dialog width. With more than 12 visible shortcuts, search by name, parent or tag. Press Down from search to focus the first match. Use the arrow keys to move, Home or End to jump to the first or last match, and Enter to save.
-
-In category settings, select the name to reveal editing controls. Use the chevron to show or hide children independently. Drag near a scrolling edge to reach more rows.
 
 ### Quick Add visibility and order
 
@@ -506,7 +510,7 @@ To organize existing categories, open **Settings → TaskTime → Categories**. 
 - Select **Health**, choose **Add category** and type **Exercise**. Select **Health** again to clear the highlight and add at the top level. If Exercise already exists, drag it onto Health. Check the full tag and choose **Save all**. The name suggests a tag until you edit the tag directly. Newly created children inherit color and icon. Moving an existing category preserves its appearance. Enable **Use parent color** or **Use parent icon** to follow the new parent.
 - Move or remove the children before removing their parent. Deleting a new category discards it immediately. For a saved category, you can undo removal until you choose **Save all**. Its Markdown stays in place. Reordering, changing names and styling alone leave notes unchanged. Custom Quick Add order and visibility follow moved categories.
 
-Select **Work › Meetings** in the task editor or choose **Work / Meetings** directly in Quick Add. The child tag alone is enough. If a title has both Work and Meetings tags, the more specific child wins within that group.
+Select **Work › Meetings** in the task editor or tap **Meetings** with **Work** underneath in Quick Add. The child tag alone is enough. If a title has both Work and Meetings tags, the more specific child wins within that group.
 
 On phones, **Cycle → Overview** shows one category strip for the cycle, selected week or selected day. The colors follow the rows below in descending order of scheduled time. Each percentage is a share of that period’s scheduled time. In **Weekly distribution**, tap the name to filter or the chevron to expand.
 

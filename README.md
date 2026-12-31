@@ -2,19 +2,19 @@
 
 Plan a day, a week or a longer cycle from your Daily Notes. Drag a task onto the calendar to give it a time, resize it when plans change, or move it back to **All-day**. TaskTime updates the Markdown in your vault.
 
-[Install](#install-or-update) · [User guide](docs/USER_GUIDE.md) · [What’s new in 1.1.0](docs/releases/1.1.0.md) · [Latest release](https://github.com/ajay126z/task-time/releases/latest)
+[Install](#install-or-update) · [User guide](docs/USER_GUIDE.md) · [What’s new in 1.2.0](docs/releases/1.2.0.md) · [Latest release](https://github.com/ajay126z/task-time/releases/latest)
 
 ![Week in Vertical layout with five days of color-coded activities and 20 hours available](docs/images/week-vertical.png)
 
 *Week view with Workweek, day hours and category colors enabled. Requires Obsidian 1.13.4 or later on desktop or mobile.*
 
-## What’s new in 1.1.0
+## What’s new in 1.2.0
 
-**Record how long an activity actually takes.** Enable **Settings → TaskTime → Planning → Activity timer**, then choose **Activity timer** in View options or the command palette. For a task or event already in progress, open **Timer setup** from its editor. Choose **Done** to save the recorded time in your Daily Note.
+**Select time first.** Tap or drag free time in Day or Week. With categories enabled, [Quick Add](docs/USER_GUIDE.md#quick-add) puts the cursor in Activity name. Type a title and tap a category to save, or just tap a category to use its name. For repeated entries, choose **Paint** in Blocks.
 
-The timer is off by default. It supports per-activity limits, recovery after a restart and optional cross-device sync. [Learn how to use the timer](docs/USER_GUIDE.md#activity-timer).
+**Organize existing categories.** Drag Meeting onto Work to nest it, or select Work and choose **Add category** to create a child. Pick from 16 new two-tone icons. In **Quick Add → Customize**, choose which shortcuts appear and set their positions independently of category order.
 
-Day, Week and Minimal Blocks now divide a block proportionally between short activities and free time. Cycle’s Calendar month shows only dates in the selected month.
+**Upgrading with category aliases?** Sync your notes before opening **Settings → TaskTime → Categories → Review note updates**. [Review the affected files](docs/USER_GUIDE.md#reviewing-previous-category-tags) before approving. After migration, older tags in skipped files no longer match.
 
 ### Upgrading from 0.7.x
 
@@ -39,7 +39,7 @@ Day, Week and Minimal Blocks now divide a block proportionally between short act
 
 **Draft proposal** is a task you can check off. **Team meeting** is an event that reserves time without adding to your task count. Untimed top-level checkboxes appear in **All-day** even under other headings. If you already have a schedule heading, set it in **Notes and storage**. In Mixed mode, you can also [choose whether new entries start as tasks or events](docs/USER_GUIDE.md#choose-a-default-entry-type).
 
-Prefer to start on the calendar? Drag across free time from 09:00 to 11:00 and the editor opens with two hours selected. On a touchscreen, hold before dragging. TaskTime asks before creating a missing Daily Note for a manual move or addition.
+Prefer to start on the calendar? Drag across free time from 09:00 to 11:00 to select two hours. With category colors configured, choose a category to save or **Open editor** to add details. Otherwise the editor opens directly. On a touchscreen, hold before dragging. TaskTime asks before creating a missing Daily Note for a manual move or addition.
 
 ## Choose a view
 
@@ -76,6 +76,7 @@ On desktop, turn on **Tasks list** in Day or Week to plan beside your calendar. 
 
 | If you want to… | Try this |
 | --- | --- |
+| Record actual time | Enable the [Activity timer](docs/USER_GUIDE.md#activity-timer) in Planning. Choose **Done** when you finish. |
 | Shorten the Quick Add list | Choose [Customize](docs/USER_GUIDE.md#quick-add-visibility-and-order), uncheck shortcuts and save. Recheck them anytime. |
 | Find the largest category each day | With activity colors enabled, choose **Cycle → Grid → Compare categories → Dominant category**. |
 | Organize [nested categories](docs/USER_GUIDE.md#nested-categories) | Select a parent and choose **Add category** to create a subcategory. Drag an existing category onto a parent to nest it. Choose **Save all** to review tag changes. For older aliases, see [Reviewing previous category tags](docs/USER_GUIDE.md#reviewing-previous-category-tags). |

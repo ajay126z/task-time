@@ -2122,7 +2122,7 @@ module.exports = class DesktopQA extends Plugin {
       await t.syncDays(dates);
       t.data.showPaintButton = true;
       t.data.activityColorsEnabled = true;
-      const selectBlock = () => view.contentEl.querySelector(".tasktime-block-free").click();
+      const selectBlock = () => view.contentEl.querySelector(`.tasktime-block-free[aria-label^="${day(6)}"]`).click();
       for (const layout of ["week-blocks", "day-blocks"]) {
         view.showPlanner(layout);
         view.refresh();
@@ -2954,11 +2954,17 @@ module.exports = class DesktopQA extends Plugin {
       assert.ok(!nestedRule.hidden);
       second.querySelector(".tasktime-color-toggle").click();
       second.querySelector('[aria-label="Teal"]').click();
-      second.querySelector(".clickable-icon").click();
-      assert.ok(second.classList.contains("is-pending-removal"));
-      second.querySelector(".clickable-icon").click();
+      second.querySelector(".tasktime-remove-category").click();
+      assert.ok(second.isConnected && nestedRule.isConnected);
+      assert.ok(!second.classList.contains("is-pending-removal"));
       assert.equal(categoryTag(second).value, "side-projects");
-      categoryByTag("break").querySelector(".clickable-icon").click();
+      const savedBreak = categoryByTag("break");
+      const removeBreak = savedBreak.querySelector(".tasktime-remove-category");
+      removeBreak.click();
+      assert.ok(savedBreak.classList.contains("is-pending-removal"));
+      removeBreak.click();
+      assert.ok(!savedBreak.classList.contains("is-pending-removal"));
+      removeBreak.click();
       for (const action of ["Cancel", "Update notes"]) {
         categoryButton("Save all").click();
         await until(() => modal?.contentEl.querySelector(".tasktime-update-files"));
