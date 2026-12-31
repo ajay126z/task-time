@@ -349,19 +349,27 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
       if (o.blockLabelMode !== "none" && o.blockLabelMode !== "icon") block.createDiv({ cls: "tasktime-week-block-time",
         text: formatClock(a.start, fmt) + "–" + formatClock(a.start + a.duration, fmt) });
 
-      if (a.children?.length) {
-        block.classList.add("has-children");
-        block.createEl("button", { cls: "tasktime-block-grip", text: "⠿", attr: { "aria-label": `Drag ${a.name} to another day or time`, title: "Drag task (including checklist)" } });
-      }
+      if (a.children?.length) block.classList.add("has-children");
+      // The card handles pointer and keyboard input. The grip is a visual cue,
+      // not another tab stop or an independent action.
+      block.createSpan({ cls: "tasktime-block-grip", attr: { "aria-hidden": "true" } });
       drawChildItems(block, a.children,
         o.onChildDone ? (line, done) => o.onChildDone!(day, a.id, line, done) : undefined,
         o.onLink ? (target, newLeaf) => o.onLink!(day, target, newLeaf) : undefined, o.childDisclosure?.(day, a.id));
 
       markRepeat(block, a);
       const gesture = bindTimelineTask(block, point => o.onMenu?.(point, day, a));
+      const moveSurface = (e: PointerEvent) => {
+        const target = e.target as Element | null;
+        if (target?.closest?.(".tasktime-block-grip")) return true;
+        if (!target?.closest?.(".tasktime-week-block-name, .tasktime-week-block-time")) return false;
+        // Leave the outer seams for resizing, even on a short activity.
+        const rect = block.getBoundingClientRect();
+        return rect.height >= 36 && e.clientY > rect.top + 4 && e.clientY < rect.bottom - 4;
+      };
       block.addEventListener("pointermove", (e: PointerEvent) => {
         if (block.classList.contains("is-dragging")) return;
-        const moving = edgeModeAt(block, e.clientY) === "move";
+        const moving = e.altKey || moveSurface(e) || edgeModeAt(block, e.clientY) === "move";
         block.classList.toggle("tasktime-cursor-move", moving);
         block.classList.toggle("tasktime-cursor-resize", !moving);
       });
@@ -379,9 +387,8 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
         const relY = e.clientY - rect.top;
         const copying = !!e.altKey;
         const mobile = e.pointerType === "touch" && mobileUI(block.ownerDocument);
-        const moveGrip = (e.target as HTMLElement)?.closest?.(".tasktime-block-grip");
         const contact = mobile ? touchEdge(e, block, false, a.start >= from, a.start + a.duration <= to) : undefined;
-        const mode = edge ?? (copying || moveGrip ? "move"
+        const mode = edge ?? (copying || moveSurface(e) ? "move"
           : contact ? (contact === "start" ? "top" : contact === "end" ? "bottom" : "move")
           : edgeModeAt(block, e.clientY));
         const project = gripProjection(e, block, false, mode === "bottom");

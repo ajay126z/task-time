@@ -425,6 +425,40 @@ it("uses the start-hour offset for vertical click-to-schedule", () => {
   expect(onNew).toHaveBeenCalledWith("2026-12-05", 600, 30);
 });
 
+it.each(["name", "time"])("moves from the vertical %s near the top while keeping the resize seam", part => {
+  const doc = new Doc(), root = new Node(doc), onMove = vi.fn();
+  drawWeek(root as unknown as HTMLElement, {
+    layout: "vertical", days: ["2026-12-05", "2026-12-06"], plans: { "2026-12-05": [source] }, clockFormat: "24h",
+    todayKey: "2026-12-06", nowMin: null, onMove, onNew() {}, onOpen() {}, onOpenDay() {}, onBusy() {},
+  });
+  const block = root.querySelector(".tasktime-week-block")!;
+  const target = block.querySelector(".tasktime-week-block-" + part)!;
+  Object.assign(target, { closest: (selector: string) => selector.includes(target.className) ? target : null });
+  block.rect = { left: 0, right: 720, width: 720, top: 396, bottom: 440, height: 44 };
+  const event = (x: number, y = 402) => ({ target, pointerId: 1, pointerType: "mouse", button: 0, clientX: x, clientY: y, preventDefault() {}, stopPropagation() {} });
+  block.fire("pointermove", event(10, 397));
+  expect(block.classList.contains("tasktime-cursor-resize")).toBe(true);
+  block.fire("pointermove", event(10));
+  expect(block.classList.contains("tasktime-cursor-move")).toBe(true);
+  block.fire("pointerdown", event(10));
+  doc.fire("pointermove", event(1000));
+  doc.fire("pointerup", event(1000));
+  expect(onMove).toHaveBeenCalledWith("2026-12-05", "block", "2026-12-06", 540, 60);
+});
+
+it.each(["horizontal", "blocks"] as const)("keeps checklists outside the %s drag surface", layout => {
+  const root = new Node(new Doc());
+  const task = { ...source, children: [{ line: 1, text: "Review", checked: false, depth: 0, marker: "-" }] };
+  drawWeek(root as unknown as HTMLElement, {
+    layout: layout === "blocks" ? "vertical" : layout, blockSize: layout === "blocks" ? 60 : undefined,
+    days: ["2026-12-05"], plans: { "2026-12-05": [task] }, clockFormat: "24h",
+    todayKey: "2026-12-06", nowMin: null, onNew() {}, onOpen() {}, onMove() {}, onOpenDay() {}, onBusy() {},
+  });
+  const card = root.querySelector(layout === "blocks" ? ".tasktime-block-task" : ".tasktime-bar")!;
+  expect(card).toBeTruthy();
+  expect(card.querySelector(".tasktime-children")).toBeNull();
+});
+
 it("moves a checklist block across days from its dedicated grip even at the resize edge", () => {
   const doc = new Doc(), root = new Node(doc), onMove = vi.fn();
   const task = { ...source, children: Array.from({ length: 12 }, (_, i) => ({ line: i + 1, text: `Child ${i}`, depth: 0, marker: "-", checked: false })) };
@@ -565,7 +599,7 @@ it.each(["horizontal", "vertical"] as const)("enables drag and resize controls o
   const block = root.querySelector(".is-projected")!;
   expect(block.listeners.get("pointerdown")?.size).toBeGreaterThan(0);
   expect(block.querySelectorAll(".tasktime-bar-h")).toHaveLength(layout === "horizontal" ? 2 : 0);
-  expect(block.querySelectorAll(".tasktime-block-grip")).toHaveLength(0);
+  expect(block.querySelectorAll(".tasktime-block-grip")).toHaveLength(layout === "vertical" ? 1 : 0);
 });
 
 describe("Blocks calendar", () => {

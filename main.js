@@ -8912,10 +8912,8 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration2, fmt)}`;
         cls: "tasktime-week-block-time",
         text: formatClock(a.start, fmt) + "\u2013" + formatClock(a.start + a.duration, fmt)
       });
-      if ((_n = a.children) == null ? void 0 : _n.length) {
-        block.classList.add("has-children");
-        block.createEl("button", { cls: "tasktime-block-grip", text: "\u283F", attr: { "aria-label": `Drag ${a.name} to another day or time`, title: "Drag task (including checklist)" } });
-      }
+      if ((_n = a.children) == null ? void 0 : _n.length) block.classList.add("has-children");
+      block.createSpan({ cls: "tasktime-block-grip", attr: { "aria-hidden": "true" } });
       drawChildItems(
         block,
         a.children,
@@ -8928,9 +8926,17 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration2, fmt)}`;
         var _a2;
         return (_a2 = o.onMenu) == null ? void 0 : _a2.call(o, point, day, a);
       });
+      const moveSurface = (e) => {
+        var _a2, _b2;
+        const target = e.target;
+        if ((_a2 = target == null ? void 0 : target.closest) == null ? void 0 : _a2.call(target, ".tasktime-block-grip")) return true;
+        if (!((_b2 = target == null ? void 0 : target.closest) == null ? void 0 : _b2.call(target, ".tasktime-week-block-name, .tasktime-week-block-time"))) return false;
+        const rect = block.getBoundingClientRect();
+        return rect.height >= 36 && e.clientY > rect.top + 4 && e.clientY < rect.bottom - 4;
+      };
       block.addEventListener("pointermove", (e) => {
         if (block.classList.contains("is-dragging")) return;
-        const moving = edgeModeAt(block, e.clientY) === "move";
+        const moving = e.altKey || moveSurface(e) || edgeModeAt(block, e.clientY) === "move";
         block.classList.toggle("tasktime-cursor-move", moving);
         block.classList.toggle("tasktime-cursor-resize", !moving);
       });
@@ -8939,7 +8945,7 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration2, fmt)}`;
       });
       block.addEventListener("pointerdown", (e) => beginGesture(e));
       const beginGesture = (e, edge) => {
-        var _a2, _b2, _c2;
+        var _a2;
         if (!gesture.begin(e)) return;
         e.preventDefault();
         e.stopPropagation();
@@ -8947,9 +8953,8 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration2, fmt)}`;
         const relY = e.clientY - rect.top;
         const copying = !!e.altKey;
         const mobile = e.pointerType === "touch" && mobileUI(block.ownerDocument);
-        const moveGrip = (_b2 = (_a2 = e.target) == null ? void 0 : _a2.closest) == null ? void 0 : _b2.call(_a2, ".tasktime-block-grip");
         const contact = mobile ? touchEdge(e, block, false, a.start >= from, a.start + a.duration <= to) : void 0;
-        const mode = edge != null ? edge : copying || moveGrip ? "move" : contact ? contact === "start" ? "top" : contact === "end" ? "bottom" : "move" : edgeModeAt(block, e.clientY);
+        const mode = edge != null ? edge : copying || moveSurface(e) ? "move" : contact ? contact === "start" ? "top" : contact === "end" ? "bottom" : "move" : edgeModeAt(block, e.clientY);
         const project = gripProjection(e, block, false, mode === "bottom");
         const grab = relY / hourPx * 60;
         const downX = e.clientX;
@@ -8976,7 +8981,7 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration2, fmt)}`;
         } catch (e2) {
         }
         const onPointerMove = (ev) => {
-          var _a3, _b3, _c3, _d2, _e2, _f2;
+          var _a3, _b2, _c2, _d2, _e2, _f2;
           if (ev.pointerId !== pointerId) return;
           if (!moved && (hold == null ? void 0 : hold.waiting(ev))) return;
           if (!moved) {
@@ -9008,7 +9013,7 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration2, fmt)}`;
             target = dayAt(ev.clientX);
             const start = snap(minute - grab);
             const r = cols.getBoundingClientRect();
-            const invalid = ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom || start < from || start + orig.duration > to || findOverlap((_b3 = o.plans[target]) != null ? _b3 : [], start, orig.duration);
+            const invalid = ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom || start < from || start + orig.duration > to || findOverlap((_b2 = o.plans[target]) != null ? _b2 : [], start, orig.duration);
             copyStart = invalid ? void 0 : start;
             cur = { start, duration: orig.duration };
             ghost != null ? ghost : ghost = col.createDiv({ cls: "tasktime-selection tasktime-selection-vertical" });
@@ -9017,7 +9022,7 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration2, fmt)}`;
           } else if (mobile) {
             const next = mode === "move" ? dayAt(ev.clientX) : day;
             const anchor = mode === "bottom" ? orig.start + orig.duration : orig.start;
-            const result = snapTouch(anchor + minute - downMinute, (_c3 = o.plans[next]) != null ? _c3 : [], next === day ? a.id : void 0, next);
+            const result = snapTouch(anchor + minute - downMinute, (_c2 = o.plans[next]) != null ? _c2 : [], next === day ? a.id : void 0, next);
             if (result.error) {
               if (result.error === "Time occupied") placeBlock(block, next, result.span.start, result.span.duration);
               unavailable(ev, result.error);
@@ -9080,7 +9085,7 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration2, fmt)}`;
           positionTouchPreview(tip, ev);
         };
         const finish = (commit, held = false) => {
-          var _a3, _b3;
+          var _a3, _b2;
           pan.stop();
           block.classList.remove("is-invalid-drop");
           origin == null ? void 0 : origin.remove();
@@ -9102,7 +9107,7 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration2, fmt)}`;
           const converted = allDay.finish(commit);
           o.onBusy(false);
           if (copying) {
-            if (commit && copyStart !== void 0) (_b3 = o.onCopy) == null ? void 0 : _b3.call(o, day, a.id, target, copyStart);
+            if (commit && copyStart !== void 0) (_b2 = o.onCopy) == null ? void 0 : _b2.call(o, day, a.id, target, copyStart);
             return;
           }
           const unchanged = target === day && cur.start === orig.start && cur.duration === orig.duration;
@@ -9150,7 +9155,7 @@ ${formatClock(start, fmt)}\u2013${formatClock(start + duration2, fmt)}`;
         doc.addEventListener("pointermove", onPointerMove, true);
         doc.addEventListener("pointerup", onUp, true);
         doc.addEventListener("pointercancel", onCancel, true);
-        (_c2 = doc.defaultView) == null ? void 0 : _c2.addEventListener("blur", onCancel);
+        (_a2 = doc.defaultView) == null ? void 0 : _a2.addEventListener("blur", onCancel);
       };
     }
     let draft;

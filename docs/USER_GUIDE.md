@@ -103,6 +103,8 @@ Dragging on the calendar keeps the exact selected duration. Turning **All-day** 
 
 Plain bullets reserve time and support nested checklists. They have no completion controls and do not affect completion totals. You can still check off their subtasks individually.
 
+In Day and Week vertical calendars, drag an activity by its title, time, grip or unused space to move it with its checklist and notes. On touch screens, hold before dragging. Drag the top or bottom edge to resize. Scroll longer checklists inside the activity. Small cards hide the grip to leave room for the title.
+
 In task lists, a checkbox marks a task and a diamond marks an event. When activity colors are on, matching tags appear as category labels. A checklist heading such as **Checklist 2/3** counts completed subtasks and excludes plain bullets. Select it to collapse or expand the details. Narrow panes keep the time range and hide the extra duration label.
 
 Hover over a scheduled entry on the clock, timeline, or Blocks grid to preview its time, categories and first six child items. Press Escape to dismiss the preview. Open the entry for the complete list.

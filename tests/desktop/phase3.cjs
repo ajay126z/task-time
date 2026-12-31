@@ -250,6 +250,79 @@ async function checkTouchEdits(t, view, day, report) {
       Object.assign(view, initialZoom);
     }
     Object.assign(t.data, { weekDaysShown: 3, mobileWeekDaysShown: 3, hideWeekAllDay: false, dayHoursEnabled: false });
+    report("Vertical checklist hit targets and scrolling");
+    const savedOpen = t.openActivityModal;
+    const opens = [];
+    try {
+      t.openActivityModal = (...args) => opens.push(args);
+      for (const mobile of [false, true]) {
+        doc.body.classList.toggle("is-mobile", mobile);
+        for (const layout of ["day-vertical", "week-vertical"]) {
+          const children = [{ text: "Share draft", checked: false, line: 1, depth: 0, marker: "-" },
+            { text: "Notes", line: 2, depth: 0, marker: "-" }];
+          const activity = { id: "parent", name: "Sprint", children, start: 480, duration: 240, plainBullet: layout === "week-vertical" };
+          t.getPlan = date => date === day ? [activity, { id: "tiny", name: "Short", start: 800, duration: 10 }] : [];
+          view.showPlanner(layout);
+          view.selectDate(day);
+          view.zoom = 1;
+          view.refresh();
+          await wait(180);
+          const [card, tiny] = root.querySelectorAll(".tasktime-week-block");
+          card.scrollIntoView({ block: "center", behavior: "instant" });
+          const list = card.querySelector(".tasktime-children");
+          const bounds = card.getBoundingClientRect(), items = list.getBoundingClientRect();
+          assert.ok(items.height > 0 && items.bottom < bounds.bottom - 35, layout + " list ends at content");
+          assert.equal(getComputedStyle(list).cursor, "default");
+          assert.equal(getComputedStyle(tiny.querySelector(".tasktime-block-grip")).display, "none");
+          if (mobile && bounds.width > 120) assert.ok(card.querySelector(".tasktime-block-grip").offsetWidth >= 40);
+          const toggle = list.querySelector("button");
+          if (mobile) {
+            point(toggle, "down", center(toggle));
+            point(toggle, "up", center(toggle));
+          }
+          toggle.click();
+          assert.equal(toggle.getAttribute("aria-expanded"), "false", layout + " collapse, mobile=" + mobile);
+          toggle.click();
+          const fire = (el, type, x, y) => el.dispatchEvent(new PointerEvent("pointer" + type, {
+            bubbles: true, cancelable: true, pointerType: mobile ? "touch" : "mouse",
+            pointerId: 42, isPrimary: true, clientX: x, clientY: y }));
+          const check = list.querySelector("input");
+          fire(check, "down", ...center(check));
+          fire(check, "up", ...center(check));
+          assert.equal(opens.length, 0);
+          const x = bounds.left + bounds.width * .4, y = (items.bottom + bounds.bottom) / 2;
+          const blank = doc.elementFromPoint(x, y);
+          assert.ok(blank === card, layout + " blank space belongs to parent, hit " + blank?.className);
+          fire(blank, "down", x, y);
+          fire(doc, "up", x, y);
+          assert.equal(opens.pop()?.[1].id, "parent");
+          fire(blank, "down", x, y);
+          if (mobile) await wait(420);
+          fire(doc, "move", x, y - 32);
+          assert.ok(card.classList.contains("is-dragging"));
+          fire(doc, "up", x, y - 32);
+          assert.equal(moves.length, 1);
+          assert.equal(moves.pop().at(-1), 240);
+          assert.equal(opens.length, 0);
+          activity.children = Array.from({ length: 32 }, (_, line) => ({ ...children[0], line }));
+          view.refresh();
+          const long = root.querySelector(".tasktime-week-block .tasktime-children");
+          assert.ok(long.scrollHeight > long.clientHeight && long.clientHeight > 0);
+          if (mobile) {
+            const [cx, cy] = center(long);
+            fire(long, "down", cx, cy);
+            fire(doc, "move", cx, cy - 35);
+            fire(doc, "up", cx, cy - 35);
+            assert.ok(long.scrollTop > 0);
+            assert.equal(moves.length, 0);
+          }
+        }
+      }
+    } finally {
+      doc.body.classList.add("is-mobile");
+      t.openActivityModal = savedOpen;
+      Object.assign(view, initialZoom);
+    }
     const entries = [600, 610, 620].map(start => ({ id: String(start), name: "Short", start, duration: 10 }));
     t.getPlan = date => date === day ? entries : [];
     for (const layout of ["day-timeline", "week-horizontal"]) {

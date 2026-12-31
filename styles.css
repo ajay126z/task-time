@@ -338,7 +338,13 @@
 .tasktime-child-text { overflow-wrap: anywhere; white-space: normal; min-width: 0; }
 .tasktime-child.is-done > .tasktime-child-text { text-decoration: line-through; opacity: 0.65; }
 .tasktime-item > .tasktime-children { grid-column: 3 / -1; grid-row: 3; }
-.tasktime-week-block > .tasktime-children { flex: 1 1 auto; overflow-y: auto; font-size: 10px; pointer-events: auto; }
+/* Only the visible checklist owns clicks and scrolling. Its unused space belongs to the card. */
+.tasktime-week-block > .tasktime-children {
+  flex: 0 1 auto; align-self: flex-start; inline-size: fit-content; max-inline-size: 100%;
+  box-sizing: border-box; overflow-y: auto; font-size: 10px; cursor: default;
+}
+.tasktime-week-block > .tasktime-children .tasktime-children-toggle { cursor: pointer; }
+.tasktime-week-block.is-dragging > * { pointer-events: none; }
 .tasktime-week-block > .tasktime-children input { width: 12px; height: 12px; }
 .tasktime-week-task-list { display: flex; flex-direction: column; gap: 12px; }
 .tasktime-week-task-list h3, .tasktime-week-task-list h4 { margin: 4px 0; }
@@ -701,8 +707,25 @@
 .tasktime-weekly-title.is-done { opacity: .6; }
 
 /* Keep a drag surface reachable while the nested checklist scrolls. */
-.tasktime-week-block.has-children { padding-inline-start: 17px; }
-.tasktime-block-grip { position: absolute; inset-inline-start: 0; top: 0; bottom: 0; width: 14px; min-height: 0; padding: 0; border: 0; box-shadow: none; background: transparent; color: var(--text-muted); cursor: grab; touch-action: none; }
+/* Overlay the grip at the trailing edge without shifting the activity header. */
+.tasktime-block-grip {
+  display: none; position: absolute; inset-inline-end: 1px; bottom: 8px;
+  width: 18px; height: 22px; place-items: center; cursor: grab;
+  color: var(--text-muted); border-radius: var(--radius-s); touch-action: none;
+}
+.tasktime-block-grip::before {
+  content: ""; width: 8px; height: 13px;
+  background: radial-gradient(circle, currentColor 1px, transparent 1.4px) 0 0 / 4px 4.33px;
+}
+.tasktime-block-grip:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+@container tt-entry (height >= 60px) and (width >= 78px) {
+  body:not(.is-mobile) .tasktime-week-block:is(:hover, :focus-visible) > .tasktime-block-grip { display: grid; }
+  body:not(.is-mobile) .tasktime-week-block > .tasktime-children { max-inline-size: calc(100% - 18px); }
+}
+@container tt-entry (height >= 44px) {
+  .tasktime-week-block > .tasktime-children { margin-bottom: 7px; }
+  .is-mobile .tasktime-week-block > .tasktime-children { margin-bottom: 14px; }
+}
 .tasktime-weekly-note-tasks .tasktime-task-list-header { flex-wrap: wrap; }
 
 .tasktime-weekly-note-actions { display: flex; gap: 6px; margin-inline-start: auto; }
@@ -2138,8 +2161,12 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
 .is-mobile .tasktime-view :is(.tasktime-all-day-grip, .tasktime-month-task-grip, .tasktime-block-grip) {
   -webkit-touch-callout: none; user-select: none;
 }
-.is-mobile .tasktime-view .tasktime-week-block.has-children { padding-inline-start: min(46px, 34%); }
-.is-mobile .tasktime-view .tasktime-block-grip { width: min(44px, 32%); }
+@container tt-entry (height >= 90px) and (width >= 110px) {
+  .is-mobile .tasktime-view .tasktime-week-block.has-children > .tasktime-block-grip {
+    display: grid; width: 40px; height: 40px; bottom: 16px;
+  }
+  .is-mobile .tasktime-view .tasktime-week-block > .tasktime-children { max-inline-size: calc(100% - 40px); }
+}
 .is-mobile .tasktime-feedback button { min-height: 44px; }
 .is-mobile .tasktime-dialog .tasktime-category-shortcuts button { min-height: 42px; }
 .is-mobile .tasktime-editor-section > summary { min-height: 44px; }
