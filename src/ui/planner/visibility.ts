@@ -83,7 +83,7 @@ function visibilityOptions(context: VisibilityContext, parent?: HTMLElement) {
   add("All-day tasks", "sun", !context.hideAllDay, () => { context.hideAllDay = !context.hideAllDay; });
   if (hasTimeline) {
     const blocks = (mode === "day" ? data.dayLayout : data.weekLayout) === "blocks";
-    add(blocks ? "Paint" : "Quick add", blocks ? "paintbrush" : "zap", data.showPaintButton, () => {
+    if (blocks && !context.minimalBlocks) add("Paint", "paintbrush", data.showPaintButton, () => {
       data.showPaintButton = !data.showPaintButton;
     })?.addClass("tasktime-quick-toggle");
     add("Tasks list", "list-checks", context.showTasks, () => { context.showTasks = !context.showTasks; });

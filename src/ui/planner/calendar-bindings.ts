@@ -16,24 +16,13 @@ type CalendarContext = Pick<PlannerContext, "minimalBlocks" | "brush" | "clockAc
 /** Adapts view state and plugin actions to the calendar renderers and restores scroll. */
 export class PlannerCalendarBindings {
   constructor(private context: CalendarContext) { }
-  private createEntry(day: string, start: number, duration: number, blocks = false) {
-    const { brush, plugin, contentEl } = this.context;
-    const paintReady = brush.open && brush.name.trim();
-    if (this.context.minimalBlocks || !plugin.data.showPaintButton || (blocks && !paintReady)) {
-      const rules = enabledActivityColors(plugin.data);
-      if (rules?.length) {
-        return pickCategory(plugin, rules, day, start, duration,
-          (event, title) => this.context.focusCapture(day, start, duration, event, title),
-          this.context.previewCapture(day, start, duration));
-      }
-      return this.context.focusCapture(day, start, duration);
-    }
-    if (!brush.open) return this.context.focusCapture(day, start, duration);
-    if (!brush.name.trim()) {
-      contentEl.querySelector<HTMLInputElement>(".tasktime-paint-name")?.focus();
-      return;
-    }
-    void saveStroke(brush, plugin, day, start, duration);
+  private createEntry(day: string, start: number, duration: number) {
+    const { plugin } = this.context;
+    const rules = enabledActivityColors(plugin.data);
+    if (!rules?.length) return this.context.focusCapture(day, start, duration);
+    pickCategory(plugin, rules, day, start, duration,
+      (event, title) => this.context.focusCapture(day, start, duration, event, title),
+      this.context.previewCapture(day, start, duration));
   }
 
   renderWeek(root: HTMLElement, nowMin: number, today: string, singleDay = false) {
@@ -45,13 +34,18 @@ export class PlannerCalendarBindings {
     const { brush, plugin, minimalBlocks } = this.context;
     const blocks = minimalBlocks || (singleDay ? plugin.data.dayLayout : plugin.data.weekLayout) === "blocks";
     const hideAllDay = minimalBlocks || this.context.hideAllDay || (singleDay && !!this.context.contentEl.querySelector(".tasktime-side-panel"));
-    if (!minimalBlocks) paintPalette(root, this.context, Object.values(plans).flat(), blocks);
-    const create = (day: string, start: number, duration: number) => this.createEntry(day, start, duration, blocks);
+    if (blocks && !minimalBlocks) paintPalette(root, this.context, Object.values(plans).flat());
+    const create = (day: string, start: number, duration: number) => this.createEntry(day, start, duration);
     drawWeek(root, {
       weeklyTarget: !minimalBlocks && !singleDay && plugin.data.weeklyTasksEnabled && !plugin.data.hideWeeklyNoteTasks
         ? weeklyKey(weekStart(days[0], plugin.data.weekStartsOn)) : undefined,
-      paint: blocks && !minimalBlocks && brush.open ? { save: create } : undefined,
-      quickAdd: !blocks && brush.open,
+      paint: blocks && !minimalBlocks && brush.open ? {
+        save: (day, start, duration) => {
+          if (brush.name.trim()) void saveStroke(brush, plugin, day, start, duration);
+          else create(day, start, duration);
+        },
+      } : undefined,
+      quickAdd: !blocks && !!enabledActivityColors(plugin.data)?.length,
       showDayHeaders: !singleDay,
       weekendDays: this.context.plugin.data.weekendDays,
       shadeWeekends: !singleDay && this.context.plugin.data.shadeWeekends,
@@ -145,7 +139,7 @@ export class PlannerCalendarBindings {
       clockLabelInterval: this.context.plugin.data.clockLabelInterval,
       nowMin,
       onOpen: (a) => this.context.plugin.openActivityModal(this.context.date, a),
-      quickAdd: this.context.brush.open,
+      quickAdd: !!enabledActivityColors(this.context.plugin.data)?.length,
       onNew: (start, duration) => this.createEntry(this.context.date, start, duration),
       onCopy: (id, start) => void this.context.plugin.copyActivity(this.context.date, id, this.context.date, start),
       onMove: (id, start, duration) => void this.context.plugin.moveActivity(this.context.date, id, start, duration),
@@ -184,7 +178,7 @@ export class PlannerCalendarBindings {
       clockFormat: this.context.plugin.data.clockFormat,
       nowMin,
       onOpen: (a) => this.context.plugin.openActivityModal(this.context.date, a),
-      quickAdd: this.context.brush.open,
+      quickAdd: !!enabledActivityColors(this.context.plugin.data)?.length,
       onNew: (start, duration) => this.createEntry(this.context.date, start, duration),
       onCopy: (id, start) => void this.context.plugin.copyActivity(this.context.date, id, this.context.date, start),
       onMove: (id, start, duration) => void this.context.plugin.moveActivity(this.context.date, id, start, duration),

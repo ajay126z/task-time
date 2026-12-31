@@ -97,7 +97,7 @@ export function activitySettings(plugin: TaskTimePlugin, group: (name: string) =
       await save();
     }));
   });
-  row("Show Paint and Quick add", "Show activity controls on the Clock, timelines and Blocks. Blocks opens Quick Add for free time unless you select a paint activity. Turn off to use the category picker on the Clock and timelines too.", setting => {
+  row("Show Paint in Blocks", "Show the Paint button in Day and Week Blocks to schedule the same activity in several time slots.", setting => {
     setting.addToggle(toggle => toggle.setValue(d.showPaintButton).onChange(async value => {
       d.showPaintButton = value;
       await plugin.persist();

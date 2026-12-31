@@ -2019,16 +2019,6 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
 .tasktime-tinted.is-projected { border-inline-start-style: dashed; }
 .tasktime-card.tasktime-tinted, .tasktime-focus-stage.tasktime-tinted { padding-inline-start: 5px; }
 
-/* Quick add shares one activity selection between the clock and its timeline. */
-.tasktime-paint-row > .tasktime-paint-choices { min-width: 0; }
-.tasktime-quick-add .tasktime-selection:not(.tasktime-drop-preview),
-.tasktime-quick-add .tasktime-ghost {
-  border-color: var(--tt-brush);
-  background-color: color-mix(in srgb, var(--tt-brush) 22%, var(--background-primary));
-}
-.tasktime-quick-add .tasktime-selection-arc:not(.tasktime-drop-preview),
-.tasktime-quick-add .tasktime-dial-suggestion { fill: var(--tt-brush); stroke: var(--tt-brush); }
-
 .tasktime-highlightable.is-muted-activity:is(.tasktime-seg, .tasktime-week-block, .tasktime-bar):not(:hover, :focus-visible, .is-dragging),
 .tasktime-seg.is-muted-activity + .tasktime-dial-event { opacity: .25; }
 .tasktime-category-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }

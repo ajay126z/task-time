@@ -545,26 +545,15 @@ Moves snap to the block grid and preserve the original duration. A resize stays 
 
 A red outline and a message explain why the change would overlap another entry, exceed visible hours or violate the ten-minute minimum. Release there or outside the grid to cancel. Escape also cancels. Moving to a date with no Daily Note prompts you before creating it.
 
-### Quick add
+### Quick Add
 
-Use the lightning button on the toolbar to show or hide **Quick add**. In Blocks the same control uses a brush icon for **Paint**. On mobile and in compact panes, open **View options**. This choice applies across Day and Week and survives restarts. Hiding the row stops immediate scheduling. Selecting free time then opens the category picker if categories are configured, or the full editor otherwise.
+Select free time on the Clock or a Day or Week calendar. On a touchscreen, hold before dragging. With activity colors and categories configured, the [quick category picker](#quick-category-picker) opens automatically. Otherwise, the full editor opens. Existing entries still open for editing.
 
-In Mixed mode, new Quick add and Paint choices start as **Task**. Choose **Event** to reserve time without a checkbox. Reusing an existing activity keeps its type.
-
-To select time first and then enter a title, use the [quick category picker](#quick-category-picker). To select an activity first, leave **Show Paint and Quick add** on.
-
-Use **Quick add** on the Clock, its horizontal timeline, Day Vertical, Week Vertical or Week Horizontal. The Clock and its timeline share a single selection.
-
-1. Tap one of up to three shortcuts or choose **Quick add** to see all suggestions and enter a title such as `Write [[Proposal]] #task/work`. Suggestions come from activity color tags and timed entries on the displayed dates. Without configured colors, the first choices are **Work**, **Meeting** and **Break**.
-2. In Mixed mode, choose **Task** or **Event**. Reusing an activity takes its title and type only. TaskTime leaves completion, subtasks and repeat rules with the original.
-3. Tap free time to schedule up to 30 minutes or drag to select a duration. On touchscreens, hold before dragging. In Week, stay in the same date column or row. Release outside the starting surface or press Escape during a drag to cancel.
-4. **Each tap or completed drag saves immediately.** TaskTime asks before creating a missing Daily Note. Use **Undo last schedule change** to reverse the last addition.
-
-The selection stays available for more entries in this pane. Choose **×** or switch layouts to return to the usual editor. Existing entries still open for editing. Blocks offers [Paint](#paint-activities) for tile-based scheduling.
+To schedule the same activity in several slots, use [Paint](#paint-activities) in Day or Week Blocks.
 
 ### Quick category picker
 
-In **Settings → TaskTime → Categories**, enable **Activity colors** and configure your tags. In Day and Week Blocks, selecting free time opens Quick Add even when Paint is visible. If you select or type a Paint activity, selecting free time saves that activity directly. Close Paint with **×** to return to Quick Add. To use the picker on the Clock and timelines too, turn off **Show Paint and Quick add**.
+Enable **Activity colors** and configure your tags in **Settings → TaskTime → Categories**. In Blocks, selecting free time opens Quick Add even when Paint is visible. If you select or type a Paint activity, selecting free time saves that activity directly. Close Paint with **×** to return to Quick Add.
 
 Tap free time on the Clock or a timeline for up to 30 minutes, or drag to select a range. In Blocks, select one or more free tiles. In Week, start on the date you want. The picker shows the date, time and duration before anything is saved. In Mixed mode, **Type** uses your default entry type. Choose **Event** for a plain bullet.
 
@@ -574,7 +563,7 @@ Tap free time on the Clock or a timeline for up to 30 minutes, or drag to select
 
 ### Paint activities
 
-With **Show Paint and Quick add** on, use the following steps.
+Enable **Show Paint in Blocks** in Categories or use the **Paint** toggle in the Blocks toolbar or View options.
 
 1. Choose **Paint** above the Day or Week Blocks grid. Pick **Work**, **Meeting** or **Break**, reuse a timed entry from the displayed dates, or type a title such as `Write [[Proposal]] #task/work`. If activity colors are enabled and configured, your tags supply the suggested activities in place of the three defaults.
 2. In Mixed mode choose **Task** or **Event**. A quick choice reuses the title and type only. Completion, nested items and repeat rules stay with the original entry. Single-format modes use the configured type.
@@ -599,7 +588,7 @@ TaskTime checks the affected notes before restoring them. If a note changed, rev
 
 ### Drag to select a duration
 
-These steps describe the default editor. Close [Quick add](#quick-add) first if it is active. If you use the [quick category picker](#quick-category-picker), select **Open editor** after dragging.
+These steps describe the default editor. If you use the [quick category picker](#quick-category-picker), select **Open editor** after dragging.
 
 1. Find an empty stretch of time in Day or Week. For a two-hour meeting, start at **09:00**.
 2. Drag to **11:00**. A highlight follows the pointer. On a touchscreen, hold empty time until the highlight appears, then drag.

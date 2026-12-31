@@ -102,7 +102,7 @@ export function bindRangeSelection(surface: HTMLElement | SVGPathElement, option
     const up = (event: PointerEvent) => {
       if (event.pointerId !== id) return;
       if (span) move(event);
-      // Direct saves require release over the starting date's surface, even with pointer capture.
+      // Quick Add requires release over the starting date's surface, even with pointer capture.
       if (span && options.quickAdd && !host.contains(doc.elementFromPoint(event.clientX, event.clientY))) {
         cancel();
         return;

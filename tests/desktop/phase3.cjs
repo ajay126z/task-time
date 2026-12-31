@@ -378,7 +378,7 @@ module.exports = class DesktopQA extends Plugin {
     let modal;
     const open = Modal.prototype.open;
     Modal.prototype.open = function(...args) { modal = this; return open.apply(this, args); };
-    const button = text => [...modal.contentEl.querySelectorAll("button")].find(b => b.textContent === text);
+    const button = text => [...modal.contentEl.querySelectorAll("button")].find(b => b.textContent.trim() === text);
     const click = async label => { await until(() => modal && button(label)); button(label).click(); };
     const input = (selector, value) => {
       const el = modal.contentEl.querySelector(selector);
@@ -2067,20 +2067,16 @@ module.exports = class DesktopQA extends Plugin {
       }
       pass("Blocks to all-day by mouse and touch, canceled cross-date creation and exact undo");
       report("Quick add on Clock and timelines");
-      for (const onDemand of [false, true]) {
+      for (const showPaint of [false, true]) {
         for (const mode of ["day-clock", "day-timeline", "day-vertical", "week-horizontal", "week-vertical"]) {
-          t.data.showPaintButton = !onDemand;
-          t.data.activityColorsEnabled = onDemand;
+          t.data.showPaintButton = showPaint;
+          t.data.activityColorsEnabled = true;
           view.showPlanner(mode);
           view.selectDate(day(6));
           await t.syncDays(dates);
           view.refresh();
           const root = view.contentEl;
-          assert.equal(root.querySelectorAll(".tasktime-paint").length, onDemand ? 0 : 1);
-          if (!onDemand) {
-            root.querySelector(".tasktime-paint-choices button").click();
-            assert.equal(root.querySelector(".tasktime-paint-name").value, "Work");
-          }
+          assert.equal(root.querySelectorAll(".tasktime-paint, .tasktime-quick-toggle").length, 0);
           const clock = mode === "day-clock";
           if (clock) {
             const surface = root.querySelector(".tasktime-seg.is-empty");
@@ -2105,22 +2101,16 @@ module.exports = class DesktopQA extends Plugin {
               clientX: rect.left + rect.width * (vertical ? 0.5 : 4 / 24),
               clientY: rect.top + rect.height * (vertical ? 4 / 24 : 0.5) }));
           }
-          if (onDemand) {
-            await until(() => button("Work"));
-            assert.ok(root.querySelector(clock ? ".tasktime-selection-arc" : ".tasktime-selection"), mode + " preview behind picker");
-            assert.equal(await read(target), saved);
-            input('input[aria-label="Activity name"]', "Write [[Draft]]");
-            input("select", "task");
-            await click("Work");
-          }
-          const name = onDemand ? "Write [[Draft]] #task/work" : "Work";
+          await until(() => button("Work"));
+          assert.ok(root.querySelector(clock ? ".tasktime-selection-arc" : ".tasktime-selection"), mode + " preview behind picker");
+          assert.equal(await read(target), saved);
+          input('input[aria-label="Activity name"]', "Write [[Draft]]");
+          input("select", "task");
+          await click("Work");
+          const name = "Write [[Draft]] #task/work";
           await until(() => plan(6).some(a => a.name === name && !a.plainBullet));
           const time = clock ? "04:00 - 06:00 " : "04:00 - 04:30 ";
           assert.ok((await read(target)).includes("- [ ] " + time + name), mode);
-          if (!onDemand) {
-            assert.ok(root.querySelector(".tasktime-quick-add"));
-            root.querySelector(".tasktime-paint-close").click();
-          }
           assert.ok(await t.undoSchedule());
           assert.equal(await read(target), saved);
         }

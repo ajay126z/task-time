@@ -7,14 +7,14 @@ import { iconButton } from "./icon-button";
 
 /** The brush belongs to this pane. Only a finished stroke enters the task service. */
 export function paintPalette(root: HTMLElement, context: Pick<PlannerContext, "brush" | "plugin" | "render" | "busy">,
-  entries: Activity[], blocks = false) {
+  entries: Activity[]) {
   const { brush, plugin } = context;
   const data = plugin.data;
   if (!data.showPaintButton) {
     brush.open = false;
     return;
   }
-  const label = blocks ? "Paint activities" : "Quick add";
+  const label = "Paint activities";
   const panel = root.createDiv({ cls: "tasktime-paint", attr: { role: "group", "aria-label": label } });
   const choices = paintChoices(data, entries);
   const rules = data.activityColorsEnabled ? data.activityColors : [];
@@ -31,35 +31,24 @@ export function paintPalette(root: HTMLElement, context: Pick<PlannerContext, "b
   }
   const row = panel.createDiv({ cls: "tasktime-paint-row" });
   if (!brush.open) {
-    const open = row.createEl("button", { cls: "tasktime-paint-open", text: blocks ? "Paint" : label, attr: { "aria-label": label } });
+    const open = row.createEl("button", { cls: "tasktime-paint-open", text: "Paint", attr: { "aria-label": label } });
     open.onclick = () => {
       if (context.busy) return;
       brush.open = true;
       context.render();
     };
-    if (!blocks) {
-      const list = row.createDiv({ cls: "tasktime-paint-choices" });
-      for (const choice of choices.slice(0, 3)) {
-        choiceButton(list, choice).onclick = () => {
-          if (context.busy) return;
-          Object.assign(brush, choice, { open: true });
-          context.render();
-        };
-      }
-    }
     return;
   }
-  if (!blocks) root.addClass("tasktime-quick-add");
   const input = row.createEl("input", { cls: "tasktime-paint-name", attr: {
-    type: "text", placeholder: "Title or #tag", "aria-label": blocks ? "Activity to paint" : "Quick activity title",
+    type: "text", placeholder: "Title or #tag", "aria-label": "Activity to paint",
   } });
   input.value = brush.name;
   if (data.timedTaskFormat !== "mixed") brush.event = data.timedTaskFormat === "bullet";
-  const type = row.createEl("select", { attr: { "aria-label": blocks ? "Paint as" : "Add as" } });
+  const type = row.createEl("select", { attr: { "aria-label": "Paint as" } });
   type.createEl("option", { text: "Task", value: "task" });
   type.createEl("option", { text: "Event", value: "event" });
   type.hidden = data.timedTaskFormat !== "mixed";
-  const close = iconButton(row, "x", blocks ? "Stop painting" : "Stop quick add", () => {
+  const close = iconButton(row, "x", "Stop painting", () => {
     if (context.busy) return;
     brush.open = false;
     context.render();
@@ -82,7 +71,7 @@ export function paintPalette(root: HTMLElement, context: Pick<PlannerContext, "b
     for (const { button, choice } of chips) {
       button.setAttribute("aria-pressed", String(name === choice.name && brush.event === choice.event));
     }
-    hint.textContent = name ? (blocks ? "Tap or drag free time to save" : "Quick add · Tap or drag free time to save") : "Pick an activity or type a title";
+    hint.textContent = name ? "Tap or drag free time to save" : "Pick an activity or type a title";
     root.style.setProperty("--tt-brush", activityColor(name, rules)?.color ?? "var(--interactive-accent)");
   }
   input.oninput = () => { brush.name = input.value; update(); };

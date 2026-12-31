@@ -1,3 +1,5 @@
+import { pickCategory } from "../src/ui/planner/category-picker";
+vi.mock("../src/ui/planner/category-picker", () => ({ pickCategory: vi.fn() }));
 import { Menu } from "obsidian";
 import { populateViewOptions } from "../src/ui/planner/visibility";
 import { populateHeaderLayouts } from "../src/ui/planner/toolbar";
@@ -622,8 +624,8 @@ it("orders layout, visibility and note controls before Add task across planner m
   const plugin = { data: configuration({ weekLayout: "vertical", dayHoursEnabled: true }), getPlan: () => [], getAllDay: () => [] };
   const view = new TaskTimeView({} as never, plugin as never), root = new Node();
   for (const [mode, labels] of [
-    ["day", ["Schedule layout", "Hide all-day tasks", "Hide quick add", "Show tasks list", "Day hours only", "Open selected Daily Note", "Add task"]],
-    ["week", ["Schedule layout", "Hide all-day tasks", "Hide quick add", "Show tasks list", "Day hours only", "Add task"]],
+    ["day", ["Schedule layout", "Hide all-day tasks", "Show tasks list", "Day hours only", "Open selected Daily Note", "Add task"]],
+    ["week", ["Schedule layout", "Hide all-day tasks", "Show tasks list", "Day hours only", "Add task"]],
   ] as const) {
     Object.assign(view, { contentEl: root, date: "2026-12-09", mode });
     view.refresh();
@@ -637,8 +639,8 @@ it("orders layout, visibility and note controls before Add task across planner m
     expect(views.children[0]).toBe(views.querySelector(".tasktime-mode-switch"));
     expect(views.children[1]).toBe(views.querySelector(".tasktime-action-separator"));
     expect(views.children[2]).toBe(views.querySelector(".tasktime-layout-picker"));
-      expect(nav.children[4].attrs["aria-label"]).toBe("View options");
-      expect(nav.children[5]).toBe(nav.querySelector(".tasktime-action-separator"));
+    expect(nav.children[3].attrs["aria-label"]).toBe("View options");
+    expect(nav.children[4]).toBe(nav.querySelector(".tasktime-action-separator"));
     expect([...views.all(), ...nav.all()].filter(n => n.tag === "select" || (n.tag === "button" && !n.classList.contains("tasktime-visibility-menu"))).map(n => n.attrs["aria-label"]).filter(Boolean)).toEqual(labels);
   }
 });
@@ -782,7 +784,7 @@ it.each(["vertical", "blocks"])("puts the timer in adaptive controls only for %s
   expect(shortcuts).toHaveLength(1);
   shortcuts[0].onclick!();
   expect(plugin.activityTimer.open).toHaveBeenCalledOnce();
-  expect(root.querySelector(".tasktime-paint")).toBeTruthy();
+  expect(!!root.querySelector(".tasktime-paint")).toBe(dayLayout === "blocks");
   expect(root.querySelector(".tasktime-quick-timer")).toBeNull();
   root.querySelector(".tasktime-visibility-menu")!.onclick!();
   expect(menuItems.filter(item => item.title === "Activity timer")).toHaveLength(1);
@@ -794,7 +796,7 @@ it.each([false, true])("keeps shared Day and Week actions in order with day hour
   const plugin = { data, getPlan: () => [], getAllDay: () => [], getWeeklyTasks: () => [], getWeeklyError: () => undefined };
   const view = new TaskTimeView({} as never, plugin as never), root = new Node();
   Object.assign(view, { contentEl: root, date: "2026-12-09" });
-  const shared = ["Hide all-day tasks", "Hide quick add", "Show tasks list", ...(dayHoursEnabled ? ["Day hours only"] : [])];
+  const shared = ["Hide all-day tasks", "Show tasks list", ...(dayHoursEnabled ? ["Day hours only"] : [])];
   for (const mode of ["day", "week"]) {
     Object.assign(view, { mode });
     view.refresh();
@@ -1393,7 +1395,7 @@ it("offers checked visibility actions for the active layout and saves changes fr
     expect(plugin.openFocus).toHaveBeenCalled();
     return Object.fromEntries(menuItems.filter(item => item.title !== "Open focus mode").map(item => [item.title, item.checked]));
   };
-  expect(open("day")).toEqual({ "All-day tasks": true, "Quick add": true, "Tasks list": false, "Day hours only": false, "Time blocks": true });
+  expect(open("day")).toEqual({ "All-day tasks": true, "Tasks list": false, "Day hours only": false, "Time blocks": true });
   menuItems.find(i => i.title === "Tasks list")!.click();
   expect(open("day")["Tasks list"]).toBe(true);
   expect(open("week")["Weekly Tasks"]).toBe(true);
@@ -1617,56 +1619,33 @@ it("uses shared tag colors on weekly, all-day and scheduled rows and resets them
   expect(data.activityColors).toHaveLength(2);
 });
 
-it("shares Quick add between Clock and timeline and restores the editor when closed", async () => {
+it.each(["circle", "vertical", "horizontal", "blocks"] as const)("selects time before category in %s", layout => {
   vi.stubGlobal("document", { activeElement: null });
-  const data = configuration({ activityColorsEnabled: true, activityColors: [{ tag: "#work", color: "#123abc" }] });
-  const plugin = { data, getAllDay: () => [], getPlan: () => [], openActivityModal: vi.fn(), addActivity: vi.fn(async () => true) };
+  const data = configuration({ dayLayout: layout, weekLayout: layout, enableWeekHorizontal: true,
+    showPaintButton: true, activityColorsEnabled: true, activityColors: [{ tag: "#work", color: "#123abc" }] });
+  const plugin = { data, syncDays: vi.fn(), getAllDay: () => [], getPlan: () => [], openActivityModal: vi.fn(), addActivity: vi.fn() };
   const view = new TaskTimeView({} as never, plugin as never);
   const root = new Node(), date = "2026-12-09";
-  Object.assign(view, { contentEl: root, date });
+  Object.assign(view, { contentEl: root, date, mode: layout === "circle" ? "day" : "week" });
   view.refresh();
-  expect(root.querySelectorAll(".tasktime-paint")).toHaveLength(1);
-  root.querySelector(".tasktime-paint-choices")!.children[0].onclick!();
+  expect(!!root.querySelector(".tasktime-paint")).toBe(layout === "blocks");
+  expect(!!root.querySelector(".tasktime-quick-toggle")).toBe(layout === "blocks");
+  const check = (day: string) => expect(pickCategory).toHaveBeenLastCalledWith(plugin, data.activityColors, day,
+    510, 45, expect.any(Function), expect.any(Function));
+  if (layout === "circle") {
+    vi.mocked(drawDial).mock.lastCall![1].onNew(510, 45);
+    check(date);
+    vi.mocked(drawTimeline).mock.lastCall![1].onNew(510, 45);
+    check(date);
+  } else {
+    vi.mocked(drawWeek).mock.lastCall![1].onNew("2026-12-10", 510, 45);
+    check("2026-12-10");
+  }
   expect(plugin.addActivity).not.toHaveBeenCalled();
-  expect(root.querySelector(".tasktime-paint-name")!.value).toBe("Work #work");
-  const dial = vi.mocked(drawDial).mock.lastCall![1];
-  const timeline = vi.mocked(drawTimeline).mock.lastCall![1];
-  expect(dial.quickAdd && timeline.quickAdd).toBe(true);
-  dial.onNew(510, 45);
-  await Promise.resolve();
-  timeline.onNew(720, 30);
-  expect(plugin.addActivity.mock.calls).toEqual([
-    [date, { name: "Work #work", start: 510, duration: 45, plainBullet: false }],
-    [date, { name: "Work #work", start: 720, duration: 30, plainBullet: false }],
-  ]);
   expect(plugin.openActivityModal).not.toHaveBeenCalled();
-  root.querySelector(".tasktime-paint-close")!.onclick!();
-  vi.mocked(drawDial).mock.lastCall![1].onNew(900, 30);
-  expect(plugin.openActivityModal).toHaveBeenCalledOnce();
-  expect(plugin.addActivity).toHaveBeenCalledTimes(2);
 });
 
-it.each(["vertical", "horizontal"] as const)("targets the selected date in Week %s and disarms on layout changes", weekLayout => {
-  vi.stubGlobal("document", { activeElement: null });
-  const data = configuration({ weekLayout, timedTaskFormat: "checkbox" });
-  const plugin = { data, getAllDay: () => [], getPlan: () => [], addActivity: vi.fn(async () => true) };
-  const view = new TaskTimeView({} as never, plugin as never), root = new Node();
-  Object.assign(view, { contentEl: root, mode: "week", date: "2026-12-09" });
-  view.refresh();
-  root.querySelector(".tasktime-paint-open")!.onclick!();
-  vi.mocked(drawWeek).mock.lastCall![1].onNew("2026-12-10", 600, 25);
-  expect(plugin.addActivity).not.toHaveBeenCalled();
-  root.querySelector(".tasktime-paint-choices")!.children[1].onclick!();
-  vi.mocked(drawWeek).mock.lastCall![1].onNew("2026-12-10", 600, 25);
-  expect(plugin.addActivity).toHaveBeenCalledExactlyOnceWith("2026-12-10",
-    { name: "Meeting", start: 600, duration: 25, plainBullet: false });
-  data.weekLayout = weekLayout === "horizontal" ? "vertical" : "horizontal";
-  view.refresh();
-  expect(vi.mocked(drawWeek).mock.lastCall![1].quickAdd).toBe(false);
-  expect(root.querySelector(".tasktime-paint-name")).toBeNull();
-});
-
-it("clears an armed activity when the row is hidden and opens the editor without categories", () => {
+it("opens the editor without categories", () => {
   vi.stubGlobal("document", { activeElement: null });
   const data = configuration({ activityColorsEnabled: false });
   const plugin = { data, getAllDay: () => [], getPlan: () => [], persist: vi.fn(), openActivityModal: vi.fn(), addActivity: vi.fn() };
@@ -1674,10 +1653,6 @@ it("clears an armed activity when the row is hidden and opens the editor without
   const root = new Node(), date = "2026-12-09";
   Object.assign(view, { contentEl: root, date });
   view.refresh();
-  root.querySelector(".tasktime-paint-choices")!.children[0].onclick!();
-  expect(vi.mocked(drawDial).mock.lastCall![1].quickAdd).toBe(true);
-  root.querySelector(".tasktime-quick-toggle")!.onclick!();
-  expect(configuration(data).showPaintButton).toBe(false);
   expect(root.querySelector(".tasktime-paint")).toBeNull();
   expect(vi.mocked(drawDial).mock.lastCall![1].quickAdd).toBe(false);
   vi.mocked(drawDial).mock.lastCall![1].onNew(555, 25);

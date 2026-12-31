@@ -10029,7 +10029,7 @@ function activitySettings(plugin, group, row, refresh, preview, mount) {
       await save();
     }));
   });
-  row("Show Paint and Quick add", "Show activity controls on the Clock, timelines and Blocks. Blocks opens Quick Add for free time unless you select a paint activity. Turn off to use the category picker on the Clock and timelines too.", (setting) => {
+  row("Show Paint in Blocks", "Show the Paint button in Day and Week Blocks to schedule the same activity in several time slots.", (setting) => {
     setting.addToggle((toggle) => toggle.setValue(d.showPaintButton).onChange(async (value) => {
       d.showPaintButton = value;
       await plugin.persist();
@@ -11856,111 +11856,6 @@ var TimeInsights = class {
   }
 };
 
-// src/ui/planner/paint-palette.ts
-function paintPalette(root, context, entries, blocks = false) {
-  const { brush, plugin } = context;
-  const data = plugin.data;
-  if (!data.showPaintButton) {
-    brush.open = false;
-    return;
-  }
-  const label = blocks ? "Paint activities" : "Quick add";
-  const panel = root.createDiv({ cls: "tasktime-paint", attr: { role: "group", "aria-label": label } });
-  const choices = paintChoices(data, entries);
-  const rules = data.activityColorsEnabled ? data.activityColors : [];
-  function choiceButton(list3, choice) {
-    const label2 = categoryDisplay(choice.name, rules);
-    const button = list3.createEl("button", {
-      text: (choice.event ? "\u25C6 " : "\u25A1 ") + label2,
-      attr: { title: choice.name, "aria-label": (choice.event ? "Event \xB7 " : "Task \xB7 ") + label2 }
-    });
-    const rule = activityColor(choice.name, rules);
-    if (rule) {
-      addCategoryIcon(button, rule.icon);
-      button.style.setProperty("--tt-tint", rule.color);
-    }
-    return button;
-  }
-  const row = panel.createDiv({ cls: "tasktime-paint-row" });
-  if (!brush.open) {
-    const open = row.createEl("button", { cls: "tasktime-paint-open", text: blocks ? "Paint" : label, attr: { "aria-label": label } });
-    open.onclick = () => {
-      if (context.busy) return;
-      brush.open = true;
-      context.render();
-    };
-    if (!blocks) {
-      const list3 = row.createDiv({ cls: "tasktime-paint-choices" });
-      for (const choice of choices.slice(0, 3)) {
-        choiceButton(list3, choice).onclick = () => {
-          if (context.busy) return;
-          Object.assign(brush, choice, { open: true });
-          context.render();
-        };
-      }
-    }
-    return;
-  }
-  if (!blocks) root.addClass("tasktime-quick-add");
-  const input = row.createEl("input", { cls: "tasktime-paint-name", attr: {
-    type: "text",
-    placeholder: "Title or #tag",
-    "aria-label": blocks ? "Activity to paint" : "Quick activity title"
-  } });
-  input.value = brush.name;
-  if (data.timedTaskFormat !== "mixed") brush.event = data.timedTaskFormat === "bullet";
-  const type = row.createEl("select", { attr: { "aria-label": blocks ? "Paint as" : "Add as" } });
-  type.createEl("option", { text: "Task", value: "task" });
-  type.createEl("option", { text: "Event", value: "event" });
-  type.hidden = data.timedTaskFormat !== "mixed";
-  const close = iconButton(row, "x", blocks ? "Stop painting" : "Stop quick add", () => {
-    if (context.busy) return;
-    brush.open = false;
-    context.render();
-  });
-  close.addClass("tasktime-paint-close");
-  const list2 = panel.createDiv({ cls: "tasktime-paint-choices" });
-  const hint = panel.createDiv({ cls: "tasktime-paint-hint", attr: { role: "status" } });
-  const chips = choices.map((choice) => {
-    const button = choiceButton(list2, choice);
-    button.onclick = () => {
-      brush.name = input.value = choice.name;
-      brush.event = choice.event;
-      update();
-    };
-    return { button, choice };
-  });
-  function update() {
-    var _a, _b;
-    type.value = brush.event ? "event" : "task";
-    const name = brush.name.trim();
-    for (const { button, choice } of chips) {
-      button.setAttribute("aria-pressed", String(name === choice.name && brush.event === choice.event));
-    }
-    hint.textContent = name ? blocks ? "Tap or drag free time to save" : "Quick add \xB7 Tap or drag free time to save" : "Pick an activity or type a title";
-    root.style.setProperty("--tt-brush", (_b = (_a = activityColor(name, rules)) == null ? void 0 : _a.color) != null ? _b : "var(--interactive-accent)");
-  }
-  input.oninput = () => {
-    brush.name = input.value;
-    update();
-  };
-  type.onchange = () => {
-    brush.event = type.value === "event";
-    update();
-  };
-  update();
-}
-async function saveStroke(brush, plugin, day, start, duration2) {
-  const name = brush.name.trim();
-  if (!brush.open || brush.saving || !name) return;
-  brush.saving = true;
-  try {
-    return await plugin.addActivity(day, { name, start, duration: duration2, plainBullet: brush.event });
-  } finally {
-    brush.saving = false;
-  }
-}
-
 // src/ui/planner/mobile-navigation.ts
 var import_obsidian25 = require("obsidian");
 function bindDateSwipe(nav, move) {
@@ -12677,51 +12572,138 @@ function showPicker(plugin, rules, choice) {
   (_a = nameRow.controlEl.querySelector("input")) == null ? void 0 : _a.focus({ preventScroll: true });
 }
 
+// src/ui/planner/paint-palette.ts
+function paintPalette(root, context, entries) {
+  const { brush, plugin } = context;
+  const data = plugin.data;
+  if (!data.showPaintButton) {
+    brush.open = false;
+    return;
+  }
+  const label = "Paint activities";
+  const panel = root.createDiv({ cls: "tasktime-paint", attr: { role: "group", "aria-label": label } });
+  const choices = paintChoices(data, entries);
+  const rules = data.activityColorsEnabled ? data.activityColors : [];
+  function choiceButton(list3, choice) {
+    const label2 = categoryDisplay(choice.name, rules);
+    const button = list3.createEl("button", {
+      text: (choice.event ? "\u25C6 " : "\u25A1 ") + label2,
+      attr: { title: choice.name, "aria-label": (choice.event ? "Event \xB7 " : "Task \xB7 ") + label2 }
+    });
+    const rule = activityColor(choice.name, rules);
+    if (rule) {
+      addCategoryIcon(button, rule.icon);
+      button.style.setProperty("--tt-tint", rule.color);
+    }
+    return button;
+  }
+  const row = panel.createDiv({ cls: "tasktime-paint-row" });
+  if (!brush.open) {
+    const open = row.createEl("button", { cls: "tasktime-paint-open", text: "Paint", attr: { "aria-label": label } });
+    open.onclick = () => {
+      if (context.busy) return;
+      brush.open = true;
+      context.render();
+    };
+    return;
+  }
+  const input = row.createEl("input", { cls: "tasktime-paint-name", attr: {
+    type: "text",
+    placeholder: "Title or #tag",
+    "aria-label": "Activity to paint"
+  } });
+  input.value = brush.name;
+  if (data.timedTaskFormat !== "mixed") brush.event = data.timedTaskFormat === "bullet";
+  const type = row.createEl("select", { attr: { "aria-label": "Paint as" } });
+  type.createEl("option", { text: "Task", value: "task" });
+  type.createEl("option", { text: "Event", value: "event" });
+  type.hidden = data.timedTaskFormat !== "mixed";
+  const close = iconButton(row, "x", "Stop painting", () => {
+    if (context.busy) return;
+    brush.open = false;
+    context.render();
+  });
+  close.addClass("tasktime-paint-close");
+  const list2 = panel.createDiv({ cls: "tasktime-paint-choices" });
+  const hint = panel.createDiv({ cls: "tasktime-paint-hint", attr: { role: "status" } });
+  const chips = choices.map((choice) => {
+    const button = choiceButton(list2, choice);
+    button.onclick = () => {
+      brush.name = input.value = choice.name;
+      brush.event = choice.event;
+      update();
+    };
+    return { button, choice };
+  });
+  function update() {
+    var _a, _b;
+    type.value = brush.event ? "event" : "task";
+    const name = brush.name.trim();
+    for (const { button, choice } of chips) {
+      button.setAttribute("aria-pressed", String(name === choice.name && brush.event === choice.event));
+    }
+    hint.textContent = name ? "Tap or drag free time to save" : "Pick an activity or type a title";
+    root.style.setProperty("--tt-brush", (_b = (_a = activityColor(name, rules)) == null ? void 0 : _a.color) != null ? _b : "var(--interactive-accent)");
+  }
+  input.oninput = () => {
+    brush.name = input.value;
+    update();
+  };
+  type.onchange = () => {
+    brush.event = type.value === "event";
+    update();
+  };
+  update();
+}
+async function saveStroke(brush, plugin, day, start, duration2) {
+  const name = brush.name.trim();
+  if (!brush.open || brush.saving || !name) return;
+  brush.saving = true;
+  try {
+    return await plugin.addActivity(day, { name, start, duration: duration2, plainBullet: brush.event });
+  } finally {
+    brush.saving = false;
+  }
+}
+
 // src/ui/planner/calendar-bindings.ts
 var PlannerCalendarBindings = class {
   constructor(context) {
     this.context = context;
   }
-  createEntry(day, start, duration2, blocks = false) {
-    var _a;
-    const { brush, plugin, contentEl } = this.context;
-    const paintReady = brush.open && brush.name.trim();
-    if (this.context.minimalBlocks || !plugin.data.showPaintButton || blocks && !paintReady) {
-      const rules = enabledActivityColors(plugin.data);
-      if (rules == null ? void 0 : rules.length) {
-        return pickCategory(
-          plugin,
-          rules,
-          day,
-          start,
-          duration2,
-          (event, title) => this.context.focusCapture(day, start, duration2, event, title),
-          this.context.previewCapture(day, start, duration2)
-        );
-      }
-      return this.context.focusCapture(day, start, duration2);
-    }
-    if (!brush.open) return this.context.focusCapture(day, start, duration2);
-    if (!brush.name.trim()) {
-      (_a = contentEl.querySelector(".tasktime-paint-name")) == null ? void 0 : _a.focus();
-      return;
-    }
-    void saveStroke(brush, plugin, day, start, duration2);
+  createEntry(day, start, duration2) {
+    const { plugin } = this.context;
+    const rules = enabledActivityColors(plugin.data);
+    if (!(rules == null ? void 0 : rules.length)) return this.context.focusCapture(day, start, duration2);
+    pickCategory(
+      plugin,
+      rules,
+      day,
+      start,
+      duration2,
+      (event, title) => this.context.focusCapture(day, start, duration2, event, title),
+      this.context.previewCapture(day, start, duration2)
+    );
   }
   renderWeek(root, nowMin, today, singleDay = false) {
-    var _a, _b, _c;
+    var _a, _b, _c, _d;
     const days = singleDay ? [this.context.date] : this.context.displayedDays;
     const plans = {};
     for (const day of days) plans[day] = this.context.plugin.getPlan(day);
     const { brush, plugin, minimalBlocks } = this.context;
     const blocks = minimalBlocks || (singleDay ? plugin.data.dayLayout : plugin.data.weekLayout) === "blocks";
     const hideAllDay = minimalBlocks || this.context.hideAllDay || singleDay && !!this.context.contentEl.querySelector(".tasktime-side-panel");
-    if (!minimalBlocks) paintPalette(root, this.context, Object.values(plans).flat(), blocks);
-    const create = (day, start, duration2) => this.createEntry(day, start, duration2, blocks);
+    if (blocks && !minimalBlocks) paintPalette(root, this.context, Object.values(plans).flat());
+    const create = (day, start, duration2) => this.createEntry(day, start, duration2);
     drawWeek(root, {
       weeklyTarget: !minimalBlocks && !singleDay && plugin.data.weeklyTasksEnabled && !plugin.data.hideWeeklyNoteTasks ? weeklyKey(weekStart(days[0], plugin.data.weekStartsOn)) : void 0,
-      paint: blocks && !minimalBlocks && brush.open ? { save: create } : void 0,
-      quickAdd: !blocks && brush.open,
+      paint: blocks && !minimalBlocks && brush.open ? {
+        save: (day, start, duration2) => {
+          if (brush.name.trim()) void saveStroke(brush, plugin, day, start, duration2);
+          else create(day, start, duration2);
+        }
+      } : void 0,
+      quickAdd: !blocks && !!((_a = enabledActivityColors(plugin.data)) == null ? void 0 : _a.length),
       showDayHeaders: !singleDay,
       weekendDays: this.context.plugin.data.weekendDays,
       shadeWeekends: !singleDay && this.context.plugin.data.shadeWeekends,
@@ -12778,11 +12760,11 @@ var PlannerCalendarBindings = class {
       if (mobileUI(root.ownerDocument) && this.context.horizontalWeekScroll === null) {
         const { from, to } = visibleHours(activeDayHours(plugin.data));
         const track = horizontal.querySelector(".tasktime-tl-track");
-        const width = (_a = track == null ? void 0 : track.getBoundingClientRect().width) != null ? _a : 0;
+        const width = (_b = track == null ? void 0 : track.getBoundingClientRect().width) != null ? _b : 0;
         const visible = horizontal.clientWidth - weekFixedWidth(hideAllDay, horizontal.classList.contains("is-compact-all-day"));
         const minute = days.includes(today) ? nowMin : 9 * 60;
         horizontal.scrollLeft = Math.max(0, (minute - from) * width / (to - from) - visible / 2);
-      } else horizontal.scrollLeft = (_b = this.context.horizontalWeekScroll) != null ? _b : 0;
+      } else horizontal.scrollLeft = (_c = this.context.horizontalWeekScroll) != null ? _c : 0;
       horizontal.scrollTop = this.context.horizontalWeekTop;
     }
     const body = root.querySelector(".tasktime-week-body");
@@ -12792,10 +12774,11 @@ var PlannerCalendarBindings = class {
       if (this.context.focusNow) this.context.weekScroll = Math.max(0, minutesFromStart / 60 * hourPx - (body.clientHeight || 176) / 2);
       this.context.focusNow = false;
       const lead = body.classList.contains("tasktime-block-grid") ? Math.min(2 * hourPx, body.clientHeight / 2) : 2 * hourPx;
-      body.scrollTop = (_c = this.context.weekScroll) != null ? _c : Math.max(0, minutesFromStart / 60 * hourPx - lead);
+      body.scrollTop = (_d = this.context.weekScroll) != null ? _d : Math.max(0, minutesFromStart / 60 * hourPx - lead);
     }
   }
   renderDial(root, plan, half, nowMin) {
+    var _a;
     drawDial(root, {
       date: this.context.date,
       onMenu: (point, task) => this.context.plugin.showTaskMenu(point, this.context.date, task),
@@ -12816,7 +12799,7 @@ var PlannerCalendarBindings = class {
       clockLabelInterval: this.context.plugin.data.clockLabelInterval,
       nowMin,
       onOpen: (a) => this.context.plugin.openActivityModal(this.context.date, a),
-      quickAdd: this.context.brush.open,
+      quickAdd: !!((_a = enabledActivityColors(this.context.plugin.data)) == null ? void 0 : _a.length),
       onNew: (start, duration2) => this.createEntry(this.context.date, start, duration2),
       onCopy: (id, start) => void this.context.plugin.copyActivity(this.context.date, id, this.context.date, start),
       onMove: (id, start, duration2) => void this.context.plugin.moveActivity(this.context.date, id, start, duration2),
@@ -12836,7 +12819,7 @@ var PlannerCalendarBindings = class {
     }
   }
   drawTimeline(root, plan, nowMin) {
-    var _a, _b;
+    var _a, _b, _c;
     const scroll = drawTimeline(root, {
       date: this.context.date,
       showBlockTags: this.context.plugin.data.showBlockTags,
@@ -12856,7 +12839,7 @@ var PlannerCalendarBindings = class {
       clockFormat: this.context.plugin.data.clockFormat,
       nowMin,
       onOpen: (a) => this.context.plugin.openActivityModal(this.context.date, a),
-      quickAdd: this.context.brush.open,
+      quickAdd: !!((_a = enabledActivityColors(this.context.plugin.data)) == null ? void 0 : _a.length),
       onNew: (start, duration2) => this.createEntry(this.context.date, start, duration2),
       onCopy: (id, start) => void this.context.plugin.copyActivity(this.context.date, id, this.context.date, start),
       onMove: (id, start, duration2) => void this.context.plugin.moveActivity(this.context.date, id, start, duration2),
@@ -12875,9 +12858,9 @@ var PlannerCalendarBindings = class {
       });
       this.context.dayTimelineObserver.observe(scroll);
     }
-    if (!this.context.centerTimeline) scroll.scrollLeft = (_a = this.context.tlScroll) != null ? _a : 0;
+    if (!this.context.centerTimeline) scroll.scrollLeft = (_b = this.context.tlScroll) != null ? _b : 0;
     this.context.positionTimeline();
-    if (this.context.centerTimeline) (_b = this.context.contentEl.ownerDocument.defaultView) == null ? void 0 : _b.requestAnimationFrame(() => this.context.positionTimeline());
+    if (this.context.centerTimeline) (_c = this.context.contentEl.ownerDocument.defaultView) == null ? void 0 : _c.requestAnimationFrame(() => this.context.positionTimeline());
   }
 };
 
@@ -13641,7 +13624,7 @@ function visibilityOptions(context, parent) {
   });
   if (hasTimeline) {
     const blocks = (mode === "day" ? data.dayLayout : data.weekLayout) === "blocks";
-    (_c = add(blocks ? "Paint" : "Quick add", blocks ? "paintbrush" : "zap", data.showPaintButton, () => {
+    if (blocks && !context.minimalBlocks) (_c = add("Paint", "paintbrush", data.showPaintButton, () => {
       data.showPaintButton = !data.showPaintButton;
     })) == null ? void 0 : _c.addClass("tasktime-quick-toggle");
     add("Tasks list", "list-checks", context.showTasks, () => {
@@ -15398,7 +15381,6 @@ var TaskTimeView = class extends import_obsidian34.ItemView {
       if (this.plugin.data.dayLayout !== "circle") upper.addClass("tasktime-calendar-expanded");
     }
     if (this.plugin.data.dayLayout === "circle") {
-      paintPalette(upper, this.renderContext, plan);
       if (!side) this.drawAllDay(upper, this.date);
       const { from, to } = visibleHours(activeDayHours(this.plugin.data));
       this.clockActivities = activityLegend(

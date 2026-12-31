@@ -4,7 +4,6 @@ import { TimeInsights } from "./planner/time-insights";
 import { clearTouchSelection } from "./calendar/touch-selection";
 import { mobileMenuTrigger, oncePerOpening, plannerTooltip } from "./planner/icon-button";
 import { activityLegend, type TrackActivity } from "./calendar/activity-legend";
-import { paintPalette } from "./planner/paint-palette";
 import { enabledActivityColors, legendKey } from "./activity-tint";
 import { mobileScreen } from "./planner/mobile-navigation";
 import { mobileUI } from "./mobile";
@@ -591,7 +590,6 @@ export class TaskTimeView extends ItemView {
     }
 
     if (this.plugin.data.dayLayout === "circle") {
-      paintPalette(upper, this.renderContext, plan);
       if (!side) this.drawAllDay(upper, this.date);
       const { from, to } = visibleHours(activeDayHours(this.plugin.data));
       this.clockActivities = activityLegend(upper, [this.date], { [this.date]: plan }, enabledActivityColors(this.plugin.data),

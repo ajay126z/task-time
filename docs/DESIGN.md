@@ -229,7 +229,7 @@ Moves within the time grid preserve duration and the distance from the first til
 
 ## Quick add
 
-The Clock and its timeline share one activity picker. Day Vertical and both Week timelines use the same picker. The compact row exposes one-tap suggestions alongside the custom title action. Choosing an activity arms direct scheduling. The expanded controls explain that tapping or dragging free time saves immediately. The selected tag colors the preview. Switching layouts or closing the picker restores the dialog. In Blocks, Paint uses the same choices with tile-based timing. Hiding Paint and Quick add moves category selection after the time gesture across the Clock, timelines and Blocks. The one-time picker shows the selected span and an optional title. A category tap saves the custom title or defaults to the category name. The full editor keeps the draft title, and each new selection starts with an empty title. Without configured categories, selecting free time opens the editor directly.
+The Clock, Day and Week timelines and Blocks open Quick Add after a time selection when categories are configured. Only Blocks offers Paint for repeated scheduling. The one-time picker shows the selected span and an optional title. A category tap saves the custom title or defaults to the category name. The full editor keeps the draft title, and each new selection starts with an empty title. Without configured categories, selecting free time opens the editor directly.
 
 ## Safe scheduling gestures
 
