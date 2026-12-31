@@ -125,7 +125,6 @@ export function configuration(raw: unknown): TaskTimeData {
     quickCategoryOrder: shortcutTags(d.quickCategoryOrder),
     hiddenQuickCategories: shortcutTags(d.hiddenQuickCategories),
     categoryRootTag: categoryRoot(d.categoryRootTag) || "#task",
-    updateCategoryNotes: d.updateCategoryNotes === true,
     activityColors: activityColors(d.activityColors),
     showActivityLegend: d.showActivityLegend !== false,
     showMobileActivityLegend: d.showMobileActivityLegend === true,

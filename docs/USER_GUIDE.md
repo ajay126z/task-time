@@ -48,7 +48,7 @@ Turn on optional features to reveal their controls. For example, enable **Weekly
 
 Under **Appearance → Feedback**, turn off **Show planner tooltips** to hide hover hints or **Show notifications** to silence confirmations and Undo popups. Toolbar Undo, errors, confirmation dialogs and drag previews remain available.
 
-Most changes save immediately. Use **Save day hours**, **Save slices** and **Save all** in Categories to apply related edits together before leaving the page. **Reset** at the bottom of each editable page asks for confirmation and restores only that page’s settings. It leaves Markdown unchanged. Resetting Categories clears custom rules and aliases, so existing tags may lose their colors. Resetting Repeating activities clears the selection and keeps the rules file.
+Most changes save immediately. Use **Save day hours**, **Save slices** and **Save all** in Categories to apply related edits together before leaving the page. **Reset** at the bottom of each editable page asks for confirmation and restores only that page’s settings. It leaves Markdown unchanged. Resetting Categories clears custom rules and pending tag mappings, so existing tags may lose their colors. Resetting Repeating activities clears the selection and keeps the rules file.
 
 Changing a heading or provider changes where TaskTime reads and saves entries. It leaves existing notes in place. Choosing **Update tags in notes** can rewrite Markdown after you review and confirm the affected files. Automatic repeat generation can add entries to Daily Notes.
 
@@ -466,20 +466,20 @@ In **Settings → TaskTime → Categories**, turn on **Enable activity colors**.
 
 Cycle shows up to three category dots under each date. Select a date in **Tasks** to see its activities and category colors.
 
-**Category root tag** defaults to `#task`. Set it once for the entire category list. The tag column shows `work` for Work and `work/meetings` for its Meetings child. The actual Markdown tag is `#task/work/meetings`. Only the final segment is editable. A category can have children, and a child cannot have children of its own.
+**Category root tag** defaults to `#task`. Set it once for the entire category list. The organizer shows full paths ending in `work` for Work and `work/meetings` for its Meetings child. The actual Markdown tag is `#task/work/meetings`. Only the final segment is editable. A category can have children, and a child cannot have children of its own.
 
-To change the root, enter a single tag such as `#area` and choose **Save all**. Review the old and new tags and the affected files. **Cancel** leaves the saved root and notes intact. **Update notes** changes matching tags in TaskTime task and event titles in the configured Daily Notes, enabled Weekly Notes and repeat templates. It leaves child bullets, unrelated text and other notes alone. This review applies even when individual renames use aliases. Previous tags remain aliases so entries in unavailable notes still match.
+To change the root, enter a single tag such as `#area` and choose **Save all**. Review the old and new tags and the affected files. **Cancel** leaves the saved root and notes intact. **Update notes** changes matching tags in TaskTime task and event titles in the configured Daily Notes, enabled Weekly Notes and repeat templates. It leaves child bullets, unrelated text and other notes alone.
 
 1. Edit any number of category rows. New configurations start with `#task/work`, `#task/meeting`, `#task/health`, `#task/personal` and `#task/break`. Existing settings stay unchanged.
 2. Choose **Add category**. Enter a **Category name** such as **Deep work**. TaskTime suggests `deep-work`. Edit this segment without a slash or hash. Once you edit it, changing the name leaves your tag alone. Select the color dot at the start of a row. Pick one of 12 common colors in a single tap or use **Custom color** for the full color picker. A check mark identifies the selected preset. The panel shows the current color code and a preview of the category name. Press Escape to close it. The preview updates immediately and **Save all** applies your choices.
 3. Add more rows or use the trash icon to mark a category for removal. Use the undo icon to restore it before saving. An accent line marks edited rows. Check the unsaved change count and choose **Save all** once. Invalid or duplicate tags leave the entire batch available to correct. Removing a category keeps its tags in Markdown.
-4. Use a standalone tag in a title. For example, `- [ ] 09:00 - 09:30 Review proposal #task/meeting` appears as **Review proposal · Meeting**. `Meeting #task/meeting` appears as **Meeting**. TaskTime keeps the full tag in Markdown and the editable name. Matching ignores case and requires a whole tag. The first matching rule determines the color. Drag the grip in **Category list** to change the order, then choose **Save all**. You can also tap the grip for move options or focus it and press the up or down arrow key. Parents move with their children. Children move within their parent. Reordering alone leaves note text unchanged.
+4. Use a standalone tag in a title. For example, `- [ ] 09:00 - 09:30 Review proposal #task/meeting` appears as **Review proposal · Meeting**. `Meeting #task/meeting` appears as **Meeting**. TaskTime keeps the full tag in Markdown and the editable name. Matching ignores case and requires a whole tag. The first matching rule determines the color. Drag the grip in **Category list** to change the order, then choose **Save all**. You can also tap the grip for move options or focus it and press the up or down arrow key. Parents move with their children. You can also move a child between parents or back to the top level. Reordering alone leaves note text unchanged.
 
 TaskTime uses the category name in the planner, legend, task dialog and quick picker. Leaving it blank uses the last part of the tag. Changing only the display name never edits existing notes.
 
 ### Categories on phones
 
-Tap a category row to edit its name, tag, color or icon and reveal its subcategories. Drag the grip to reorder within the group. Hold near the top or bottom of the list to scroll, or tap the grip for move options.
+Tap a category row to edit its name, tag, color or icon and reveal its subcategories. Drag the grip to reorder or nest a category. Hold near the top or bottom of the list to scroll, or tap the grip for move options.
 
 The Quick Add sheet shows two buttons per row. A smaller parent name distinguishes children with similar names. With more than 12 visible shortcuts, search by name, parent or tag. The footer stays within reach while you scroll.
 
@@ -487,7 +487,7 @@ Swipe the category row horizontally in Day, Week or Cycle. Tap **← All** to cl
 
 On desktop, Quick Add fits two, three or four columns to the dialog width. With more than 12 visible shortcuts, search by name, parent or tag. Press Down from search to focus the first match. Use the arrow keys to move, Home or End to jump to the first or last match, and Enter to save.
 
-In category settings, narrow panels use expandable rows. In wide panels, hover over a row or focus a field to reveal add and remove actions. Drag near a scrolling edge to reach more rows.
+In category settings, select the name to reveal editing controls. Use the chevron to show or hide children independently. Drag near a scrolling edge to reach more rows.
 
 ### Quick Add visibility and order
 
@@ -497,9 +497,13 @@ Drag the grips to reorder shortcuts. **Use category order** saves your visibilit
 
 ### Nested categories
 
-Choose **+** beside Work and type **Meetings**. TaskTime suggests `#task/work/meetings`. Choose **Save all**. The arrow beside Work expands or collapses the group. Move Work to reorder the entire group, or reorder children within it. Existing tags with matching paths group automatically and retain their saved styles.
+To organize existing categories, open **Settings → TaskTime → Categories**. Drag the grip on Meeting onto Work. The highlighted row and **Nest under Work** preview show where it will go. With the root set to `#time`, saving changes `#time/meeting` to `#time/work/meeting`. Tap the grip and choose **Move under Work** for the same result without dragging.
 
-New children follow the parent’s color and icon. Choose another color or icon to override it. Select **Use parent color** or **Use parent icon** to restore inheritance independently. Removing a parent leaves its children as independent categories with their current styles. Renaming the parent tag updates the child paths automatically.
+- Drop at the top or bottom edge to insert before or after a row. The bottom edge of an expanded parent inserts its first child. Dropping in the center appends the last child.
+- Drag a child to a top-level insertion line or the left edge of a child row, or select **Move to top level**. Dragging a parent moves its entire group. Only two levels are allowed below the root.
+- Focus the grip and use the up and down arrows to reorder. Press Enter to access move options. Escape cancels a drag. Choose **Undo move** before saving to reverse the last move.
+- Select Work and choose **+** or **Add subcategory** to create a child. The name suggests a tag until you edit the tag directly. Newly created children inherit color and icon. Moving an existing category preserves its appearance. Enable **Use parent color** or **Use parent icon** to follow the new parent.
+- Move or remove the children before removing their parent. Removing a category leaves its Markdown in place. Reordering, changing names and styling alone leave notes unchanged. Custom Quick Add order and visibility follow moved categories.
 
 Select **Work › Meetings** in the task editor or choose **Work / Meetings** directly in Quick Add. The child tag alone is enough. If a title has both Work and Meetings tags, the more specific child wins within that group.
 
@@ -507,10 +511,13 @@ On phones, **Cycle → Overview** shows one category strip for the cycle, select
 
 In **Cycle → Overview**, expand Work to see each child’s hours and share of Work. **Work only** counts activities assigned directly to Work. Expand Meetings to see its share of the selected range. In the full cycle overview, this also shows its weekly average and weekly totals. The average includes partial weeks as displayed. In **Weekly distribution**, select a parent in the legend to reveal its children and filter the weekly bars. Choose Work to include all its children or Meetings to isolate it.
 
-**When changing category tags** offers two choices for individual renames.
+### Reviewing previous category tags
 
-- **Keep previous tags as aliases** is the default. Renaming `#work` to `#task/office` keeps both tags linked to the same category and color. Existing Markdown stays unchanged. A tag explicitly assigned to another category takes precedence over an alias.
-- **Update tags in notes** checks all previous aliases when you save a changed tag. To review earlier renames, choose **Save all** with no pending changes. Review the tag replacements and affected files, then choose **Update notes** or **Cancel**. This covers top-level task and event titles in the selected Daily Notes, enabled Weekly Notes and enabled repeat templates. Child items and unrelated prose stay unchanged. TaskTime creates no notes. Aliases remain available if a note was offline or the update stopped. If a note changes during the update, earlier files may already be updated. Review the changed note and choose **Save all** again to finish.
+Each category has one tag. If you used aliases in an earlier version, sync your vault and enable the note sources you want included. In **Categories**, select **Review note updates**. Review the replacements and file paths before selecting **Update notes**. The same preview appears when **Save all** changes a tag path, including moving a category or changing the root.
+
+**Cancel** leaves saved settings and notes unchanged. Until you approve the migration, old tags still match. A confirmed update covers TaskTime titles in available Daily Notes, enabled Weekly Notes and enabled repeat templates. It skips other notes, nested bullets, links and inline code. No files are created. Offline files and disabled sources are excluded and their old tags will no longer match after completion.
+
+If a note changes during the update, earlier files may already be updated. TaskTime retains pending replacements so you can review and retry the remaining files. After success, TaskTime clears the previous tags. To reuse a tag currently assigned to another category, finish the first move and save before assigning it again.
 
 With activity colors enabled and at least one rule configured, the task dialog includes **Category** for tasks, events, all-day entries and Weekly Tasks. A dot shows the selected color. If you choose a category with a blank name, the editor fills in the category title and tag, such as `Work #task/work`. Changing categories updates this title until you type your own. Clearing the category removes the automatic title and tag. Custom titles stay in place.
 

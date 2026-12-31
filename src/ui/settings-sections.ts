@@ -18,7 +18,7 @@ const fields = {
   "Day hours": ["dayHoursEnabled", "hideOutsideHours", "startHour", "startMinute", "endHour", "endMinute"],
   "Time blocks": ["timeBlocksEnabled", "cycleBlockDuration", "cycleRange", "showCycleBlocks", "blockDurations", "timeBlockCalculationRanges", "weekBlockScope",
     "daySlicesEnabled", "daySliceSchedule"],
-  Categories: ["activityColorsEnabled", "activityColors", "categoryRootTag", "quickCategoryOrder", "hiddenQuickCategories", "updateCategoryNotes", "showActivityLegend", "showMobileActivityLegend", "showPaintButton"],
+  Categories: ["activityColorsEnabled", "activityColors", "categoryRootTag", "quickCategoryOrder", "hiddenQuickCategories", "showActivityLegend", "showMobileActivityLegend", "showPaintButton"],
   Priorities: ["prioritiesEnabled", "priorityFormat", "priorityTags"],
   "Repeating activities": ["repeatsEnabled", "showFutureRepeats", "autoGenerateRepeats", "generateFutureRepeats",
     "askForRepeatNote", "generateMissedRepeats", "repeatNotePath", "repeatHeading", "repeatHeadingLevel", "repeatHeadingSeparator"],
@@ -30,7 +30,7 @@ export type Section = keyof typeof fields;
 export function resetGroup(plugin: TaskTimePlugin, section: Section, update: () => void): SettingDefinitionGroup {
   const impact: Partial<Record<Section, string>> = {
     "Activity timer": "Turns off new timers and disconnects sync. The shared recording stays in the plugin folder.",
-    Categories: "Custom names, colors, tag aliases and unsaved edits will be discarded.",
+    Categories: "Custom names, colors, tag mappings and unsaved edits will be discarded.",
     "Repeating activities": "Repeats will turn off and the rules note selection will be cleared.",
     Integrations: "Restores default providers and clears journal selections.",
     "Notes and storage": "Restores default headings and turns off Weekly Tasks. Existing sections stay in place.",

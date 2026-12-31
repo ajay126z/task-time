@@ -605,7 +605,7 @@ describe("Blocks calendar", () => {
   });
 
   it.each([false, true])("shows one category icon per run and retains accessible text (week %s)", weekly => {
-    const activityColors = [{ tag: "#project", color: "#abcdef", icon: "star", aliases: ["#old"] }];
+    const activityColors = [{ tag: "#project", color: "#abcdef", icon: "star", pendingTags: ["#old"] }];
     for (const blockLabelMode of ["icon", "both", "text", "none"]) {
       const { col } = grid(weekly, [{ ...source, start: 515, duration: 120, name: "Review #old" }],
         { activityColors, blockLabelMode, showBlockTags: false, showActivityLegend: false });

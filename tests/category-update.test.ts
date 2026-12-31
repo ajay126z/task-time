@@ -10,7 +10,7 @@ vi.mock("../src/integrations/daily", () => ({}));
 vi.mock("../src/integrations/weekly-notes", () => ({}));
 
 it("keeps category colors with their labels and preserves links and unconfigured tags", () => {
-  const work = { tag: "#task/work", aliases: ["#office"], color: "#4789e6" };
+  const work = { tag: "#task/work", pendingTags: ["#office"], color: "#4789e6" };
   const gym = { tag: "#task/gym", color: "#26976c" };
   const title = "Read [[Plan|Brief]] #other #office #task/work #task/gym";
   expect(categoryParts(title, [gym, work])).toEqual({ name: "Read [[Plan|Brief]] #other", categories: [work, gym] });
@@ -41,13 +41,14 @@ it("uses a single configurable root and limits new tags to two levels below it",
 });
 
 it("saves all tags together and preserves previous colors through repeated renames and reload", () => {
-  expect(data.updateCategoryNotes).toBe(false);
-  const original = { tag: "#work", color, aliases: ["#job"] };
+
+  const original = { tag: "#work", color, pendingTags: ["#job"] };
   const { rules } = categoryBatch([{ original, tag: "task/office", color }, { tag: "#task/meeting", color }, { tag: "", color }]);
   const saved = configuration({ activityColors: rules, updateCategoryNotes: true });
-  expect(saved.updateCategoryNotes).toBe(true);
+  expect(saved).not.toHaveProperty("updateCategoryNotes");
   expect(saved.activityColors).toHaveLength(2);
-  for (const tag of ["#WORK", "#job", "#task/office"]) {
+  expect(activityColor("#job #WORK", saved.activityColors)).toBeUndefined();
+  for (const tag of ["#task/office", "#TASK/OFFICE"]) {
     expect(activityColor(tag, saved.activityColors)).toBe(saved.activityColors[0]);
     expect(categoryDisplay("Plan " + tag, saved.activityColors)).toBe("Plan · Office");
     expect(withCategory("Plan " + tag, "#task/meeting", saved.activityColors)).toBe("Plan #task/meeting");
@@ -62,7 +63,7 @@ it("rejects the whole draft on invalid or duplicate tags and gives reused names 
     expect(categoryBatch([{ tag: "work", color }, { tag, color }]).rules).toBeUndefined();
   }
   const { rules } = categoryBatch([{ original: { tag: "#work", color }, tag: "office", color }, { tag: "work", color }]);
-  expect(rules?.[0].aliases).toBeUndefined();
+  expect(rules?.[0].pendingTags).toBeUndefined();
 });
 
 it("rewrites only planner titles, preserving exact Markdown, metadata, children and line endings", () => {
@@ -121,7 +122,7 @@ it("resolves inherited styles independently, including after a parent change or 
 
 it("prefers an explicit child over its parent while respecting unrelated category precedence", () => {
   const work = { tag: "#task/work", color };
-  const child = { tag: "#task/work/calls", aliases: ["#sync"], color };
+  const child = { tag: "#task/work/calls", pendingTags: ["#sync"], color };
   const other = { tag: "#task/home", color };
   const name = "Team #task/work #sync #task/home";
   expect(activityColor(name, [work, child, other])).toBe(child);
@@ -129,12 +130,12 @@ it("prefers an explicit child over its parent while respecting unrelated categor
   expect(activityColor("Team #task/work/unknown", [work, child])).toBeUndefined();
 });
 
-it("keeps Quick Add order independent, follows aliases and appends new categories", () => {
+it("keeps Quick Add order independent, follows pending tags and appends new categories", () => {
   const { quickCategoryOrder } = configuration({ quickCategoryOrder: ["#task/work/design", "#task/work/design", null, 45, "#removed"] });
   expect(quickCategoryOrder).toEqual(["#task/work/design", "#removed"]);
   const color = "#345678";
   const work = { tag: "#area/work", color };
-  const child = { tag: "#area/work/design", color, aliases: ["#task/work/design"] };
+  const child = { tag: "#area/work/design", color, pendingTags: ["#task/work/design"] };
   const other = { tag: "#area/home", color };
   const rules = [work, other, child];
   expect(quickCategories(rules, quickCategoryOrder)).toEqual([child, work, other]);
@@ -142,10 +143,10 @@ it("keeps Quick Add order independent, follows aliases and appends new categorie
   expect(rules).toEqual([work, other, child]);
 });
 
-it("hides only selected Quick Add shortcuts, retaining aliases, order and new categories", () => {
+it("hides only selected Quick Add shortcuts, retaining pending tags, order and new categories", () => {
   const color = "#345678";
   const work = { tag: "#area/work", color };
-  const calls = { tag: "#area/work/calls", aliases: ["#task/work/calls"], color };
+  const calls = { tag: "#area/work/calls", pendingTags: ["#task/work/calls"], color };
   const other = { tag: "#area/home", color };
   const rules = [work, calls, other];
   const order = [calls.tag, work.tag];

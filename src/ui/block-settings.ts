@@ -103,7 +103,7 @@ export function activitySettings(plugin: TaskTimePlugin, group: (name: string) =
       await plugin.persist();
     }));
   });
-  if (!d.activityColorsEnabled) return;
+  if (!d.activityColorsEnabled && !d.activityColors.some(rule => rule.pendingTags?.length)) return;
   row("Category preview", "Try a color below to see it on a sample activity before saving.", mount);
   row("Show activity legend", "Show time by category on the Clock, timelines and Blocks. Select a tag to highlight matching activities.", setting => {
     const key = legendKey(setting.settingEl?.ownerDocument);
@@ -113,5 +113,5 @@ export function activitySettings(plugin: TaskTimePlugin, group: (name: string) =
       await plugin.persist();
     }));
   });
-  categorySettings(plugin, row, save, preview);
+  categorySettings(plugin, row, save, refresh, preview);
 }

@@ -349,7 +349,7 @@ module.exports = class DesktopQA extends Plugin {
       assert.deepEqual([t.data.startHour, t.data.startMinute, t.data.endHour, t.data.endMinute], [8, 30, 17, 7]);
       pass("Minute-level day hours survive restart");
       assert.equal(t.data.activityColorsEnabled, false);
-      assert.ok(t.data.activityColors.some(r => r.tag === "#area/office" && r.aliases.includes("#task/work")));
+      assert.ok(t.data.activityColors.some(r => r.tag === "#area/office" && !r.aliases && !r.pendingTags));
       assert.ok(t.data.activityColors.some(r => r.tag === "#area/design" && r.color === "#ab1234" && r.name === "Visual design" && r.icon?.endsWith("star")));
       pass("Disabled activity colors retain saved rules after restart");
       assert.deepEqual([t.data.clockTickInterval, t.data.clockLabelInterval, t.data.blockLabelMode, t.data.showBlockProgress],
@@ -2849,7 +2849,7 @@ module.exports = class DesktopQA extends Plugin {
         const stacked = list.clientWidth <= 375;
         const existing = categoryRows()[0];
         const disclosure = existing.querySelector(".tasktime-rule-toggle");
-        assert.equal(!!disclosure.offsetWidth, stacked);
+        assert.ok(disclosure.offsetWidth);
         if (stacked) {
           assert.equal(categoryName(existing).offsetWidth, 0);
           disclosure.click();
@@ -2929,7 +2929,14 @@ module.exports = class DesktopQA extends Plugin {
       second.querySelector(".clickable-icon").click();
       assert.equal(categoryTag(second).value, "side-projects");
       categoryByTag("break").querySelector(".clickable-icon").click();
-      categoryButton("Save all").click();
+      for (const action of ["Cancel", "Update notes"]) {
+        categoryButton("Save all").click();
+        await until(() => modal?.contentEl.querySelector(".tasktime-update-files"));
+        assert.ok(modal.contentEl.textContent.includes(target));
+        assert.equal(await read(target), taggedDay);
+        await click(action);
+        await until(() => !categoryButton("Save all").disabled);
+      }
       await wait(350);
       if (newColor.isConnected) report("Save category list " + [...newColor.ownerDocument.querySelectorAll(".notice")].map(n => n.textContent).join(" / "));
       await until(() => !newColor.isConnected && categoryByTag("design"));
@@ -2940,10 +2947,8 @@ module.exports = class DesktopQA extends Plugin {
       const savedChild = t.data.activityColors.find(rule => rule.tag === "#task/side-projects/planning");
       assert.equal(savedChild.color, "#13999b");
       assert.ok(savedChild.inheritColor && savedChild.inheritIcon);
-      assert.equal(await read(target), taggedDay);
+      assert.equal(await read(target), taggedDay.replace("Office #task/work", "Office #task/office"));
       report("Checking category preview, cancellation and confirmed updates");
-      selectValue(settingRow("When changing category tags").querySelector("select"), "update");
-      await until(async () => (await t.loadData()).updateCategoryNotes);
       const moved = categoryRows()[1];
       const movedTag = categoryTag(moved).value;
       const shiftCategory = (row, key) => row.querySelector(".tasktime-order-grip").dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
@@ -2954,7 +2959,7 @@ module.exports = class DesktopQA extends Plugin {
       categoryButton("Save all").click();
       await until(() => !moved.isConnected && categoryRows().length > 1);
       assert.equal((await t.loadData()).activityColors[0].tag, "#task/" + movedTag);
-      assert.equal(await read(target), taggedDay);
+      assert.equal(await read(target), taggedDay.replace("Office #task/work", "Office #task/office"));
       const renamed = categoryByTag("design");
       typeName(renamed, "Visual design");
       shiftCategory(categoryRows()[0], "ArrowDown");
@@ -2962,23 +2967,13 @@ module.exports = class DesktopQA extends Plugin {
       assert.equal(categoryName(renamed).value, "Visual design");
       categoryButton("Save all").click();
       await until(() => !renamed.isConnected && categoryByTag("design"));
-      assert.equal(await read(target), taggedDay);
-      for (const action of ["Cancel", "Update notes"]) {
-        categoryButton("Save all").click();
-        await until(() => modal?.contentEl.querySelector(".tasktime-update-files"));
-        assert.ok(modal.contentEl.textContent.includes(target));
-        assert.equal(await read(target), taggedDay);
-        await click(action);
-        await until(() => !categoryButton("Save all").disabled);
-      }
+      assert.equal(await read(target), taggedDay.replace("Office #task/work", "Office #task/office"));
       await until(async () => (await read(target)).includes("Office #task/office"));
       assert.ok((await read(target)).includes("Keep #task/work"));
       await vault.process(vault.getFileByPath(target), () => categoryDayBefore);
-      pass("Batch category edits, aliases, confirmation and scoped updates");
+      pass("Batch category edits, confirmation and scoped updates");
       assert.equal(t.data.activityColors.find(r => r.tag === "#task/design").color, "#ab1234");
 
-      selectValue(settingRow("When changing category tags").querySelector("select"), "alias");
-      await until(async () => !(await t.loadData()).updateCategoryNotes);
       const originalNote = await read(target);
       const rootSample = originalNote + "\n- [ ] Parent #task/side-projects\n- [ ] Child #task/side-projects/planning\n  - Keep #task/side-projects\n";
       await vault.process(vault.getFileByPath(target), () => rootSample);
@@ -3017,7 +3012,9 @@ module.exports = class DesktopQA extends Plugin {
           assert.ok(toggle.offsetHeight >= 44 && grip.offsetWidth >= 44,
             "Mobile category touch size " + [width, editor.clientWidth, toggle.offsetHeight, grip.offsetWidth, grip.offsetHeight]);
           assert.equal(toggle.getAttribute("aria-expanded"), "false");
+          if (!child.hidden) parent.querySelector(".tasktime-category-fold").click();
           assert.ok(child.hidden && !categoryTag(parent).offsetHeight);
+          if (!child.hidden) parent.querySelector(".tasktime-category-fold").click();
           toggle.click();
           assert.ok(!child.hidden && categoryTag(parent).offsetHeight >= 44);
           child.querySelector(".tasktime-rule-toggle").click();

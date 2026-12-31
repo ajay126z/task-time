@@ -1,7 +1,12 @@
 import { Menu, setIcon } from "obsidian";
 
-/** Resolve targets within a sibling list, so reordering never changes a tag path. */
-export function orderHandle(host: HTMLElement, row: HTMLElement, peers: () => HTMLElement[], move: (offset: number) => void) {
+export interface TreeOrder {
+  menu(menu: Menu): void;
+  locate(hit: Element, event: PointerEvent): { target: HTMLElement; marker: string; commit?: () => void; hint: string } | undefined;
+}
+
+/** Quick Add stays flat. Only the organizer supplies hierarchy-aware drop targets. */
+export function orderHandle(host: HTMLElement, row: HTMLElement, peers: () => HTMLElement[], move: (offset: number) => void, tree?: TreeOrder) {
   const handle = host.createEl("button", { type: "button", cls: "tasktime-order-grip" });
   setIcon(handle, "grip-vertical");
   handle.title = "Drag to reorder or use the arrow keys";
@@ -23,6 +28,7 @@ export function orderHandle(host: HTMLElement, row: HTMLElement, peers: () => HT
     const menu = new Menu();
     for (const offset of [-1, 1]) menu.addItem(item => item.setTitle(offset < 0 ? "Move up" : "Move down")
       .setDisabled(!rows[at + offset]).onClick(() => step(offset)));
+    tree?.menu(menu);
     const rect = handle.getBoundingClientRect();
     menu.showAtPosition({ x: rect.left, y: rect.bottom });
   };
@@ -32,8 +38,13 @@ export function orderHandle(host: HTMLElement, row: HTMLElement, peers: () => HT
     handle.setPointerCapture(e.pointerId);
     let target: HTMLElement | undefined;
     let offset = 0;
+    let commit: (() => void) | undefined;
+    const hint = tree ? row.ownerDocument.body.createDiv({ cls: "tasktime-drop-hint" }) : undefined;
+    if (hint) hint.hidden = true;
     const reset = () => {
-      target?.removeClass("is-drop-before", "is-drop-after");
+      target?.removeClass("is-drop-before", "is-drop-after", "is-drop-inside", "is-drop-invalid", "is-drop-first");
+      commit = undefined;
+      if (hint) hint.hidden = true;
       target = undefined;
       offset = 0;
     };
@@ -48,10 +59,22 @@ export function orderHandle(host: HTMLElement, row: HTMLElement, peers: () => HT
     let point = e;
     const locate = (event: PointerEvent) => {
       reset();
-      const rows = peers();
-      const at = rows.indexOf(row);
       const hit = row.ownerDocument.elementFromPoint(event.clientX, event.clientY);
       if (!hit || !row.parentElement?.contains(hit)) return;
+      if (tree && hint) {
+        const drop = tree.locate(hit, event);
+        if (!drop) return;
+        target = drop.target;
+        target.addClass(drop.marker);
+        commit = drop.commit;
+        hint.setText(drop.hint);
+        hint.hidden = false;
+        hint.style.left = Math.max(4, event.clientX - hint.offsetWidth - 12) + "px";
+        hint.style.top = Math.max(4, event.clientY - hint.offsetHeight - 12) + "px";
+        return;
+      }
+      const rows = peers();
+      const at = rows.indexOf(row);
       const index = rows.findIndex(el => el.contains(hit));
       if (index < 0 || index === at) return;
       target = rows[index];
@@ -72,7 +95,7 @@ export function orderHandle(host: HTMLElement, row: HTMLElement, peers: () => HT
       frame = win.requestAnimationFrame(scroll);
     };
     handle.onpointermove = event => {
-      if (event.pointerId !== e.pointerId || (!dragged && Math.abs(event.clientY - e.clientY) < 4)) return;
+      if (event.pointerId !== e.pointerId || (!dragged && Math.hypot(event.clientY - e.clientY, event.clientX - e.clientX) < 4)) return;
       dragged = true;
       point = event;
       row.addClass("is-reordering");
@@ -82,12 +105,24 @@ export function orderHandle(host: HTMLElement, row: HTMLElement, peers: () => HT
     const finish = (event: PointerEvent) => {
       if (event.pointerId !== e.pointerId) return;
       if (frame) win?.cancelAnimationFrame(frame);
-      const delta = offset;
+      const delta = offset, apply = commit;
+      hint?.remove();
+      row.ownerDocument.removeEventListener("keydown", escape, true);
       reset();
       row.removeClass("is-reordering");
       handle.onpointermove = handle.onpointerup = handle.onpointercancel = handle.onlostpointercapture = null;
-      if (event.type === "pointerup" && delta) step(delta);
+      if (event.type === "pointerup") {
+        if (apply) { apply(); handle.focus({ preventScroll: true }); }
+        else if (delta) step(delta);
+      }
     };
+    const escape = (key: KeyboardEvent) => {
+      if (key.key !== "Escape") return;
+      key.preventDefault(); key.stopPropagation();
+      dragged = true;
+      finish(e);
+    };
+    row.ownerDocument.addEventListener("keydown", escape, true);
     handle.onpointerup = handle.onpointercancel = handle.onlostpointercapture = finish;
   };
   return handle;

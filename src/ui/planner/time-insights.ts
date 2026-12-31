@@ -33,6 +33,15 @@ export class TimeInsights {
   private groups = new Set<string>();
   private request?: { key: string; days: Set<string>; status: "loading" | "ready" | "failed" };
 
+  remapCategories(resolve: (key?: string) => string | undefined) {
+    this.highlight = resolve(this.highlight);
+    this.expanded = resolve(this.expanded);
+    this.groups = new Set([...this.groups].map(resolve).filter((key): key is string => !!key?.endsWith("/*")));
+    if (this.expanded?.split("/").length === 3 && !this.expanded.endsWith("/*")) {
+      this.groups.add(this.expanded.slice(0, this.expanded.lastIndexOf("/")) + "/*");
+    }
+  }
+
   close() {
     this.open = false;
     this.history.close();

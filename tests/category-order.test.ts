@@ -9,7 +9,7 @@ it("commits a grip drag only on release over a sibling and clears drop feedback"
   const peer = () => ({ addClass: vi.fn(), removeClass: vi.fn(), contains: (el: object): boolean => el === target });
   const target = peer();
   let hit: object = target;
-  const row = { ...peer(), contains: () => false, parentElement: { contains: () => true }, ownerDocument: { elementFromPoint: () => hit } };
+  const row = { ...peer(), contains: () => false, parentElement: { contains: () => true }, ownerDocument: { addEventListener: vi.fn(), removeEventListener: vi.fn(), elementFromPoint: () => hit } };
   const rows = [row, { ...peer(), contains: () => false }, target] as unknown as HTMLElement[];
   const move = vi.fn();
   orderHandle(host, rows[0], () => rows, move);
@@ -41,7 +41,7 @@ it("continues scrolling a mobile reorder near an edge until cancellation", () =>
   };
   const pane = { scrollTop: 0, scrollHeight: 900, clientHeight: 320, contains: () => true,
     getBoundingClientRect: () => ({ top: 0, left: 0, bottom: 320, right: 320 }) };
-  const ownerDocument = { defaultView: win, body: { classList: { contains: (name: string) => name === "is-mobile" } },
+  const ownerDocument = { addEventListener: vi.fn(), removeEventListener: vi.fn(), defaultView: win, body: { classList: { contains: (name: string) => name === "is-mobile" } },
     elementFromPoint: () => null };
   const grip = { setPointerCapture: vi.fn() } as unknown as HTMLButtonElement;
   const row = { ownerDocument, isConnected: true, parentElement: pane, createEl: () => grip,
@@ -57,5 +57,30 @@ it("continues scrolling a mobile reorder near an edge until cancellation", () =>
   expect(pane.scrollTop).toBeGreaterThan(6);
   grip.onpointercancel!(point("pointercancel", 310));
   expect(tick).toBeUndefined();
+  expect(move).not.toHaveBeenCalled();
+});
+
+it("previews a nested drop, cancels on Escape and commits only the next confirmed move", () => {
+  const grip = { setPointerCapture: vi.fn(), focus: vi.fn() } as unknown as HTMLButtonElement;
+  const hint = { setText: vi.fn(), style: {}, offsetWidth: 45, offsetHeight: 15, remove: vi.fn() };
+  const doc = Object.assign(new EventTarget(), { body: { createDiv: () => hint }, elementFromPoint: () => ({}) });
+  const row = { ownerDocument: doc, parentElement: { contains: () => true }, createEl: () => grip,
+    addClass: vi.fn(), removeClass: vi.fn() } as unknown as HTMLElement;
+  const commit = vi.fn(), move = vi.fn();
+  orderHandle(row, row, () => [row], move, { menu: vi.fn(),
+    locate: () => ({ target: row, marker: "is-drop-inside", hint: "Nest under Work", commit }) });
+  const point = (type: string, clientX: number) => ({ type, clientX, clientY: 80, isPrimary: true, button: 0, pointerId: 2 }) as PointerEvent;
+  const start = () => {
+    grip.onpointerdown!(point("pointerdown", 120));
+    grip.onpointermove!(point("pointermove", 10));
+  };
+  start();
+  expect(hint.setText).toHaveBeenCalledWith("Nest under Work");
+  doc.dispatchEvent(Object.assign(new Event("keydown"), { key: "Escape" }));
+  expect(commit).not.toHaveBeenCalled();
+  expect(hint.remove).toHaveBeenCalled();
+  start();
+  grip.onpointerup!(point("pointerup", 10));
+  expect(commit).toHaveBeenCalledTimes(1);
   expect(move).not.toHaveBeenCalled();
 });

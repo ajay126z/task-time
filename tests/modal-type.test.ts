@@ -193,8 +193,8 @@ it("shows priority only for tasks during conversion and preserves markers on eve
     expect.objectContaining({ plainBullet: true, name: "Plan #work 🔺" }));
 });
 
-it("ranks three category shortcuts from cached week entries, including aliases and stable ties", () => {
-  const rules = ["a", "b", "c", "d"].map(tag => ({ tag: "#" + tag, color: "#123456", aliases: ["#old-" + tag] }));
+it("ranks three category shortcuts from cached week entries, including pending tags and stable ties", () => {
+  const rules = ["a", "b", "c", "d"].map(tag => ({ tag: "#" + tag, color: "#123456", pendingTags: ["#old-" + tag] }));
   const plugin = {
     data: { weekStartsOn: 1 },
     getWeeklyTasks: () => [{ name: "Work #c" }],

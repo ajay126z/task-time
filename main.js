@@ -620,26 +620,30 @@ function activityColors(raw) {
     if (typeof tag !== "string" || !validActivityTag(tag) || seen.has(tag.toLowerCase())) continue;
     if (typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color)) continue;
     seen.add(tag.toLowerCase());
-    const aliases = "aliases" in item && Array.isArray(item.aliases) ? item.aliases : [];
+    const previous = "pendingTags" in item ? item.pendingTags : "aliases" in item ? item.aliases : void 0;
+    const pendingTags = Array.isArray(previous) ? previous : [];
+    const id = "id" in item && typeof item.id === "string" && /^[a-z0-9-]{1,64}$/i.test(item.id) ? item.id : void 0;
     const name = "name" in item && typeof item.name === "string" ? item.name.trim() : "";
     const icon = "icon" in item && typeof item.icon === "string" && /^[\w:.-]{1,128}$/.test(item.icon) ? item.icon : "";
     result.push({
       tag,
       color,
+      ...id && { id },
       ..."inheritColor" in item && item.inheritColor === true && { inheritColor: true },
       ..."inheritIcon" in item && item.inheritIcon === true && { inheritIcon: true },
       ...icon && { icon },
       ...name && !/[\r\n]/.test(name) ? { name } : {},
-      aliases: aliases.filter((a) => typeof a === "string" && validActivityTag(a))
+      pendingTags: pendingTags.filter((a) => typeof a === "string" && validActivityTag(a))
     });
   }
   for (const rule of result) {
-    rule.aliases = (_a = rule.aliases) == null ? void 0 : _a.filter((tag) => {
+    rule.pendingTags = (_a = rule.pendingTags) == null ? void 0 : _a.filter((tag) => {
+      if (tag !== rule.tag && tag.toLowerCase() === rule.tag.toLowerCase()) return true;
       if (seen.has(tag.toLowerCase())) return false;
       seen.add(tag.toLowerCase());
       return true;
     });
-    if (!((_b = rule.aliases) == null ? void 0 : _b.length)) delete rule.aliases;
+    if (!((_b = rule.pendingTags) == null ? void 0 : _b.length)) delete rule.pendingTags;
   }
   for (const { rule, children } of categoryTree(result)) {
     delete rule.inheritColor;
@@ -659,7 +663,7 @@ function quickCategories(rules, order, hidden = []) {
   const rank = new Map(order.map((tag, index) => [tag.toLowerCase(), index]));
   const position = (rule) => {
     var _a, _b;
-    return (_b = rank.get(rule.tag.toLowerCase())) != null ? _b : Math.min(...((_a = rule.aliases) != null ? _a : []).map((alias) => {
+    return (_b = rank.get(rule.tag.toLowerCase())) != null ? _b : Math.min(...((_a = rule.pendingTags) != null ? _a : []).map((alias) => {
       var _a2;
       return (_a2 = rank.get(alias.toLowerCase())) != null ? _a2 : Infinity;
     }));
@@ -667,7 +671,7 @@ function quickCategories(rules, order, hidden = []) {
   const excluded = new Set(hidden.map((tag) => tag.toLowerCase()));
   return list2.filter((rule) => {
     var _a;
-    return ![rule.tag, ...(_a = rule.aliases) != null ? _a : []].some((tag) => excluded.has(tag.toLowerCase()));
+    return ![rule.tag, ...(_a = rule.pendingTags) != null ? _a : []].some((tag) => excluded.has(tag.toLowerCase()));
   }).sort((a, b) => position(a) - position(b));
 }
 function categoryLabel({ name, tag }) {
@@ -688,7 +692,6 @@ function normalizeActivityTag(input) {
   return tag && !tag.startsWith("#") ? "#" + tag : tag;
 }
 function categoryBatch(rows2) {
-  var _a;
   const seen = /* @__PURE__ */ new Set();
   const rules = [];
   for (const { original: original2, name, tag: input, color, icon, inheritColor, inheritIcon } of rows2) {
@@ -701,13 +704,13 @@ function categoryBatch(rows2) {
     }
     if (seen.has(tag.toLowerCase())) return { error: "Duplicate category tag " + tag };
     seen.add(tag.toLowerCase());
-    rules.push({ tag, name, color, icon, inheritColor, inheritIcon, aliases: original2 ? [original2.tag, ...(_a = original2.aliases) != null ? _a : []] : [] });
+    rules.push({ tag, name, color, icon, inheritColor, inheritIcon, id: original2 == null ? void 0 : original2.id });
   }
   return { rules: activityColors(rules) };
 }
 function ruleTags(rule) {
   var _a;
-  return [rule.tag, ...(_a = rule.aliases) != null ? _a : []].map((tag) => tag.toLowerCase());
+  return [rule.tag, ...(_a = rule.pendingTags) != null ? _a : []].map((tag) => tag.toLowerCase());
 }
 function tagTokens(title) {
   const visible = title.replace(/<!--.*?-->|\[\[.*?\]\]|\[[^\]]*\]\([^)]*\)|`[^`]*`/gu, (part) => " ".repeat(part.length));
@@ -2774,7 +2777,7 @@ function updateCategoryText(text, source, data, replacements) {
 async function planCategoryUpdates(app, data, rules) {
   var _a;
   const replacements = /* @__PURE__ */ new Map();
-  for (const rule of rules) for (const previous of (_a = rule.aliases) != null ? _a : []) replacements.set(previous.toLowerCase(), rule.tag);
+  for (const rule of rules) for (const previous of (_a = rule.pendingTags) != null ? _a : []) replacements.set(previous.toLowerCase(), rule.tag);
   const writes = [];
   if (!replacements.size) return writes;
   const sources = /* @__PURE__ */ new Map();
@@ -3057,14 +3060,14 @@ ${this.data.weekStartsOn}`;
     });
     return next;
   }
-  planCategoryUpdates(rules, rootChanged = false) {
+  planCategoryUpdates(rules) {
     const signature = this.signature();
-    return this.enqueue(async () => ({ signature, rootChanged, writes: await planCategoryUpdates(this.app, this.data, rules) }));
+    return this.enqueue(async () => ({ signature, writes: await planCategoryUpdates(this.app, this.data, rules) }));
   }
   applyCategoryUpdates(plan, rules) {
     return this.enqueue(async () => {
       this.lastSchedule = void 0;
-      await applyCategoryUpdates(this.app.vault, plan.writes, () => this.signature() === plan.signature && (plan.rootChanged || this.data.updateCategoryNotes) && this.data.activityColors === rules);
+      await applyCategoryUpdates(this.app.vault, plan.writes, () => this.signature() === plan.signature && this.data.activityColors === rules);
     });
   }
   async readDay(date) {
@@ -3986,7 +3989,6 @@ function configuration(raw) {
     quickCategoryOrder: shortcutTags(d.quickCategoryOrder),
     hiddenQuickCategories: shortcutTags(d.hiddenQuickCategories),
     categoryRootTag: categoryRoot(d.categoryRootTag) || "#task",
-    updateCategoryNotes: d.updateCategoryNotes === true,
     activityColors: activityColors(d.activityColors),
     showActivityLegend: d.showActivityLegend !== false,
     showMobileActivityLegend: d.showMobileActivityLegend === true,
@@ -4800,7 +4802,7 @@ function bindAllDayTimeTarget(host, plan, minuteAt, drop, date = "", preview, sc
     if ((task == null ? void 0 : task.reschedule) && scheduledDate) return scheduledDestination(task, plan, scheduledDate, snap(minute));
     const span = freeSlotAt(plan, minute);
     return span ? { date, ...span } : null;
-  }, (task, destination) => drop(task.date, task.id, { start: destination.start, duration: destination.duration }), (destination) => preview == null ? void 0 : preview(destination ? { start: destination.start, duration: destination.duration } : null));
+  }, (task, destination2) => drop(task.date, task.id, { start: destination2.start, duration: destination2.duration }), (destination2) => preview == null ? void 0 : preview(destination2 ? { start: destination2.start, duration: destination2.duration } : null));
 }
 function bindAllDaySource(handle, task, busy) {
   let dragged = false;
@@ -4826,8 +4828,8 @@ function bindAllDaySource(handle, task, busy) {
       while (node) {
         const zone = zones.get(node);
         if (zone) {
-          const destination = zone.resolve(point, task);
-          return destination && (!task.preserveTime || destination.preserveTime || destination.convertToAllDay || task.reschedule && destination.start !== void 0 && destination.date) ? { node, zone, destination } : null;
+          const destination2 = zone.resolve(point, task);
+          return destination2 && (!task.preserveTime || destination2.preserveTime || destination2.convertToAllDay || task.reschedule && destination2.start !== void 0 && destination2.date) ? { node, zone, destination: destination2 } : null;
         }
         node = node.parentElement;
       }
@@ -5985,7 +5987,7 @@ var fields2 = {
     "daySlicesEnabled",
     "daySliceSchedule"
   ],
-  Categories: ["activityColorsEnabled", "activityColors", "categoryRootTag", "quickCategoryOrder", "hiddenQuickCategories", "updateCategoryNotes", "showActivityLegend", "showMobileActivityLegend", "showPaintButton"],
+  Categories: ["activityColorsEnabled", "activityColors", "categoryRootTag", "quickCategoryOrder", "hiddenQuickCategories", "showActivityLegend", "showMobileActivityLegend", "showPaintButton"],
   Priorities: ["prioritiesEnabled", "priorityFormat", "priorityTags"],
   "Repeating activities": [
     "repeatsEnabled",
@@ -6005,7 +6007,7 @@ function resetGroup(plugin, section, update) {
   var _a;
   const impact = {
     "Activity timer": "Turns off new timers and disconnects sync. The shared recording stays in the plugin folder.",
-    Categories: "Custom names, colors, tag aliases and unsaved edits will be discarded.",
+    Categories: "Custom names, colors, tag mappings and unsaved edits will be discarded.",
     "Repeating activities": "Repeats will turn off and the rules note selection will be cleared.",
     Integrations: "Restores default providers and clears journal selections.",
     "Notes and storage": "Restores default headings and turns off Weekly Tasks. Existing sections stay in place.",
@@ -8162,39 +8164,39 @@ function drawTimeline(parent, o) {
         }
         valid = true;
         if (copying) {
-          const destination = (_b3 = o.dayDrag) == null ? void 0 : _b3.targetAt(ev.clientX, ev.clientY, a, grab, true);
-          const start = (_c2 = destination == null ? void 0 : destination.start) != null ? _c2 : snap(minuteAt(ev) - grab);
+          const destination2 = (_b3 = o.dayDrag) == null ? void 0 : _b3.targetAt(ev.clientX, ev.clientY, a, grab, true);
+          const start = (_c2 = destination2 == null ? void 0 : destination2.start) != null ? _c2 : snap(minuteAt(ev) - grab);
           const rect = track.getBoundingClientRect();
-          valid = o.dayDrag ? !!destination : ev.clientX >= rect.left && ev.clientX <= rect.right && ev.clientY >= rect.top && ev.clientY <= rect.bottom && start >= from && start + orig.duration <= to && !findOverlap(o.plan, start, orig.duration);
-          targetDay = destination == null ? void 0 : destination.date;
+          valid = o.dayDrag ? !!destination2 : ev.clientX >= rect.left && ev.clientX <= rect.right && ev.clientY >= rect.top && ev.clientY <= rect.bottom && start >= from && start + orig.duration <= to && !findOverlap(o.plan, start, orig.duration);
+          targetDay = destination2 == null ? void 0 : destination2.date;
           cur = { start, duration: orig.duration };
-          const host = (_d2 = destination == null ? void 0 : destination.track) != null ? _d2 : track;
+          const host = (_d2 = destination2 == null ? void 0 : destination2.track) != null ? _d2 : track;
           copyPreview != null ? copyPreview : copyPreview = host.createDiv({ cls: "tasktime-selection tasktime-selection-horizontal" });
           if (copyPreview.parentElement !== host) host.appendChild(copyPreview);
           copyPreview.classList.toggle("tasktime-display-none", !valid);
           if (valid) place(copyPreview, start, orig.duration);
           if (tip.parentElement !== host) host.appendChild(tip);
         } else if (mode === "move" && o.dayDrag) {
-          const destination = o.dayDrag.targetAt(ev.clientX, ev.clientY, a, grab, false, mobile ? snapTouch : void 0);
-          if (destination == null ? void 0 : destination.error) {
-            if (destination.error === "Time occupied") {
-              if (bar.parentElement !== destination.track) destination.track.appendChild(bar);
-              place(bar, destination.start, orig.duration);
+          const destination2 = o.dayDrag.targetAt(ev.clientX, ev.clientY, a, grab, false, mobile ? snapTouch : void 0);
+          if (destination2 == null ? void 0 : destination2.error) {
+            if (destination2.error === "Time occupied") {
+              if (bar.parentElement !== destination2.track) destination2.track.appendChild(bar);
+              place(bar, destination2.start, orig.duration);
             }
-            unavailable(ev, destination.error);
+            unavailable(ev, destination2.error);
             return;
           }
-          valid = destination !== null;
+          valid = destination2 !== null;
           bar.classList.toggle("is-invalid-drop", !valid);
-          if (!destination) {
+          if (!destination2) {
             unavailable(ev);
             return;
           }
-          targetDay = destination.date;
-          cur = { start: destination.start, duration: orig.duration };
-          if (bar.parentElement !== destination.track) destination.track.appendChild(bar);
-          if (tip.parentElement !== destination.track) destination.track.appendChild(tip);
-          highlight(destination.track);
+          targetDay = destination2.date;
+          cur = { start: destination2.start, duration: orig.duration };
+          if (bar.parentElement !== destination2.track) destination2.track.appendChild(bar);
+          if (tip.parentElement !== destination2.track) destination2.track.appendChild(tip);
+          highlight(destination2.track);
         } else if (mobile) {
           const anchor = mode === "right" ? orig.start + orig.duration : orig.start;
           const result = snapTouch(anchor + dMin, o.plan, a.id);
@@ -9081,9 +9083,82 @@ var AppearancePreviews = class {
   }
 };
 
+// src/domain/category-organizer.ts
+function dropZone(fraction, outdent) {
+  return outdent ? "outside" : fraction < 0.25 ? "before" : fraction > 0.75 ? "after" : "inside";
+}
+function destination(list2, source, target, zone, expanded) {
+  const children = (item) => list2.filter((x) => x.parent === item);
+  if (!list2.includes(source) || !list2.includes(target) || source.removed || target.removed || target.parent === source || target === source && zone !== "outside") return;
+  const group = [source, ...children(source)];
+  const rest = list2.filter((item) => !group.includes(item));
+  let parent = target.parent;
+  let at = rest.indexOf(target);
+  if (zone === "outside") {
+    if (!parent) return;
+    at = rest.indexOf(parent) + 1 + rest.filter((x) => x.parent === parent).length;
+    parent = void 0;
+  } else if (zone === "inside") {
+    if (target.parent) return;
+    parent = target;
+    at += 1 + rest.filter((x) => x.parent === target).length;
+  } else if (zone === "after") {
+    at++;
+    if (expanded && children(target).length) parent = target;
+    else at += children(target).length;
+  }
+  if (parent && (parent.removed || group.length > 1 || parent.tag.split("/").length !== 2)) return;
+  if (rest.some((x) => !x.removed && x.parent === parent && x.segment.trim().toLowerCase() === source.segment.trim().toLowerCase())) return;
+  rest.splice(at, 0, ...group);
+  return { parent, order: rest, group };
+}
+function stageCategories(rules, originals) {
+  const live = new Set(rules.map((rule) => rule.tag.toLowerCase()));
+  const seen = /* @__PURE__ */ new Set();
+  return rules.map((rule, index) => {
+    var _a, _b;
+    const old = originals[index];
+    const pendingTags = (old ? [old.tag, ...(_a = old.pendingTags) != null ? _a : []] : []).filter((tag) => {
+      const key2 = tag.toLowerCase();
+      if (tag === rule.tag) return false;
+      if (live.has(key2) && key2 !== rule.tag.toLowerCase() || seen.has(key2)) {
+        throw new Error("Tag " + tag + " is still in use. Finish moving it before reusing it.");
+      }
+      seen.add(key2);
+      return true;
+    });
+    const id = (_b = old == null ? void 0 : old.id) != null ? _b : crypto.randomUUID();
+    const staged = { ...rule, id };
+    if (pendingTags.length) staged.pendingTags = pendingTags;
+    else delete staged.pendingTags;
+    return staged;
+  });
+}
+function remapShortcuts(tags, rules) {
+  var _a;
+  const paths = /* @__PURE__ */ new Map();
+  for (const rule of rules) {
+    for (const tag of [rule.tag, ...(_a = rule.pendingTags) != null ? _a : []]) paths.set(tag.toLowerCase(), rule.tag);
+  }
+  return [...new Set(tags.map((tag) => paths.get(tag.toLowerCase())).filter((tag) => !!tag))];
+}
+function remapFilter(key2, before, after) {
+  if (!key2) return key2;
+  const path = key2.replace("/*", "");
+  const previous = before.find((rule) => rule.tag === path);
+  if (!previous) return key2;
+  const next = after.find((rule) => {
+    var _a;
+    return previous.id ? rule.id === previous.id : rule.tag === path || ((_a = rule.pendingTags) == null ? void 0 : _a.includes(path));
+  });
+  if (!next) return void 0;
+  const group = key2.endsWith("/*") && after.some((rule) => rule.tag.toLowerCase().startsWith(next.tag.toLowerCase() + "/"));
+  return next.tag + (group ? "/*" : "");
+}
+
 // src/ui/category-order.ts
 var import_obsidian17 = require("obsidian");
-function orderHandle(host, row, peers, move) {
+function orderHandle(host, row, peers, move, tree) {
   const handle = host.createEl("button", { type: "button", cls: "tasktime-order-grip" });
   (0, import_obsidian17.setIcon)(handle, "grip-vertical");
   handle.title = "Drag to reorder or use the arrow keys";
@@ -9104,6 +9179,7 @@ function orderHandle(host, row, peers, move) {
     const at = rows2.indexOf(row);
     const menu = new import_obsidian17.Menu();
     for (const offset of [-1, 1]) menu.addItem((item) => item.setTitle(offset < 0 ? "Move up" : "Move down").setDisabled(!rows2[at + offset]).onClick(() => step(offset)));
+    tree == null ? void 0 : tree.menu(menu);
     const rect = handle.getBoundingClientRect();
     menu.showAtPosition({ x: rect.left, y: rect.bottom });
   };
@@ -9113,8 +9189,13 @@ function orderHandle(host, row, peers, move) {
     handle.setPointerCapture(e.pointerId);
     let target;
     let offset = 0;
+    let commit;
+    const hint = tree ? row.ownerDocument.body.createDiv({ cls: "tasktime-drop-hint" }) : void 0;
+    if (hint) hint.hidden = true;
     const reset = () => {
-      target == null ? void 0 : target.removeClass("is-drop-before", "is-drop-after");
+      target == null ? void 0 : target.removeClass("is-drop-before", "is-drop-after", "is-drop-inside", "is-drop-invalid", "is-drop-first");
+      commit = void 0;
+      if (hint) hint.hidden = true;
       target = void 0;
       offset = 0;
     };
@@ -9129,10 +9210,22 @@ function orderHandle(host, row, peers, move) {
     const locate = (event) => {
       var _a;
       reset();
-      const rows2 = peers();
-      const at = rows2.indexOf(row);
       const hit = row.ownerDocument.elementFromPoint(event.clientX, event.clientY);
       if (!hit || !((_a = row.parentElement) == null ? void 0 : _a.contains(hit))) return;
+      if (tree && hint) {
+        const drop = tree.locate(hit, event);
+        if (!drop) return;
+        target = drop.target;
+        target.addClass(drop.marker);
+        commit = drop.commit;
+        hint.setText(drop.hint);
+        hint.hidden = false;
+        hint.style.left = Math.max(4, event.clientX - hint.offsetWidth - 12) + "px";
+        hint.style.top = Math.max(4, event.clientY - hint.offsetHeight - 12) + "px";
+        return;
+      }
+      const rows2 = peers();
+      const at = rows2.indexOf(row);
       const index = rows2.findIndex((el) => el.contains(hit));
       if (index < 0 || index === at) return;
       target = rows2[index];
@@ -9153,7 +9246,7 @@ function orderHandle(host, row, peers, move) {
       frame = win.requestAnimationFrame(scroll);
     };
     handle.onpointermove = (event) => {
-      if (event.pointerId !== e.pointerId || !dragged && Math.abs(event.clientY - e.clientY) < 4) return;
+      if (event.pointerId !== e.pointerId || !dragged && Math.hypot(event.clientY - e.clientY, event.clientX - e.clientX) < 4) return;
       dragged = true;
       point = event;
       row.addClass("is-reordering");
@@ -9163,12 +9256,27 @@ function orderHandle(host, row, peers, move) {
     const finish = (event) => {
       if (event.pointerId !== e.pointerId) return;
       if (frame) win == null ? void 0 : win.cancelAnimationFrame(frame);
-      const delta = offset;
+      const delta = offset, apply = commit;
+      hint == null ? void 0 : hint.remove();
+      row.ownerDocument.removeEventListener("keydown", escape, true);
       reset();
       row.removeClass("is-reordering");
       handle.onpointermove = handle.onpointerup = handle.onpointercancel = handle.onlostpointercapture = null;
-      if (event.type === "pointerup" && delta) step(delta);
+      if (event.type === "pointerup") {
+        if (apply) {
+          apply();
+          handle.focus({ preventScroll: true });
+        } else if (delta) step(delta);
+      }
     };
+    const escape = (key2) => {
+      if (key2.key !== "Escape") return;
+      key2.preventDefault();
+      key2.stopPropagation();
+      dragged = true;
+      finish(e);
+    };
+    row.ownerDocument.addEventListener("keydown", escape, true);
     handle.onpointerup = handle.onpointercancel = handle.onlostpointercapture = finish;
   };
   return handle;
@@ -9312,7 +9420,6 @@ function isChanged(draft) {
   return draft.removed || draft.name.trim() !== categoryLabel(original2) || normalizeActivityTag(draft.tag) !== original2.tag || draft.color !== original2.color || draft.icon !== original2.icon || !!draft.inheritIcon !== !!original2.inheritIcon || !!draft.inheritColor !== !!original2.inheritColor;
 }
 function categoryRow(plugin, list2, draft, root, updateStatus, preview) {
-  var _a;
   const row = list2.createDiv({ cls: "tasktime-color-rule" });
   const phone = mobileUI(list2.ownerDocument);
   const head = row.createDiv({ cls: "tasktime-rule-head" });
@@ -9320,7 +9427,7 @@ function categoryRow(plugin, list2, draft, root, updateStatus, preview) {
   const symbol = toggle == null ? void 0 : toggle.createSpan();
   const caption = toggle == null ? void 0 : toggle.createSpan();
   const count = toggle == null ? void 0 : toggle.createSpan();
-  const arrow = toggle == null ? void 0 : toggle.createSpan();
+  const fullTag = toggle == null ? void 0 : toggle.createSpan({ cls: "tasktime-rule-path" });
   const fields3 = row.createDiv({ cls: "tasktime-category-fields" });
   const picker = categoryColorPicker(fields3, row, draft.color, (color) => {
     draft.inheritColor = false;
@@ -9348,13 +9455,12 @@ function categoryRow(plugin, list2, draft, root, updateStatus, preview) {
   const prefix = path.createEl("small");
   path.insertBefore(prefix, tag);
   const actions = fields3.createDiv({ cls: "tasktime-category-actions" });
-  const order = (phone ? head : actions).createDiv({ cls: "tasktime-category-order" });
-  if (phone) head.prepend(order);
+  const order = head.createDiv({ cls: "tasktime-category-order" });
   const remove = actions.createEl("button", { cls: "clickable-icon tasktime-remove-category", type: "button" });
   const summary = fields3.createSpan({ cls: "tasktime-category-removed" });
   const tools = row.createDiv({ cls: "tasktime-tree-tools" });
-  const fold = fields3.createEl("button", { cls: "tasktime-category-fold", type: "button" });
-  fields3.prepend(fold);
+  const fold = head.createEl("button", { cls: "tasktime-category-fold", type: "button" });
+  head.prepend(fold);
   const add = actions.createEl("button", { cls: "tasktime-category-add", type: "button", title: "Add subcategory" });
   actions.prepend(add);
   if (phone) add.setText("Add subcategory");
@@ -9369,15 +9475,13 @@ function categoryRow(plugin, list2, draft, root, updateStatus, preview) {
   };
   const useColor = inherit("inheritColor", "Use parent color");
   const useIcon = inherit("inheritIcon", "Use parent icon");
-  const aliases = (_a = draft.original) == null ? void 0 : _a.aliases;
-  if (aliases == null ? void 0 : aliases.length) fields3.createSpan({ cls: "tasktime-category-aliases", text: "Also matches " + aliases.join(", ") });
   function render(changed = true) {
-    var _a2, _b, _c, _d, _e, _f;
+    var _a, _b, _c, _d, _e, _f;
     const parent = draft.parent;
     const segment = draft.segment.trim();
-    const original2 = (_a2 = draft.original) == null ? void 0 : _a2.tag;
+    const original2 = (_a = draft.original) == null ? void 0 : _a.tag;
     const keep = original2 && !draft.edited && (root() === plugin.data.categoryRootTag || original2.split("/").length > 3) && (!parent || parent.tag === ((_b = parent.original) == null ? void 0 : _b.tag));
-    const orphan = !parent && (original2 == null ? void 0 : original2.split("/").length) === 3 ? original2.split("/")[1] : "";
+    const orphan = !draft.edited && !parent && (original2 == null ? void 0 : original2.split("/").length) === 3 ? original2.split("/")[1] : "";
     const prefixPath = (_c = parent == null ? void 0 : parent.tag) != null ? _c : orphan ? root() + "/" + orphan : root();
     draft.tag = keep ? original2 : segment ? prefixPath + "/" + segment : "";
     const parentSegment = (_d = parent == null ? void 0 : parent.segment) != null ? _d : orphan;
@@ -9385,6 +9489,7 @@ function categoryRow(plugin, list2, draft, root, updateStatus, preview) {
     prefix.title = parentSegment;
     prefix.hidden = !parentSegment;
     tag.title = draft.tag;
+    fullTag == null ? void 0 : fullTag.setText(draft.tag);
     const invalid = !keep && (!!segment && !/^[\p{L}\p{N}_-]+$/u.test(segment));
     tag.setAttribute("aria-invalid", String(invalid));
     if (invalid) tag.title = "Enter a single tag segment without # or /.";
@@ -9410,7 +9515,7 @@ function categoryRow(plugin, list2, draft, root, updateStatus, preview) {
     icon.setAttribute("aria-label", "Choose icon for " + label + " \xB7 " + iconLabel(draft.icon));
     icon.title = (_e = icon.getAttribute("aria-label")) != null ? _e : "";
     (0, import_obsidian20.setIcon)(icon, draft.icon || "image-plus");
-    (_f = order.querySelector("button")) == null ? void 0 : _f.setAttribute("aria-label", "Reorder " + label);
+    (_f = order.querySelector("button")) == null ? void 0 : _f.setAttribute("aria-label", "Move " + label);
     const action = draft.removed ? "Undo removal" : "Remove category";
     row.toggleClass("is-pending-removal", draft.removed);
     remove.setAttribute("aria-label", action + " \xB7 " + label);
@@ -9426,10 +9531,10 @@ function categoryRow(plugin, list2, draft, root, updateStatus, preview) {
   }
   let suggest = !draft.original && !draft.tag;
   name.oninput = () => {
-    var _a2;
+    var _a;
     draft.name = name.value;
     if (suggest) {
-      tag.value = draft.segment = (_a2 = suggestActivityTag(draft.name).split("/")[1]) != null ? _a2 : "";
+      tag.value = draft.segment = (_a = suggestActivityTag(draft.name).split("/")[1]) != null ? _a : "";
     }
     render();
   };
@@ -9446,17 +9551,16 @@ function categoryRow(plugin, list2, draft, root, updateStatus, preview) {
   };
   render(false);
   function disclose(open, children) {
-    if (!toggle || !arrow || !count) return;
+    if (!toggle || !count) return;
     row.toggleClass("is-open", open || draft.removed);
     toggle.setAttribute("aria-expanded", String(open || draft.removed));
     toggle.disabled = draft.removed;
     count.setText(children ? String(children) : "");
-    (0, import_obsidian20.setIcon)(arrow, open ? "chevron-down" : "chevron-right");
     if (!open) picker.collapse();
   }
   return { row, name, tag, order, fold, add, render, disclose, toggle };
 }
-function categorySettings(plugin, row, save, preview) {
+function categorySettings(plugin, row, save, refreshSettings, preview) {
   const d = plugin.data;
   let root = d.categoryRootTag;
   let refresh = () => {
@@ -9476,12 +9580,6 @@ function categorySettings(plugin, row, save, preview) {
       };
     });
   });
-  row("When changing category tags", "For individual renames only. Root changes always include a note update preview.", (setting) => {
-    setting.addDropdown((dd) => dd.addOption("alias", "Keep previous tags as aliases").addOption("update", "Update tags in notes").setValue(d.updateCategoryNotes ? "update" : "alias").onChange(async (value) => {
-      d.updateCategoryNotes = value === "update";
-      await plugin.persist();
-    }));
-  });
   const initial = d.activityColors.map((original2) => ({
     ...original2,
     original: original2,
@@ -9497,24 +9595,46 @@ function categorySettings(plugin, row, save, preview) {
     return [rule, ...children];
   });
   const order = [...drafts];
-  row("Category list", "Drag the grip to reorder, or tap it for move options. Use + to add a subcategory. Enter one tag segment per row.", (setting) => {
+  const pending = d.activityColors.some((rule) => {
+    var _a;
+    return (_a = rule.pendingTags) == null ? void 0 : _a.length;
+  });
+  let review = () => {
+  };
+  if (pending) row("Previous category tags", "Review the one-time update before organizing categories. Only enabled note sources are included. Sync your vault first.", (setting) => {
+    setting.addButton((button) => button.setButtonText("Review note updates").onClick(() => review()));
+  });
+  row("Category list", "Drag between rows to reorder or onto a category to nest. Tap a grip for move options. Select a name to edit.", (setting) => {
     setting.settingEl.addClass("tasktime-category-editor");
     const list2 = setting.controlEl.createDiv({ cls: "tasktime-category-rows" });
-    const header = list2.createDiv({ cls: "tasktime-category-header", attr: { "aria-hidden": "true" } });
-    for (const text of ["", "Color", "Icon", "Name", "Tag path"]) header.createSpan({ text });
     const status = setting.controlEl.createSpan({ cls: "tasktime-category-status", attr: { role: "status" } });
     const controls = /* @__PURE__ */ new Map();
     const reordered = () => drafts.some((draft, index) => draft.original && draft !== order[index]);
     const phone = mobileUI(list2.ownerDocument);
     if (phone) list2.addClass("tasktime-mobile-rules");
     const collapsed = new Set(drafts);
+    const editing = /* @__PURE__ */ new Set();
+    const undoMoves = [];
+    const undo = setting.controlEl.createEl("button", { type: "button", text: "Undo move" });
+    undo.hidden = true;
+    undo.onclick = () => {
+      var _a;
+      (_a = undoMoves.pop()) == null ? void 0 : _a();
+      undo.hidden = !undoMoves.length;
+    };
     const siblings = (draft) => drafts.filter((item) => !item.removed && item.parent === draft.parent);
     const children = (draft) => drafts.filter((item) => item.parent === draft);
     const updateStatus = () => {
       var _a;
+      const groups = /* @__PURE__ */ new Map();
+      for (const item of drafts) {
+        if (!item.parent) continue;
+        if (!groups.has(item.parent)) groups.set(item.parent, []);
+        groups.get(item.parent).push(item);
+      }
       for (const item of drafts) {
         const buttons = controls.get(item);
-        const nested = children(item);
+        const nested = (_a = groups.get(item)) != null ? _a : [];
         const closed = collapsed.has(item) && !item.removed;
         buttons.fold.toggleClass("is-placeholder", !nested.length);
         buttons.fold.disabled = !nested.length;
@@ -9525,9 +9645,8 @@ function categorySettings(plugin, row, save, preview) {
         buttons.row.toggleClass("is-subcategory", !!item.parent);
         buttons.row.hidden = !!item.parent && !item.parent.removed && collapsed.has(item.parent);
         buttons.render(false);
-        buttons.disclose(!closed, nested.filter((child) => !child.removed).length);
+        buttons.disclose(editing.has(item), nested.filter((child) => !child.removed).length);
       }
-      (_a = header.lastElementChild) == null ? void 0 : _a.setText(root ? "Tag \xB7 " + root : "Invalid root");
       const count = drafts.filter(isChanged).length + Number(reordered()) + Number(root !== d.categoryRootTag);
       status.setText(count ? count + (count === 1 ? " unsaved change" : " unsaved changes") : "");
     };
@@ -9540,9 +9659,19 @@ function categorySettings(plugin, row, save, preview) {
         updateStatus();
       };
       buttons.fold.onclick = expand;
-      if (buttons.toggle) buttons.toggle.onclick = expand;
+      if (!draft.original) editing.add(draft);
+      buttons.toggle.onclick = () => {
+        if (editing.has(draft)) editing.delete(draft);
+        else {
+          editing.add(draft);
+          collapsed.delete(draft);
+        }
+        updateStatus();
+      };
       buttons.add.onclick = () => {
         collapsed.delete(draft);
+        undoMoves.length = 0;
+        undo.hidden = true;
         const child = {
           parent: draft,
           segment: "",
@@ -9562,95 +9691,189 @@ function categorySettings(plugin, row, save, preview) {
         updateStatus();
         field2.focus();
       };
-      function move(direction) {
-        const peers = siblings(draft);
-        const target = peers[peers.indexOf(draft) + direction];
-        if (!target) return;
-        const group = drafts.splice(drafts.indexOf(draft), children(draft).length + 1);
-        const index = drafts.indexOf(target) + (direction < 0 ? 0 : children(target).length + 1);
-        const next = drafts[index];
-        drafts.splice(index, 0, ...group);
-        for (const item of group) list2.insertBefore(controls.get(item).row, next ? controls.get(next).row : null);
+      function arrange(items) {
+        drafts.splice(0, drafts.length, ...items);
+        for (const item of items) list2.appendChild(controls.get(item).row);
         updateStatus();
       }
-      orderHandle(buttons.order, buttons.row, () => siblings(draft).map((peer) => controls.get(peer).row), move);
+      function move(target, zone, expanded = false) {
+        const dest = destination(drafts, draft, target, zone, expanded);
+        if (!dest || dest.parent === draft.parent && dest.order.every((x, i) => x === drafts[i])) return;
+        const before = [...drafts], parent = draft.parent, edited = draft.edited;
+        const style = { inheritIcon: draft.inheritIcon, inheritColor: draft.inheritColor, icon: draft.icon, color: draft.color };
+        undoMoves.push(() => {
+          var _a, _b;
+          draft.parent = parent;
+          draft.edited = edited || draft.segment !== ((_b = (_a = draft.original) == null ? void 0 : _a.tag.split("/").pop()) == null ? void 0 : _b.replace(/^#/, ""));
+          if (style.color === draft.color) draft.inheritColor = style.inheritColor;
+          if (style.icon === draft.icon) draft.inheritIcon = style.inheritIcon;
+          if (!parent) draft.inheritColor = draft.inheritIcon = false;
+          if (parent) collapsed.delete(parent);
+          arrange(before);
+        });
+        undo.hidden = false;
+        if (parent !== dest.parent) {
+          draft.parent = dest.parent;
+          draft.edited = true;
+          draft.inheritColor = draft.inheritIcon = false;
+        }
+        if (dest.parent) collapsed.delete(dest.parent);
+        arrange(dest.order);
+      }
+      orderHandle(buttons.order, buttons.row, () => siblings(draft).map((peer) => controls.get(peer).row), (direction) => {
+        const peers = siblings(draft);
+        const target = peers[peers.indexOf(draft) + direction];
+        if (target) move(target, direction < 0 ? "before" : "after");
+      }, {
+        menu(menu) {
+          if (draft.parent) menu.addItem((item) => item.setTitle("Move to top level").setIcon("outdent").setDisabled(!destination(drafts, draft, draft, "outside", false)).onClick(() => move(draft, "outside")));
+          if (children(draft).length) return;
+          for (const parent of drafts.filter((x) => !x.parent && x !== draft && !x.removed && x !== draft.parent)) {
+            menu.addItem((item) => item.setTitle("Move under " + parent.name).setDisabled(!destination(drafts, draft, parent, "inside", false)).onClick(() => move(parent, "inside")));
+          }
+        },
+        locate(hit, event) {
+          const target = drafts.find((x) => controls.get(x).row.contains(hit));
+          if (!target) return;
+          const el = controls.get(target).row, rect = el.getBoundingClientRect();
+          const zone = dropZone((event.clientY - rect.top) / rect.height, !!target.parent && event.clientX < rect.left + 42);
+          if (target === draft && zone !== "outside") return;
+          const expanded = !collapsed.has(target);
+          const dest = destination(drafts, draft, target, zone, expanded);
+          if (!dest) return { target: el, marker: "is-drop-invalid", hint: "Cannot move here \xB7 Check depth or duplicate tags" };
+          const first = zone === "after" && dest.parent === target;
+          const marker = first ? "first" : zone === "outside" ? "after" : zone;
+          const row2 = zone === "outside" && target.parent && !collapsed.has(target.parent) ? controls.get(children(target.parent).slice(-1)[0]).row : el;
+          const hint = zone === "outside" ? "Move to top level" : first ? "First under " + target.name : (zone === "inside" ? "Nest under " : zone === "before" ? "Before " : "After ") + target.name;
+          return { target: row2, marker: "is-drop-" + marker, hint, commit: () => move(target, zone, expanded) };
+        }
+      });
       return buttons.name;
     }
     refresh = updateStatus;
     drafts.forEach(addRow);
     updateStatus();
     setting.addButton((button) => button.setButtonText("Add category").onClick(() => {
+      undoMoves.length = 0;
+      undo.hidden = true;
       const draft = { segment: "", name: "", tag: "", color: "#4789e6", removed: false };
       drafts.push(draft);
-      addRow(draft).focus();
+      const field2 = addRow(draft);
       updateStatus();
+      field2.focus();
     }));
-    setting.addButton((button) => button.setButtonText("Save all").setCta().onClick(async () => {
-      if (!root) {
-        new import_obsidian20.Notice("Enter a single root tag such as #task.");
-        return;
-      }
-      const targetRoot = root;
-      const rootChanged = targetRoot !== d.categoryRootTag;
-      updateStatus();
-      for (const item of drafts) {
-        if (item.removed || !item.name.trim() && !item.tag && !item.original) continue;
-        const control = controls.get(item);
-        if (control.tag.getAttribute("aria-invalid") === "true" || !item.tag || item.parent && !item.parent.removed && !item.parent.segment.trim()) {
-          if (item.parent) collapsed.delete(item.parent);
-          collapsed.delete(item);
-          updateStatus();
-          control.tag.focus();
-          new import_obsidian20.Notice("Enter one tag segment without # or /. Use + for a subcategory.");
+    let busy = false;
+    setting.addButton((button) => {
+      const submit = async (migration) => {
+        if (busy) return;
+        if (migration && (reordered() || drafts.some(isChanged) || root !== d.categoryRootTag)) {
+          new import_obsidian20.Notice("Use Save all to review your edits and previous tags together.");
           return;
         }
-      }
-      const batch = categoryBatch(drafts.filter((draft) => !draft.removed));
-      if (!batch.rules) {
-        new import_obsidian20.Notice(batch.error);
-        return;
-      }
-      button.setDisabled(true);
-      try {
-        const tagChanged = drafts.some((row2) => !row2.removed && row2.original && row2.original.tag !== normalizeActivityTag(row2.tag));
-        const unchanged = !reordered() && drafts.every((row2) => row2.original && !isChanged(row2));
-        const rules = drafts.every((item) => item.original && !isChanged(item)) ? (reordered() ? drafts : initial).map((item) => item.original) : batch.rules;
-        const plan = rootChanged || d.updateCategoryNotes && (tagChanged || unchanged) ? await plugin.planCategoryUpdates(rules, rootChanged) : void 0;
-        if (plan && (rootChanged || plan.writes.length)) {
+        if (!root) {
+          new import_obsidian20.Notice("Enter a single root tag such as #task.");
+          return;
+        }
+        const targetRoot = root;
+        const rootChanged = targetRoot !== d.categoryRootTag;
+        updateStatus();
+        for (const item of drafts) {
+          if (item.removed || !item.name.trim() && !item.tag && !item.original) continue;
+          const control = controls.get(item);
+          if (control.tag.getAttribute("aria-invalid") === "true" || !item.tag || item.parent && !item.parent.removed && !item.parent.segment.trim()) {
+            if (item.parent) collapsed.delete(item.parent);
+            editing.add(item);
+            updateStatus();
+            control.tag.focus();
+            new import_obsidian20.Notice("Enter one tag segment without # or /. Use + for a subcategory.");
+            return;
+          }
+        }
+        const active3 = drafts.filter((item) => !item.removed && (item.original || item.tag || item.name.trim()));
+        if (active3.some((item) => {
+          var _a;
+          return (_a = item.parent) == null ? void 0 : _a.removed;
+        })) {
+          new import_obsidian20.Notice("Move or remove the subcategories before removing their parent.");
+          return;
+        }
+        if (drafts.some((item) => {
+          var _a, _b;
+          return item.removed && ((_b = (_a = item.original) == null ? void 0 : _a.pendingTags) == null ? void 0 : _b.length);
+        })) {
+          new import_obsidian20.Notice("Restore the category and finish updating its previous tags before removal.");
+          return;
+        }
+        const batch = categoryBatch(active3);
+        if (!batch.rules) {
+          new import_obsidian20.Notice(batch.error);
+          return;
+        }
+        busy = true;
+        button.setDisabled(true);
+        setting.controlEl.inert = true;
+        try {
+          const rules = stageCategories(batch.rules, active3.map((item) => item.original));
           const changes = rules.flatMap((rule) => {
             var _a;
-            return ((_a = rule.aliases) != null ? _a : []).map((alias) => alias + " \u2192 " + rule.tag);
+            return ((_a = rule.pendingTags) != null ? _a : []).map((tag) => tag + " \u2192 " + rule.tag);
           });
-          const approved = await confirmAction(
-            plugin.app,
-            rootChanged ? "Change root to " + targetRoot + "?" : "Update category tags?",
-            "Replace previous tags in task and event titles across " + plan.writes.length + " notes. " + changes.join(", "),
-            "Update notes",
-            plan.writes.map((write) => write.path)
-          );
-          if (!approved) return;
-        }
-        const oldRoot = d.categoryRootTag;
-        const oldRules = d.activityColors;
-        d.categoryRootTag = targetRoot;
-        d.activityColors = rules;
-        try {
-          await save();
+          const old = {
+            categoryRootTag: d.categoryRootTag,
+            activityColors: d.activityColors,
+            quickCategoryOrder: d.quickCategoryOrder,
+            hiddenQuickCategories: d.hiddenQuickCategories
+          };
+          const plan = changes.length || rootChanged ? await plugin.planCategoryUpdates(rules) : void 0;
+          if (plan) {
+            const approved = await confirmAction(
+              plugin.app,
+              rootChanged ? "Change root to " + targetRoot + "?" : pending ? "Update previous category tags?" : "Update category tags?",
+              "Update TaskTime titles in " + plan.writes.length + " files across configured Daily Notes, enabled Weekly Notes and repeat templates. Other notes are excluded. " + changes.join(", "),
+              "Update notes",
+              plan.writes.map((write) => write.path)
+            );
+            if (!approved) return;
+          }
+          if (!setting.settingEl.isConnected || old.activityColors !== d.activityColors || targetRoot !== root) throw new Error("Settings changed. Reopen Categories.");
+          d.categoryRootTag = targetRoot;
+          d.quickCategoryOrder = remapShortcuts(d.quickCategoryOrder, rules);
+          d.hiddenQuickCategories = remapShortcuts(d.hiddenQuickCategories, rules);
+          d.activityColors = rules;
+          let checkpoint = false;
+          try {
+            if (plan == null ? void 0 : plan.writes.length) {
+              await plugin.persist();
+              checkpoint = true;
+              await plugin.applyCategoryUpdates(plan, rules);
+            }
+            d.activityColors = rules.map((rule) => {
+              const clean = { ...rule };
+              delete clean.pendingTags;
+              return clean;
+            });
+            await save();
+          } catch (error) {
+            if (checkpoint) {
+              d.activityColors = rules;
+              refreshSettings();
+            } else Object.assign(d, old);
+            throw error;
+          }
+          if (d.showNotifications) new import_obsidian20.Notice((plan == null ? void 0 : plan.writes.length) ? "Updated category tags in " + plan.writes.length + " notes." : "Categories saved.");
         } catch (error) {
-          d.categoryRootTag = oldRoot;
-          d.activityColors = oldRules;
-          throw error;
+          new import_obsidian20.Notice("Category update stopped. " + (error instanceof Error ? error.message : String(error)) + " Check the settings and use Save all to retry.", 1e4);
+        } finally {
+          busy = false;
+          setting.controlEl.inert = false;
+          button.setDisabled(false);
         }
-        if (plan == null ? void 0 : plan.writes.length) {
-          await plugin.applyCategoryUpdates(plan, rules);
-          if (d.showNotifications) new import_obsidian20.Notice("Updated category tags in " + plan.writes.length + " notes.");
-        } else if (d.showNotifications) new import_obsidian20.Notice("Categories saved.");
-      } catch (error) {
-        new import_obsidian20.Notice("Category update stopped. " + (error instanceof Error ? error.message : String(error)) + " Check the settings and use Save all to retry.", 1e4);
-      } finally {
-        button.setDisabled(false);
-      }
-    }));
+      };
+      review = () => {
+        void submit(true);
+      };
+      button.setButtonText("Save all").setCta().onClick(() => submit(false));
+    });
   });
 }
 
@@ -9747,7 +9970,10 @@ function activitySettings(plugin, group, row, refresh, preview, mount) {
       await plugin.persist();
     }));
   });
-  if (!d.activityColorsEnabled) return;
+  if (!d.activityColorsEnabled && !d.activityColors.some((rule) => {
+    var _a;
+    return (_a = rule.pendingTags) == null ? void 0 : _a.length;
+  })) return;
   row("Category preview", "Try a color below to see it on a sample activity before saving.", mount);
   row("Show activity legend", "Show time by category on the Clock, timelines and Blocks. Select a tag to highlight matching activities.", (setting) => {
     var _a;
@@ -9758,7 +9984,7 @@ function activitySettings(plugin, group, row, refresh, preview, mount) {
       await plugin.persist();
     }));
   });
-  categorySettings(plugin, row, save, preview);
+  categorySettings(plugin, row, save, refresh, preview);
 }
 
 // src/ui/repeat-settings.ts
@@ -9895,14 +10121,14 @@ function repeatSettings(plugin, update) {
     let folder = split < 0 ? "" : initial.slice(0, split);
     let name = initial.slice(split + 1).replace(/\.md$/i, "");
     let preview;
-    const destination = () => {
+    const destination2 = () => {
       const base = name.trim();
       if (!base || base.includes("/")) return "";
       const prefix = folder.trim().replace(/\/$/, "");
       const filename = /\.md$/i.test(base) ? base : base + ".md";
       return repeatNotePath(prefix ? prefix + "/" + filename : filename);
     };
-    const describe2 = () => destination() || "Enter a valid folder and note name.";
+    const describe2 = () => destination2() || "Enter a valid folder and note name.";
     const refreshPreview = () => preview == null ? void 0 : preview.setDesc(describe2());
     setup("Choose folder", "Search vault folders or type a new folder. Leave blank for the vault root.", (setting) => {
       setting.addText((text) => {
@@ -9936,7 +10162,7 @@ function repeatSettings(plugin, update) {
       preview = setting;
       setting.setDesc(describe2());
       setting.addButton((button) => button.setButtonText("Create").onClick(() => run(async () => {
-        const path = destination();
+        const path = destination2();
         if (!path) throw new Error(describe2());
         const file = await createRepeatNote(app.vault, path, async (target) => await confirmAction(app, "Create repeat rules note?", "Create \u201C" + target + "\u201D and any missing folders? This starts a fresh rules note.", "Create and select") && current());
         if (file) await select(file);
@@ -11234,6 +11460,15 @@ var TimeInsights = class {
     this.history = new InsightHistory();
     this.details = false;
     this.groups = /* @__PURE__ */ new Set();
+  }
+  remapCategories(resolve) {
+    var _a;
+    this.highlight = resolve(this.highlight);
+    this.expanded = resolve(this.expanded);
+    this.groups = new Set([...this.groups].map(resolve).filter((key2) => !!(key2 == null ? void 0 : key2.endsWith("/*"))));
+    if (((_a = this.expanded) == null ? void 0 : _a.split("/").length) === 3 && !this.expanded.endsWith("/*")) {
+      this.groups.add(this.expanded.slice(0, this.expanded.lastIndexOf("/")) + "/*");
+    }
   }
   close() {
     this.open = false;
@@ -14816,6 +15051,13 @@ var TaskTimeView = class extends import_obsidian33.ItemView {
   }
   renderPlanner() {
     var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v;
+    const before = this.previousCategories, after = this.plugin.data.activityColors;
+    if (before && before !== after) {
+      this.blockHighlight.tag = remapFilter(this.blockHighlight.tag, before, after);
+      this.cycleDisplay.category = remapFilter(this.cycleDisplay.category, before, after);
+      this.insights.remapCategories((key2) => remapFilter(key2, before, after));
+    }
+    this.previousCategories = after;
     const cycleDisabled = this.mode === "cycle" && !this.plugin.data.cycleEnabled;
     if (cycleDisabled) this.mode = "week";
     if (cycleDisabled || this.insights.open && (this.mode !== "cycle" || !this.plugin.data.timeInsightsEnabled)) {
@@ -16145,6 +16387,12 @@ var TaskTimePlugin = class extends import_obsidian36.Plugin {
     var _a;
     const saved = await this.loadData();
     this.data = configuration(saved);
+    if (this.data.activityColors.some((rule) => {
+      var _a2;
+      return (_a2 = rule.pendingTags) == null ? void 0 : _a2.length;
+    })) {
+      new import_obsidian36.Notice("TaskTime has previous category tags to review. Open Settings \u2192 TaskTime \u2192 Categories \u2192 Review note updates.", 12e3);
+    }
     this.savedSources = this.tasks.sourceSignature;
     const archive = legacyArchive(saved);
     if (archive) {
@@ -16259,8 +16507,8 @@ var TaskTimePlugin = class extends import_obsidian36.Plugin {
   getWeeklyError(start) {
     return this.tasks.getWeeklyError(start);
   }
-  planCategoryUpdates(rules, rootChanged = false) {
-    return this.tasks.planCategoryUpdates(rules, rootChanged);
+  planCategoryUpdates(rules) {
+    return this.tasks.planCategoryUpdates(rules);
   }
   async applyCategoryUpdates(plan, rules) {
     try {

@@ -1,3 +1,4 @@
+import { remapFilter } from "../domain/category-organizer";
 import { categoryMatches } from "../domain/category-groups";
 import { TimeInsights } from "./planner/time-insights";
 import { clearTouchSelection } from "./calendar/touch-selection";
@@ -24,7 +25,7 @@ import { paneMenuVersion, populateViewOptions } from "./planner/visibility";
 import { populateHeaderLayouts, renderPlannerToolbar } from "./planner/toolbar";
 
 import { ItemView, type Menu, WorkspaceLeaf } from "obsidian";
-import type { Activity } from "../core/types";
+import type { Activity, ActivityColor } from "../core/types";
 import { dateKey, formatClock } from "../domain/plan";
 import type TaskTimePlugin from "../main";
 import { cancelAllDayDrag } from "./calendar/all-day-drag";
@@ -356,7 +357,15 @@ export class TaskTimeView extends ItemView {
     }
   }
 
+  private previousCategories?: ActivityColor[];
   private renderPlanner() {
+    const before = this.previousCategories, after = this.plugin.data.activityColors;
+    if (before && before !== after) {
+      this.blockHighlight.tag = remapFilter(this.blockHighlight.tag, before, after);
+      this.cycleDisplay.category = remapFilter(this.cycleDisplay.category, before, after);
+      this.insights.remapCategories(key => remapFilter(key, before, after));
+    }
+    this.previousCategories = after;
     const cycleDisabled = this.mode === "cycle" && !this.plugin.data.cycleEnabled;
     if (cycleDisabled) this.mode = "week";
     if (cycleDisabled || (this.insights.open && (this.mode !== "cycle" || !this.plugin.data.timeInsightsEnabled))) {

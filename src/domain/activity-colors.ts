@@ -32,21 +32,25 @@ export function activityColors(raw: unknown): ActivityColor[] {
     if (typeof tag !== "string" || !validActivityTag(tag) || seen.has(tag.toLowerCase())) continue;
     if (typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color)) continue;
     seen.add(tag.toLowerCase());
-    const aliases: unknown[] = "aliases" in item && Array.isArray(item.aliases) ? item.aliases : [];
+    // Older versions stored alternative names. Only keep these until the reviewed update succeeds.
+    const previous = "pendingTags" in item ? item.pendingTags : "aliases" in item ? item.aliases : undefined;
+    const pendingTags: unknown[] = Array.isArray(previous) ? previous : [];
+    const id = "id" in item && typeof item.id === "string" && /^[a-z0-9-]{1,64}$/i.test(item.id) ? item.id : undefined;
     const name = "name" in item && typeof item.name === "string" ? item.name.trim() : "";
     const icon = "icon" in item && typeof item.icon === "string" && /^[\w:.-]{1,128}$/.test(item.icon) ? item.icon : "";
-    result.push({ tag, color,
+    result.push({ tag, color, ...(id && { id }),
       ...("inheritColor" in item && item.inheritColor === true && { inheritColor: true }),
-      ...("inheritIcon" in item && item.inheritIcon === true && { inheritIcon: true }), ...(icon && { icon }), ...(name && !/[\r\n]/.test(name) ? { name } : {}), aliases: aliases.filter((a): a is string => typeof a === "string" && validActivityTag(a)) });
+      ...("inheritIcon" in item && item.inheritIcon === true && { inheritIcon: true }), ...(icon && { icon }), ...(name && !/[\r\n]/.test(name) ? { name } : {}), pendingTags: pendingTags.filter((a): a is string => typeof a === "string" && validActivityTag(a)) });
   }
   // Explicit tags take precedence when an old name is reused by another category.
   for (const rule of result) {
-    rule.aliases = rule.aliases?.filter(tag => {
+    rule.pendingTags = rule.pendingTags?.filter(tag => {
+      if (tag !== rule.tag && tag.toLowerCase() === rule.tag.toLowerCase()) return true;
       if (seen.has(tag.toLowerCase())) return false;
       seen.add(tag.toLowerCase());
       return true;
     });
-    if (!rule.aliases?.length) delete rule.aliases;
+    if (!rule.pendingTags?.length) delete rule.pendingTags;
   }
   // Materialize inherited styles once for all renderers. Keep legacy styles explicit.
   for (const { rule, children } of categoryTree(result)) {
@@ -68,9 +72,9 @@ export function quickCategories(rules: ActivityColor[], order: string[], hidden:
   const list = categoryTree(rules).flatMap(({ rule, children }) => [rule, ...children]);
   const rank = new Map(order.map((tag, index) => [tag.toLowerCase(), index]));
   const position = (rule: ActivityColor) => rank.get(rule.tag.toLowerCase()) ??
-    Math.min(...(rule.aliases ?? []).map(alias => rank.get(alias.toLowerCase()) ?? Infinity));
+    Math.min(...(rule.pendingTags ?? []).map(alias => rank.get(alias.toLowerCase()) ?? Infinity));
   const excluded = new Set(hidden.map(tag => tag.toLowerCase()));
-  return list.filter(rule => ![rule.tag, ...(rule.aliases ?? [])].some(tag => excluded.has(tag.toLowerCase())))
+  return list.filter(rule => ![rule.tag, ...(rule.pendingTags ?? [])].some(tag => excluded.has(tag.toLowerCase())))
     .sort((a, b) => position(a) - position(b));
 }
 
@@ -110,13 +114,13 @@ export function categoryBatch(rows: (ActivityColor & { original?: ActivityColor 
     }
     if (seen.has(tag.toLowerCase())) return { error: "Duplicate category tag " + tag };
     seen.add(tag.toLowerCase());
-    rules.push({ tag, name, color, icon, inheritColor, inheritIcon, aliases: original ? [original.tag, ...original.aliases ?? []] : [] });
+    rules.push({ tag, name, color, icon, inheritColor, inheritIcon, id: original?.id });
   }
   return { rules: activityColors(rules) };
 }
 
 function ruleTags(rule: ActivityColor) {
-  return [rule.tag, ...(rule.aliases ?? [])].map(tag => tag.toLowerCase());
+  return [rule.tag, ...(rule.pendingTags ?? [])].map(tag => tag.toLowerCase());
 }
 
 /** Mask links, comments and inline code without moving token offsets. */

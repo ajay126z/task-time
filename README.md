@@ -78,7 +78,7 @@ On desktop, turn on **Tasks list** in Day or Week to plan beside your calendar. 
 | --- | --- |
 | Shorten the Quick Add list | Choose [Customize](docs/USER_GUIDE.md#quick-add-visibility-and-order), uncheck shortcuts and save. Recheck them anytime. |
 | Find the largest category each day | With activity colors enabled, choose **Cycle → Grid → Compare categories → Dominant category**. |
-| Organize [nested categories](docs/USER_GUIDE.md#nested-categories) | Set the shared root in Categories and choose **+** beside a parent. Review note changes with **Save all**. Children inherit color and icon independently. Expand a parent in Cycle or Time insights for individual totals. |
+| Organize [nested categories](docs/USER_GUIDE.md#nested-categories) | Drag a category onto a parent to nest it, or tap its grip for move options. Choose **Save all** to review tag changes. For older aliases, see [Reviewing previous category tags](docs/USER_GUIDE.md#reviewing-previous-category-tags). |
 | Compare planning cycles | Enable [Time insights](docs/USER_GUIDE.md#time-insights) in Cycle to compare matching days or full periods, explore six-cycle trends by category and check remaining availability. |
 | See how much time is free | Enable [Time blocks](docs/USER_GUIDE.md#time-blocks). See unscheduled minutes in Day, Week and Cycle. Expand the strip to compare total bookings with time booked ahead. |
 | Color activities by project | In [Categories](docs/USER_GUIDE.md#activity-colors), give a tag like `#task/work` a name and color. Select it in the legend to highlight matching entries. |

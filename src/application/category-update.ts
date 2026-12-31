@@ -10,7 +10,7 @@ export type CategoryWrite = NoteWrite & { path: string };
 
 export async function planCategoryUpdates(app: App, data: TaskTimeData, rules: ActivityColor[]) {
   const replacements = new Map<string, string>();
-  for (const rule of rules) for (const previous of rule.aliases ?? []) replacements.set(previous.toLowerCase(), rule.tag);
+  for (const rule of rules) for (const previous of rule.pendingTags ?? []) replacements.set(previous.toLowerCase(), rule.tag);
   const writes: CategoryWrite[] = [];
   if (!replacements.size) return writes;
   const sources = new Map<TFile, CategorySource>();
@@ -46,7 +46,7 @@ export async function planCategoryUpdates(app: App, data: TaskTimeData, rules: A
   return writes;
 }
 
-/** Aliases are saved first so interrupted batches remain readable and safe to retry. */
+/** Pending replacements are checkpointed first so interrupted batches remain readable and safe to retry. */
 export async function applyCategoryUpdates(vault: Vault, writes: CategoryWrite[], current: () => boolean) {
   function check(write: CategoryWrite, text: string) {
     if (!current() || write.file.path !== write.path || vault.getFileByPath(write.path) !== write.file || text !== write.before) {

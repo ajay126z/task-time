@@ -44,10 +44,10 @@ it("counts actual visible minutes, merging overlaps by activity and date without
   expect(first[0]).toBe(event);
 });
 
-it("keeps icon IDs with renamed category aliases and clears them independently", () => {
+it("keeps icon IDs with renamed categories and clears them independently", () => {
   const original = { ...rules[0], icon: "lucide-star" };
   const renamed = categoryBatch([{ ...original, original, tag: "#office" }]).rules!;
-  expect(activityColor("Review #work", renamed)?.icon).toBe("lucide-star");
+  expect(activityColor("Review #office", renamed)?.icon).toBe("lucide-star");
   expect(configuration({ activityColors: renamed }).activityColors).toEqual(renamed);
   expect(categoryBatch([{ ...original, original, icon: undefined }]).rules).toEqual([rules[0]]);
   expect(activityColors([{ ...original, icon: "<svg>" }])).toEqual([rules[0]]);

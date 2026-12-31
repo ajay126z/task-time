@@ -80,6 +80,9 @@ export default class TaskTimePlugin extends Plugin {
   async onload() {
     const saved: unknown = await this.loadData();
     this.data = configuration(saved);
+    if (this.data.activityColors.some(rule => rule.pendingTags?.length)) {
+      new Notice("TaskTime has previous category tags to review. Open Settings → TaskTime → Categories → Review note updates.", 12000);
+    }
     this.savedSources = this.tasks.sourceSignature;
     const archive = legacyArchive(saved);
     if (archive) {
@@ -184,7 +187,7 @@ export default class TaskTimePlugin extends Plugin {
   getAllDay(date: string): Activity[] { return this.tasks.getAllDay(date); }
   getWeeklyTasks(start: string): Activity[] { return this.tasks.getWeeklyTasks(start); }
   getWeeklyError(start: string) { return this.tasks.getWeeklyError(start); }
-  planCategoryUpdates(rules: TaskTimeData["activityColors"], rootChanged = false) { return this.tasks.planCategoryUpdates(rules, rootChanged); }
+  planCategoryUpdates(rules: TaskTimeData["activityColors"]) { return this.tasks.planCategoryUpdates(rules); }
   async applyCategoryUpdates(plan: Awaited<ReturnType<TaskService["planCategoryUpdates"]>>, rules: TaskTimeData["activityColors"]) {
     try { await this.tasks.applyCategoryUpdates(plan, rules); }
     finally { await this.syncAll(); this.refreshViews(); }
