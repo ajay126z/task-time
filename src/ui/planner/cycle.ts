@@ -174,20 +174,12 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
   }
   const blockLabels = new Map(blocks?.rows.map(row => [row.day, " · " + formatBlocks(row.available)
     + " free of " + formatBlocks(row.remaining) + " remaining " + row.duration + "-minute blocks"]));
-  function adjacent(row: HTMLElement, day: string) {
-    if (!monthly) { row.createSpan(); return; }
-    const status = cycleTaskStatus(plugin, [...plugin.getPlan(day), ...plugin.getAllDay(day)], new Map());
-    const label = day + " · " + status.label + " · Outside this month";
-    const cell = row.createEl("button", { cls: "tasktime-cycle-adjacent", text: String(Number(day.slice(-2))),
-      attr: { title: label, "aria-label": label, tabindex: "-1" } });
-    bindDate(cell, day, -1);
-  }
   const legend = (calendar ? root : details).createDiv({ cls: "tasktime-cycle-calendar-key" });
   legend.createSpan({ cls: "is-today", text: "Today" });
   legend.createSpan({ cls: "has-open", text: "Open tasks" });
   legend.createSpan({ cls: "all-done", text: "All done" });
   if (calendar) {
-    drawCycleCalendar(root, context, period, today, display, stats.rows, statuses, blockLabels, adjacent, bindWeek, bindDate);
+    drawCycleCalendar(root, context, period, today, display, stats.rows, statuses, blockLabels, bindWeek, bindDate);
     return stats;
   }
   const weekly = display.metric === "weekly";
@@ -242,7 +234,7 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
     let total = 0;
     for (let col = 0; col < 7; col++) {
       const day = period.days[offset + col];
-      if (!day) { adjacent(row, addDays(period.start, offset + col)); continue; }
+      if (!day) { row.createSpan(); continue; }
       const info = stats.rows.get(day)!;
       const status = statuses.get(day)!;
       const amount = filter ? groupMinutes(filter, info.categories)
@@ -277,13 +269,6 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
       bindWeek(summary, first, selected, first);
       previous = days;
     } else row.createSpan({ cls: "tasktime-cycle-sum", text: hours(total), attr: { title: range + " · " + measure + " " + hours(total) } });
-  }
-  // Keep six date rows even for a four-week February. Padding never contributes to totals.
-  for (let week = period.weeks; monthly && week < 6; week++) {
-    const row = grid.createDiv({ cls: "tasktime-cycle-row" });
-    row.createSpan();
-    for (let col = 0; col < 7; col++) adjacent(row, addDays(period.start, week * 7 - period.offset + col));
-    if (!weekly) row.createSpan();
   }
   return stats;
 }

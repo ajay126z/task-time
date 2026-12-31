@@ -47,7 +47,6 @@ export function drawCycleCalendar(root: HTMLElement, { date, plugin }: PlannerCo
   period: ReturnType<typeof cyclePeriod>, today: string, display: CycleDisplay, rows: Rows,
   statuses: ReadonlyMap<string, ReturnType<typeof cycleTaskStatus>>,
   blockLabels: Map<string, string>,
-  adjacent: (row: HTMLElement, day: string) => void,
   bindWeek: (button: HTMLElement, first: string, selected: boolean, key: string) => void,
   bindDate: (button: HTMLElement, day: string, index: number) => void) {
   const { data } = plugin;
@@ -61,7 +60,7 @@ export function drawCycleCalendar(root: HTMLElement, { date, plugin }: PlannerCo
     const labels = card.createDiv({ cls: "tasktime-cycle-card-row" });
     labels.createSpan({ text: "Wk" });
     for (const day of days.slice(0, 7)) labels.createSpan({ text: weekday.format(parseKey(day)) });
-    for (let i = 0; i < days.length && (data.cyclePeriod === "month" || days[i].slice(0, 7) <= month); i += 7) {
+    for (let i = 0; i < days.length && days[i].slice(0, 7) <= month; i += 7) {
       const row = card.createDiv({ cls: "tasktime-cycle-card-row" });
       const week = days.slice(i, i + 7);
       // A week spanning two cards has one selection and two distinct focus targets.
@@ -79,7 +78,7 @@ export function drawCycleCalendar(root: HTMLElement, { date, plugin }: PlannerCo
         bindWeek(button, first, selected, key);
       } else row.createSpan();
       for (const day of week) {
-        if (!day.startsWith(month)) { adjacent(row, day); continue; }
+        if (!day.startsWith(month)) { row.createSpan(); continue; }
         const text = String(Number(day.slice(-2)));
         const index = indices.get(day);
         if (index === undefined) {

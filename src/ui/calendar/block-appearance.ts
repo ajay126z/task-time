@@ -35,17 +35,19 @@ export function blockAppearance(wrap: HTMLElement, o: WeekViewOptions, from: num
     return rule;
   }
 
-  // Span a label across adjacent single-entry rectangles, leaving each button independent.
+  // Span a label across adjacent rectangles without real overlaps, leaving each button independent.
   function run(across: number) {
     const rectangle = !o.blockShape || o.blockShape === "rectangle";
     const connect = rectangle && o.connectBlocks !== false;
     let content: HTMLElement | undefined, length = 1;
     let previous: { button: HTMLElement; index: number; activity: Activity; name: string; tag?: string } | undefined;
     return (button: HTMLElement, index: number, cell: { start: number; entries: Activity[] }, until: string, activity: Activity, name: string, text: string, category?: ActivityColor) => {
-      const alone = cell.entries.length === 1;
+      const alone = !button.classList.contains("has-lane");
       const prior = previous?.activity;
-      // A shared tile breaks the run. Distinct entries must meet exactly at the tile edge.
-      const aligned = across === 1 || index % across !== 0;
+      // Chronological pieces may share a tile. Join only across a matching edge.
+      const aligned = across === 1
+        ? o.showDayHeaders !== false || (!button.classList.contains("is-partial") && !previous?.button.classList.contains("is-partial"))
+        : index % across !== 0;
       const continuation = alone && previous && previous.index + 1 === index && prior &&
         (prior === activity || (aligned && o.connectBlocks !== false && prior.start + prior.duration === activity.start &&
           previous.name === name && previous.tag === category?.tag &&

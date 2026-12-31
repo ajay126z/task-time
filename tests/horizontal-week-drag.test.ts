@@ -768,6 +768,36 @@ describe("Blocks calendar", () => {
     expect(content.querySelector(".tasktime-category-icon")).toBeTruthy();
   });
 
+  it.each([false, true])("joins through a handoff without splitting lanes (minimal %s)", minimalBlocks => {
+    const first = { ...source, start: 515, duration: 80 };
+    const second = { ...source, id: "rest", start: 595, duration: 100, plainBullet: true };
+    const { col, onOpen } = grid(true, [second, first], { minimalBlocks, connectBlocks: !minimalBlocks });
+    const [a, b] = col.children[1].children;
+    expect(a.style["--tt-to"]).toBe(b.style["--tt-from"]);
+    expect(col.querySelectorAll(".has-lane")).toHaveLength(0);
+    expect(col.querySelectorAll(".joins-next")).toHaveLength(minimalBlocks ? 0 : 2);
+    expect(col.querySelectorAll(".tasktime-block-label")).toHaveLength(2);
+    b.onclick!({ detail: 0 });
+    expect(onOpen).toHaveBeenCalledWith(day, second);
+  });
+
+  it.each([false, true])("makes only draft-sized free portions actionable (week %s)", weekly => {
+    const f = grid(weekly, [{ ...source, start: 525, duration: 10 }]);
+    const gap = f.col.children[0].querySelector(".tasktime-block-remainder")!;
+    gap.onclick!({ detail: 0 });
+    expect(f.onNew).toHaveBeenCalledWith(day, 515, 10);
+    const short = grid(weekly, [{ ...source, start: 520, duration: 10 }]);
+    expect(short.col.children[0].querySelector(".tasktime-block-remainder")).toHaveProperty("disabled", true);
+  });
+
+  it("limits lanes to real overlaps within a shared block", () => {
+    const { col } = grid(true, [515, 525, 545].map(start => ({ ...source, start, id: String(start), duration: 20 })));
+    const [a, b, c] = col.children[0].children;
+    expect(a.style["--tt-lane-end"]).toBe("50%");
+    expect(b.style["--tt-lane-start"]).toBe("50%");
+    expect(c.style["--tt-lane-start"]).toBeUndefined();
+  });
+
   it("frames the free minutes on both sides of a partial Week rectangle", () => {
     const { col } = grid(true, [{ ...source, start: 530, duration: 30 }]);
     const tile = col.children[0];
@@ -790,7 +820,7 @@ describe("Blocks calendar", () => {
     const { col } = grid(true, [{ ...source, start: 520, duration: 20 }]);
     const tile = col.children[0];
     expect(parseFloat(tile.style["--tt-now"])).toBeCloseTo(100 / 6);
-    expect(tile.querySelector(".tasktime-booking-fill")?.style["--tt-progress"]).toBe("25%");
+    expect(tile.querySelector(".tasktime-block-task")?.style["--tt-progress"]).toBe("25%");
   });
 
   it("shows exact partial fills and only offers free portions long enough for an entry", () => {
@@ -1046,7 +1076,7 @@ describe("Blocks calendar", () => {
     drag(400, 140, 10, 10);
     expect(onNew).toHaveBeenCalledWith(day, 515, 145);
   });
-  it("keeps multiple entries accessible and stops at the first occupied cell", () => {
+  it("keeps multiple entries accessible and stops at the first occupied minute", () => {
     const event = { ...source, plainBullet: true, id: "e", start: 590, duration: 10 };
     const { col, root, drag, onNew, onOpen } = grid(true, [{ ...source, start: 580, duration: 10 }, event]);
     expect(root.querySelectorAll(".tasktime-block-column")).toHaveLength(2);
@@ -1054,7 +1084,7 @@ describe("Blocks calendar", () => {
     col.querySelector(".tasktime-block-event")!.onclick!({});
     expect(onOpen).toHaveBeenCalledWith(day, event);
     drag(50, 5, 50, 70);
-    expect(onNew).toHaveBeenCalledWith(day, 515, 60);
+    expect(onNew).toHaveBeenCalledWith(day, 515, 65);
     root.querySelectorAll(".tasktime-block-column")[1].children[2].children[0].onclick!({ detail: 1 });
     expect(onNew).toHaveBeenLastCalledWith("2026-12-06", 635, 25);
   });

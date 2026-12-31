@@ -32,7 +32,6 @@ import { cyclePeriod } from "../domain/cycle";
 import { drawCycleAgenda } from "./planner/cycle-agenda";
 import { drawCyclePanel } from "./planner/cycle-panel";
 import { drawCycle, type CycleDisplay } from "./planner/cycle";
-import { monthDays } from "./calendar/month";
 import { timelineScrollFor } from "./calendar/timeline-position";
 import { WEEK_HOUR_PX } from "./calendar/week";
 import type { ZoomPoint } from "./calendar/zoom";
@@ -633,8 +632,7 @@ export class TaskTimeView extends ItemView {
 
   /** Sync the days currently on screen, if daily-note sync is enabled. */
   private visibleDates() {
-    if (this.mode === "cycle") return this.plugin.data.cyclePeriod === "month"
-      ? monthDays(this.date, this.plugin.data.weekStartsOn) : cyclePeriod(this.date, this.plugin.data).days;
+    if (this.mode === "cycle") return cyclePeriod(this.date, this.plugin.data).days;
     if (this.mode === "week") {
       // Keep hidden days ready if the user expands the week without navigating.
       const visible = this.displayedDays;

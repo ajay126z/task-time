@@ -2633,7 +2633,7 @@ it.each(["grid", "calendar"])("preserves monthly navigation and shows daily free
     root.querySelector(".tasktime-hours-toggle")!.onclick!();
     expect(tip()).toContain("8 free of 8 remaining");
     expect(plugin.syncDays).toHaveBeenCalledOnce();
-    expect(plugin.syncDays.mock.calls[0][0]).toHaveLength(42);
+    expect(plugin.syncDays.mock.calls[0][0]).toHaveLength(31);
     expect(date("2026-12-12").attrs.title ?? "").not.toContain("remaining");
     date("2026-12-09").onkeydown!({ key: "ArrowRight", preventDefault() {}, stopPropagation() {} });
     expect(date("2026-12-10").attrs["aria-pressed"]).toBe("true");
@@ -2642,9 +2642,8 @@ it.each(["grid", "calendar"])("preserves monthly navigation and shows daily free
     data.cycleRange = "full-day";
     view.refresh();
     expect(root.querySelector(".tasktime-hours-toggle")).toBeNull();
-    const adjacent = root.querySelector(".tasktime-cycle-adjacent") ?? root.querySelector(".is-other-month");
-    adjacent!.onclick!();
-    expect(root.querySelector(".tasktime-date-label")!.textContent.startsWith("2026-12")).toBe(true);
+    date("2027-01-01").onkeydown!({ key: "ArrowLeft", preventDefault() {}, stopPropagation() {} });
+    expect(root.querySelector(".tasktime-date-label")!.textContent).toBe("2026-12-31");
   } finally { vi.useRealTimers(); }
 });
 
@@ -2682,26 +2681,32 @@ it.each(["calendar", "grid"])("limits monthly activity dots to the selected mont
   for (const enabled of [true, false]) {
     data.activityColorsEnabled = enabled;
     view.refresh();
-    const adjacent = root.querySelectorAll(".tasktime-cycle-adjacent");
-    expect(adjacent[0].attrs["aria-label"]).toContain("2026-11-30");
-    expect(adjacent.at(-1)!.attrs["aria-label"]).toContain("2027-01-10");
-    expect(adjacent.every(cell => !cell.querySelector(".tasktime-cycle-dots"))).toBe(true);
+    expect(root.querySelector(".tasktime-cycle-adjacent")).toBeNull();
+    expect(root.querySelectorAll(".tasktime-cycle-week")).toHaveLength(5);
     expect(cells()).toHaveLength(31);
     expect(cells().every(cell => cell.querySelector(".tasktime-cycle-dots"))).toBe(true);
   }
 });
 
-it.each(["calendar", "grid"])("keeps adjacent targets outside monthly totals in a four-week February in %s", cycleLayout => {
+it.each(["calendar", "grid"])("shows only four weeks and counts only February dates in a four-week February in %s", cycleLayout => {
   const { root, view, cells } = cycleFixture({ cycleLayout, cyclePeriod: "month", timeBlocksEnabled: true,
     excludeCycleWeekends: false, weekStartsOn: 1 });
   view.showPlanner("next");
   view.showPlanner("next");
   expect(cells()).toHaveLength(28);
-  expect(root.querySelectorAll(".tasktime-cycle-adjacent")).toHaveLength(14);
+  expect(root.querySelectorAll(cycleLayout === "calendar" ? ".tasktime-cycle-card-row" : ".tasktime-cycle-row"))
+    .toHaveLength(cycleLayout === "calendar" ? 5 : 4); // Calendar includes a weekday header.
   expect(root.querySelector(".tasktime-cycle-blocks")!.textContent).toContain("672 total");
 });
 
-it("moves a Cycle monthly agenda entry onto an adjacent month without stripping its time", async () => {
+it.each(["calendar", "grid"])("keeps a sixth row when the last date needs it in %s", cycleLayout => {
+  const { root, view, cells } = cycleFixture({ cycleLayout, cyclePeriod: "month", weekStartsOn: 0 });
+  view.showPlanner("next");
+  expect(root.querySelectorAll(".tasktime-cycle-week")).toHaveLength(6);
+  expect(cells().at(-1)!.attrs["data-cycle-date"]).toBe("2027-01-31");
+});
+
+it("moves a Cycle monthly agenda entry within the month without stripping its time", async () => {
   const source = vi.spyOn(taskDrag, "bindAllDaySource"), target = vi.spyOn(taskDrag, "bindAllDayTarget");
   try {
     const { plugin, view } = cycleFixture({ cyclePanelMode: "tasks", cycleLayout: "calendar" });
@@ -2713,11 +2718,11 @@ it("moves a Cycle monthly agenda entry onto an adjacent month without stripping 
     const task = source.mock.calls.find(call => call[1].id === "timed")![1];
     expect(task.preserveTime).toBe(true);
     const point = { clientX: 0, clientY: 0 };
-    const drop = target.mock.calls.find(call => call[1](point)?.date === "2027-01-01")!;
+    const drop = target.mock.calls.find(call => call[1](point)?.date === "2026-12-30")!;
     const destination = drop[1](point)!;
     expect(destination.preserveTime).toBe(true);
     await drop[2](task, destination);
-    expect(move).toHaveBeenCalledWith("2026-12-31", "timed", "2027-01-01");
+    expect(move).toHaveBeenCalledWith("2026-12-31", "timed", "2026-12-30");
   } finally { source.mockRestore(); target.mockRestore(); }
 });
 

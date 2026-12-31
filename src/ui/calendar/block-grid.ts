@@ -4,6 +4,7 @@ import { outsideHours, visibleHours } from "../../domain/hours";
 import { formatClock, formatDuration, MIN_ACTIVITY, type Span } from "../../domain/plan";
 import { displayTaskName } from "../../domain/priority";
 import { mobileUI } from "../mobile";
+import { applyLane, calendarLanes } from "./lanes";
 import { blockAppearance } from "./block-appearance";
 import { blockGestures } from "./block-gestures";
 import { bindTaskTooltip, markRepeat } from "../task-tooltip";
@@ -16,16 +17,23 @@ export function blockCells(plan: Activity[], from: number, to: number, size: Blo
   for (let start = from; start < to; start += size) {
     const end = Math.min(to, start + size);
     const entries = plan.filter(a => a.start < end && a.start + a.duration > start);
+    entries.sort((a, b) => a.start - b.start || b.duration - a.duration);
     cells.push({ start, duration: end - start, entries });
   }
   return cells;
 }
 
-function positionInTile(element: HTMLElement, cell: Span, span: Span) {
+function positionInTile(element: HTMLElement, cell: Span, span: Span, now: number | null) {
   const start = Math.max(0, span.start - cell.start);
   const end = Math.min(cell.duration, span.start + span.duration - cell.start);
   if (!start && end === cell.duration) return "100%";
+  if (now !== null && now >= cell.start && now < cell.start + cell.duration) {
+    const elapsed = (now - cell.start - start) / (end - start);
+    element.style.setProperty("--tt-progress", 100 * Math.min(1, Math.max(0, elapsed)) + "%");
+  }
   element.addClass("is-partial");
+  // Connected label lengths use the full tile as a unit, even for a short first piece.
+  element.style.setProperty("--tt-scale", String(cell.duration / (end - start)));
   element.style.setProperty("--tt-from", (100 * start / cell.duration) + "%");
   const until = (100 * end / cell.duration) + "%";
   element.style.setProperty("--tt-to", until);
@@ -41,7 +49,6 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
   const step = size * across;
   const rows = Math.ceil((to - from) / step);
   const paint = o.paint;
-  const weekRectangles = !single && (o.blockShape ?? "rectangle") === "rectangle";
   if (paint) body.addClass("is-painting");
   const appearance = blockAppearance(wrap, o, from, to);
   const density = o.blockDensity === "compact" ? 0.8 : o.blockDensity === "roomy" ? 1.4 : 1;
@@ -100,17 +107,16 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
     const targets = new Map<HTMLElement, Span>();
     const intersects = (a: Span, b: Span) => a.start < b.start + b.duration && a.start + a.duration > b.start;
     const preview = (span?: Span) => {
-      if (paint) {
-        for (const [button, gap] of targets) button.classList.toggle("is-paint-preview", !!span && intersects(gap, span));
-      } else tiles.forEach((tile, i) => tile.classList.toggle("is-selected", !!span && intersects(cells[i], span)));
+      for (const [button, gap] of targets) {
+        button.classList.toggle(paint ? "is-paint-preview" : "is-selected", !!span && intersects(gap, span));
+      }
+      if (!paint) tiles.forEach((tile, i) => tile.classList.toggle("is-selected",
+        !cells[i].entries.length && !!span && intersects(cells[i], span)));
     };
-    // Normal selection works in whole tiles. Painting may start in an exact free portion.
-    const blocked = paint ? o.plans[day] ?? [] : cells.filter(c => c.entries.length || c.duration < MIN_ACTIVITY)
-      .map(c => ({ id: String(c.start), name: "", start: c.start, duration: c.duration }));
     const suppress = bindRangeSelection(col, {
       scrollAxis: across > 1 ? "both" : "y",
-      plan: blocked, clockFormat: o.clockFormat,
-      ignore: paint ? undefined : ".is-occupied",
+      plan: o.plans[day] ?? [], clockFormat: o.clockFormat,
+      ignore: paint ? undefined : ".tasktime-block-task, .tasktime-block-event, :disabled",
       previewAction: paint ? "Paint" : undefined,
       canCommit: paint ? event => {
         const rect = col.getBoundingClientRect();
@@ -121,7 +127,10 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
           && event.clientY < Math.min(rect.bottom, viewport.bottom);
       } : undefined,
       minuteAt(event, previous) {
-        if (paint && previous === undefined) return targets.get(event.target as HTMLElement)?.start ?? NaN;
+        if (previous === undefined) {
+          const gap = targets.get(event.target as HTMLElement);
+          if (gap || paint) return gap?.start ?? NaN;
+        }
         const rect = col.getBoundingClientRect();
         const x = Math.min(across - 1, Math.max(0, Math.floor((event.clientX - rect.left) / rect.width * across)));
         const y = Math.floor((event.clientY - rect.top) / height);
@@ -131,7 +140,11 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
       resolve: (gap, anchor, at) => paintRange(gap, anchor, at, from, to, size),
       preview,
       onBusy: busy => o.onBusy(busy),
-      onNew: (start, duration) => paint ? paint.save(day, start, duration) : o.onNew(day, start, duration),
+      onNew: (start, duration) => {
+        if (duration < MIN_ACTIVITY) return;
+        if (paint) paint.save(day, start, duration);
+        else o.onNew(day, start, duration);
+      },
     });
     const paintTarget = (button: HTMLElement, span: Span) => {
       targets.set(button, span);
@@ -148,7 +161,8 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
       const { start, duration, entries } = cell;
       const end = start + duration;
       const tile = col.createDiv({ cls: "tasktime-block-tile" });
-      if (entries.length <= 1) tile.addClass("is-single");
+      if (!entries.length || (entries.length === 1 && entries[0].start <= start &&
+        entries[0].start + entries[0].duration >= end)) tile.addClass("is-single");
       tiles.push(tile);
       gestures.register(tile, day, cell);
       const now = day === o.todayKey ? o.nowMin : null;
@@ -165,65 +179,55 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
         }
         if (o.showBlockProgress !== false) tile.style.setProperty("--tt-progress", position);
       }
-      if (!entries.length) {
-        if (shaded.some(s => start >= s.start && end <= s.start + s.duration)) tile.addClass("is-outside");
-        const short = duration < MIN_ACTIVITY;
-        const label = day + " · " + range(cell) + (short ? " · Less than 10 minutes" : " · Add task or event");
+      const free = (gap: Span) => {
+        const partial = entries.length > 0;
+        const short = gap.duration < MIN_ACTIVITY;
+        const label = day + " · " + range(gap) + (short ? " · Less than 10 minutes" : " · Add task or event");
         const button = tile.createEl("button", { cls: "tasktime-block-free",
           attr: { "aria-label": label, title: label } });
+        if (partial) {
+          button.addClass(paint && !short ? "tasktime-paint-gap" : "tasktime-block-remainder");
+          positionInTile(button, cell, gap, o.showBlockProgress === false ? null : now);
+          targets.set(button, gap);
+        }
+        if (shaded.some(s => gap.start >= s.start && gap.start + gap.duration <= s.start + s.duration)) {
+          (partial ? button : tile).addClass("is-outside");
+        }
         appearance.track(button);
         button.disabled = short;
-        if (o.onAllDayDrop && !short) {
-          bindAllDayTarget(tile, (_, task) => task?.reschedule
+        if (short) return;
+        const { start, duration } = gap;
+        if (o.onAllDayDrop) {
+          bindAllDayTarget(partial ? button : tile, (_, task) => task?.reschedule
             ? scheduledDestination(task, o.plans[day] ?? [], day, start, to)
-            : { date: day, start, duration, label: day + " · " + range(cell) },
+            : { date: day, start, duration, label: day + " · " + range(gap) },
             task => o.onAllDayDrop!(task.date, task.id, day, { start, duration }));
         }
-        if (paint && !short) paintTarget(button, cell);
-        else button.onclick = event => { if (!short && (!event.detail || !suppress())) o.onNew(day, start, duration); };
+        if (paint) paintTarget(button, gap);
+        else button.onclick = event => { if (!event.detail || !suppress()) o.onNew(day, start, duration); };
+      };
+      if (!entries.length) {
+        free(cell);
         continue;
       }
       tile.addClass("is-occupied");
-      if (entries.length > 1) tile.addClass("is-shared");
+      const lanes = entries.length > 1 ? calendarLanes(entries, start, end) : undefined;
       for (const a of entries) {
         const name = displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors);
         const button = tile.createEl("button", { cls: a.plainBullet ? "tasktime-block-event" : "tasktime-block-task",
           attr: { "aria-label": [day, range(a), a.plainBullet ? "Event" : a.done ? "Completed task" : "Task", name].join(" · ") } });
         button.setAttribute("data-tt-slot", day + "/" + a.start);
-        const until = positionInTile(button, cell, a);
+        applyLane(button, lanes?.get(a));
+        const until = positionInTile(button, cell, a, o.showBlockProgress === false ? null : now);
         const category = appearance.track(button, a);
         const title = o.showBlockTags === false ? displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors, false) : name;
         run(button, index, cell, until, a, name.trim(), title, category);
-        // Round the occupied interval without shrinking the button or its drag target.
-        if ((!o.blockShape || o.blockShape === "rectangle") && (a.start > start || a.start + a.duration < end)) {
-          const surface = button.createSpan({ cls: "tasktime-booking-fill", attr: { "aria-hidden": "true" } });
-          if (now !== null && now >= start && now < end && o.showBlockProgress !== false) {
-            const from = Math.max(start, a.start), to = Math.min(end, a.start + a.duration);
-            surface.style.setProperty("--tt-progress", 100 * Math.min(1, Math.max(0, (now - from) / (to - from))) + "%");
-          }
-        }
         markRepeat(button, a);
         bindTaskTooltip(button, a, range(a) + " · " + formatDuration(a.duration), o.priorityTags, o.activityColors);
         if (paint) button.disabled = true;
         else gestures.bind(button, day, cell, a);
       }
-      if (paint || weekRectangles) {
-        for (const gap of tileGaps(cell, entries)) {
-          if (paint && gap.duration >= MIN_ACTIVITY) {
-            const slot = tile.createEl("button", { cls: "tasktime-paint-gap" });
-            positionInTile(slot, cell, gap);
-            paintTarget(slot, gap);
-          } else if (weekRectangles) {
-            // Restore the grid only in free minutes. Keep the existing gesture targets.
-            const rest = tile.createSpan({ cls: "tasktime-block-remainder", attr: { "aria-hidden": "true" } });
-            positionInTile(rest, cell, gap);
-            if (now !== null && now >= start && now < end && o.showBlockProgress !== false) {
-              const elapsed = Math.min(1, Math.max(0, (now - gap.start) / gap.duration));
-              rest.style.setProperty("--tt-progress", 100 * elapsed + "%");
-            }
-          }
-        }
-      }
+      for (const gap of tileGaps(cell, entries)) free(gap);
     }
     if (o.selection?.date === day) preview(o.selection);
   }

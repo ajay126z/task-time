@@ -1304,12 +1304,9 @@ module.exports = class DesktopQA extends Plugin {
           for (const layout of ["grid", "calendar"]) {
             t.data.cycleLayout = layout;
             view.selectDate("2036-02-29");
-            assert.equal(navRoot.querySelectorAll(".tasktime-cycle-adjacent").length + cells().length, 42);
-            const adjacent = navRoot.querySelector(".tasktime-cycle-adjacent");
-            assert.ok(adjacent);
-            const target = adjacent.title.slice(0, 10);
-            adjacent.click();
-            assert.equal(view.date, target);
+            assert.equal(cells().length, 29);
+            assert.equal(navRoot.querySelector(".tasktime-cycle-adjacent"), null);
+            assert.equal(cells()[28].getAttribute("data-cycle-date"), "2036-02-29");
           }
           Object.assign(t.data, { cycleLayout: "grid", dayHoursEnabled: true, cycleRange: "calendar", hideOutsideHours: false });
           view.selectDate(day(1));
@@ -1318,7 +1315,7 @@ module.exports = class DesktopQA extends Plugin {
           timer.click();
           assert.equal(t.data.hideOutsideHours, true);
           navRoot.querySelector(".tasktime-hours-toggle").click();
-          pass("Monthly adjacent dates and day hours");
+          pass("Monthly date boundaries and day hours");
           t.data.cyclePeriod = "month";
           t.data.cycleLayout = "grid";
           view.selectDate("2036-02-29");
@@ -1688,12 +1685,57 @@ module.exports = class DesktopQA extends Plugin {
           for (const box of [half, short]) {
             const icon = box.querySelector(".tasktime-category-icon").getBoundingClientRect();
             const area = box.getBoundingClientRect();
-            assert.ok(icon.height > 0 && icon.top >= area.top - 1 && icon.bottom <= area.bottom + 1);
+            if (area.height < 10 || area.width < 12) assert.equal(icon.height, 0);
+            else assert.ok(icon.height > 0 && icon.top >= area.top - 1 && icon.bottom <= area.bottom + 1);
           }
           assert.equal(getComputedStyle(short.querySelector(".tasktime-block-label")).fontSize, "0px");
           assert.ok(short.closest("button").getAttribute("aria-label").includes("Standup"));
           pass("Partial Week fills contain their icons and compact labels retain accessible titles");
         } finally { t.data.activityColors = savedColors; }
+        report("Checking proportional blocks, gap targets and real overlaps");
+        const savedBlocks = t.data.blockDurations, savedMinimal = t.data.enableMinimalBlocks;
+        try {
+          t.data.blockDurations = { day: 60, week: 60 };
+          t.data.enableMinimalBlocks = true;
+          t.getPlan = date => date === day(1) ? [
+            { id: "first", name: "Plan", start: 480, duration: 20 },
+            { id: "second", name: "Rest", start: 500, duration: 30, plainBullet: true },
+            { id: "third", name: "Draft", start: 540, duration: 60 },
+            { id: "fourth", name: "Call", start: 550, duration: 20 },
+          ] : [];
+          for (const mobile of [false, true]) {
+            document.body.classList.toggle("is-mobile", mobile);
+            for (const week of [false, true]) for (const minimal of [false, true]) {
+              view.showPlanner(week ? "week-blocks" : "day-blocks");
+              view.selectDate(day(1));
+              view.minimalBlocks = minimal;
+              view.refresh();
+              const tile = root.querySelector(".tasktime-block-task").parentElement;
+              tile.scrollIntoView({ block: "center", inline: "center" });
+              const bounds = tile.getBoundingClientRect();
+              const along = week ? "height" : "width", cross = week ? "width" : "height";
+              const pieces = [...tile.querySelectorAll("button")];
+              assert.equal(pieces.length, 3);
+              pieces.forEach((piece, i) => {
+                const r = piece.getBoundingClientRect();
+                assert.ok(Math.abs(r[along] - bounds[along] * [20, 30, 10][i] / 60) < 1);
+                assert.ok(Math.abs(r[cross] - bounds[cross]) < 1);
+                const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                assert.ok(piece.contains(hit), [mobile, week, minimal, i, hit?.className].join(" "));
+              });
+              assert.ok(pieces[2].matches(".tasktime-block-remainder:enabled"));
+              const lanes = tile.nextElementSibling.querySelectorAll(".has-lane");
+              assert.equal(lanes.length, 2);
+              for (const el of lanes) assert.ok(Math.abs(el.getBoundingClientRect()[cross] - bounds[cross] / 2) < 1);
+            }
+          }
+          pass("Day and Week proportional splits and free hit targets on desktop and simulated mobile, including Minimal Blocks");
+        } finally {
+          document.body.classList.remove("is-mobile");
+          view.minimalBlocks = false;
+          t.data.enableMinimalBlocks = savedMinimal;
+          t.data.blockDurations = savedBlocks;
+        }
         report("Checking overlapping activity lanes and calendar headers");
         t.getPlan = date => date === day(1) ? [
           { id: "one", name: "One", start: 540, duration: 60 },
@@ -1749,7 +1791,12 @@ module.exports = class DesktopQA extends Plugin {
           const bounds = tile.getBoundingClientRect();
           assert.ok(bounds.width > 0 && Math.abs(bounds.width - bounds.height) < 1, t.data.blockShape);
           assert.equal(getComputedStyle(tile).borderTopLeftRadius, weekly ? "50%" : "16%");
-          assert.equal(getComputedStyle(source).borderTopLeftRadius, getComputedStyle(tile).borderTopLeftRadius);
+          if (source.classList.contains("is-partial")) {
+            // Clip all slices to one shared silhouette, leaving their interior seam straight.
+            assert.equal(getComputedStyle(tile).overflow, "hidden");
+            assert.equal(getComputedStyle(source).borderTopLeftRadius, "0px");
+            assert.ok(tile.querySelector(".tasktime-block-remainder"));
+          } else assert.equal(getComputedStyle(source).borderTopLeftRadius, getComputedStyle(tile).borderTopLeftRadius);
           const shaped = root.querySelector(".has-shaped-blocks");
           const blockGrid = shaped.querySelector(".tasktime-block-grid");
           const middleX = el => el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2;
@@ -2647,9 +2694,9 @@ module.exports = class DesktopQA extends Plugin {
         assert.ok(run);
         const content = run.querySelector(".tasktime-block-content");
         const bounds = content.getBoundingClientRect();
-        const first = run.getBoundingClientRect();
+        const first = run.parentElement.getBoundingClientRect();
         const vertical = layout === "week";
-        const last = run.parentElement.parentElement.children[vertical ? 2 : 3].querySelector("button").getBoundingClientRect();
+        const last = run.parentElement.parentElement.children[vertical ? 2 : 3].getBoundingClientRect();
         const middle = rect => vertical ? rect.top + rect.height / 2 : rect.left + rect.width / 2;
         assert.ok(Math.abs((vertical ? bounds.top : bounds.left) - middle(first)) < 1, layout + " partial start");
         assert.ok(Math.abs((vertical ? bounds.bottom : bounds.right) - middle(last)) < 1,
@@ -2657,9 +2704,9 @@ module.exports = class DesktopQA extends Plugin {
         if (vertical) {
           const rest = run.parentElement.querySelector(".tasktime-block-remainder");
           assert.ok(rest && getComputedStyle(rest).boxShadow !== "none");
-          assert.equal(getComputedStyle(rest).pointerEvents, "none");
+          assert.equal(rest.tagName, "BUTTON");
           const free = rest.getBoundingClientRect();
-          const booked = run.querySelector(".tasktime-booking-fill").getBoundingClientRect();
+          const booked = run.getBoundingClientRect();
           assert.ok(Math.abs(free.top - first.top) < 1 && Math.abs(free.bottom - booked.top) < 1);
           assert.ok(Math.abs(free.width - first.width) < 1);
         }
@@ -2667,7 +2714,7 @@ module.exports = class DesktopQA extends Plugin {
         assert.equal(getComputedStyle(current).outlineStyle, "none");
         assert.equal(getComputedStyle(current, "::before").pointerEvents, "none");
         if (vertical) {
-          const fill = current.querySelector(".tasktime-booking-fill").getBoundingClientRect();
+          const fill = current.querySelector(".tasktime-block-task, .tasktime-block-event").getBoundingClientRect();
           const title = current.querySelector(".tasktime-block-label").getBoundingClientRect();
           const [start, end] = [...preview("Block").querySelectorAll(".tasktime-block-axis > div")].slice(1, 3)
             .map(el => el.getBoundingClientRect().top + parseFloat(getComputedStyle(el).lineHeight) / 2);
