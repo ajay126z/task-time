@@ -1,3 +1,4 @@
+import { dateKey } from "./plan";
 import type { Activity } from "../core/types";
 
 function eligible(task: Activity) {
@@ -6,6 +7,10 @@ function eligible(task: Activity) {
 
 export function activeAt(task: Activity, minute: number) {
   return eligible(task) && task.start <= minute && minute < task.start + task.duration;
+}
+
+export function currentFocusTask(day: string, task: Activity, now: Date) {
+  return day === dateKey(now) && activeAt(task, now.getHours() * 60 + now.getMinutes());
 }
 
 /** Prefer a selected overlap, otherwise show the most recently started activity. */

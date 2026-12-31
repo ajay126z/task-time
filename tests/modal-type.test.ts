@@ -211,19 +211,24 @@ it.each([false, true])("starts timing only an unchanged active editor entry (eve
   try {
     vi.setSystemTime(new Date(2026, 11, 9, 9, 10));
     const plugin = { data: configuration({ activityTimerEnabled: true, timedTaskFormat: "mixed" }),
-      activityTimer: { fromEditor: vi.fn(), active: false } };
+      openFocus: vi.fn(), activityTimer: { fromEditor: vi.fn(), active: false } };
     const entry = { id: "1", start: 540, duration: 30, name: "Walk", plainBullet };
     const edit = () => {
       const dialog = new ActivityModal({} as never, plugin as never, "2026-12-09", entry);
       const close = vi.spyOn(dialog, "close");
       const button = { ...editorNode(), onclick: undefined as undefined | (() => void), hide: vi.fn() };
-      const header = { ...editorNode(), createEl: () => button };
+      const focus = { ...button };
+      const actions = { ...editorNode(), hide: vi.fn(), createEl: (_tag: string, options: { cls: string }) =>
+        options.cls === "tasktime-editor-focus" ? focus : button };
+      const header = { ...editorNode(), createSpan: (options?: { cls: string }) => options ? actions : editorNode() };
       Object.assign(dialog, { contentEl: { ...editorNode(), createEl: (tag: string) => tag === "h3" ? header : editorNode() } });
       dialog.onOpen();
-      return { button, close };
+      return { button, close, focus };
     };
-    const { button, close } = edit();
+    const { button, close, focus } = edit();
     rows.get("Name")!.change("Unsaved");
+    focus.onclick!();
+    expect(plugin.openFocus).not.toHaveBeenCalled();
     await button.onclick!();
     expect(close).not.toHaveBeenCalled();
     expect(plugin.activityTimer.fromEditor).not.toHaveBeenCalled();
@@ -233,10 +238,17 @@ it.each([false, true])("starts timing only an unchanged active editor entry (eve
     expect(plugin.activityTimer.fromEditor).toHaveBeenCalledWith(entry, expect.any(Function));
     plugin.activityTimer.active = true;
     expect(edit().button.onclick).toBeUndefined();
+    const recording = edit();
+    recording.focus.onclick!();
+    expect(recording.close).toHaveBeenCalledOnce();
+    expect(plugin.openFocus).toHaveBeenCalledWith(entry.id);
     plugin.activityTimer.active = false;
     const stale = edit();
     vi.setSystemTime(new Date(2026, 11, 9, 9, 30));
     stale.button.onclick!();
+    stale.focus.onclick!();
+    expect(plugin.openFocus).toHaveBeenCalledOnce();
+    expect(edit().focus.onclick).toBeUndefined();
     expect(stale.close).not.toHaveBeenCalled();
     expect(plugin.activityTimer.fromEditor).toHaveBeenCalledOnce();
     expect(edit().button.onclick).toBeUndefined();

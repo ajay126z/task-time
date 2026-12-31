@@ -854,6 +854,9 @@ function eligible(task) {
 function activeAt(task, minute) {
   return eligible(task) && task.start <= minute && minute < task.start + task.duration;
 }
+function currentFocusTask(day, task, now) {
+  return day === dateKey(now) && activeAt(task, now.getHours() * 60 + now.getMinutes());
+}
 function focusSchedule(today, tomorrow, minute, preferred) {
   let current, next;
   for (const task of today) {
@@ -1179,7 +1182,7 @@ function currentFreeSlot(slot, schedule, now) {
   return slot.day === dateKey(now) && slot.start <= minute && minute < slot.start + slot.duration && !!schedule && !schedule.some((a) => !a.allDay && a.start <= minute && minute < a.start + a.duration);
 }
 function currentTimerTask(day, task, now) {
-  return day === dateKey(now) && !task.repeat && activeAt(task, now.getHours() * 60 + now.getMinutes());
+  return !task.repeat && currentFocusTask(day, task, now);
 }
 function timerSource(data) {
   return JSON.stringify([data.noteSource, data.journalName, data.noteHeading, data.timedTaskFormat]);
@@ -5457,8 +5460,10 @@ var ActivityModal = class extends import_obsidian15.Modal {
     const header = contentEl.createEl("h3");
     const item = this.existing;
     const canTime = () => !this.weekly && !this.series && this.plugin.data.activityTimerEnabled && !this.plugin.activityTimer.active && !!item && currentTimerTask(this.date, item, /* @__PURE__ */ new Date());
-    const showTimer = canTime();
-    const heading2 = showTimer ? header.createSpan() : header;
+    const canFocus = () => !this.weekly && !this.series && !!item && currentFocusTask(this.date, item, /* @__PURE__ */ new Date());
+    const showFocus = canFocus();
+    const heading2 = showFocus ? header.createSpan() : header;
+    let focusButton;
     let timer;
     let submit;
     let typeSetting;
@@ -5500,9 +5505,34 @@ var ActivityModal = class extends import_obsidian15.Modal {
     const rules = enabledActivityColors(this.plugin.data);
     const categoryTitle2 = editorCategoryTitle(this.name, rules != null ? rules : []);
     this.name = categoryTitle2.initialName;
-    if (item && showTimer) {
+    const actions = showFocus ? header.createSpan({ cls: "tasktime-editor-live-actions" }) : void 0;
+    if (item && actions) {
       header.addClass("tasktime-editor-timer-heading");
-      timer = header.createEl("button", { cls: "tasktime-editor-timer", type: "button" });
+      focusButton = actions.createEl("button", {
+        cls: "tasktime-editor-focus",
+        type: "button",
+        attr: { "aria-label": "Open focus mode", title: "Show the scheduled countdown" }
+      });
+      (0, import_obsidian15.setIcon)(focusButton.createSpan(), "focus");
+      focusButton.createSpan({ text: "Focus mode" });
+      focusButton.onclick = () => {
+        var _a2;
+        if (this.saving) return;
+        if (!canFocus()) {
+          actions.hide();
+          new import_obsidian15.Notice("This activity is no longer in progress.");
+          return;
+        }
+        if (this.hasEdits(item, categoryTitle2.initialName) || ((_a2 = this.repeats) == null ? void 0 : _a2.enabled)) {
+          new import_obsidian15.Notice("Save your changes before opening Focus mode.");
+          return;
+        }
+        this.close();
+        this.plugin.openFocus(item.id);
+      };
+    }
+    if (item && actions && canTime()) {
+      timer = actions.createEl("button", { cls: "tasktime-editor-timer", type: "button" });
       (0, import_obsidian15.setIcon)(timer.createSpan(), "timer");
       timer.createSpan({ text: timerLabels.setup });
       timer.onclick = async () => {
@@ -5569,6 +5599,7 @@ var ActivityModal = class extends import_obsidian15.Modal {
     if (!this.series && this.existing && (!this.existing.plainBullet || typeSetting)) {
       completedSetting = new import_obsidian15.Setting(identity).setName("Completed").addToggle((toggle) => toggle.setValue(this.done).onChange((done) => {
         this.done = done;
+        focusButton == null ? void 0 : focusButton.toggle(!done && canFocus());
         timer == null ? void 0 : timer.toggle(!done && canTime());
       }));
     }
@@ -16971,7 +17002,7 @@ var TaskTimePlugin = class extends import_obsidian37.Plugin {
         this.activityTimer.open(task);
       }));
     }
-    if (date === dateKey(now) && activeAt(task, now.getHours() * 60 + now.getMinutes())) {
+    if (currentFocusTask(date, task, now)) {
       menu.addItem((item) => item.setTitle("Open focus mode").setIcon("focus").onClick(() => this.openFocus(task.id)));
     }
     menu.addItem((item) => item.setTitle(task.plainBullet ? "Duplicate event\u2026" : "Duplicate task\u2026").setIcon("copy").onClick(() => this.duplicateActivity(date, task)));

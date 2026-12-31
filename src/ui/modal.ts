@@ -1,4 +1,5 @@
 import { timerLabels } from "./timer-labels";
+import { currentFocusTask } from "../domain/focus";
 import { currentTimerTask } from "../domain/activity-timer";
 import { newEntryType } from "../core/config";
 import { history, remainingPattern, type SeriesEdit } from "../notes/series";
@@ -77,8 +78,10 @@ export class ActivityModal extends Modal {
     const item = this.existing;
     const canTime = () => !this.weekly && !this.series && this.plugin.data.activityTimerEnabled &&
       !this.plugin.activityTimer.active && !!item && currentTimerTask(this.date, item, new Date());
-    const showTimer = canTime();
-    const heading = showTimer ? header.createSpan() : header;
+    const canFocus = () => !this.weekly && !this.series && !!item && currentFocusTask(this.date, item, new Date());
+    const showFocus = canFocus();
+    const heading = showFocus ? header.createSpan() : header;
+    let focusButton: HTMLButtonElement | undefined;
     let timer: HTMLButtonElement | undefined;
     let submit: ButtonComponent;
     let typeSetting: Setting | undefined;
@@ -114,9 +117,30 @@ export class ActivityModal extends Modal {
     const rules = enabledActivityColors(this.plugin.data);
     const categoryTitle = editorCategoryTitle(this.name, rules ?? []);
     this.name = categoryTitle.initialName;
-    if (item && showTimer) {
+    const actions = showFocus ? header.createSpan({ cls: "tasktime-editor-live-actions" }) : undefined;
+    if (item && actions) {
       header.addClass("tasktime-editor-timer-heading");
-      timer = header.createEl("button", { cls: "tasktime-editor-timer", type: "button" });
+      focusButton = actions.createEl("button", { cls: "tasktime-editor-focus", type: "button",
+        attr: { "aria-label": "Open focus mode", title: "Show the scheduled countdown" } });
+      setIcon(focusButton.createSpan(), "focus");
+      focusButton.createSpan({ text: "Focus mode" });
+      focusButton.onclick = () => {
+        if (this.saving) return;
+        if (!canFocus()) {
+          actions.hide();
+          new Notice("This activity is no longer in progress.");
+          return;
+        }
+        if (this.hasEdits(item, categoryTitle.initialName) || this.repeats?.enabled) {
+          new Notice("Save your changes before opening Focus mode.");
+          return;
+        }
+        this.close();
+        this.plugin.openFocus(item.id);
+      };
+    }
+    if (item && actions && canTime()) {
+      timer = actions.createEl("button", { cls: "tasktime-editor-timer", type: "button" });
       setIcon(timer.createSpan(), "timer");
       timer.createSpan({ text: timerLabels.setup });
       timer.onclick = async () => {
@@ -180,7 +204,11 @@ export class ActivityModal extends Modal {
     }
     if (!this.series && this.existing && (!this.existing.plainBullet || typeSetting)) {
       completedSetting = new Setting(identity).setName("Completed")
-        .addToggle((toggle) => toggle.setValue(this.done).onChange((done) => { this.done = done; timer?.toggle(!done && canTime()); }));
+        .addToggle((toggle) => toggle.setValue(this.done).onChange((done) => {
+          this.done = done;
+          focusButton?.toggle(!done && canFocus());
+          timer?.toggle(!done && canTime());
+        }));
     }
     if (rules?.length) {
       const details = contentEl.createDiv({ cls: "tasktime-editor-details" });

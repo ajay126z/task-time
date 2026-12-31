@@ -4,7 +4,7 @@ import { confirmSlot } from "./ui/calendar/confirm-slot";
 import { GettingStarted } from "./ui/getting-started";
 import { FocusModal } from "./ui/focus-modal";
 import { currentTimerTask } from "./domain/activity-timer";
-import { activeAt } from "./domain/focus";
+import { currentFocusTask } from "./domain/focus";
 import { SeriesManager } from "./ui/series-manager";
 import { activeSegment, type SeriesEdit } from "./notes/series";
 import { duplicatePreset, type ActivityPreset } from "./domain/duplicate";
@@ -475,7 +475,7 @@ export default class TaskTimePlugin extends Plugin {
         this.activityTimer.open(task);
       }));
     }
-    if (date === dateKey(now) && activeAt(task, now.getHours() * 60 + now.getMinutes())) {
+    if (currentFocusTask(date, task, now)) {
       menu.addItem(item => item.setTitle("Open focus mode").setIcon("focus").onClick(() => this.openFocus(task.id)));
     }
     menu.addItem(item => item.setTitle(task.plainBullet ? "Duplicate event…" : "Duplicate task…").setIcon("copy")

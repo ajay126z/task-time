@@ -1,4 +1,4 @@
-import { activeAt } from "./focus";
+import { currentFocusTask } from "./focus";
 import type { Activity, TaskTimeData } from "../core/types";
 import { dateKey, findOverlap, MIN_ACTIVITY, toTime } from "./plan";
 import { validActivityInput } from "./activity-input";
@@ -12,7 +12,7 @@ export function currentFreeSlot(slot: TimerSlot, schedule: readonly Activity[] |
 }
 
 export function currentTimerTask(day: string, task: Activity, now: Date) {
-  return day === dateKey(now) && !task.repeat && activeAt(task, now.getHours() * 60 + now.getMinutes());
+  return !task.repeat && currentFocusTask(day, task, now);
 }
 
 export interface Recording {

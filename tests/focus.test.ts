@@ -1,10 +1,22 @@
 import { expect, it } from "vitest";
 import type { Activity } from "../src/core/types";
-import { activeAt, countdown, focusProgress, focusSchedule, focusTransition } from "../src/domain/focus";
+import { activeAt, currentFocusTask, countdown, focusProgress, focusSchedule, focusTransition } from "../src/domain/focus";
 
 function task(start: number, extra: Partial<Activity> = {}): Activity {
   return { id: String(start), name: "Plan", start, duration: 30, ...extra };
 }
+
+it("offers Focus only on today's active timed entries", () => {
+  const now = new Date(2026, 11, 31, 9, 15);
+  const active = (entry: Activity) => currentFocusTask("2026-12-31", entry, now);
+  expect(active(task(540))).toBe(true);
+  expect(active(task(540, { plainBullet: true }))).toBe(true);
+  expect(active(task(540, { done: true }))).toBe(false);
+  expect(active(task(540, { allDay: true }))).toBe(false);
+  expect(active(task(525))).toBe(false);
+  expect(active(task(556))).toBe(false);
+  expect(currentFocusTask("2027-01-01", task(540), now)).toBe(false);
+});
 
 it("changes activities at exact schedule boundaries", () => {
   const a = task(540), b = task(570, { plainBullet: true });

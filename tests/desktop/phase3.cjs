@@ -408,6 +408,35 @@ module.exports = class DesktopQA extends Plugin {
       await wait(2000);
       app.setting.close();
       await wait(300);
+      const checkEditorFocus = async mobile => {
+        const enabled = t.data.activityTimerEnabled;
+        try {
+          for (const plainBullet of [false, true]) {
+            t.data.activityTimerEnabled = plainBullet;
+            const entry = { id: "focus-edit", name: "Draft", start: 0, duration: 1440, plainBullet, done: false };
+            t.openActivityModal(moment().format("YYYY-MM-DD"), entry);
+            const editor = modal;
+            if (mobile) editor.containerEl.style.width = "320px";
+            await until(() => editor.contentEl.querySelector(".tasktime-editor-focus"));
+            const focus = editor.contentEl.querySelector(".tasktime-editor-focus");
+            assert.equal(!!editor.contentEl.querySelector(".tasktime-editor-timer"), plainBullet);
+            assert.ok(focus.parentElement.scrollWidth <= focus.parentElement.clientWidth);
+            const input = editor.contentEl.querySelector(".tasktime-editor-title input");
+            input.value = "Changed";
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+            focus.click();
+            assert.ok(!t.focusModal && focus.isConnected);
+            input.value = entry.name;
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+            focus.click();
+            await until(() => t.focusModal?.modalEl.classList.contains("tasktime-focus"));
+            assert.equal(t.focusModal.preferred, entry.id);
+            t.focusModal.close();
+          }
+        } finally { t.data.activityTimerEnabled = enabled; }
+        pass((mobile ? "Mobile" : "Desktop") + " edit opens Focus for the selected activity and protects unsaved changes");
+      };
+      await checkEditorFocus(false);
       report("Checking mobile planner with simulated touch");
       const body = app.workspace.containerEl.ownerDocument.body;
       const leaf = app.workspace.getLeaf("tab");
@@ -679,6 +708,7 @@ module.exports = class DesktopQA extends Plugin {
           modal.modalEl.querySelector(".tasktime-sheet-actions > button:nth-child(2)").click();
         }
         pass("Mobile task and event actions stay in one primary-first row");
+        await checkEditorFocus(true);
         pass("Simulated mobile date swipe, full screen, hold preview, cancellation and mobile sheet");
       } finally {
         body.removeClass("has-native-chrome", "is-sidebar-web-view", "is-mobile");

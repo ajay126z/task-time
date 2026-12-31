@@ -311,6 +311,8 @@ Wait for vault sync before switching devices or starting another timer. Independ
 
 ### Focus mode
 
+Open a task or event that’s in progress and choose **Focus mode** in the Edit dialog to see its scheduled countdown. This works even when Activity timer is off. **Timer setup** is a separate action for recording actual time.
+
 Run **TaskTime: Open focus mode** from the command palette, even when the planner is closed. You can also select **Open focus mode** from the eye menu or an active entry’s action menu, or tap the **Now** label below today’s Clock.
 
 Turn on **Settings → TaskTime → Appearance → Open Focus mode in full screen** to fill the Obsidian window the next time you open Focus. The default is a compact dialog. Tap **Close** or press Escape to return to the planner. This preference is independent of the planner’s full-screen view.
