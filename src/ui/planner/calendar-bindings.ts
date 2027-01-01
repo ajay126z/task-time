@@ -44,7 +44,7 @@ export class PlannerCalendarBindings {
         ? weeklyKey(weekStart(days[0], plugin.data.weekStartsOn)) : undefined,
       paint: blocks && !minimalBlocks && brush.open ? {
         save: (day, start, duration) => {
-          if (brush.name.trim()) void saveStroke(brush, plugin, day, start, duration);
+          if (brush.name.trim() || brush.tag) void saveStroke(brush, plugin, day, start, duration);
           else create(day, start, duration);
         },
       } : undefined,

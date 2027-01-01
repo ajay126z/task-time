@@ -233,7 +233,7 @@ Moves within the time grid preserve duration and the distance from the first til
 
 ## Quick add
 
-The Clock, Day and Week timelines and Blocks open Quick Add after a time selection when categories are configured. Only Blocks offers Paint for repeated scheduling. The one-time picker shows the selected span and an optional title. A category tap saves the custom title or defaults to the category name. The full editor keeps the draft title, and each new selection starts with an empty title. Without configured categories, selecting free time opens the editor directly.
+The Clock, Day and Week timelines and Blocks open Quick Add after a time selection when categories are configured. Only Blocks offers Paint for repeated scheduling. Paint shows Quick Add favorites and opens the shared category browser or a searchable list of timed activities. Category choices preserve the draft name and type. Only painting free time saves the activity. The one-time picker shows the selected span and an optional title. A category tap saves the custom title or defaults to the category name. The full editor keeps the draft title, and each new selection starts with an empty title. Without configured categories, selecting free time opens the editor directly.
 
 ## Safe scheduling gestures
 

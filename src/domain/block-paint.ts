@@ -1,10 +1,11 @@
-import { activityColor, categoryLabel, visibleCategories } from "./activity-colors";
+import { activityColor, categoryLabel, visibleCategories, withCategory } from "./activity-colors";
 import type { Activity, ActivityColor, TaskTimeData } from "../core/types";
 import type { Span } from "./plan";
 
 export interface Brush {
   open: boolean;
   name: string;
+  tag?: string;
   event: boolean;
   saving?: boolean;
 }
@@ -38,26 +39,29 @@ export function categoryTitle(rule: ActivityColor) {
 }
 
 export type PaintChoice = Pick<Brush, "name" | "event">;
+export function paintName(brush: Brush, rules: ActivityColor[]) {
+  const rule = rules.find(item => item.tag === brush.tag);
+  const title = brush.name.trim();
+  if (!rule) return title;
+  return title ? withCategory(title, rule.tag, rules) : categoryTitle(rule);
+}
+
+/** Reuse timed activities independently of how many presets or favorites exist. */
 export function paintChoices(data: Pick<TaskTimeData, "timedTaskFormat" | "activityColorsEnabled" | "activityColors"> & Partial<Pick<TaskTimeData, "categoryDepth">>,
   entries: readonly Activity[]): PaintChoice[] {
   const choices: PaintChoice[] = [];
   const rules = data.activityColorsEnabled ? visibleCategories(data) : [];
-  function add(name: string, event: boolean) {
-    if (data.timedTaskFormat !== "mixed") event = data.timedTaskFormat === "bullet";
-    if (name && !choices.some(c => c.name === name && c.event === event)) choices.push({ name, event });
-  }
-  if (data.activityColorsEnabled && data.activityColors.length) {
-    for (const rule of rules) add(categoryTitle(rule), false);
-  } else {
-    for (const name of ["Work", "Meeting", "Break"]) add(name, false);
-  }
+  const seen = new Set<string>();
   for (const entry of entries) {
     if (entry.allDay) continue;
     const rule = data.activityColorsEnabled && activityColor(entry.name, data.activityColors);
     if (rule && !rules.includes(rule)) continue;
-    // Reuse only the visible title and type. Never copy a note's block identifier.
-    add(entry.name.replace(/\s+\^[\w-]+\s*$/, "").trim(), !!entry.plainBullet);
-    if (choices.length >= 24) break;
+    const name = entry.name.replace(/(?:^|\s)\^[\w-]+\s*$/, "").trim();
+    const event = data.timedTaskFormat === "mixed" ? !!entry.plainBullet : data.timedTaskFormat === "bullet";
+    const key = Number(event) + name;
+    if (!name || seen.has(key)) continue;
+    seen.add(key);
+    choices.push({ name, event });
   }
   return choices;
 }

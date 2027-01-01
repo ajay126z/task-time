@@ -2689,7 +2689,67 @@ module.exports = class DesktopQA extends Plugin {
         assert.equal(work.textContent.trim(), "Work");
         assert.ok(rest.querySelector(".tasktime-category-dot"));
         assert.notEqual(getComputedStyle(work).backgroundColor, getComputedStyle(rest).backgroundColor);
-        assert.ok(root.querySelector(".tasktime-paint-divider"));
+        const oldPrefs = { categoryDepth: t.data.categoryDepth, hiddenQuickCategories: t.data.hiddenQuickCategories,
+          quickCategoryOrder: t.data.quickCategoryOrder };
+        const nested = Array.from({ length: 44 }, (_, i) => ({
+          tag: i < 4 ? "#task/work" + "/group".repeat(i + 1) : "#task/group" + i,
+          name: i === 3 ? "Deep yoga" : "Group " + i, color: "#4789e6",
+        }));
+        Object.assign(t.data, { categoryDepth: 5, activityColors: [...t.data.activityColors, ...nested],
+          quickCategoryOrder: ["#task/rest", "#task/work"], hiddenQuickCategories: nested.map(rule => rule.tag) });
+        view.refresh();
+        const palette = () => root.querySelector(".tasktime-paint");
+        const findPaint = () => palette().querySelector(".tasktime-paint-search");
+        const paintInput = palette().querySelector("input");
+        const paintFormat = palette().querySelector("select");
+        paintInput.value = "Morning [[Plan]] #other";
+        paintInput.dispatchEvent(new Event("input"));
+        paintFormat.value = "event";
+        paintFormat.dispatchEvent(new Event("change"));
+        const favorites = [...palette().querySelectorAll(".tasktime-paint-choices button")];
+        assert.deepEqual(favorites.map(b => b.textContent), ["Rest", "Work"]);
+        favorites[0].click();
+        favorites[1].click();
+        assert.equal(palette().querySelector("input").value, "Morning [[Plan]] #other");
+        assert.equal(palette().querySelector("select").value, "event");
+        if (weekly) body.addClass("is-mobile");
+        try {
+          findPaint().click();
+          await wait(270);
+          const picker = modal.contentEl;
+          const search = picker.querySelector('input[type="search"]');
+          assert.equal(picker.ownerDocument.activeElement === search, true);
+          for (let i = 0; i < 4; i++) picker.querySelector('button[aria-expanded="false"]').click();
+          assert.ok(picker.querySelector('[title="#task/work/group/group/group/group"]'));
+          for (const width of weekly ? phoneWidths : [360, 480, 740]) {
+            if (weekly) modal.containerEl.style.width = width + "px";
+            else modal.modalEl.style.width = width + "px";
+            assert.ok(picker.scrollWidth <= picker.clientWidth + 1);
+            assert.ok(picker.querySelector(".tasktime-quick-leaf").offsetHeight >= (weekly ? 44 : 36));
+          }
+          search.value = "work / yoga";
+          search.dispatchEvent(new Event("input"));
+          assert.equal(picker.querySelectorAll(".tasktime-category-picker button[title]").length, 1);
+          search.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+          assert.equal(findPaint().textContent, "Deep yoga");
+          assert.equal(palette().querySelector("input").value, "Morning [[Plan]] #other");
+          assert.equal(palette().querySelector("select").value, "event");
+          assert.equal(await read(target), saved);
+          findPaint().click();
+          modal.contentEl.querySelector(".tasktime-quick-modes button:last-child").click();
+          const activity = modal.contentEl.querySelector(".tasktime-paint-results button");
+          assert.ok(activity);
+          const expected = activity.title;
+          activity.click();
+          assert.equal(palette().querySelector("input").value, expected);
+          palette().querySelector(".tasktime-paint-clear").click();
+          assert.equal(palette().querySelector("input").value, "");
+          assert.equal(findPaint().textContent, "Category");
+        } finally {
+          if (weekly) body.removeClass("is-mobile");
+          Object.assign(t.data, oldPrefs);
+        }
+        pass("Paint favorites, nested search, browsing and activity reuse in " + (weekly ? "mobile Week" : "desktop Day"));
         t.data.activityColors = priorRules;
         t.data.activityColorsEnabled = false;
         view.refresh();

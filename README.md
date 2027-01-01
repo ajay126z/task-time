@@ -58,7 +58,7 @@ Prefer to start on the calendar? Drag across free time from 09:00 to 11:00 to se
 | [Day · Clock](docs/USER_GUIDE.md#clock-and-timeline) | [Day · Blocks](docs/USER_GUIDE.md#blocks-layout) |
 | --- | --- |
 | ![Day Clock showing four planned morning hours and a task list below](docs/images/day-clock.png) | ![Day Blocks in dark mode with 15-minute intervals and a free half hour after lunch](docs/images/day-blocks.png) |
-| Switch between AM, PM and 24 hours. Expand the timeline or choose Vertical for a linear schedule. | Drag across tiles to book time. Use Paint to add the same activity in several gaps. |
+| Switch between AM, PM and 24 hours. Expand the timeline or choose Vertical for a linear schedule. | Drag across tiles to book time. Use [Paint](docs/USER_GUIDE.md#paint-activities) to repeat an activity across gaps. Pick a Quick Add favorite, search categories or reuse a timed entry. |
 
 **Week** offers vertical and horizontal timelines, Blocks and a task list. Set the number of days separately for desktop and mobile. With [Weekly Tasks](docs/USER_GUIDE.md#checklists-bullets-and-weekly-task-lists) enabled, drag an item from your Weekly Note to the day you want to do it.
 

@@ -609,10 +609,10 @@ Tap free time on the Clock or a timeline for up to 30 minutes, or drag to select
 
 Enable **Show Paint in Blocks** in Categories or use the **Paint** toggle in the Blocks toolbar or View options.
 
-1. Choose **Paint** above the Day or Week Blocks grid. Pick **Work**, **Meeting** or **Break**, reuse a timed entry from the displayed dates, or type a title such as `Write [[Proposal]] #task/work`. If activity colors are enabled and configured, your tags supply the suggested activities in place of the three defaults.
-2. In Mixed mode choose **Task** or **Event**. A diamond marks an event. Category colors and icons match your settings. The divider separates presets from reusable entries. A quick choice reuses the title and type only. Completion, nested items and repeat rules stay with the original entry. Single-format modes use the configured type.
+1. Choose **Paint** above Day or Week Blocks. Pick a [Quick Add favorite](#quick-add-visibility-and-order) or open **Category** to search by name, path or tag. Use the chevrons to browse. Selecting a category sets the brush. It keeps your custom name and task or event type. A blank name uses the category name. With categories off, the presets are Work, Meeting and Break.
+2. To reuse a timed entry from the displayed dates, open the search button and choose **Activities**. Search by title, category or type. A selection restores the title, tags and type without copying completion, block IDs, subtasks or repeat rules. Single-format modes use the configured type. You can also type a title without choosing a category.
 3. Tap a free tile or a dashed gap of at least 10 minutes. Drag in either direction within one day to cover several tiles. On a touchscreen, hold before dragging. The preview stops at the next occupied minute. Release outside the date column or press Escape during a drag to cancel.
-4. Each stroke saves one timed Markdown entry immediately. TaskTime asks before creating a missing Daily Note. **Undo last schedule change** reverses the latest stroke. Choose **×** to stop painting and resume normal editing.
+4. Each stroke saves one timed Markdown entry immediately. TaskTime asks before creating a missing Daily Note. **Undo last schedule change** reverses the latest stroke. Choose **Clear brush** to return to Quick Add on free time while the palette stays open. With categories off, this opens the editor. Choose **×** to stop painting.
 
 For example, a 09:00–09:30 meeting fills the top half of an hourly Week tile. Tap the dashed lower half to paint 09:30–10:00. Both entries remain independently editable. Painting keeps the selected activity in the open pane only.
 
