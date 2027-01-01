@@ -1,4 +1,5 @@
 // macOS integration test. Only the temporary vault receives test notes and plugin settings.
+import { ClassicLevel } from "classic-level";
 import { Script } from "node:vm";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -34,7 +35,8 @@ async function run(provider) {
     mkdirSync(join(plugins, id));
     for (const file of ["main.js", "manifest.json", "styles.css"]) copyFileSync(join(source, file), join(plugins, id, file));
   }
-  json(join(profile, "obsidian.json"), { vaults: { [randomBytes(8).toString("hex")]: { path: vault, ts: Date.now(), open: true } } });
+  const id = randomBytes(8).toString("hex");
+  json(join(profile, "obsidian.json"), { vaults: { [id]: { path: vault, ts: Date.now(), open: true } } });
   json(join(config, "core-plugins.json"), ["file-explorer", "daily-notes"]);
   json(join(config, "daily-notes.json"), { folder: "Days", format: "YYYY-MM-DD" });
   json(join(config, "community-plugins.json"), ["journals", "tasktime", "qa"]);
@@ -54,6 +56,15 @@ async function run(provider) {
     "```tasktime-repeat", "id: meet", "start: 2035-01-01", "frequency: daily", "count: 10",
     "skipped: 2035-01-03", "", "- [ ] 08:00 - 08:30 Review", "  - [ ] Read", "```"
   ].join("\n"));
+  // Pre-authorize only this generated vault in its own brand-new Electron profile.
+  // Chromium prefixes Latin-1 storage keys and values with byte 1.
+  const storage = new ClassicLevel(join(profile, "Local Storage", "leveldb"), { errorIfExists: true });
+  try {
+    await storage.batch([
+      { type: "put", key: "VERSION", value: "1" },
+      { type: "put", key: "_app://obsidian.md\x00\x01enable-plugin-" + id, value: "\x01true" },
+    ]);
+  } finally { await storage.close(); }
   for (const restart of [false, true]) {
     if (restart) {
       rmSync(report);

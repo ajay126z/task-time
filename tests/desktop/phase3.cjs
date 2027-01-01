@@ -699,6 +699,14 @@ module.exports = class DesktopQA extends Plugin {
             phone.onPaneMenu(new Menu(), "more-options");
           }
           assert.equal(versions.size, 3);
+          const previousLayout = t.data.weekLayout;
+          try {
+            for (const [layout, icon] of [["list", "list"], ["vertical", "columns-3"], ["blocks", "layout-grid"]]) {
+              t.data.weekLayout = layout;
+              phone.refresh();
+              assert.ok(phone.mobileLayoutAction.querySelector("svg.lucide-" + icon), "Header icon for " + layout);
+            }
+          } finally { t.data.weekLayout = previousLayout; }
           pass("Native main-pane menu version follows Cycle, Day and Week");
         } finally {
           phone.mode = previousMode;
@@ -1195,6 +1203,53 @@ module.exports = class DesktopQA extends Plugin {
         }
       } finally { Object.assign(t.data, navSettings); fixturePane.remove(); }
       pass("Keyboard navigation and stable toolbar positions from 280 to 1000 pixels");
+      report("Checking Week date selection and shared list controls");
+      {
+        const previous = { ...t.data }, date = view.date, persist = t.persist, weekly = t.getWeeklyTasks;
+        try {
+          t.persist = async () => view.refresh();
+          Object.assign(t.data, { weekDaysShown: 3, enableWeekHorizontal: true, weeklyTasksEnabled: false,
+            showWeekTasks: false, showActivityLegend: true, activityColorsEnabled: true,
+            activityColors: [{ name: "Work", tag: "#work", color: "#4789e6" }] });
+          view.mode = "week";
+          view.selectDate(day(1));
+          for (const layout of ["vertical", "horizontal", "blocks"]) {
+            t.data.weekLayout = layout;
+            view.refresh();
+            const headers = () => navRoot.querySelectorAll('button[aria-label^="Show tasks for "]');
+            assert.equal(headers().length, 3);
+            headers()[1].click();
+            assert.equal(view.mode, "week");
+            assert.equal(view.date, day(2));
+            assert.equal(headers()[1].getAttribute("aria-pressed"), "true");
+            assert.equal(navRoot.querySelectorAll(".tasktime-week-task-day").length, 1);
+            assert.ok(navRoot.querySelector('[aria-label="Open Daily Note for ' + day(2) + '"]'));
+            headers()[2].click();
+            assert.deepEqual(view.displayedDays, [day(1), day(2), day(3)]);
+            navRoot.querySelector('[aria-label="Close day tasks"]').click();
+            assert.ok(!navRoot.querySelector(".tasktime-task-pane"));
+          }
+          t.getWeeklyTasks = () => [{ id: "sample", name: "Weekly #work", start: 0, duration: 0, allDay: true }];
+          Object.assign(t.data, { weeklyTasksEnabled: true, hideWeeklyNoteTasks: false, weekLayout: "list" });
+          view.refresh();
+          const shelf = navRoot.querySelector(".tasktime-weekly-note-tasks");
+          const legend = navRoot.querySelector(".tasktime-activity-legend");
+          assert.ok(legend && legend.compareDocumentPosition(shelf) & 4);
+          assert.ok(!shelf.querySelector("button[aria-expanded]"));
+          navRoot.querySelector('[aria-label="Collapse all tasks"]').click();
+          assert.ok(!navRoot.querySelector(".tasktime-weekly-note-body"));
+          assert.equal(navRoot.querySelectorAll(".tasktime-list-day-body[hidden]").length, 3);
+          navRoot.querySelector('[aria-label="Expand all tasks"]').click();
+          assert.ok(navRoot.querySelector(".tasktime-weekly-note-body"));
+        } finally {
+          t.persist = persist;
+          t.getWeeklyTasks = weekly;
+          Object.assign(t.data, previous);
+          view.mode = "cycle";
+          view.selectDate(date);
+        }
+        pass("Week headers keep the page, list categories precede a single fold control");
+      }
       {
         const previous = { ...t.data }, css = navRoot.style.cssText;
         const divider = () => navRoot.querySelector(".tasktime-divider");

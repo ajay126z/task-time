@@ -21,9 +21,9 @@ import { PlannerTaskLists } from "./planner/task-lists";
 import { updatePeriodNav } from "./planner/period-nav";
 import { movePeriod } from "./planner/period-nav";
 import { paneMenuVersion, populateViewOptions } from "./planner/visibility";
-import { populateHeaderLayouts, renderPlannerToolbar } from "./planner/toolbar";
+import { headerLayout, populateHeaderLayouts, renderPlannerToolbar } from "./planner/toolbar";
 
-import { ItemView, type Menu, WorkspaceLeaf } from "obsidian";
+import { ItemView, type Menu, setIcon, WorkspaceLeaf } from "obsidian";
 import type { Activity, ActivityColor } from "../core/types";
 import { dateKey, formatClock } from "../domain/plan";
 import type TaskTimePlugin from "../main";
@@ -78,9 +78,14 @@ export class TaskTimeView extends ItemView {
     } };
   }
   private get priorityTags() { return effectivePriorityTags(this.plugin.data); }
-  private get showTasks() { return this.mode === "day" ? this.plugin.data.showDayTasks : this.plugin.data.showWeekTasks; }
+  private minimalWeekTasks = false;
+  private get showTasks() {
+    if (this.mode === "day") return this.plugin.data.showDayTasks;
+    return this.minimalBlocks ? this.minimalWeekTasks : this.plugin.data.showWeekTasks;
+  }
   private set showTasks(value: boolean) {
     if (this.mode === "day") this.plugin.data.showDayTasks = value;
+    else if (this.minimalBlocks) this.minimalWeekTasks = value;
     else this.plugin.data.showWeekTasks = value;
   }
   private slicesOpen = false;
@@ -165,6 +170,7 @@ export class TaskTimeView extends ItemView {
       get mode() { return view.mode; }, set mode(value) { view.mode = value; },
       get date() { return view.date; }, set date(value) { view.date = value; },
       get zoom() { return view.zoom; }, set zoom(value) { view.zoom = value; },
+      openWeekTasks: day => view.openWeekTasks(day),
       get showTasks() { return view.showTasks; }, set showTasks(value) { view.showTasks = value; },
       get hideAllDay() { return view.hideAllDay; }, set hideAllDay(value) { view.hideAllDay = value; },
       get weeklyTasksCollapsed() { return view.weeklyTasksCollapsed; }, set weeklyTasksCollapsed(value) { view.weeklyTasksCollapsed = value; },
@@ -253,7 +259,7 @@ export class TaskTimeView extends ItemView {
         if (!this.disposed) this.render();
       });
       this.register(() => this.screen?.close());
-      const action = this.addAction("layout-grid", "Schedule layout", event => openLayout(event));
+      const action = this.addAction(headerLayout(this.renderContext).icon, "Schedule layout", event => openLayout(event));
       const openLayout = mobileMenuTrigger(action, this.contentEl, menu => populateHeaderLayouts(menu, this.renderContext));
       this.mobileLayoutAction = action;
       this.registerEvent(this.app.workspace.on("layout-change", updateHeader));
@@ -378,6 +384,7 @@ export class TaskTimeView extends ItemView {
       this.cycleDisplay.weekClick = undefined;
     }
     if (!this.plugin.data.enableMinimalBlocks) this.minimalBlocks = false;
+    if (!this.minimalBlocks || this.mode !== "week") this.minimalWeekTasks = false;
     this.dayTimelineObserver?.disconnect();
     this.dayTimelineObserver = undefined;
     const root = this.contentEl;
@@ -523,7 +530,7 @@ export class TaskTimeView extends ItemView {
       display.resetPanel = display.reveal = false;
       return;
     }
-    if (this.minimalBlocks) {
+    if (this.minimalBlocks && !this.minimalWeekTasks) {
       const split = root.createDiv({ cls: "tasktime-split tasktime-minimal-blocks" });
       const pane = split.createDiv({ cls: "tasktime-clock-pane tasktime-fill-pane tasktime-calendar-expanded tasktime-vertical-pane" });
       this.renderWeek(pane, nowMin, today, mode === "day");
@@ -541,15 +548,16 @@ export class TaskTimeView extends ItemView {
     ] : [];
 
     if (this.mode === "week") {
-      const weeklyTasks = this.plugin.data.weeklyTasksEnabled && !this.plugin.data.hideWeeklyNoteTasks;
-      if (weeklyTasks && (!side || this.plugin.data.weekLayout === "list")) this.drawWeeklyNoteTasks(root);
-      if (this.plugin.data.weekLayout === "list") {
+      const weeklyTasks = !this.minimalBlocks && data.weeklyTasksEnabled && !data.hideWeeklyNoteTasks;
+      if (!this.minimalBlocks && data.weekLayout === "list") {
         activityLegend(root, dates, Object.fromEntries(dates.map(day => [day, this.plugin.getPlan(day)])),
           enabledActivityColors(data), 0, 1440, this.blockHighlight, showLegend);
         const list = root.createDiv({ cls: "tasktime-task-pane tasktime-week-list-only" });
         this.drawWeekList(list, nowMin, today); list.scrollTop = listScroll;
       } else {
+        if (weeklyTasks && !side) this.drawWeeklyNoteTasks(root);
         const split = root.createDiv({ cls: "tasktime-split tasktime-week-split" });
+        if (this.minimalBlocks) split.addClass("tasktime-minimal-blocks");
         const upper = split.createDiv({ cls: "tasktime-clock-pane" });
 
         if (this.showTasks) {
@@ -557,7 +565,8 @@ export class TaskTimeView extends ItemView {
           const lower = split.createDiv({ cls: "tasktime-task-pane" });
           this.resizePanes(split, upper, divider, lower, true);
           if (side && weeklyTasks) this.drawWeeklyNoteTasks(lower);
-          this.drawWeekList(lower, nowMin, today);
+          const day = dates.includes(this.date) ? this.date : dates[0];
+          new PlannerTaskLists(this.renderContext).drawSelectedDay(lower, day, nowMin, today);
           lower.scrollTop = listScroll;
         } else {
           upper.classList.add("tasktime-fill-pane");
@@ -620,6 +629,20 @@ export class TaskTimeView extends ItemView {
     else resizePlannerPanes(this.renderContext, split, upper, divider, lower, weekly);
   }
 
+  private openWeekTasks(day: string) {
+    const days = this.displayedDays;
+    if (this.mode !== "week" || this.busy || !days.includes(day)) return;
+    // A short page can straddle two weeks. Selecting a header must not page the grid.
+    if (weekStep(this.plugin.data) < 7) this.weekPageStart = days[0];
+    this.date = day;
+    this.captureSpan = undefined;
+    this.half = null;
+    const opening = !this.showTasks;
+    this.showTasks = true;
+    this.render();
+    if (opening && !this.minimalBlocks) void this.plugin.persist();
+  }
+
   private selectDate(date: string, selection?: "day" | "week") {
     if (this.mode === "cycle") {
       this.cycleDisplay.selection = selection;
@@ -673,6 +696,15 @@ export class TaskTimeView extends ItemView {
   private drawNav(root: HTMLElement, isToday: boolean) {
     this.headerInUse = this.hasMobileHeader();
     const context = this.renderContext;
+    if (this.mobileLayoutAction) {
+      const { icon, name } = headerLayout(context);
+      const action = this.mobileLayoutAction;
+      if (action.getAttribute("data-tt-layout-icon") !== icon) {
+        setIcon(action, icon);
+        action.setAttribute("data-tt-layout-icon", icon);
+      }
+      action.setAttribute("aria-label", this.insights.open ? name : "Schedule layout · " + name);
+    }
     renderPlannerToolbar(context, root, isToday, this.headerInUse);
     if (this.headerInUse && root.ownerDocument.body.classList.contains("has-native-chrome")) {
       // Native chrome caches the three-dot menu by view type and version. TaskTime

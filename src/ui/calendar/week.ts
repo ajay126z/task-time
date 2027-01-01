@@ -84,6 +84,7 @@ export interface WeekViewOptions extends Partial<ActivityDisplay> {
   onNew(date: string, start: number, duration: number): void;
   onCopy?(from: string, id: string, to: string, start: number): void;
   onMove(from: string, id: string, to: string, start: number, duration: number): void;
+  taskDay?: string;
   onOpenDay(date: string): void;
   onBusy(busy: boolean): void;
 }
@@ -133,7 +134,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
     const targets = new Map<string, { scroll: HTMLElement; track: HTMLElement }>();
     for (const day of o.days) {
       const row = wrap.createDiv({ cls: "tasktime-week-row" + weekendClass(day) });
-      row.createEl("button", { cls: `tasktime-week-horizontal-label${day === o.todayKey ? " is-today" : ""}`, text: `${weekdayName(day)} ${moment(parseKey(day)).format("D MMM")}` }).onclick = () => o.onOpenDay(day);
+      row.createEl("button", { attr: { "aria-label": "Show tasks for " + day, "aria-pressed": String(o.taskDay === day) }, cls: `tasktime-week-horizontal-label${day === o.todayKey ? " is-today" : ""}`, text: `${weekdayName(day)} ${moment(parseKey(day)).format("D MMM")}` }).onclick = () => o.onOpenDay(day);
       if (!o.hideAllDay) {
         const allDay = row.createDiv({ cls: "tasktime-week-horizontal-allday" });
         o.renderAllDay?.(allDay, day, compact ? "count" : undefined);
@@ -196,11 +197,11 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
     head.createDiv({ cls: "tasktime-week-gutter" }).style.flexBasis = gutterWidth;
     for (const day of o.days) {
       const isToday = day === o.todayKey;
-      const cell = head.createEl("button", { attr: { type: "button", "aria-label": "Open " + day }, cls: `tasktime-week-day${isToday ? " is-today" : ""}${weekendClass(day)}` });
+      const cell = head.createEl("button", { attr: { type: "button", "aria-label": "Show tasks for " + day, "aria-pressed": String(o.taskDay === day) }, cls: `tasktime-week-day${isToday ? " is-today" : ""}${weekendClass(day)}` });
       cell.createSpan({ cls: "tasktime-week-dow", text: weekdayName(day) });
       const date = cell.createSpan({ cls: "tasktime-week-date", text: moment(parseKey(day)).format("D") });
       date.createSpan({ cls: "tasktime-week-month", text: " " + moment(parseKey(day)).format("MMM") });
-      cell.title = "Open this day";
+      cell.title = "Show tasks for " + day;
       cell.onclick = () => o.onOpenDay(day);
     }
   }

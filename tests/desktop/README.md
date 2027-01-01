@@ -9,13 +9,13 @@ node tests/desktop/run.mjs "/path/to/vault/.obsidian/plugins/journals"
 
 The runner launches two temporary Obsidian profiles in sequence, one for Daily Notes and one for Journals. It copies only the three plugin release files from each plugin and supplies synthetic notes and settings. It requires no CLI and does not change the CLI preference. The test plugin runs only when the vault path matches the temporary directory assigned at launch.
 
-Keep the desktop session available. If Obsidian presents a startup prompt, verify that it belongs to the generated TestVault before proceeding. If no plugin startup signal arrives within 25 seconds, the runner closes and reopens the same temporary profile once. It never retries after a test has started. The runner waits up to four minutes on the retry and reports the last stage it reached. It closes only the child process it launched. It removes successful profiles and prints the temporary directory for diagnosing failures.
+Keep the desktop session available. Before launching Obsidian, the runner uses the development dependency `classic-level` to initialize plugin consent for the random vault ID in each new, disposable Electron profile. Only the copied Journals and TaskTime releases and the generated QA plugin are enabled. The runner refuses an existing storage database and never changes the regular Obsidian profile. This storage format is specific to the desktop host. If a future version prompts, check that it identifies the generated TestVault. If no plugin startup signal arrives within 25 seconds, the runner closes and reopens the same temporary profile once. It never retries after a test has started. The runner waits up to four minutes on the retry and reports the last stage it reached. It closes only the child process it launched. It removes successful profiles and prints the temporary directory for diagnosing failures.
 
 The editor checks cover disclosure, title and subtask keyboard handling, suggestion acceptance, category shortcuts, inline validation, duplicate submission, simulated write failure and retry, duration presets, custom minutes, midnight, all-day switching, task defaults, explicit event selection and a saved 45-minute task.
 
 The time strip checks cover compact height, expanded charts and fitting across all periods. Focus checks cover the countdown ring, task completion and waiting for tomorrow’s entry.
 
-The calendar checks measure overlap separation in both orientations, day column alignment, sticky headers, equal row heights and joins between consecutive rectangular blocks.
+The Week checks cover date selection without paging, the selected-day pane, shared Weekly Tasks folding, category strip order and mobile header icons. The calendar checks measure overlap separation in both orientations, day column alignment, sticky headers, equal row heights and joins between consecutive rectangular blocks.
 
 The appearance checks exercise category chips, task checkboxes, event diamonds, checklist disclosure and progress, wiki link aliases, and tooltip dismissal and suppression while dragging.
 

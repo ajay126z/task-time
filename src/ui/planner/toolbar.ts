@@ -157,6 +157,11 @@ function renderLayout(context: ToolbarContext, views: HTMLElement, mobile: boole
   layout.onchange = () => choose(layout.value as keyof typeof layouts);
 }
 
+export function headerLayout(context: ToolbarContext) {
+  if (context.insights?.open) return { icon: "x", name: "Close time insights" };
+  return layouts[layoutChoices(context).selected];
+}
+
 export function populateHeaderLayouts(menu: Menu, context: ToolbarContext) {
   const insights = context.insights;
   if (insights?.open) {

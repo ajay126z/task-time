@@ -3627,3 +3627,17 @@ text.tt-clock-symbol { text-anchor: middle; dominant-baseline: central; font-siz
 .is-mobile .tasktime-mobile-setting .setting-item-control > output {
   font-size: var(--font-ui-small); font-variant-numeric: tabular-nums; min-width: 4ch; text-align: end;
 }
+
+/* The Week calendar keeps its selected date visible above that day's tasks. */
+.tasktime-view :is(.tasktime-week-day, .tasktime-week-horizontal-label)[aria-pressed="true"] {
+  box-shadow: inset 0 -3px var(--interactive-accent); background-color: var(--background-modifier-hover);
+}
+.tasktime-view .tasktime-selected-day > .tasktime-task-list-header {
+  position: sticky; top: 0; z-index: 2; background: var(--background-primary);
+}
+.tasktime-view .tasktime-selected-title { flex: 1 0 max-content; }
+.tasktime-view .tasktime-selected-actions { display: flex; align-items: center; margin-inline-start: auto; }
+.is-mobile .tasktime-view :is(.tasktime-selected-day > .tasktime-task-list-header, .tasktime-week-list-heading) button {
+  min-width: 44px; min-height: 44px;
+}
+.tasktime-view .tasktime-week-list-only .tasktime-weekly-note-body { max-height: none; overflow: visible; }

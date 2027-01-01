@@ -272,7 +272,7 @@ it("keeps pane actions and switches between mobile header and local controls", (
   let location = workspace.rootSplit;
   let visible = false;
   Object.assign(view, { contentEl: root, date: "2026-12-09", app: { workspace }, leaf: { getRoot: () => location },
-    mobileLayoutAction: { getClientRects: () => visible ? [{}] : [] }, screen });
+    mobileLayoutAction: Object.assign(new Node(), { getClientRects: () => visible ? [{}] : [] }), screen });
   const check = (inline: boolean, sidebar = false) => {
     view.refresh();
     expect(!!root.querySelector(".tasktime-layout-picker")).toBe(inline);
@@ -454,10 +454,10 @@ it("shows nested items below day calendars and in weekly lists, routing actions 
     data.dayLayout = layout; view.refresh();
     expect(root.querySelectorAll(".tasktime-child")).toHaveLength(2);
   }
-  Object.assign(view, { mode: "week", showTasks: true, date: "2026-12-07" });
+  Object.assign(view, { mode: "week", showTasks: true, date: "2026-12-09" });
   for (const layout of ["horizontal", "vertical", "list"] as const) {
     vi.clearAllMocks(); data.weekLayout = layout; view.refresh();
-    expect(root.querySelectorAll(".tasktime-week-task-day")).toHaveLength(7);
+    expect(root.querySelectorAll(".tasktime-week-task-day")).toHaveLength(layout === "list" ? 7 : 1);
     expect(root.querySelectorAll(".tasktime-child")).toHaveLength(2);
     expect(drawWeek).toHaveBeenCalledTimes(layout === "list" ? 0 : 1);
     const checklist = root.querySelector(".tasktime-children")!;
@@ -964,7 +964,7 @@ it("uses the same visible dates in every Week layout and defaults Add task to a 
     data.weekLayout = layout;
     view.refresh();
     if (layout !== "list") expect(vi.mocked(drawWeek).mock.lastCall![1]).toMatchObject({ days, shadeWeekends: true });
-    expect(root.querySelectorAll(".tasktime-task-list-add").map(n => n.attrs["aria-label"])).toEqual(days.map(day => "Add task for " + day));
+    expect(root.querySelectorAll(".tasktime-task-list-add").map(n => n.attrs["aria-label"])).toEqual((layout === "list" ? days : [days[0]]).map(day => "Add task for " + day));
     expect(root.querySelectorAll(".tasktime-weekend")).toHaveLength(0);
     expect(root.querySelector(".tasktime-date-picker")!.value).toBe(days[0]);
     root.querySelector(".tasktime-add")!.onclick!();
@@ -1485,7 +1485,7 @@ it("uses the device Week length across calendars, lists, Add task and Time Block
         data.weekLayout = layout;
         view.refresh();
         if (layout !== "list") expect(vi.mocked(drawWeek).mock.lastCall![1].days).toHaveLength(count);
-        expect(root.querySelectorAll(".tasktime-week-task-day")).toHaveLength(count);
+        expect(root.querySelectorAll(".tasktime-week-task-day")).toHaveLength(layout === "list" ? count : 1);
         expect(root.querySelector(".tasktime-block-ordinal")?.textContent).toBe(`0/${count * 24} blocks`);
         root.querySelector(".tasktime-add")!.onclick!();
         expect(plugin.openTaskFromList).toHaveBeenLastCalledWith(mobile ? "2099-12-07" : "2099-12-11");
@@ -1507,7 +1507,9 @@ it.each(["vertical", "horizontal", "list"] as const)("pages three days without g
   const picker = () => root.querySelector(".tasktime-date-picker")!;
   const check = (days: string[]) => {
     expect(picker().value).toBe(days[0]);
-    expect(root.querySelectorAll(".tasktime-task-list-add").map(n => n.attrs["aria-label"])).toEqual(days.map(day => "Add task for " + day));
+    const current = (view as unknown as { date: string }).date;
+    const listed = layout === "list" ? days : [days.includes(current) ? current : days[0]];
+    expect(root.querySelectorAll(".tasktime-task-list-add").map(n => n.attrs["aria-label"])).toEqual(listed.map(day => "Add task for " + day));
     if (layout !== "list") expect(vi.mocked(drawWeek).mock.lastCall![1].days).toEqual(days);
   };
   check(["2026-12-28", "2026-12-29", "2026-12-30"]);
@@ -1848,7 +1850,7 @@ it("refreshes cached native main-pane options on Cycle, Day and Week switches", 
   const classes = new Set(["is-mobile", "has-native-chrome"]);
   Object.assign(root.ownerDocument, { body: { classList: { contains: (name: string) => classes.has(name) } } });
   Object.assign(view, { app: { workspace }, leaf: { getRoot: () => workspace.rootSplit },
-    mobileLayoutAction: {}, moreButton: { setMenuVersion } });
+    mobileLayoutAction: new Node(), moreButton: { setMenuVersion } });
   let cached: string | undefined;
   const open = () => {
     const version = setMenuVersion.mock.calls.at(-1)?.[0] as string;
@@ -2762,4 +2764,35 @@ it("expands parent comparisons into individual subcategories and direct bookings
   expect(root.querySelector(".tasktime-insight-list")!.all().map(n => n.textContent)).toContain("Sync · Calls");
   control("insight-row-0").onclick!();
   expect(control("insight-row-1")).toBeUndefined();
+});
+
+it.each(["vertical", "horizontal", "blocks", "minimal"] as const)("opens one date on a cross-week page without leaving %s", layout => {
+  vi.stubGlobal("document", { activeElement: null });
+  const data = configuration({ enableWeekHorizontal: true, enableMinimalBlocks: true, weekLayout: layout === "minimal" ? "list" : layout, weekDaysShown: 3 });
+  const plugin = { data, getPlan: () => [], getAllDay: () => [], openDailyNote: vi.fn(), openTaskFromList: vi.fn(),
+    syncDays: vi.fn(), syncDay: vi.fn(), persist: vi.fn() };
+  const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+  const days = ["2027-01-03", "2027-01-04", "2027-01-05"];
+  Object.assign(view, { contentEl: root, mode: "week", date: days[0], weekPageStart: days[0], minimalBlocks: layout === "minimal" });
+  const grid = () => vi.mocked(drawWeek).mock.lastCall![1];
+  const click = (label: string) => root.all().find(n => n.attrs["aria-label"] === label)!.onclick!();
+  view.refresh();
+  grid().onOpenDay(days[1]);
+  expect(grid()).toMatchObject({ days, taskDay: days[1] });
+  expect(root.querySelectorAll(".tasktime-selected-day")).toHaveLength(1);
+  expect(root.querySelector(".tasktime-week-task-list")).toBeNull();
+  click("Open Daily Note for " + days[1]);
+  expect(plugin.openDailyNote).toHaveBeenCalledWith(days[1]);
+  grid().onOpenDay(days[2]);
+  click("Add task for " + days[2]);
+  expect(plugin.openTaskFromList).toHaveBeenCalledWith(days[2]);
+  click("Close day tasks");
+  expect(grid().days).toEqual(days);
+  expect(root.querySelector(".tasktime-task-pane")).toBeNull();
+  expect(data.showWeekTasks).toBe(false);
+  grid().onOpenDay(days[1]);
+  click("Open day " + days[1]);
+  expect(view).toMatchObject({ mode: "day", date: days[1], minimalBlocks: false });
+  expect(data.showDayTasks).toBe(false);
+  if (layout === "minimal") expect(plugin.persist).not.toHaveBeenCalled();
 });

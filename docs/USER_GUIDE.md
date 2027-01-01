@@ -297,7 +297,7 @@ Use the **Day**, **Week** and optional **Cycle** buttons to switch views. The ar
 
 - A red marker shows the current time on the clock and timelines. Vertical entries reveal more detail as you zoom in. Hover over a short entry to see its full details.
 - If a note already contains overlapping entries, vertical timelines show them side by side and horizontal timelines stack them. TaskTime still checks for conflicts when scheduling.
-- In Week, select a day header to open that date. Headers and the horizontal time ruler stay visible while you scroll. Long all-day lists scroll inside their rows.
+- In Week, select a date header to see just that day’s tasks alongside the calendar. Tap another date to switch days without moving the calendar. Headers and the horizontal time ruler stay visible while you scroll. Long all-day lists scroll inside their rows.
 - In Blocks, consecutive rectangles for the same activity connect visually by default. Each block still opens its original note entry. Week progress fills from top to bottom, and Day progress fills from left to right.
 - Cycle task lists show wiki link aliases. The highlighted agenda heading follows the selected date as you scroll a continuous agenda.
 
@@ -407,7 +407,7 @@ In **Settings → TaskTime → Appearance → Desktop view options**, choose how
 
 Open **View options** with the eye icon. A checkmark shows what is active. Select an item to toggle it. The menu includes only options available in the current layout, such as Weekly Tasks, All-day tasks, Tasks list, Day hours only and Time blocks. When no options apply, the eye is hidden. Open note and Add task stay on the toolbar when available.
 
-Use the layout selector beside the view buttons to switch Day or Week layouts. The timer shows or hides hours outside the configured range, the sun toggles all-day tasks and the checklist toggles the task pane. Week’s Tasks list layout keeps the all-day toggle and the optional Weekly Tasks toggle. The document icon immediately before **Add task** opens the selected Daily Note in Day and Cycle. In Week it opens the Weekly Note when Weekly Tasks is enabled. Hover over an icon for its label.
+Use the layout selector beside the view buttons to switch Day or Week layouts. The mobile header uses the icon for the selected layout. The timer shows or hides hours outside the configured range, the sun toggles all-day tasks and the checklist toggles the task pane. Week’s Tasks list layout keeps the all-day toggle and the optional Weekly Tasks toggle. The document icon immediately before **Add task** opens the selected Daily Note in Day and Cycle. In Week it opens the Weekly Note when Weekly Tasks is enabled. Hover over an icon for its label.
 
 - Day layouts: Clock with a collapsible horizontal timeline, Vertical and Blocks. Click the **Timeline** header beneath the clock to collapse or expand it; both displays edit the same daily tasks.
 - Week layouts: Vertical, Horizontal, Blocks and Tasks list.
@@ -824,7 +824,9 @@ All-day Schedule buttons use the same compact size in Day and Week views.
 
 Day and Week calendars hide their task-list pane by default. Toggle **Tasks list** in the mobile menu or use **Show tasks list** and **Hide tasks list** in the desktop toolbar. Day and Week remember separate visibility preferences across Obsidian restarts. These are plugin configuration, not task metadata. The explicit Week / Tasks list layout remains available.
 
-Day and Week calendars can show a separate task panel. Week / Tasks list uses the full pane without a divider. Cycle has an optional details panel.
+In a Week calendar, tap a date to open its task panel. The document button opens that date’s existing Daily Note, the calendar button takes you to Day, **+** adds a task for that date and **×** closes the panel. The selected date stays highlighted while the panel is open. In Minimal Blocks the panel is temporary.
+
+Choose **Week → Tasks list** for the full page of dates without a divider. The category strip sits above the week heading. The button beside the heading folds or expands Weekly Tasks and all displayed days together. Each day still has its own disclosure arrow.
 
 On desktop, choose **Settings → TaskTime → Appearance → Task panel position**. **Automatic** puts the panel on the right when the planner is at least 900 px wide. **Left** and **Right** work from 700 px. Narrower panes and mobile use the bottom layout. Choose **Bottom** to keep that layout at any width.
 
@@ -1141,7 +1143,7 @@ Edits are serialized and re-read the source and destination. Changed or ambiguou
 
 ## Weekly Tasks (optional)
 
-When Weekly Tasks is enabled, choose **View options → Weekly Tasks** or use the calendar-check button beside the sun to show or hide the section in any Week layout. The sidebar and main pane share this choice, and TaskTime remembers it across restarts. The section heading still folds just the task rows. Show the section again to drop tasks there or add a weekly task.
+When Weekly Tasks is enabled, choose **View options → Weekly Tasks** or use the calendar-check button beside the sun to show or hide the section in any Week layout. The sidebar and main pane share this choice, and TaskTime remembers it across restarts. In calendars, the Weekly Tasks heading folds its own rows. In **Week → Tasks list**, use the shared control beside the week heading. Show the section again to drop tasks there or add a weekly task.
 
 Enable **Settings → TaskTime → Notes and storage → Enable Weekly Tasks**, then check **Integrations → Note source**. This one setting applies to daily and weekly notes. **Daily Notes / Periodic Notes** uses Periodic Notes or Calendar for weekly notes. With **Journals**, choose a **Daily journal** and a **Weekly journal**. If an older setup used different sources, TaskTime keeps the daily source and remembers both journal names. Existing notes stay in place.
 
