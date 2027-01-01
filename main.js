@@ -9051,6 +9051,17 @@ function drawTimeline(parent, o) {
 
 // src/ui/calendar/week.ts
 var WEEK_HOUR_PX = 44;
+function weekCorner(parent, cls, tasks, fallback = "") {
+  if (!tasks) return parent.createDiv({ cls, text: fallback });
+  const label = "Show all tasks for week " + tasks.number;
+  const button = parent.createEl("button", {
+    cls: cls + " tasktime-week-number",
+    text: "W" + String(tasks.number).padStart(2, "0"),
+    attr: { type: "button", "aria-label": label, title: label, "aria-pressed": String(tasks.selected) }
+  });
+  button.onclick = tasks.open;
+  return button;
+}
 function drawWeek(root, o) {
   var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o;
   const { from, to } = visibleHours(o.hours);
@@ -9077,7 +9088,7 @@ function drawWeek(root, o) {
     const width = (to - from) * pxPerMin;
     wrap2.style.setProperty("--tasktime-week-time-width", `${width}px`);
     const heading2 = wrap2.createDiv({ cls: "tasktime-week-horizontal-heading" });
-    const label = heading2.createDiv({ cls: "tasktime-week-horizontal-label", text: "Day" });
+    const label = weekCorner(heading2, "tasktime-week-horizontal-label", o.weekTasks, "Day");
     const fixed = o.hideAllDay ? label : heading2.createDiv({ cls: "tasktime-week-horizontal-allday", text: "All-day" });
     const containsTime = (x, y) => {
       if (!wrap2.clientWidth) return true;
@@ -9168,7 +9179,7 @@ function drawWeek(root, o) {
   root.classList.add("tasktime-has-week");
   if ((_f = o.showDayHeaders) != null ? _f : o.days.length > 1) {
     const head = wrap.createDiv({ cls: "tasktime-week-head" });
-    head.createDiv({ cls: "tasktime-week-gutter" }).style.flexBasis = gutterWidth;
+    weekCorner(head, "tasktime-week-gutter", o.weekTasks).style.flexBasis = gutterWidth;
     for (const day of o.days) {
       const isToday = day === o.todayKey;
       const cell = head.createEl("button", { attr: { type: "button", "aria-label": "Show tasks for " + day, "aria-pressed": String(o.taskDay === day) }, cls: `tasktime-week-day${isToday ? " is-today" : ""}${weekendClass(day)}` });
@@ -13873,7 +13884,12 @@ var PlannerCalendarBindings = class {
       onNew: create,
       onCopy: (from, id, to, start) => void this.context.plugin.copyActivity(from, id, to, start),
       onMove: (from, id, to, start, duration2) => void this.context.plugin.moveActivityToDay(from, id, to, start, duration2),
-      taskDay: !singleDay && this.context.showTasks ? days.includes(this.context.date) ? this.context.date : days[0] : void 0,
+      weekTasks: singleDay ? void 0 : {
+        number: weekNumber(days[0], plugin.data.weekStartsOn).week,
+        selected: this.context.groupedWeekTasks,
+        open: () => this.context.openWeekTasks()
+      },
+      taskDay: !singleDay && this.context.showTasks && !this.context.groupedWeekTasks ? days.includes(this.context.date) ? this.context.date : days[0] : void 0,
       onOpenDay: (date) => this.context.openWeekTasks(date),
       onBusy: (busy) => {
         this.context.busy = busy;
@@ -14343,16 +14359,20 @@ var PlannerTaskLists = class {
       this.context.selectDate(day);
     });
     iconButton(actions, "plus", "Add task for " + day, () => plugin.openTaskFromList(day)).addClass("tasktime-task-list-add");
-    iconButton(actions, "x", "Close day tasks", () => {
-      var _a;
-      this.context.showTasks = false;
-      this.context.render();
-      if (!this.context.minimalBlocks) void plugin.persist();
-      (_a = this.context.contentEl.querySelector('[aria-label="Show tasks for ' + day + '"]')) == null ? void 0 : _a.focus({ preventScroll: true });
-    });
+    this.closePaneButton(actions, day);
     this.bindDayListTarget(group, day);
     this.drawAllDay(group, day);
     this.drawList(group, plan, day === today ? nowMin : null, day);
+  }
+  closePaneButton(parent, day) {
+    iconButton(parent, "x", day ? "Close day tasks" : "Close week tasks", () => {
+      var _a;
+      this.context.showTasks = false;
+      this.context.render();
+      if (!this.context.minimalBlocks) void this.context.plugin.persist();
+      const selector = day ? '[aria-label="Show tasks for ' + day + '"]' : ".tasktime-week-number";
+      (_a = this.context.contentEl.querySelector(selector)) == null ? void 0 : _a.focus({ preventScroll: true });
+    });
   }
   drawWeekList(root, nowMin, today, panelHeader) {
     const section = root.createDiv({ cls: "tasktime-week-task-list" });
@@ -14374,6 +14394,7 @@ var PlannerTaskLists = class {
         this.context.render();
       } else update();
     }, false) : void 0;
+    if (!panelHeader && this.context.groupedWeekTasks) this.closePaneButton(header);
     function update() {
       if (toggleAll) {
         const expand = allFolded();
@@ -14795,7 +14816,7 @@ function visibilityOptions(context, parent) {
     if (blocks && !context.minimalBlocks) (_c = add("Paint", "paintbrush", data.showPaintButton, () => {
       data.showPaintButton = !data.showPaintButton;
     })) == null ? void 0 : _c.addClass("tasktime-quick-toggle");
-    add("Tasks list", "list-checks", context.showTasks, () => {
+    if (mode !== "week" || parent) add("Tasks list", "list-checks", context.showTasks, () => {
       context.showTasks = !context.showTasks;
     });
   }
@@ -15878,6 +15899,7 @@ var TaskTimeView = class extends import_obsidian38.ItemView {
     this.collapsedSchedules = /* @__PURE__ */ new Set();
     this.collapsedAllDay = /* @__PURE__ */ new Set();
     this.collapsedChecklists = /* @__PURE__ */ new Set();
+    this.groupedWeekTasks = false;
     this.minimalWeekTasks = false;
     this.slicesOpen = false;
     this.blockDetails = { day: false, week: false };
@@ -16016,6 +16038,9 @@ var TaskTimeView = class extends import_obsidian38.ItemView {
       },
       set zoom(value) {
         view.zoom = value;
+      },
+      get groupedWeekTasks() {
+        return view.groupedWeekTasks;
       },
       openWeekTasks: (day) => view.openWeekTasks(day),
       get showTasks() {
@@ -16351,6 +16376,9 @@ var TaskTimeView = class extends import_obsidian38.ItemView {
     }
     if (!this.plugin.data.enableMinimalBlocks) this.minimalBlocks = false;
     if (!this.minimalBlocks || this.mode !== "week") this.minimalWeekTasks = false;
+    if (this.mode !== "week" || !this.showTasks || !this.minimalBlocks && this.plugin.data.weekLayout === "list") {
+      this.groupedWeekTasks = false;
+    }
     (_b = this.dayTimelineObserver) == null ? void 0 : _b.disconnect();
     this.dayTimelineObserver = void 0;
     const root = this.contentEl;
@@ -16513,7 +16541,7 @@ var TaskTimeView = class extends import_obsidian38.ItemView {
       ...this.mode === "week" && data.weeklyTasksEnabled && !data.hideWeeklyNoteTasks ? this.plugin.getWeeklyTasks(weekStart(dates2[0], data.weekStartsOn)) : []
     ] : [];
     if (this.mode === "week") {
-      const weeklyTasks = !this.minimalBlocks && data.weeklyTasksEnabled && !data.hideWeeklyNoteTasks;
+      const weeklyTasks = !this.groupedWeekTasks && !this.minimalBlocks && data.weeklyTasksEnabled && !data.hideWeeklyNoteTasks;
       if (!this.minimalBlocks && data.weekLayout === "list") {
         activityLegend(
           root,
@@ -16538,8 +16566,9 @@ var TaskTimeView = class extends import_obsidian38.ItemView {
           const lower = split2.createDiv({ cls: "tasktime-task-pane" });
           this.resizePanes(split2, upper2, divider, lower, true);
           if (side && weeklyTasks) this.drawWeeklyNoteTasks(lower);
-          const day = dates2.includes(this.date) ? this.date : dates2[0];
-          new PlannerTaskLists(this.renderContext).drawSelectedDay(lower, day, nowMin, today);
+          const lists = new PlannerTaskLists(this.renderContext);
+          if (this.groupedWeekTasks) lists.drawWeekList(lower, nowMin, today);
+          else lists.drawSelectedDay(lower, dates2.includes(this.date) ? this.date : dates2[0], nowMin, today);
           lower.scrollTop = listScroll;
         } else {
           upper2.classList.add("tasktime-fill-pane");
@@ -16613,9 +16642,15 @@ var TaskTimeView = class extends import_obsidian38.ItemView {
   }
   openWeekTasks(day) {
     const days = this.displayedDays;
-    if (this.mode !== "week" || this.busy || !days.includes(day)) return;
+    if (this.mode !== "week" || this.busy || day !== void 0 && !days.includes(day)) return;
     if (weekStep(this.plugin.data) < 7) this.weekPageStart = days[0];
-    this.date = day;
+    const grouped = day === void 0;
+    if (this.groupedWeekTasks !== grouped) {
+      const pane = this.contentEl.querySelector(".tasktime-task-pane");
+      if (pane) pane.scrollTop = 0;
+    }
+    this.groupedWeekTasks = grouped;
+    if (day !== void 0) this.date = day;
     this.captureSpan = void 0;
     this.half = null;
     const opening = !this.showTasks;

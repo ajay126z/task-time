@@ -1218,6 +1218,16 @@ module.exports = class DesktopQA extends Plugin {
             view.refresh();
             const headers = () => navRoot.querySelectorAll('button[aria-label^="Show tasks for "]');
             assert.equal(headers().length, 3);
+            const corner = () => navRoot.querySelector(".tasktime-week-number");
+            assert.match(corner().textContent, /^W[0-9]{2}$/);
+            assert.ok(corner().scrollWidth <= corner().clientWidth);
+            corner().click();
+            assert.equal(corner().getAttribute("aria-pressed"), "true");
+            assert.equal(navRoot.querySelectorAll(".tasktime-week-task-day").length, 3);
+            assert.ok(navRoot.querySelector(".tasktime-divider"));
+            navRoot.querySelector('[aria-label="Close week tasks"]').click();
+            assert.equal(navRoot.ownerDocument.activeElement, corner());
+            corner().click();
             headers()[1].click();
             assert.equal(view.mode, "week");
             assert.equal(view.date, day(2));
@@ -1230,7 +1240,13 @@ module.exports = class DesktopQA extends Plugin {
             assert.ok(!navRoot.querySelector(".tasktime-task-pane"));
           }
           t.getWeeklyTasks = () => [{ id: "sample", name: "Weekly #work", start: 0, duration: 0, allDay: true }];
-          Object.assign(t.data, { weeklyTasksEnabled: true, hideWeeklyNoteTasks: false, weekLayout: "list" });
+          Object.assign(t.data, { weeklyTasksEnabled: true, hideWeeklyNoteTasks: false });
+          view.refresh();
+          navRoot.querySelector(".tasktime-week-number").click();
+          assert.equal(navRoot.querySelectorAll(".tasktime-weekly-note-tasks").length, 1);
+          assert.ok(navRoot.querySelector(".tasktime-week-task-list .tasktime-weekly-note-tasks"));
+          navRoot.querySelector('[aria-label="Close week tasks"]').click();
+          t.data.weekLayout = "list";
           view.refresh();
           const shelf = navRoot.querySelector(".tasktime-weekly-note-tasks");
           const legend = navRoot.querySelector(".tasktime-activity-legend");
@@ -2085,7 +2101,7 @@ module.exports = class DesktopQA extends Plugin {
           assert.ok(a.width && a.height && b.width && b.height, mode);
           assert.ok(vertical ? a.right <= b.left : a.bottom <= b.top, mode);
           if (mode === "week-vertical") {
-            const headers = root.querySelectorAll(".tasktime-week-head button");
+            const headers = root.querySelectorAll(".tasktime-week-head .tasktime-week-day");
             const cols = root.querySelectorAll(".tasktime-week-col");
             assert.equal(headers.length, cols.length);
             headers.forEach((cell, i) => assert.ok(Math.abs(cell.getBoundingClientRect().left - cols[i].getBoundingClientRect().left) < 2));

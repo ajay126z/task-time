@@ -1,7 +1,7 @@
 import { activityDisplay } from "../../core/config";
 import { mobileUI } from "../mobile";
 import { pickCategory } from "./category-picker";
-import { weeklyKey, weekStart } from "../../domain/weekly";
+import { weeklyKey, weekNumber, weekStart } from "../../domain/weekly";
 import { enabledActivityColors, legendKey } from "../activity-tint";
 import { paintPalette, saveStroke } from "./paint-palette";
 import { activeDayHours, visibleHours } from "../../domain/hours";
@@ -12,7 +12,7 @@ import { drawDial } from "../calendar/dial";
 import { drawTimeline } from "../calendar/timeline";
 import { WEEK_HOUR_PX, drawWeek } from "../calendar/week";
 import type { PlannerContext } from "./context";
-type CalendarContext = Pick<PlannerContext, "openWeekTasks" | "showTasks" | "minimalBlocks" | "brush" | "clockActivities" | "blockHighlight" | "displayedDays" | "date" | "plugin" | "zoom" | "captureSpan" | "priorityTags" | "hideAllDay" | "expandedAllDay" | "childDisclosure" | "drawAllDay" | "previewCapture" | "focusCapture" | "mode" | "selectDate" | "busy" | "dirty" | "render" | "horizontalWeekScroll" | "horizontalWeekTop" | "focusNow" | "weekScroll" | "half" | "contentEl" | "dialScroll" | "dayTimelineObserver" | "centerTimeline" | "tlScroll" | "positionTimeline">;
+type CalendarContext = Pick<PlannerContext, "groupedWeekTasks" | "openWeekTasks" | "showTasks" | "minimalBlocks" | "brush" | "clockActivities" | "blockHighlight" | "displayedDays" | "date" | "plugin" | "zoom" | "captureSpan" | "priorityTags" | "hideAllDay" | "expandedAllDay" | "childDisclosure" | "drawAllDay" | "previewCapture" | "focusCapture" | "mode" | "selectDate" | "busy" | "dirty" | "render" | "horizontalWeekScroll" | "horizontalWeekTop" | "focusNow" | "weekScroll" | "half" | "contentEl" | "dialScroll" | "dayTimelineObserver" | "centerTimeline" | "tlScroll" | "positionTimeline">;
 
 /** Adapts view state and plugin actions to the calendar renderers and restores scroll. */
 export class PlannerCalendarBindings {
@@ -89,7 +89,12 @@ export class PlannerCalendarBindings {
       onCopy: (from, id, to, start) => void this.context.plugin.copyActivity(from, id, to, start),
       onMove: (from, id, to, start, duration) =>
         void this.context.plugin.moveActivityToDay(from, id, to, start, duration),
-      taskDay: !singleDay && this.context.showTasks ? (days.includes(this.context.date) ? this.context.date : days[0]) : undefined,
+      weekTasks: singleDay ? undefined : {
+        number: weekNumber(days[0], plugin.data.weekStartsOn).week,
+        selected: this.context.groupedWeekTasks,
+        open: () => this.context.openWeekTasks(),
+      },
+      taskDay: !singleDay && this.context.showTasks && !this.context.groupedWeekTasks ? (days.includes(this.context.date) ? this.context.date : days[0]) : undefined,
       onOpenDay: date => this.context.openWeekTasks(date),
       onBusy: (busy) => {
         this.context.busy = busy;

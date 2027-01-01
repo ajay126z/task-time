@@ -17,7 +17,7 @@ import { bindEntryKeys, bindTaskContext } from "../task-actions";
 import { calendarTitle, decorateTitle } from "../activity-display";
 import { activityDisplay } from "../../core/config";
 import type { PlannerContext } from "./context";
-type TaskListContext = Pick<PlannerContext, "showTasks" | "minimalBlocks" | "displayedDays" | "plugin" | "date" | "mode" | "selectDate" | "hideAllDay" | "collapsedListDays" | "collapsedSchedules" | "collapsedAllDay" | "expandedAllDay" | "contentEl" | "render" | "busy" | "dirty" | "priorityTags" | "childDisclosure" | "weeklyTasksCollapsed">;
+type TaskListContext = Pick<PlannerContext, "groupedWeekTasks" | "showTasks" | "minimalBlocks" | "displayedDays" | "plugin" | "date" | "mode" | "selectDate" | "hideAllDay" | "collapsedListDays" | "collapsedSchedules" | "collapsedAllDay" | "expandedAllDay" | "contentEl" | "render" | "busy" | "dirty" | "priorityTags" | "childDisclosure" | "weeklyTasksCollapsed">;
 
 /** Daily, weekly-note, and grouped task presentation; mutations stay in the plugin API. */
 export class PlannerTaskLists {
@@ -206,15 +206,20 @@ export class PlannerTaskLists {
       this.context.selectDate(day);
     });
     iconButton(actions, "plus", "Add task for " + day, () => plugin.openTaskFromList(day)).addClass("tasktime-task-list-add");
-    iconButton(actions, "x", "Close day tasks", () => {
-      this.context.showTasks = false;
-      this.context.render();
-      if (!this.context.minimalBlocks) void plugin.persist();
-      this.context.contentEl.querySelector<HTMLElement>('[aria-label="Show tasks for ' + day + '"]')?.focus({ preventScroll: true });
-    });
+    this.closePaneButton(actions, day);
     this.bindDayListTarget(group, day);
     this.drawAllDay(group, day);
     this.drawList(group, plan, day === today ? nowMin : null, day);
+  }
+
+  private closePaneButton(parent: HTMLElement, day?: string) {
+    iconButton(parent, "x", day ? "Close day tasks" : "Close week tasks", () => {
+      this.context.showTasks = false;
+      this.context.render();
+      if (!this.context.minimalBlocks) void this.context.plugin.persist();
+      const selector = day ? '[aria-label="Show tasks for ' + day + '"]' : ".tasktime-week-number";
+      this.context.contentEl.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+    });
   }
 
   drawWeekList(root: HTMLElement, nowMin: number, today: string, panelHeader?: HTMLElement) {
@@ -238,6 +243,7 @@ export class PlannerTaskLists {
         this.context.render();
       } else update();
     }, false) : undefined;
+    if (!panelHeader && this.context.groupedWeekTasks) this.closePaneButton(header);
     function update() {
       if (toggleAll) {
         const expand = allFolded();

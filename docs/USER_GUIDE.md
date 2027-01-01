@@ -361,7 +361,7 @@ The toolbar stays visible as you scroll. In a narrow phone pane, the first row s
 | --- | --- |
 | Create an entry without picking a time | **Add task**. This also opens a timed event if you chose Event as your Mixed mode default. Week uses the selected date if it is visible, otherwise the first displayed day. |
 | Read the source note | **Open daily note** in Day or Cycle. In Week, **Open weekly note** appears when Weekly Tasks is enabled. |
-| Show the task panel | **Tasks list** in a Day or Week calendar. Each view remembers its own choice. |
+| Show the task panel | **Tasks list** in Day. In Week, tap a date or the calendar’s week number. Each view remembers its own choice. |
 | Bring back category chips | **Show categories** on the Clock, timelines or Blocks with activity colors enabled. |
 | Reverse the last eligible change | **Undo last schedule change** or tap **Undo** in the confirmation. |
 | Expand the planner | **Full screen**. Tap **Exit full screen** to return. |
@@ -822,9 +822,9 @@ All-day Schedule buttons use the same compact size in Day and Week views.
 
 ## Resizable weekly panes
 
-Day and Week calendars hide their task-list pane by default. Toggle **Tasks list** in the mobile menu or use **Show tasks list** and **Hide tasks list** in the desktop toolbar. Day and Week remember separate visibility preferences across Obsidian restarts. These are plugin configuration, not task metadata. The explicit Week / Tasks list layout remains available.
+Day and Week calendars hide their task-list pane by default. On mobile, use **Tasks list** in Day’s menu or tap a Week calendar header. You can also use **Show tasks list** and **Hide tasks list** in the desktop toolbar. Day and Week remember separate visibility preferences across Obsidian restarts. These are plugin configuration, not task metadata. The explicit Week / Tasks list layout remains available.
 
-In a Week calendar, tap a date to open its task panel. The document button opens that date’s existing Daily Note, the calendar button takes you to Day, **+** adds a task for that date and **×** closes the panel. The selected date stays highlighted while the panel is open. In Minimal Blocks the panel is temporary.
+In a Week calendar, tap the week number in the top-left corner (for example, **W53**) to see tasks grouped by displayed date alongside the calendar. Weekly Tasks appear once at the top when enabled and visible. Drag the divider to resize the panel or use **×** to close it. Tap a date header to switch to just that day. The document button opens that date’s existing Daily Note, the calendar button takes you to Day, **+** adds a task for that date and **×** closes the panel. The selected date stays highlighted while the panel is open. In Minimal Blocks the panel is temporary.
 
 Choose **Week → Tasks list** for the full page of dates without a divider. The category strip sits above the week heading. The button beside the heading folds or expands Weekly Tasks and all displayed days together. Each day still has its own disclosure arrow.
 
@@ -1143,7 +1143,7 @@ Edits are serialized and re-read the source and destination. Changed or ambiguou
 
 ## Weekly Tasks (optional)
 
-When Weekly Tasks is enabled, choose **View options → Weekly Tasks** or use the calendar-check button beside the sun to show or hide the section in any Week layout. The sidebar and main pane share this choice, and TaskTime remembers it across restarts. In calendars, the Weekly Tasks heading folds its own rows. In **Week → Tasks list**, use the shared control beside the week heading. Show the section again to drop tasks there or add a weekly task.
+When Weekly Tasks is enabled, choose **View options → Weekly Tasks** or use the calendar-check button beside the sun to show or hide the section in any Week layout. The sidebar and main pane share this choice, and TaskTime remembers it across restarts. The separate calendar shelf folds its own rows. In the grouped week panel and **Week → Tasks list**, use the shared control beside the week heading. Show the section again to drop tasks there or add a weekly task.
 
 Enable **Settings → TaskTime → Notes and storage → Enable Weekly Tasks**, then check **Integrations → Note source**. This one setting applies to daily and weekly notes. **Daily Notes / Periodic Notes** uses Periodic Notes or Calendar for weekly notes. With **Journals**, choose a **Daily journal** and a **Weekly journal**. If an older setup used different sources, TaskTime keeps the daily source and remembers both journal names. Existing notes stay in place.
 

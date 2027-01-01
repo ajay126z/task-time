@@ -3628,8 +3628,16 @@ text.tt-clock-symbol { text-anchor: middle; dominant-baseline: central; font-siz
   font-size: var(--font-ui-small); font-variant-numeric: tabular-nums; min-width: 4ch; text-align: end;
 }
 
-/* The Week calendar keeps its selected date visible above that day's tasks. */
-.tasktime-view :is(.tasktime-week-day, .tasktime-week-horizontal-label)[aria-pressed="true"] {
+/* Week and date buttons share the existing calendar header geometry. */
+.tasktime-view .tasktime-week-head button.tasktime-week-number,
+.tasktime-view .tasktime-week-horizontal .tasktime-week-horizontal-heading button.tasktime-week-number {
+  min-width: 0; height: auto; padding: 0; border-radius: 0; border: 0; box-shadow: none;
+  background-color: var(--tt-surface); color: var(--text-accent); font-size: 12px;
+  font-weight: var(--tt-strong); cursor: pointer; text-align: center;
+}
+.tasktime-view :is(.tasktime-week-head, .tasktime-week-horizontal-heading) button.tasktime-week-number:hover { background-color: var(--tt-hover); }
+.tasktime-view .tasktime-week-list-heading h3 { margin-inline-end: auto; }
+.tasktime-view :is(.tasktime-week-head, .tasktime-week-horizontal) button:is(.tasktime-week-day, .tasktime-week-horizontal-label, .tasktime-week-number)[aria-pressed="true"] {
   box-shadow: inset 0 -3px var(--interactive-accent); background-color: var(--background-modifier-hover);
 }
 .tasktime-view .tasktime-selected-day > .tasktime-task-list-header {
@@ -3640,4 +3648,4 @@ text.tt-clock-symbol { text-anchor: middle; dominant-baseline: central; font-siz
 .is-mobile .tasktime-view :is(.tasktime-selected-day > .tasktime-task-list-header, .tasktime-week-list-heading) button {
   min-width: 44px; min-height: 44px;
 }
-.tasktime-view .tasktime-week-list-only .tasktime-weekly-note-body { max-height: none; overflow: visible; }
+.tasktime-view .tasktime-week-task-list .tasktime-weekly-note-body { max-height: none; overflow: visible; }

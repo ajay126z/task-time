@@ -1670,7 +1670,8 @@ it("opens the editor without categories", () => {
   expect(plugin.addActivity).not.toHaveBeenCalled();
 });
 
-it.each(["day", "week"] as const)("closes the %s Tasks list once through a mobile toolbar rebuild", mode => {
+it("closes the Day Tasks list once through a mobile toolbar rebuild", () => {
+  const mode = "day";
   vi.stubGlobal("document", { activeElement: null });
   const data = configuration({ dayLayout: "blocks", weekLayout: "blocks", showDayTasks: true, showWeekTasks: true });
   const root = new Node();
@@ -1729,6 +1730,7 @@ it.each(["day", "week", "cycle"] as const)("handles each mobile %s view option o
   const titles = menuItems.map(item => item.title);
   expect(titles.slice(0, 2)).toEqual(["Add task", mode === "week" ? "Open weekly note" : "Open daily note"]);
   expect(titles).toContain("Activity timer");
+  expect(titles.includes("Tasks list")).toBe(mode === "day");
   expect(titles.includes("Show categories")).toBe(mode !== "cycle");
   expect(new Set(titles).size).toBe(titles.length);
   for (const title of titles) {
@@ -2779,6 +2781,18 @@ it.each(["vertical", "horizontal", "blocks", "minimal"] as const)("opens one dat
   view.refresh();
   grid().onOpenDay(days[1]);
   expect(grid()).toMatchObject({ days, taskDay: days[1] });
+  expect(grid().weekTasks).toMatchObject({ number: 53, selected: false });
+  grid().weekTasks!.open();
+  expect(grid().days).toEqual(days);
+  expect(grid().taskDay).toBeUndefined();
+  expect(grid().weekTasks?.selected).toBe(true);
+  expect(root.querySelectorAll(".tasktime-week-task-day")).toHaveLength(3);
+  expect(root.querySelector(".tasktime-divider")).toBeTruthy();
+  expect(view).toMatchObject({ date: days[1], mode: "week" });
+  click("Close week tasks");
+  expect(root.querySelector(".tasktime-task-pane")).toBeNull();
+  grid().weekTasks!.open();
+  grid().onOpenDay(days[1]);
   expect(root.querySelectorAll(".tasktime-selected-day")).toHaveLength(1);
   expect(root.querySelector(".tasktime-week-task-list")).toBeNull();
   click("Open Daily Note for " + days[1]);

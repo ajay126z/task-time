@@ -86,7 +86,7 @@ function visibilityOptions(context: VisibilityContext, parent?: HTMLElement) {
     if (blocks && !context.minimalBlocks) add("Paint", "paintbrush", data.showPaintButton, () => {
       data.showPaintButton = !data.showPaintButton;
     })?.addClass("tasktime-quick-toggle");
-    add("Tasks list", "list-checks", context.showTasks, () => { context.showTasks = !context.showTasks; });
+    if (mode !== "week" || parent) add("Tasks list", "list-checks", context.showTasks, () => { context.showTasks = !context.showTasks; });
   }
   if (!parent && !context.minimalBlocks && data.activityColorsEnabled && data.activityColors.length) {
     add("Show categories", "tags", data.showMobileActivityLegend, () => {

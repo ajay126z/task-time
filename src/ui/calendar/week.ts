@@ -84,12 +84,22 @@ export interface WeekViewOptions extends Partial<ActivityDisplay> {
   onNew(date: string, start: number, duration: number): void;
   onCopy?(from: string, id: string, to: string, start: number): void;
   onMove(from: string, id: string, to: string, start: number, duration: number): void;
+  weekTasks?: { number: number; selected: boolean; open: () => void };
   taskDay?: string;
   onOpenDay(date: string): void;
   onBusy(busy: boolean): void;
 }
 
-
+function weekCorner(parent: HTMLElement, cls: string, tasks: WeekViewOptions["weekTasks"], fallback = "") {
+  if (!tasks) return parent.createDiv({ cls, text: fallback });
+  const label = "Show all tasks for week " + tasks.number;
+  const button = parent.createEl("button", {
+    cls: cls + " tasktime-week-number", text: "W" + String(tasks.number).padStart(2, "0"),
+    attr: { type: "button", "aria-label": label, title: label, "aria-pressed": String(tasks.selected) },
+  });
+  button.onclick = tasks.open;
+  return button;
+}
 
 export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
   const { from, to } = visibleHours(o.hours);
@@ -117,7 +127,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
     const width = (to - from) * pxPerMin;
     wrap.style.setProperty("--tasktime-week-time-width", `${width}px`);
     const heading = wrap.createDiv({ cls: "tasktime-week-horizontal-heading" });
-    const label = heading.createDiv({ cls: "tasktime-week-horizontal-label", text: "Day" });
+    const label = weekCorner(heading, "tasktime-week-horizontal-label", o.weekTasks, "Day");
     const fixed = o.hideAllDay ? label : heading.createDiv({ cls: "tasktime-week-horizontal-allday", text: "All-day" });
     const containsTime = (x: number, y: number) => {
       if (!wrap.clientWidth) return true;
@@ -194,7 +204,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
 
   if (o.showDayHeaders ?? (o.days.length > 1)) {
     const head = wrap.createDiv({ cls: "tasktime-week-head" });
-    head.createDiv({ cls: "tasktime-week-gutter" }).style.flexBasis = gutterWidth;
+    weekCorner(head, "tasktime-week-gutter", o.weekTasks).style.flexBasis = gutterWidth;
     for (const day of o.days) {
       const isToday = day === o.todayKey;
       const cell = head.createEl("button", { attr: { type: "button", "aria-label": "Show tasks for " + day, "aria-pressed": String(o.taskDay === day) }, cls: `tasktime-week-day${isToday ? " is-today" : ""}${weekendClass(day)}` });

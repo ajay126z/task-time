@@ -78,6 +78,7 @@ export class TaskTimeView extends ItemView {
     } };
   }
   private get priorityTags() { return effectivePriorityTags(this.plugin.data); }
+  private groupedWeekTasks = false;
   private minimalWeekTasks = false;
   private get showTasks() {
     if (this.mode === "day") return this.plugin.data.showDayTasks;
@@ -170,6 +171,7 @@ export class TaskTimeView extends ItemView {
       get mode() { return view.mode; }, set mode(value) { view.mode = value; },
       get date() { return view.date; }, set date(value) { view.date = value; },
       get zoom() { return view.zoom; }, set zoom(value) { view.zoom = value; },
+      get groupedWeekTasks() { return view.groupedWeekTasks; },
       openWeekTasks: day => view.openWeekTasks(day),
       get showTasks() { return view.showTasks; }, set showTasks(value) { view.showTasks = value; },
       get hideAllDay() { return view.hideAllDay; }, set hideAllDay(value) { view.hideAllDay = value; },
@@ -385,6 +387,9 @@ export class TaskTimeView extends ItemView {
     }
     if (!this.plugin.data.enableMinimalBlocks) this.minimalBlocks = false;
     if (!this.minimalBlocks || this.mode !== "week") this.minimalWeekTasks = false;
+    if (this.mode !== "week" || !this.showTasks || (!this.minimalBlocks && this.plugin.data.weekLayout === "list")) {
+      this.groupedWeekTasks = false;
+    }
     this.dayTimelineObserver?.disconnect();
     this.dayTimelineObserver = undefined;
     const root = this.contentEl;
@@ -548,7 +553,7 @@ export class TaskTimeView extends ItemView {
     ] : [];
 
     if (this.mode === "week") {
-      const weeklyTasks = !this.minimalBlocks && data.weeklyTasksEnabled && !data.hideWeeklyNoteTasks;
+      const weeklyTasks = !this.groupedWeekTasks && !this.minimalBlocks && data.weeklyTasksEnabled && !data.hideWeeklyNoteTasks;
       if (!this.minimalBlocks && data.weekLayout === "list") {
         activityLegend(root, dates, Object.fromEntries(dates.map(day => [day, this.plugin.getPlan(day)])),
           enabledActivityColors(data), 0, 1440, this.blockHighlight, showLegend);
@@ -565,8 +570,9 @@ export class TaskTimeView extends ItemView {
           const lower = split.createDiv({ cls: "tasktime-task-pane" });
           this.resizePanes(split, upper, divider, lower, true);
           if (side && weeklyTasks) this.drawWeeklyNoteTasks(lower);
-          const day = dates.includes(this.date) ? this.date : dates[0];
-          new PlannerTaskLists(this.renderContext).drawSelectedDay(lower, day, nowMin, today);
+          const lists = new PlannerTaskLists(this.renderContext);
+          if (this.groupedWeekTasks) lists.drawWeekList(lower, nowMin, today);
+          else lists.drawSelectedDay(lower, dates.includes(this.date) ? this.date : dates[0], nowMin, today);
           lower.scrollTop = listScroll;
         } else {
           upper.classList.add("tasktime-fill-pane");
@@ -629,12 +635,18 @@ export class TaskTimeView extends ItemView {
     else resizePlannerPanes(this.renderContext, split, upper, divider, lower, weekly);
   }
 
-  private openWeekTasks(day: string) {
+  private openWeekTasks(day?: string) {
     const days = this.displayedDays;
-    if (this.mode !== "week" || this.busy || !days.includes(day)) return;
+    if (this.mode !== "week" || this.busy || (day !== undefined && !days.includes(day))) return;
     // A short page can straddle two weeks. Selecting a header must not page the grid.
     if (weekStep(this.plugin.data) < 7) this.weekPageStart = days[0];
-    this.date = day;
+    const grouped = day === undefined;
+    if (this.groupedWeekTasks !== grouped) {
+      const pane = this.contentEl.querySelector(".tasktime-task-pane");
+      if (pane) pane.scrollTop = 0;
+    }
+    this.groupedWeekTasks = grouped;
+    if (day !== undefined) this.date = day;
     this.captureSpan = undefined;
     this.half = null;
     const opening = !this.showTasks;
