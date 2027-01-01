@@ -22,7 +22,7 @@ TaskTime verifies both notes when a move reports a write error. If the outcome i
 
 **Choose how activities look.** Go to [Appearance → Activity display](docs/USER_GUIDE.md#shared-activity-display). Choose **All views** to edit the defaults, or select a layout to preview and customize it. Your existing Block preferences carry over.
 
-**Save with or without a category.** In [Quick Add](docs/USER_GUIDE.md#quick-add), type a name and choose **Save**, press **⌘ Enter** or **Ctrl + Enter**, or tap a category to save with its tag. The full editor now groups categories and offers your first three visible Quick Add shortcuts.
+**Save with or without a category.** In [Quick Add](docs/USER_GUIDE.md#quick-add), type a name and choose **Save**, press **⌘ Enter** or **Ctrl + Enter**, or tap a category to save with its tag. The full editor now groups categories and offers your first three Quick Add favorites.
 
 **Focus on the current activity.** Open an active task or event and choose [Focus mode](docs/USER_GUIDE.md#focus-mode) for its scheduled countdown.
 
@@ -89,7 +89,7 @@ On desktop, turn on **Tasks list** in Day or Week to plan beside your calendar. 
 | If you want to… | Try this |
 | --- | --- |
 | Record actual time | Enable the [Activity timer](docs/USER_GUIDE.md#activity-timer) in Planning. Choose **Done** when you finish. |
-| Shorten the Quick Add list | Choose [Customize](docs/USER_GUIDE.md#quick-add-visibility-and-order), uncheck shortcuts and save. Recheck them anytime. |
+| Shorten the Quick Add list | Choose [Customize](docs/USER_GUIDE.md#quick-add-visibility-and-order), star your favorites and save. Search or browse all categories anytime. |
 | Find the largest category each day | With activity colors enabled, choose **Cycle → Grid → Compare categories → Dominant category**. |
 | Organize [nested categories](docs/USER_GUIDE.md#nested-categories) | Select a parent and choose **Add category** to create a subcategory. Drag an existing category onto a parent to nest it. Choose **Save all** to review tag changes. For older aliases, see [Reviewing previous category tags](docs/USER_GUIDE.md#reviewing-previous-category-tags). |
 | Compare planning cycles | Enable [Time insights](docs/USER_GUIDE.md#time-insights) in Cycle to compare matching days or full periods, explore six-cycle trends by category and check remaining availability. |

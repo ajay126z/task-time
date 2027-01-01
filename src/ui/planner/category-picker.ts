@@ -137,59 +137,67 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
     };
   }
   const toolbar = root.createDiv({ cls: "tasktime-quick-toolbar" });
-  const hint = toolbar.createSpan({ cls: "tasktime-hint" });
+  const tree = categoryTree(rules);
+  const parents = new Map(tree.map(({ rule, ancestors }) => [rule, ancestors.map(categoryLabel).join(" / ")] as const));
+  const searchIndex = new Map(tree.map(({ rule }) => [rule, (categoryLabel(rule) + " " + parents.get(rule) + " " + rule.tag).toLowerCase()]));
+  const matches = (rule: ActivityColor, query: string) => query.toLowerCase().split(/[\s/›]+/).every(part => searchIndex.get(rule)?.includes(part));
+  const search = toolbar.createEl("input", { type: "search", placeholder: "Search all categories",
+    attr: { "aria-label": "Search all categories" } });
   const arrange = toolbar.createEl("button", { text: "Customize", type: "button" });
-  const parents = new Map(categoryTree(rules).map(({ rule, ancestors }) =>
-    [rule, ancestors.map(categoryLabel).join(" / ")] as const));
-  const search = rules.length > 12 ? toolbar.createEl("input", { type: "search", placeholder: "Find category",
-    attr: { "aria-label": "Find category" } }) : undefined;
-  toolbar.appendChild(arrange);
+  const nav = root.createDiv({ cls: "tasktime-quick-nav" });
+  const caption = nav.createSpan({ attr: { role: "status" } });
+  const browse = nav.createEl("button", { type: "button" });
   const timerHelp = root.createDiv({ cls: "tasktime-quick-help", text: timerLabels.categoryStart });
-  timerHelp.hidden = true;
   const list = root.createDiv({ cls: "tasktime-category-picker" });
-  const empty = search && root.createDiv({ cls: "tasktime-hint", text: "No matching categories", attr: { role: "status" } });
-  function filter() {
-    if (!search || search.hidden || !empty) return;
-    const query = search.value.trim().toLowerCase();
-    let count = 0;
-    list.querySelectorAll("button").forEach(button => {
-      button.hidden = !(button.textContent + " " + button.title).toLowerCase().includes(query);
-      if (!button.hidden) count++;
-    });
-    empty.hidden = count > 0;
-  }
-  if (search) search.oninput = filter;
-  if (!mobile) {
-    const visible = () => Array.from(list.querySelectorAll<HTMLButtonElement>("button:not([hidden])"));
-    if (search) search.onkeydown = e => {
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        visible()[0]?.focus();
-      }
-    };
-    list.onkeydown = e => {
-      if (list.classList.contains("is-ordering") || e.altKey || e.metaKey || e.ctrlKey) return;
-      const buttons = visible();
-      const index = buttons.findIndex(button => button === e.target);
-      if (index < 0) return;
-      const columns = list.ownerDocument.defaultView!.getComputedStyle(list).gridTemplateColumns.split(" ").length;
-      const targets = new Map([["ArrowUp", index - columns], ["ArrowDown", index + columns],
-        ["ArrowLeft", index - 1], ["ArrowRight", index + 1], ["Home", 0], ["End", buttons.length - 1]]);
-      const target = targets.get(e.key);
-      if (target === undefined) return;
+  const empty = root.createDiv({ cls: "tasktime-hint", attr: { role: "status" } });
+  let browsing = false;
+  const expanded = new Set<ActivityColor>();
+  const visible = () => Array.from(list.querySelectorAll<HTMLButtonElement>("button[title]"));
+  search.oninput = renderChoices;
+  search.onkeydown = e => {
+    if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "ArrowDown") {
       e.preventDefault();
-      e.stopPropagation();
-      if (target < 0 && e.key === "ArrowUp") search?.focus();
-      else buttons[target]?.focus();
-    };
-  }
+      visible()[0]?.focus();
+    } else if (e.key === "Enter" && search.value.trim()) {
+      e.preventDefault();
+      const results = visible();
+      if (!e.repeat && results.length === 1) results[0].click();
+      else results[0]?.focus();
+    }
+  };
+  list.onkeydown = e => {
+    if (list.classList.contains("is-ordering") || e.altKey || e.metaKey || e.ctrlKey) return;
+    const buttons = visible();
+    const index = buttons.findIndex(button => button === e.target);
+    if (index < 0) return;
+    const inTree = list.classList.contains("is-browsing");
+    if (inTree && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      e.preventDefault();
+      const toggle = buttons[index].previousElementSibling;
+      if (toggle?.instanceOf(HTMLElement) && toggle.getAttribute("aria-expanded") === String(e.key === "ArrowLeft")) {
+        toggle.click();
+        visible()[index]?.focus();
+      }
+      return;
+    }
+    const columns = inTree ? 1 : list.ownerDocument.defaultView!.getComputedStyle(list).gridTemplateColumns.split(" ").length;
+    const targets = new Map([["ArrowUp", index - columns], ["ArrowDown", index + columns],
+      ["ArrowLeft", index - 1], ["ArrowRight", index + 1], ["Home", 0], ["End", buttons.length - 1]]);
+    const target = targets.get(e.key);
+    if (target === undefined) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (target < 0 && e.key === "ArrowUp") search.focus();
+    else buttons[target]?.focus();
+  };
   function identity(host: HTMLElement, rule: ActivityColor) {
     host.style.setProperty("--tt-tint", rule.color);
     const badge = host.createSpan({ cls: "tasktime-quick-badge", attr: { "aria-hidden": "true" } });
     addCategoryIcon(badge, rule.icon);
     const label = host.createSpan({ cls: "tasktime-quick-name", text: categoryLabel(rule) });
     const parent = parents.get(rule);
-    if (parent) label.createEl("small", { text: parent });
+    if (parent && !host.classList.contains("tasktime-quick-leaf")) label.createEl("small", { text: parent });
   }
   function scheduleEntry(name: string) {
     if (!slot || closed || timer || root.inert || actions.hidden) return;
@@ -205,6 +213,7 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
     const { tag } = rule;
     const defaultName = categoryTitle(rule);
     const button = host.createEl("button", { attr: { title: tag } });
+    if (host !== list) button.addClass("tasktime-quick-leaf");
     identity(button, rule);
     const parent = parents.get(rule);
     if (parent) button.setAttribute("aria-label", parent + " / " + categoryLabel(rule));
@@ -218,36 +227,70 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
   const actions = dock.createDiv();
   const shortcuts = () => quickCategories(rules, plugin.data.quickCategoryOrder, plugin.data.hiddenQuickCategories);
   function updateHint() {
-    const count = shortcuts().length;
-    hint.setText(!count ? "No shortcuts shown. Choose Customize to restore them."
-      : timer ? timerLabels.categoryStart : "Choose a category to save.");
-    hint.hidden = count > 12;
-    if (search) {
-      search.hidden = !hint.hidden;
-      timerHelp.hidden = !timer || !hint.hidden;
+    timerHelp.hidden = !timer || !rules.length;
+  }
+  browse.onclick = () => {
+    if (!search.value.trim()) browsing = !browsing;
+    search.value = "";
+    renderChoices();
+  };
+  function renderChoices() {
+    const query = search.value.trim();
+    const inTree = browsing && !query;
+    list.empty();
+    list.toggleClass("is-browsing", inTree);
+    browse.setText(query ? "Clear search" : browsing ? "Favorites" : "All categories (" + rules.length + ")");
+    if (inTree) {
+      caption.setText("All categories");
+      for (const { rule, children, ancestors } of tree) {
+        if (ancestors.some(parent => !expanded.has(parent))) continue;
+        const row = list.createDiv({ cls: "tasktime-quick-branch" });
+        row.style.setProperty("--tt-depth", String(ancestors.length));
+        if (children.length) {
+          const open = expanded.has(rule);
+          const toggle = row.createEl("button", { type: "button", attr: {
+            "aria-expanded": String(open), "aria-label": (open ? "Collapse " : "Expand ") + categoryLabel(rule) } });
+          setIcon(toggle, open ? "chevron-down" : "chevron-right");
+          toggle.onclick = () => {
+            const scroll = list.scrollTop;
+            if (open) expanded.delete(rule);
+            else expanded.add(rule);
+            renderChoices();
+            list.scrollTop = scroll;
+            const focus = visible().find(item => item.title === rule.tag)?.previousElementSibling;
+            if (focus?.instanceOf(HTMLElement)) focus.focus({ preventScroll: true });
+          };
+        } else row.createSpan();
+        option(row, rule);
+        if (children.length) row.createSpan({ text: String(children.length) });
+      }
+    } else {
+      const choices = query ? tree.map(item => item.rule).filter(rule => matches(rule, query))
+        .sort((a, b) => Number(categoryLabel(b).toLowerCase() === query.toLowerCase()) - Number(categoryLabel(a).toLowerCase() === query.toLowerCase()))
+        : shortcuts();
+      caption.setText(query ? choices.length + (choices.length === 1 ? " result" : " results") : "Favorites");
+      for (const rule of choices) option(list, rule);
     }
+    empty.hidden = !!list.childElementCount || !rules.length;
+    empty.setText(query ? "No matching categories" : "Search or browse all categories, or choose Customize to add favorites.");
+    list.scrollTop = 0;
   }
   const draw = () => {
-    const visible = shortcuts();
     updateHint();
-    if (timer && !rules.length) { toolbar.remove(); list.remove(); }
-    if (empty) empty.hidden = true;
+    toolbar.hidden = nav.hidden = !rules.length;
     arrange.hidden = false;
     actions.hidden = false;
-    list.empty();
     list.removeClass("is-ordering");
-    for (const rule of visible) option(list, rule);
-    filter();
+    renderChoices();
   };
   arrange.onclick = () => {
-    timerHelp.hidden = true;
-    actions.hidden = arrange.hidden = true;
-    hint.hidden = false;
-    if (search) search.hidden = true;
-    if (empty) empty.hidden = true;
+    const priorQuery = search.value;
+    const onkey = search.onkeydown;
+    search.value = "";
+    timerHelp.hidden = nav.hidden = actions.hidden = arrange.hidden = empty.hidden = true;
     root.addClass("is-arranging");
     picker.setTitle("Customize Quick Add");
-    hint.setText("Check categories to show them. Drag a grip or choose a position to reorder.");
+    list.removeClass("is-browsing");
     list.addClass("is-ordering");
     list.empty();
     const rows: HTMLElement[] = [];
@@ -260,13 +303,22 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
     const count = summary.createSpan({ attr: { role: "status" } });
     const bulk = summary.createEl("button", { type: "button" });
     const checks = new Map<ActivityColor, HTMLInputElement>();
+    const favorites = list.createDiv({ cls: "tasktime-quick-group", text: "Favorites" });
+    const others = list.createDiv({ cls: "tasktime-quick-group", text: "Other categories" });
+    const favoriteRows = () => rows.filter((row, i) => shown.has(ordered[i]) && !row.hidden);
     const update = () => {
-      count.setText(shown.size + " shown · " + (ordered.length - shown.size) + " hidden");
+      const query = search.value.trim();
+      count.setText(shown.size + " of " + ordered.length + " favorites");
       let rank = 0;
-      for (const rule of ordered) {
-        const position = positions.get(rule);
-        if (!position) continue;
-        position.hidden = !shown.has(rule);
+      const groups: HTMLElement[][] = [[], []];
+      for (const [i, rule] of ordered.entries()) {
+        const position = positions.get(rule)!;
+        const row = rows[i];
+        const favorite = shown.has(rule);
+        row.hidden = !matches(rule, query);
+        groups[favorite ? 0 : 1].push(row);
+        position.hidden = !favorite || !!query;
+        row.querySelector("button")!.hidden = position.hidden;
         if (position.hidden) continue;
         if (position.length !== shown.size) {
           position.empty();
@@ -274,10 +326,21 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
         }
         position.value = String(++rank);
       }
-      bulk.setText(shown.size === ordered.length ? "Hide all" : "Show all");
+      favorites.hidden = groups[0].every(row => row.hidden);
+      others.hidden = groups[1].every(row => row.hidden);
+      empty.hidden = !favorites.hidden || !others.hidden;
+      empty.setText("No matching categories");
+      list.append(favorites, ...groups[0], others, ...groups[1]);
+      bulk.setText(shown.size ? "Remove all" : "Add all");
+      bulk.hidden = !!query;
     };
+    search.oninput = () => {
+      update();
+      list.scrollTop = 0;
+    };
+    search.onkeydown = null;
     bulk.onclick = () => {
-      const show = shown.size !== ordered.length;
+      const show = !shown.size;
       for (const [rule, check] of checks) {
         if (show) shown.add(rule);
         else shown.delete(rule);
@@ -291,39 +354,44 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
       const parent = parents.get(rule);
       const label = (parent ? parent + " / " : "") + categoryLabel(rule);
       const move = (offset: number) => {
-        const from = rows.indexOf(row), to = from + offset;
-        if (!rows[to]) return;
+        const peers = favoriteRows();
+        const from = rows.indexOf(row), to = rows.indexOf(peers[peers.indexOf(row) + offset]);
+        if (to < 0) return;
         ordered.splice(to, 0, ...ordered.splice(from, 1));
         rows.splice(to, 0, ...rows.splice(from, 1));
-        list.insertBefore(row, rows[to + 1] ?? null);
         useDefault = false;
         update();
         row.scrollIntoView({ block: "nearest" });
       };
-      const grip = orderHandle(row, row, () => rows, move);
+      const grip = orderHandle(row, row, favoriteRows, move);
       grip.setAttribute("aria-label", "Reorder " + label);
       const position = row.createEl("select", { cls: "tasktime-quick-position", attr: { "aria-label": "Position of " + label } });
       positions.set(rule, position);
       position.onchange = () => {
-        const target = ordered.filter(item => shown.has(item))[position.selectedIndex];
-        if (target && target !== rule) move(ordered.indexOf(target) - ordered.indexOf(rule));
+        move(position.selectedIndex - favoriteRows().indexOf(row));
         position.focus({ preventScroll: true });
       };
       const choice = row.createEl("label");
-      const check = choice.createEl("input", { type: "checkbox", attr: { "aria-label": "Show " + label + " in Quick Add" } });
+      const check = choice.createEl("input", { type: "checkbox", attr: { "aria-label": "Favorite " + label } });
       identity(choice, rule);
+      setIcon(choice.createSpan({ cls: "tasktime-quick-star", attr: { "aria-hidden": "true" } }), "star");
       check.checked = shown.has(rule);
       checks.set(rule, check);
       check.onchange = () => {
         if (check.checked) shown.add(rule);
         else shown.delete(rule);
         update();
+        check.focus({ preventScroll: true });
       };
     }
     update();
     list.scrollTop = root.scrollTop = 0;
     const footer = dock.createDiv({ cls: "tasktime-quick-toolbar tasktime-quick-footer" });
-    const close = () => {
+    const close = (saved = false) => {
+      search.oninput = renderChoices;
+      search.onkeydown = onkey;
+      search.value = saved ? "" : priorQuery;
+      if (saved) browsing = false;
       summary.remove();
       footer.remove();
       root.removeClass("is-arranging");
@@ -347,8 +415,7 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
       footer.querySelectorAll("button").forEach(button => button.disabled = true);
       try {
         await plugin.persist();
-        if (search) search.value = "";
-        close();
+        close(true);
       }
       catch {
         plugin.data.quickCategoryOrder = previous;
@@ -361,12 +428,11 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
       const byRule = new Map(ordered.map((rule, index) => [rule, rows[index]]));
       ordered.splice(0, ordered.length, ...quickCategories(rules, []));
       rows.splice(0, rows.length, ...ordered.map(rule => byRule.get(rule)!));
-      list.append(...rows);
       useDefault = true;
       update();
       list.scrollTop = root.scrollTop = 0;
     };
-    footer.createEl("button", { text: "Cancel" }).onclick = close;
+    footer.createEl("button", { text: "Cancel" }).onclick = () => close();
     footer.createEl("button", { text: "Save changes", cls: "mod-cta" }).onclick = () => {
       const moved = ordered.some((rule, i) => rule !== initialOrder[i]);
       void save(useDefault ? [] : moved ? ordered.map(rule => rule.tag) : plugin.data.quickCategoryOrder);
@@ -404,5 +470,6 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
   }
   if (mobile) release = presentTaskSheet(picker, dock);
   picker.open();
-  nameRow.controlEl.querySelector("input")?.focus({ preventScroll: true });
+  const initial = rules.length && plugin.data.quickAddFocus === "search" ? search : nameRow.controlEl.querySelector("input");
+  initial?.focus({ preventScroll: true });
 }

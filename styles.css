@@ -2913,12 +2913,39 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
 }
 .tasktime-color-rule.is-subcategory { margin-inline-start: calc(12px * var(--tt-level, 1)); }
 .tasktime-color-rule.is-above-limit .tasktime-rule-toggle { color: var(--text-muted); }
-.tasktime-color-rule.is-above-limit .tasktime-rule-path { text-decoration: underline dotted; }
+.tasktime-color-rule.is-above-limit .tasktime-rule-path { text-decoration: underline; }
 .tasktime-insights .tasktime-insight-row.is-subcategory { padding-inline-start: calc(10px * var(--tt-level, 1)); }
 .tasktime-quick-toolbar {
   display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-block: 10px;
 }
-.tasktime-quick-toolbar .tasktime-hint { flex: 1 1 160px; }
+.tasktime-quick-nav {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px;
+  font-size: var(--font-ui-small); font-weight: var(--font-semibold);
+}
+.tasktime-quick-nav button {
+  color: var(--text-accent); background: transparent; box-shadow: none; font-size: inherit;
+}
+.tasktime-quick-desktop .tasktime-category-picker { max-height: 42vh; overflow-y: auto; }
+.tasktime-quick-branch {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 2px;
+  padding-inline-start: calc(var(--tt-depth) * 14px); color: var(--text-muted); font-size: var(--font-ui-small);
+}
+.tasktime-dialog .tasktime-category-picker .tasktime-quick-branch button {
+  display: flex; align-items: center; gap: 8px; min-height: 40px; background: transparent; box-shadow: none;
+}
+.tasktime-dialog .tasktime-quick-branch > :first-child {
+  flex: 0 0 36px; justify-content: center; padding: 0; color: var(--text-muted);
+}
+.tasktime-dialog .tasktime-quick-branch .tasktime-quick-leaf { flex: 1; min-width: 0; }
+.tasktime-dialog .tasktime-category-picker .tasktime-quick-branch button:is(:hover, :focus-visible) {
+  background: var(--background-modifier-hover);
+}
+.tasktime-dialog .tasktime-category-picker.is-browsing { gap: 0; }
+.is-mobile .tasktime-quick-sheet .tasktime-category-picker .tasktime-quick-branch button { min-height: 44px; }
+.is-mobile .tasktime-quick-sheet .tasktime-quick-branch > :first-child { flex-basis: 44px; }
+.tasktime-quick-group {
+  padding-block: 10px 4px; color: var(--text-muted); font-size: var(--font-ui-small); font-weight: var(--font-semibold);
+}
 .tasktime-quick-toolbar button[hidden] { display: none; }
 
 .tasktime-category-picker.is-ordering { display: block; max-height: 56vh; overflow-y: auto; }
@@ -2930,7 +2957,14 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
   display: flex; align-items: center; flex: 1; min-width: 0; gap: 8px; cursor: pointer;
   min-height: 36px; padding-inline-end: 6px;
 }
-.tasktime-quick-row label input[type="checkbox"] { order: 1; flex: none; margin: 0; }
+.tasktime-quick-row label { position: relative; }
+.tasktime-quick-row label input[type="checkbox"] {
+  position: absolute; inset-inline-end: 0; width: 32px; height: 32px; opacity: 0; cursor: pointer;
+}
+.tasktime-quick-star { display: flex; color: var(--text-muted); }
+.tasktime-quick-row input:checked ~ .tasktime-quick-star { color: var(--text-accent); }
+.tasktime-quick-row input:checked ~ .tasktime-quick-star svg { fill: currentColor; }
+.tasktime-quick-row input:focus-visible ~ .tasktime-quick-star { outline: 2px solid var(--interactive-accent); outline-offset: 3px; }
 .tasktime-quick-row input:not(:checked) ~ .tasktime-quick-name { color: var(--text-muted); }
 .tasktime-quick-row input:not(:checked) ~ .tasktime-quick-badge { opacity: .5; }
 .tasktime-quick-row:is(:hover, :focus-within) { background: var(--background-modifier-hover); }

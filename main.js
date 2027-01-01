@@ -1676,6 +1676,7 @@ function configuration(raw) {
     showBlockProgress: d.showBlockProgress !== false,
     blockSpacing: d.blockSpacing === 4 || d.blockSpacing === 6 ? d.blockSpacing : 2,
     activityColorsEnabled: d.activityColorsEnabled === true,
+    quickAddFocus: d.quickAddFocus === "search" ? "search" : "name",
     quickCategoryOrder: shortcutTags(d.quickCategoryOrder),
     hiddenQuickCategories: shortcutTags(d.hiddenQuickCategories),
     hideCategoryTagsInNotes: d.hideCategoryTagsInNotes === true,
@@ -6485,7 +6486,7 @@ var fields2 = {
     "daySlicesEnabled",
     "daySliceSchedule"
   ],
-  Categories: ["activityColorsEnabled", "activityColors", "categoryRootTag", "categoryDepth", "hideCategoryTagsInNotes", "quickCategoryOrder", "hiddenQuickCategories", "showActivityLegend", "showMobileActivityLegend", "showPaintButton"],
+  Categories: ["activityColorsEnabled", "activityColors", "categoryRootTag", "categoryDepth", "hideCategoryTagsInNotes", "quickAddFocus", "quickCategoryOrder", "hiddenQuickCategories", "showActivityLegend", "showMobileActivityLegend", "showPaintButton"],
   Priorities: ["prioritiesEnabled", "priorityFormat", "priorityTags"],
   "Repeating activities": [
     "repeatsEnabled",
@@ -9706,6 +9707,14 @@ function remapShortcuts(tags, rules) {
   }
   return [...new Set(tags.map((tag) => paths.get(tag.toLowerCase())).filter((tag) => !!tag))];
 }
+function updatedHiddenCategories(hidden, order, rules, originals) {
+  const next = remapShortcuts(hidden, rules);
+  let slots = hidden.length || order.length ? 0 : 8 - originals.filter(Boolean).length;
+  rules.forEach((rule, i) => {
+    if (!originals[i] && slots-- <= 0) next.push(rule.tag);
+  });
+  return next;
+}
 function remapFilter(key2, before, after) {
   if (!key2) return key2;
   const path = key2.replace("/*", "");
@@ -10490,7 +10499,7 @@ function categorySettings(plugin, row, save, refreshSettings, preview) {
           d.categoryDepth = targetDepth;
           d.categoryRootTag = targetRoot;
           d.quickCategoryOrder = remapShortcuts(d.quickCategoryOrder, rules);
-          d.hiddenQuickCategories = remapShortcuts(d.hiddenQuickCategories, rules);
+          d.hiddenQuickCategories = updatedHiddenCategories(d.hiddenQuickCategories, old.quickCategoryOrder, rules, active3.map((item) => item.original));
           d.activityColors = rules;
           let checkpoint = false;
           try {
@@ -10591,6 +10600,12 @@ function activitySettings(plugin, group, row, refresh, preview, mount) {
     var _a;
     return (_a = rule.pendingTags) == null ? void 0 : _a.length;
   })) return;
+  row("Quick Add initial focus", "Choose where to start typing when Quick Add opens.", (setting) => {
+    setting.addDropdown((dropdown) => dropdown.addOption("name", "Name").addOption("search", "Category search").setValue(d.quickAddFocus).onChange(async (value) => {
+      d.quickAddFocus = value === "search" ? "search" : "name";
+      await plugin.persist();
+    }));
+  });
   row("Hide category tags in notes", "Hide configured category tags on tasks and events in Reading view and Live Preview. Edit a line or use Source mode to see the tags. Markdown stays unchanged.", (setting) => {
     setting.addToggle((toggle) => toggle.setValue(d.hideCategoryTagsInNotes).onChange(async (value) => {
       d.hideCategoryTagsInNotes = value;
@@ -12865,7 +12880,6 @@ function pickCategory(plugin, rules, day, start, duration2, openEditor, clearPre
   showPicker(plugin, rules, { day, start, duration: duration2, openEditor, clearPreview });
 }
 function showPicker(plugin, rules, choice) {
-  var _a;
   let timer = "recording" in choice ? choice : void 0;
   const slot = "day" in choice ? choice : void 0;
   const picker = new import_obsidian30.Modal(plugin.app);
@@ -12947,7 +12961,7 @@ function showPicker(plugin, rules, choice) {
     const plan = modeButton("Schedule", "calendar-clock", true);
     const track = modeButton("Timer", "timer", false);
     const switchMode = (setup) => {
-      var _a2;
+      var _a;
       if (closed) return;
       const panel = picker.modalEl;
       const before = panel.offsetHeight;
@@ -12964,7 +12978,7 @@ function showPicker(plugin, rules, choice) {
       footerActions.settingEl.toggleClass("tasktime-quick-actions", !timer);
       updateHint();
       const after = panel.offsetHeight;
-      if (before !== after && ((_a2 = panel.ownerDocument.defaultView) == null ? void 0 : _a2.matchMedia("(prefers-reduced-motion: no-preference)").matches)) {
+      if (before !== after && ((_a = panel.ownerDocument.defaultView) == null ? void 0 : _a.matchMedia("(prefers-reduced-motion: no-preference)").matches)) {
         panel.animate([{ height: before + "px" }, { height: after + "px" }], { duration: 150, easing: "ease-out" });
       }
     };
@@ -12985,75 +12999,87 @@ function showPicker(plugin, rules, choice) {
     };
   }
   const toolbar = root.createDiv({ cls: "tasktime-quick-toolbar" });
-  const hint = toolbar.createSpan({ cls: "tasktime-hint" });
-  const arrange = toolbar.createEl("button", { text: "Customize", type: "button" });
-  const parents = new Map(categoryTree(rules).map(({ rule, ancestors }) => [rule, ancestors.map(categoryLabel).join(" / ")]));
-  const search = rules.length > 12 ? toolbar.createEl("input", {
+  const tree = categoryTree(rules);
+  const parents = new Map(tree.map(({ rule, ancestors }) => [rule, ancestors.map(categoryLabel).join(" / ")]));
+  const searchIndex = new Map(tree.map(({ rule }) => [rule, (categoryLabel(rule) + " " + parents.get(rule) + " " + rule.tag).toLowerCase()]));
+  const matches = (rule, query) => query.toLowerCase().split(/[\s/›]+/).every((part) => {
+    var _a;
+    return (_a = searchIndex.get(rule)) == null ? void 0 : _a.includes(part);
+  });
+  const search = toolbar.createEl("input", {
     type: "search",
-    placeholder: "Find category",
-    attr: { "aria-label": "Find category" }
-  }) : void 0;
-  toolbar.appendChild(arrange);
+    placeholder: "Search all categories",
+    attr: { "aria-label": "Search all categories" }
+  });
+  const arrange = toolbar.createEl("button", { text: "Customize", type: "button" });
+  const nav = root.createDiv({ cls: "tasktime-quick-nav" });
+  const caption = nav.createSpan({ attr: { role: "status" } });
+  const browse = nav.createEl("button", { type: "button" });
   const timerHelp = root.createDiv({ cls: "tasktime-quick-help", text: timerLabels.categoryStart });
-  timerHelp.hidden = true;
   const list2 = root.createDiv({ cls: "tasktime-category-picker" });
-  const empty = search && root.createDiv({ cls: "tasktime-hint", text: "No matching categories", attr: { role: "status" } });
-  function filter() {
-    if (!search || search.hidden || !empty) return;
-    const query = search.value.trim().toLowerCase();
-    let count = 0;
-    list2.querySelectorAll("button").forEach((button) => {
-      button.hidden = !(button.textContent + " " + button.title).toLowerCase().includes(query);
-      if (!button.hidden) count++;
-    });
-    empty.hidden = count > 0;
-  }
-  if (search) search.oninput = filter;
-  if (!mobile) {
-    const visible = () => Array.from(list2.querySelectorAll("button:not([hidden])"));
-    if (search) search.onkeydown = (e) => {
-      var _a2;
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        (_a2 = visible()[0]) == null ? void 0 : _a2.focus();
-      }
-    };
-    list2.onkeydown = (e) => {
-      var _a2;
-      if (list2.classList.contains("is-ordering") || e.altKey || e.metaKey || e.ctrlKey) return;
-      const buttons = visible();
-      const index = buttons.findIndex((button) => button === e.target);
-      if (index < 0) return;
-      const columns = list2.ownerDocument.defaultView.getComputedStyle(list2).gridTemplateColumns.split(" ").length;
-      const targets = /* @__PURE__ */ new Map([
-        ["ArrowUp", index - columns],
-        ["ArrowDown", index + columns],
-        ["ArrowLeft", index - 1],
-        ["ArrowRight", index + 1],
-        ["Home", 0],
-        ["End", buttons.length - 1]
-      ]);
-      const target = targets.get(e.key);
-      if (target === void 0) return;
+  const empty = root.createDiv({ cls: "tasktime-hint", attr: { role: "status" } });
+  let browsing = false;
+  const expanded = /* @__PURE__ */ new Set();
+  const visible = () => Array.from(list2.querySelectorAll("button[title]"));
+  search.oninput = renderChoices;
+  search.onkeydown = (e) => {
+    var _a, _b;
+    if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "ArrowDown") {
       e.preventDefault();
-      e.stopPropagation();
-      if (target < 0 && e.key === "ArrowUp") search == null ? void 0 : search.focus();
-      else (_a2 = buttons[target]) == null ? void 0 : _a2.focus();
-    };
-  }
+      (_a = visible()[0]) == null ? void 0 : _a.focus();
+    } else if (e.key === "Enter" && search.value.trim()) {
+      e.preventDefault();
+      const results = visible();
+      if (!e.repeat && results.length === 1) results[0].click();
+      else (_b = results[0]) == null ? void 0 : _b.focus();
+    }
+  };
+  list2.onkeydown = (e) => {
+    var _a, _b;
+    if (list2.classList.contains("is-ordering") || e.altKey || e.metaKey || e.ctrlKey) return;
+    const buttons = visible();
+    const index = buttons.findIndex((button) => button === e.target);
+    if (index < 0) return;
+    const inTree = list2.classList.contains("is-browsing");
+    if (inTree && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      e.preventDefault();
+      const toggle = buttons[index].previousElementSibling;
+      if ((toggle == null ? void 0 : toggle.instanceOf(HTMLElement)) && toggle.getAttribute("aria-expanded") === String(e.key === "ArrowLeft")) {
+        toggle.click();
+        (_a = visible()[index]) == null ? void 0 : _a.focus();
+      }
+      return;
+    }
+    const columns = inTree ? 1 : list2.ownerDocument.defaultView.getComputedStyle(list2).gridTemplateColumns.split(" ").length;
+    const targets = /* @__PURE__ */ new Map([
+      ["ArrowUp", index - columns],
+      ["ArrowDown", index + columns],
+      ["ArrowLeft", index - 1],
+      ["ArrowRight", index + 1],
+      ["Home", 0],
+      ["End", buttons.length - 1]
+    ]);
+    const target = targets.get(e.key);
+    if (target === void 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (target < 0 && e.key === "ArrowUp") search.focus();
+    else (_b = buttons[target]) == null ? void 0 : _b.focus();
+  };
   function identity(host, rule) {
     host.style.setProperty("--tt-tint", rule.color);
     const badge = host.createSpan({ cls: "tasktime-quick-badge", attr: { "aria-hidden": "true" } });
     addCategoryIcon(badge, rule.icon);
     const label = host.createSpan({ cls: "tasktime-quick-name", text: categoryLabel(rule) });
     const parent = parents.get(rule);
-    if (parent) label.createEl("small", { text: parent });
+    if (parent && !host.classList.contains("tasktime-quick-leaf")) label.createEl("small", { text: parent });
   }
   function scheduleEntry(name) {
-    var _a2;
+    var _a;
     if (!slot || closed || timer || root.inert || actions.hidden) return;
     if (!name) {
-      (_a2 = nameRow.controlEl.querySelector("input")) == null ? void 0 : _a2.focus();
+      (_a = nameRow.controlEl.querySelector("input")) == null ? void 0 : _a.focus();
       new import_obsidian30.Notice("Enter an activity name or choose a category.");
       return;
     }
@@ -13064,6 +13090,7 @@ function showPicker(plugin, rules, choice) {
     const { tag } = rule;
     const defaultName = categoryTitle(rule);
     const button = host.createEl("button", { attr: { title: tag } });
+    if (host !== list2) button.addClass("tasktime-quick-leaf");
     identity(button, rule);
     const parent = parents.get(rule);
     if (parent) button.setAttribute("aria-label", parent + " / " + categoryLabel(rule));
@@ -13080,38 +13107,71 @@ function showPicker(plugin, rules, choice) {
   const actions = dock.createDiv();
   const shortcuts = () => quickCategories(rules, plugin.data.quickCategoryOrder, plugin.data.hiddenQuickCategories);
   function updateHint() {
-    const count = shortcuts().length;
-    hint.setText(!count ? "No shortcuts shown. Choose Customize to restore them." : timer ? timerLabels.categoryStart : "Choose a category to save.");
-    hint.hidden = count > 12;
-    if (search) {
-      search.hidden = !hint.hidden;
-      timerHelp.hidden = !timer || !hint.hidden;
+    timerHelp.hidden = !timer || !rules.length;
+  }
+  browse.onclick = () => {
+    if (!search.value.trim()) browsing = !browsing;
+    search.value = "";
+    renderChoices();
+  };
+  function renderChoices() {
+    const query = search.value.trim();
+    const inTree = browsing && !query;
+    list2.empty();
+    list2.toggleClass("is-browsing", inTree);
+    browse.setText(query ? "Clear search" : browsing ? "Favorites" : "All categories (" + rules.length + ")");
+    if (inTree) {
+      caption.setText("All categories");
+      for (const { rule, children, ancestors } of tree) {
+        if (ancestors.some((parent) => !expanded.has(parent))) continue;
+        const row = list2.createDiv({ cls: "tasktime-quick-branch" });
+        row.style.setProperty("--tt-depth", String(ancestors.length));
+        if (children.length) {
+          const open = expanded.has(rule);
+          const toggle = row.createEl("button", { type: "button", attr: {
+            "aria-expanded": String(open),
+            "aria-label": (open ? "Collapse " : "Expand ") + categoryLabel(rule)
+          } });
+          (0, import_obsidian30.setIcon)(toggle, open ? "chevron-down" : "chevron-right");
+          toggle.onclick = () => {
+            var _a;
+            const scroll = list2.scrollTop;
+            if (open) expanded.delete(rule);
+            else expanded.add(rule);
+            renderChoices();
+            list2.scrollTop = scroll;
+            const focus = (_a = visible().find((item) => item.title === rule.tag)) == null ? void 0 : _a.previousElementSibling;
+            if (focus == null ? void 0 : focus.instanceOf(HTMLElement)) focus.focus({ preventScroll: true });
+          };
+        } else row.createSpan();
+        option(row, rule);
+        if (children.length) row.createSpan({ text: String(children.length) });
+      }
+    } else {
+      const choices = query ? tree.map((item) => item.rule).filter((rule) => matches(rule, query)).sort((a, b) => Number(categoryLabel(b).toLowerCase() === query.toLowerCase()) - Number(categoryLabel(a).toLowerCase() === query.toLowerCase())) : shortcuts();
+      caption.setText(query ? choices.length + (choices.length === 1 ? " result" : " results") : "Favorites");
+      for (const rule of choices) option(list2, rule);
     }
+    empty.hidden = !!list2.childElementCount || !rules.length;
+    empty.setText(query ? "No matching categories" : "Search or browse all categories, or choose Customize to add favorites.");
+    list2.scrollTop = 0;
   }
   const draw = () => {
-    const visible = shortcuts();
     updateHint();
-    if (timer && !rules.length) {
-      toolbar.remove();
-      list2.remove();
-    }
-    if (empty) empty.hidden = true;
+    toolbar.hidden = nav.hidden = !rules.length;
     arrange.hidden = false;
     actions.hidden = false;
-    list2.empty();
     list2.removeClass("is-ordering");
-    for (const rule of visible) option(list2, rule);
-    filter();
+    renderChoices();
   };
   arrange.onclick = () => {
-    timerHelp.hidden = true;
-    actions.hidden = arrange.hidden = true;
-    hint.hidden = false;
-    if (search) search.hidden = true;
-    if (empty) empty.hidden = true;
+    const priorQuery = search.value;
+    const onkey = search.onkeydown;
+    search.value = "";
+    timerHelp.hidden = nav.hidden = actions.hidden = arrange.hidden = empty.hidden = true;
     root.addClass("is-arranging");
     picker.setTitle("Customize Quick Add");
-    hint.setText("Check categories to show them. Drag a grip or choose a position to reorder.");
+    list2.removeClass("is-browsing");
     list2.addClass("is-ordering");
     list2.empty();
     const rows2 = [];
@@ -13124,24 +13184,44 @@ function showPicker(plugin, rules, choice) {
     const count = summary.createSpan({ attr: { role: "status" } });
     const bulk = summary.createEl("button", { type: "button" });
     const checks = /* @__PURE__ */ new Map();
+    const favorites = list2.createDiv({ cls: "tasktime-quick-group", text: "Favorites" });
+    const others = list2.createDiv({ cls: "tasktime-quick-group", text: "Other categories" });
+    const favoriteRows = () => rows2.filter((row, i) => shown.has(ordered[i]) && !row.hidden);
     const update = () => {
-      count.setText(shown.size + " shown \xB7 " + (ordered.length - shown.size) + " hidden");
+      const query = search.value.trim();
+      count.setText(shown.size + " of " + ordered.length + " favorites");
       let rank = 0;
-      for (const rule of ordered) {
+      const groups = [[], []];
+      for (const [i, rule] of ordered.entries()) {
         const position = positions.get(rule);
-        if (!position) continue;
-        position.hidden = !shown.has(rule);
+        const row = rows2[i];
+        const favorite = shown.has(rule);
+        row.hidden = !matches(rule, query);
+        groups[favorite ? 0 : 1].push(row);
+        position.hidden = !favorite || !!query;
+        row.querySelector("button").hidden = position.hidden;
         if (position.hidden) continue;
         if (position.length !== shown.size) {
           position.empty();
-          for (let i = 1; i <= shown.size; i++) position.createEl("option", { text: String(i) });
+          for (let i2 = 1; i2 <= shown.size; i2++) position.createEl("option", { text: String(i2) });
         }
         position.value = String(++rank);
       }
-      bulk.setText(shown.size === ordered.length ? "Hide all" : "Show all");
+      favorites.hidden = groups[0].every((row) => row.hidden);
+      others.hidden = groups[1].every((row) => row.hidden);
+      empty.hidden = !favorites.hidden || !others.hidden;
+      empty.setText("No matching categories");
+      list2.append(favorites, ...groups[0], others, ...groups[1]);
+      bulk.setText(shown.size ? "Remove all" : "Add all");
+      bulk.hidden = !!query;
     };
+    search.oninput = () => {
+      update();
+      list2.scrollTop = 0;
+    };
+    search.onkeydown = null;
     bulk.onclick = () => {
-      const show = shown.size !== ordered.length;
+      const show = !shown.size;
       for (const [rule, check] of checks) {
         if (show) shown.add(rule);
         else shown.delete(rule);
@@ -13155,40 +13235,44 @@ function showPicker(plugin, rules, choice) {
       const parent = parents.get(rule);
       const label = (parent ? parent + " / " : "") + categoryLabel(rule);
       const move = (offset) => {
-        var _a2;
-        const from = rows2.indexOf(row), to = from + offset;
-        if (!rows2[to]) return;
+        const peers = favoriteRows();
+        const from = rows2.indexOf(row), to = rows2.indexOf(peers[peers.indexOf(row) + offset]);
+        if (to < 0) return;
         ordered.splice(to, 0, ...ordered.splice(from, 1));
         rows2.splice(to, 0, ...rows2.splice(from, 1));
-        list2.insertBefore(row, (_a2 = rows2[to + 1]) != null ? _a2 : null);
         useDefault = false;
         update();
         row.scrollIntoView({ block: "nearest" });
       };
-      const grip = orderHandle(row, row, () => rows2, move);
+      const grip = orderHandle(row, row, favoriteRows, move);
       grip.setAttribute("aria-label", "Reorder " + label);
       const position = row.createEl("select", { cls: "tasktime-quick-position", attr: { "aria-label": "Position of " + label } });
       positions.set(rule, position);
       position.onchange = () => {
-        const target = ordered.filter((item) => shown.has(item))[position.selectedIndex];
-        if (target && target !== rule) move(ordered.indexOf(target) - ordered.indexOf(rule));
+        move(position.selectedIndex - favoriteRows().indexOf(row));
         position.focus({ preventScroll: true });
       };
       const choice2 = row.createEl("label");
-      const check = choice2.createEl("input", { type: "checkbox", attr: { "aria-label": "Show " + label + " in Quick Add" } });
+      const check = choice2.createEl("input", { type: "checkbox", attr: { "aria-label": "Favorite " + label } });
       identity(choice2, rule);
+      (0, import_obsidian30.setIcon)(choice2.createSpan({ cls: "tasktime-quick-star", attr: { "aria-hidden": "true" } }), "star");
       check.checked = shown.has(rule);
       checks.set(rule, check);
       check.onchange = () => {
         if (check.checked) shown.add(rule);
         else shown.delete(rule);
         update();
+        check.focus({ preventScroll: true });
       };
     }
     update();
     list2.scrollTop = root.scrollTop = 0;
     const footer = dock.createDiv({ cls: "tasktime-quick-toolbar tasktime-quick-footer" });
-    const close = () => {
+    const close = (saved = false) => {
+      search.oninput = renderChoices;
+      search.onkeydown = onkey;
+      search.value = saved ? "" : priorQuery;
+      if (saved) browsing = false;
       summary.remove();
       footer.remove();
       root.removeClass("is-arranging");
@@ -13200,8 +13284,8 @@ function showPicker(plugin, rules, choice) {
       const previous = plugin.data.quickCategoryOrder;
       const previousHidden = plugin.data.hiddenQuickCategories;
       const available = new Set(rules.flatMap((rule) => {
-        var _a2;
-        return [rule.tag, ...(_a2 = rule.pendingTags) != null ? _a2 : []];
+        var _a;
+        return [rule.tag, ...(_a = rule.pendingTags) != null ? _a : []];
       }).map((tag) => tag.toLowerCase()));
       const unavailable = (tag) => !available.has(tag.toLowerCase());
       const hidden = previousHidden.filter(unavailable);
@@ -13214,8 +13298,7 @@ function showPicker(plugin, rules, choice) {
       footer.querySelectorAll("button").forEach((button) => button.disabled = true);
       try {
         await plugin.persist();
-        if (search) search.value = "";
-        close();
+        close(true);
       } catch (e) {
         plugin.data.quickCategoryOrder = previous;
         plugin.data.hiddenQuickCategories = previousHidden;
@@ -13227,12 +13310,11 @@ function showPicker(plugin, rules, choice) {
       const byRule = new Map(ordered.map((rule, index) => [rule, rows2[index]]));
       ordered.splice(0, ordered.length, ...quickCategories(rules, []));
       rows2.splice(0, rows2.length, ...ordered.map((rule) => byRule.get(rule)));
-      list2.append(...rows2);
       useDefault = true;
       update();
       list2.scrollTop = root.scrollTop = 0;
     };
-    footer.createEl("button", { text: "Cancel" }).onclick = close;
+    footer.createEl("button", { text: "Cancel" }).onclick = () => close();
     footer.createEl("button", { text: "Save changes", cls: "mod-cta" }).onclick = () => {
       const moved = ordered.some((rule, i) => rule !== initialOrder[i]);
       void save(useDefault ? [] : moved ? ordered.map((rule) => rule.tag) : plugin.data.quickCategoryOrder);
@@ -13270,7 +13352,8 @@ function showPicker(plugin, rules, choice) {
   }
   if (mobile) release = presentTaskSheet(picker, dock);
   picker.open();
-  (_a = nameRow.controlEl.querySelector("input")) == null ? void 0 : _a.focus({ preventScroll: true });
+  const initial = rules.length && plugin.data.quickAddFocus === "search" ? search : nameRow.controlEl.querySelector("input");
+  initial == null ? void 0 : initial.focus({ preventScroll: true });
 }
 
 // src/ui/planner/paint-palette.ts

@@ -57,6 +57,7 @@ export interface TaskTimeData {
   hideCategoryTagsInNotes: boolean;
   categoryDepth: number;
   categoryRootTag: string;
+  quickAddFocus: "name" | "search";
   quickCategoryOrder: string[];
   hiddenQuickCategories: string[];
   activityColors: ActivityColor[];

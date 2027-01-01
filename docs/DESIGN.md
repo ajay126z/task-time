@@ -19,7 +19,7 @@ TaskTime provides a compact calendar over tasks that remain readable and editabl
 
 - Use one proportional strip for Cycle, week and day overviews. Keep durations and shares aligned. Show the date range once and explain excluded days only when applicable.
 - Adapt to the panel width. Keep compact durations in narrow panes and full durations in wide panes. Category filters scroll horizontally, with a pinned return action and the active chip in view.
-- Quick Add uses two to four columns. Keyboard navigation follows the visible choices after filtering. Its shortcut order stays independent of the category settings list.
+- Quick Add uses two to four columns for Favorites and search results. All categories opens a tree with separate controls for expanding and selecting. Start in Name or Category search according to the user’s preference. Keyboard navigation follows the visible choices after filtering. Its shortcut order stays independent of the category settings list.
 
 ## Visual foundation
 

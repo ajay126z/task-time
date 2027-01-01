@@ -516,17 +516,21 @@ TaskTime uses the category name in the planner, legend, task dialog and quick pi
 
 Tap a parent name to select it for **Add category**. Tap the pencil to edit its name, tag, color or icon. Tap the chevron to show or hide its children. Drag the six-dot grip to reorder or nest a category. On mobile, the drag label shows the category and its destination. Swipe elsewhere on the row to scroll through settings. Hold near the top or bottom of the list to scroll, or tap the grip for move options.
 
-The Quick Add sheet shows two buttons per row. A smaller parent name distinguishes children with similar names. With more than 12 visible shortcuts, search by name, parent or tag. The footer stays within reach while you scroll.
+The Quick Add sheet shows two buttons per row. A smaller parent name distinguishes children with similar names. The footer stays within reach while you scroll.
 
 Swipe the category row horizontally in Day, Week or Cycle. Tap **← All** to clear a filter. The selected category stays visible when you navigate to dates with no matching activity. In the Cycle grid, compact durations such as **30m**, **1h** and **1:30** appear below the date. **1:30** means one hour and thirty minutes.
 
-On desktop, Quick Add fits two, three or four columns to the dialog width. With more than 12 visible shortcuts, search by name, parent or tag. Press Down from search to focus the first match. Use the arrow keys to move, Home or End to jump to the first or last match, and Enter to save.
+On desktop, Quick Add fits two, three or four columns to the dialog width. Press Down from search to focus the first match. Use the arrow keys to move, Home or End to jump to the first or last match, and Enter to save.
 
 ### Quick Add visibility and order
 
-All categories and subcategories appear by default. Choose **Customize** and uncheck any shortcuts you want to hide, then choose **Save changes**. Parent and child shortcuts are independent. Hidden shortcuts stay in **Customize** so you can check them again or choose **Show all**. To build a short list, choose **Hide all**, check your favorites and save.
+**Favorites** shows your saved shortcuts. Search by name, ancestor, path or tag to find any category within the configured depth, including those outside Favorites. Clear search to return to your previous view. Press Enter on a single match to choose it. With several matches, Enter focuses the first one.
 
-Drag a grip or choose a position number to move a shortcut directly. Numbers follow the visible grid from left to right, then down. **Use category order** previews the order from Settings while keeping your visibility choices. Choose **Save changes** to apply or **Cancel** to discard. New categories appear automatically at the end of a custom order. These choices affect only Quick Add. The full editor, Paint, notes and reports keep all categories.
+Choose **All categories** to browse. Use the chevron to expand a branch and the name to select a category. With a category focused, Right expands and Left collapses. A category selection saves the scheduled item or starts the timer in Timer mode.
+
+Choose **Customize** to star or unstar categories. **Remove all** clears the draft list and **Add all** restores every eligible category. To start with a short list, remove all and search for the ones you want. Clear the search to drag favorites or choose their position numbers. **Use category order** restores the organizer order without changing your stars. Choose **Save changes** to apply or **Cancel** to discard.
+
+Existing shortcuts keep their order and visibility. By default, new categories fill up to eight favorite slots. Once you have a custom order or unstarred categories, new ones are available through search and browsing. You can star as many as you want.
 
 ### Nested categories
 
@@ -563,7 +567,7 @@ With activity colors enabled and at least one rule configured, the task dialog i
 
 When you reopen an entry, TaskTime treats an exact match for the category name and tag as automatic. An entry containing only the category tag gets a suggested title in the editor. The note changes only when you save.
 
-Choose a shortcut to apply its category or select it again to clear it. The first three visible categories in **Quick Add → Customize** appear as shortcuts. Reorder or hide shortcuts there to change them. Hidden categories are still available in the full picker. Typing a matching tag in **Name** updates the picker and shortcuts. Choosing a category replaces all configured category tags in the name with one tag. Choose **None** to clear them. Other tags, links and trailing block IDs stay in place. Saving without changing the category preserves titles with multiple tags.
+Choose a shortcut to apply its category or select it again to clear it. The first three favorites in **Quick Add → Customize** appear as shortcuts. Reorder or hide shortcuts there to change them. Hidden categories are still available in the full picker. Typing a matching tag in **Name** updates the picker and shortcuts. Choosing a category replaces all configured category tags in the name with one tag. Choose **None** to clear them. Other tags, links and trailing block IDs stay in place. Saving without changing the category preserves titles with multiple tags.
 
 **Show activity legend** displays parent categories on the Clock, Day and Week timelines, Blocks and the Week task list. On mobile, enable **Show categories** in View options. A + count shows how many subcategories have entries. Select Work to reveal its children and Work only. Choose **← All** to return to the full list. Select a child to narrow the list to those entries. Other scheduled activities stay dimmed on the calendar so occupied time remains visible. Select the active category again to clear the filter. In narrow panes, the selected category shows its scheduled duration. Scroll horizontally to see more categories. Your filter stays selected across dates, even when a date has no matching entries. The Clock and its timeline share one highlight and one daily total across both rings. The legend uses the displayed dates and calendar hours. A 15-minute meeting in an hourly tile counts as 15 minutes. Overlapping entries with the same color rule count shared minutes once. Completed tasks still count.
 
@@ -597,7 +601,7 @@ Enable **Activity colors** and configure your tags in **Settings → TaskTime �
 Tap free time on the Clock or a timeline for up to 30 minutes, or drag to select a range. In Blocks, select one or more free tiles. In Week, start on the date you want. The picker shows the date, time and duration before anything is saved. In Mixed mode, **Type** uses your default entry type. Choose **Event** for a plain bullet.
 
 - To save without adding a category, type an activity name and choose **Save**. On desktop or with an external keyboard on mobile, press **⌘ Enter** or **Ctrl + Enter**. This keeps any tags and links you typed. The shortcut applies only to scheduling.
-- Quick Add focuses **Name (Optional)** when it opens. Type a name and choose a category to save immediately. For example, enter `Review proposal` and choose **Work** to save `Review proposal #task/work`. Leave the name blank to save `Work #task/work`. The category you choose replaces configured category tags in the name and keeps unrelated tags and note links.
+- Quick Add focuses **Name (Optional)** by default. To start in search, choose **Settings → TaskTime → Categories → Quick Add initial focus → Category search**. Type a name and choose a category to save immediately. For example, enter `Review proposal` and choose **Work** to save `Review proposal #task/work`. Leave the name blank to save `Work #task/work`. The category you choose replaces configured category tags in the name and keeps unrelated tags and note links.
 - Choose **Open editor** to keep the name, selected date, time, duration and type while adding details or subtasks.
 - Choose **Cancel** to leave the note unchanged. With activity colors off or no configured tags, selection opens the full dialog directly.
 

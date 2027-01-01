@@ -2330,7 +2330,9 @@ module.exports = class DesktopQA extends Plugin {
       try {
         t.data.activityColors = [...beforeMobile, ...Array.from({ length: 15 }, (_, i) => ({
           name: "Research project " + i, tag: "#task/work/research-" + i, color: "#4789e6" }))];
+        t.data.quickAddFocus = "search";
         selectBlock();
+        t.data.quickAddFocus = "name";
         const quick = modal.contentEl;
         const find = quick.querySelector('input[type="search"]');
         const choices = quick.querySelector(".tasktime-category-picker");
@@ -2338,6 +2340,7 @@ module.exports = class DesktopQA extends Plugin {
         assert.ok(find && dock);
         modal.containerEl.style.height = "480px";
         await wait(280);
+        assert.equal(quick.ownerDocument.activeElement, find);
         for (const width of phoneWidths) {
           modal.containerEl.style.width = width + "px";
           assert.ok(quick.querySelector('[aria-label="Name (Optional)"]').offsetWidth > find.offsetWidth);
@@ -2356,12 +2359,21 @@ module.exports = class DesktopQA extends Plugin {
           assert.ok(dock.getBoundingClientRect().bottom <= modal.modalEl.getBoundingClientRect().bottom + 1);
           quick.scrollTop = 0;
         }
+        const browseCategories = quick.querySelector(".tasktime-quick-nav button");
+        browseCategories.click();
+        choices.querySelector("button[aria-expanded]").click();
+        for (const width of phoneWidths) {
+          modal.containerEl.style.width = width + "px";
+          assert.ok(quick.scrollWidth <= quick.clientWidth + 1);
+          assert.ok(choices.querySelector(".tasktime-quick-leaf").offsetHeight >= 44);
+        }
+        browseCategories.click();
         find.value = "project 12";
         find.dispatchEvent(new Event("input"));
         assert.equal([...choices.children].filter(el => el.offsetHeight).length, 1);
         quick.querySelector(".tasktime-quick-toolbar button").click();
         assert.equal(quick.querySelectorAll(".tasktime-quick-row").length, t.data.activityColors.length);
-        assert.ok(!find.offsetHeight);
+        assert.ok(find.offsetHeight && !find.value);
         assert.ok(!quick.querySelector('[aria-label="Name (Optional)"]').offsetHeight);
         const checks = () => [...quick.querySelectorAll('.tasktime-quick-row input[type="checkbox"]')];
         for (const width of phoneWidths) {
@@ -2369,13 +2381,18 @@ module.exports = class DesktopQA extends Plugin {
           assert.ok(quick.scrollWidth <= quick.clientWidth + 1, "Visibility controls fit at " + width);
           assert.ok(checks().every(input => input.offsetWidth > 0 && input.offsetWidth <= 44 && input.parentElement.offsetHeight >= 44));
         }
+        find.value = "research-12";
+        find.dispatchEvent(new Event("input"));
+        assert.equal(checks().filter(el => el.offsetWidth).length, 1);
+        find.value = "";
+        find.dispatchEvent(new Event("input"));
         checks()[0].click();
         const positions = () => [...quick.querySelectorAll(".tasktime-quick-position")];
-        assert.ok(positions()[0].hidden);
-        const last = positions().at(-1);
+        assert.ok(positions().at(-1).hidden);
+        const last = positions().at(-2);
         last.value = "1";
         last.dispatchEvent(new Event("change"));
-        assert.equal(positions()[1], last);
+        assert.equal(positions()[0], last);
         assert.equal(last.value, "1");
         dock.querySelector(".tasktime-quick-toolbar button:nth-child(2)").click();
         assert.equal(find.value, "project 12");
@@ -2525,15 +2542,31 @@ module.exports = class DesktopQA extends Plugin {
       selectBlock();
       assert.deepEqual(quickTags(), ["#task/work/calls", ...initialTags.slice(2)]);
       await click("Customize");
-      assert.equal(shortcutsVisible()[1].checked, false);
-      shortcutsVisible()[1].click();
-      await click("Hide all");
+      assert.equal(shortcutsVisible().at(-1).checked, false);
+      shortcutsVisible().at(-1).click();
+      await click("Remove all");
       await click("Save changes");
       await until(() => !quickTags().length);
       assert.ok(button("Open editor"));
+      const searchAll = modal.contentEl.querySelector('input[type="search"]');
+      searchAll.value = "WORK / calls";
+      searchAll.dispatchEvent(new Event("input"));
+      assert.deepEqual(quickTags(), ["#task/work/calls"]);
+      searchAll.value = "";
+      searchAll.dispatchEvent(new Event("input"));
+      const browse = modal.contentEl.querySelector(".tasktime-quick-nav button");
+      browse.click();
+      const quickBranch = () => modal.contentEl.querySelector(".tasktime-quick-branch button[aria-expanded]");
+      assert.ok(!quickTags().includes("#task/work/calls"));
+      quickBranch().click();
+      assert.ok(quickTags().includes("#task/work/calls"));
+      quickBranch().click();
+      assert.ok(!quickTags().includes("#task/work/calls"));
+      browse.click();
+      assert.deepEqual(quickTags(), []);
       await click("Customize");
       assert.ok(shortcutsVisible().every(input => !input.checked));
-      await click("Show all");
+      await click("Add all");
       await click("Save changes");
       await until(() => quickTags()[0] === "#task/work/calls");
       assert.deepEqual(quickTags(), ["#task/work/calls", initialTags[0], ...initialTags.slice(2)]);

@@ -480,6 +480,14 @@ it("persists optional repeat formatting independently of daily and weekly headin
     repeatHeadingSeparator: true, dailyHeadingLevel: 2, weeklyHeadingLevel: 2 });
 });
 
+it("persists the Quick Add focus choice and defaults to Name", async () => {
+  const f = fixture({ activityColorsEnabled: true });
+  expect(f.plugin.data.quickAddFocus).toBe("name");
+  await f.render("Quick Add initial focus").change("search");
+  expect(configuration(f.plugin.data).quickAddFocus).toBe("search");
+  expect(configuration({ quickAddFocus: "invalid" }).quickAddFocus).toBe("name");
+});
+
 it("keeps appearance independent of progress and retains colors when disabled", async () => {
   const f = fixture();
   const names = () => f.definitions().map(d => d.name);

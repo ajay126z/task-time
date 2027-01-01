@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
 import type { TFile, Vault } from "obsidian";
+import { updatedHiddenCategories } from "../src/domain/category-organizer";
 import { configuration } from "../src/core/config";
 import { categoryTitle } from "../src/domain/block-paint";
 import { activityColor, categoryBatch, categoryDisplay, categoryParts, quickCategories, suggestActivityTag, withCategory } from "../src/domain/activity-colors";
@@ -157,4 +158,15 @@ it("hides only selected Quick Add shortcuts, retaining pending tags, order and n
   expect(quickCategories(rules, order, configuration({}).hiddenQuickCategories)).toEqual([calls, work, other]);
   expect(quickCategories(rules, order, rules.map(rule => rule.tag))).toEqual([]);
   expect(activityColor("Review #area/work/calls", rules)).toBe(calls);
+});
+
+it("keeps existing favorites, fills up to eight initially and leaves additions searchable", () => {
+  const rules = Array.from({ length: 12 }, (_, i) => ({ tag: "#task/category-" + i, color: "#123456" }));
+  const initial = updatedHiddenCategories([], [], rules, rules.map(() => undefined));
+  expect(quickCategories(rules, [], initial)).toEqual(rules.slice(0, 8));
+  expect(updatedHiddenCategories([], [], rules, rules)).toEqual([]);
+  const before = rules.slice(0, -1);
+  const hidden = updatedHiddenCategories([rules[0].tag], [], rules, before);
+  expect(hidden).toEqual([rules[0].tag, rules[11].tag]);
+  expect(updatedHiddenCategories([], [rules[0].tag], rules, before)).toEqual([rules[11].tag]);
 });

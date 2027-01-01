@@ -66,6 +66,13 @@ export function activitySettings(plugin: TaskTimePlugin, group: (name: string) =
     }));
   });
   if (!d.activityColorsEnabled && !d.activityColors.some(rule => rule.pendingTags?.length)) return;
+  row("Quick Add initial focus", "Choose where to start typing when Quick Add opens.", setting => {
+    setting.addDropdown(dropdown => dropdown.addOption("name", "Name").addOption("search", "Category search")
+      .setValue(d.quickAddFocus).onChange(async value => {
+        d.quickAddFocus = value === "search" ? "search" : "name";
+        await plugin.persist();
+      }));
+  });
   row("Hide category tags in notes", "Hide configured category tags on tasks and events in Reading view and Live Preview. Edit a line or use Source mode to see the tags. Markdown stays unchanged.", setting => {
     setting.addToggle(toggle => toggle.setValue(d.hideCategoryTagsInNotes).onChange(async value => {
       d.hideCategoryTagsInNotes = value;

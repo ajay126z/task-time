@@ -145,6 +145,7 @@ export function configuration(raw: unknown): TaskTimeData {
     showBlockProgress: d.showBlockProgress !== false,
     blockSpacing: d.blockSpacing === 4 || d.blockSpacing === 6 ? d.blockSpacing : 2,
     activityColorsEnabled: d.activityColorsEnabled === true,
+    quickAddFocus: d.quickAddFocus === "search" ? "search" : "name",
     quickCategoryOrder: shortcutTags(d.quickCategoryOrder),
     hiddenQuickCategories: shortcutTags(d.hiddenQuickCategories),
     hideCategoryTagsInNotes: d.hideCategoryTagsInNotes === true,

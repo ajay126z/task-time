@@ -86,6 +86,16 @@ export function remapShortcuts(tags: string[], rules: ActivityColor[]) {
   return [...new Set(tags.map(tag => paths.get(tag.toLowerCase())).filter((tag): tag is string => !!tag))];
 }
 
+/** Fill the first eight slots until the user customizes Favorites. Never trim existing choices. */
+export function updatedHiddenCategories(hidden: string[], order: string[], rules: ActivityColor[], originals: (ActivityColor | undefined)[]) {
+  const next = remapShortcuts(hidden, rules);
+  let slots = hidden.length || order.length ? 0 : 8 - originals.filter(Boolean).length;
+  rules.forEach((rule, i) => {
+    if (!originals[i] && slots-- <= 0) next.push(rule.tag);
+  });
+  return next;
+}
+
 /** A filter can point to one category or the entire branch, including its direct bookings. */
 export function remapFilter(key: string | undefined, before: ActivityColor[], after: ActivityColor[]) {
   if (!key) return key;

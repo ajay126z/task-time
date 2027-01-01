@@ -1,4 +1,4 @@
-import { below, level, destination, dropZone, remapShortcuts, stageCategories, type DropZone } from "../domain/category-organizer";
+import { below, level, destination, dropZone, remapShortcuts, updatedHiddenCategories, stageCategories, type DropZone } from "../domain/category-organizer";
 import { mobileUI } from "./mobile";
 import { orderHandle } from "./category-order";
 import { Notice, setIcon, type Setting } from "obsidian";
@@ -452,7 +452,7 @@ export function categorySettings(plugin: TaskTimePlugin,
           d.categoryDepth = targetDepth;
           d.categoryRootTag = targetRoot;
           d.quickCategoryOrder = remapShortcuts(d.quickCategoryOrder, rules);
-          d.hiddenQuickCategories = remapShortcuts(d.hiddenQuickCategories, rules);
+          d.hiddenQuickCategories = updatedHiddenCategories(d.hiddenQuickCategories, old.quickCategoryOrder, rules, active.map(item => item.original));
           d.activityColors = rules;
           let checkpoint = false;
           try {
