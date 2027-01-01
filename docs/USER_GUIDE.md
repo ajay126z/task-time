@@ -78,7 +78,7 @@ Changing a heading or provider changes where TaskTime reads and saves entries. I
 
 ## Open the planner
 
-Use the command palette: **TaskTime: Open weekly planner in main pane** opens a full workspace tab. In a sidebar, use **Open TaskTime in main pane** in the desktop header or **Open in main pane** in the mobile View options menu. These shortcuts disappear when the planner is already in the main pane. Repeating the command focuses the existing main-pane planner without resetting its selected date.
+Use the command palette: **TaskTime: Open weekly planner in main pane** opens a full workspace tab. In a sidebar, use **Open TaskTime in main pane** in the desktop header or **Main pane** in the mobile View options menu. These shortcuts disappear when the planner is already in the main pane. Repeating the command focuses the existing main-pane planner without resetting its selected date.
 
 The ribbon icon and **Open weekly planner in sidebar** return to today in Day view. The Day, Week and Cycle layout commands use the sidebar’s selected date. Both locations can stay open together and edit the same Daily Notes.
 
@@ -333,7 +333,7 @@ Wait for vault sync before switching devices or starting another timer. Independ
 
 Open a task or event that’s in progress and choose **Focus mode** in the Edit dialog to see its scheduled countdown. This works even when Activity timer is off. **Timer setup** is a separate action for recording actual time.
 
-Run **TaskTime: Open focus mode** from the command palette, even when the planner is closed. You can also select **Open focus mode** from the eye menu or an active entry’s action menu, or tap the **Now** label below today’s Clock.
+Run **TaskTime: Open focus mode** from the command palette, even when the planner is closed. You can also select **Focus** from View options, choose **Open focus mode** from an active entry’s action menu, or tap the **Now** label below today’s Clock.
 
 Turn on **Settings → TaskTime → Appearance → Open Focus mode in full screen** to fill the Obsidian window the next time you open Focus. The default is a compact dialog. Tap **Close** or press Escape to return to the planner. This preference is independent of the planner’s full-screen view.
 
@@ -354,18 +354,20 @@ Focus follows your local time, regardless of the date you’re browsing. It show
 
 The toolbar stays visible as you scroll. In a narrow phone pane, the first row switches between **Day**, **Week** and optional **Cycle**. The second row holds the date controls and, in layouts that support it, zoom.
 
-- **Main pane** — Tap the grid in Obsidian’s header to change layouts. In Cycle, choose Calendar or Grid. Tap **•••** for actions and display options.
+- **Main pane** — Tap the layout icon in Obsidian’s header to change layouts. In Cycle, choose Calendar or Grid. Tap **•••** for actions and display options.
 - **Sidebar, full screen or hidden header** — Use **Layout** beside Day and Week, and the eye button for **View options**.
 
 | To… | Choose… |
 | --- | --- |
 | Create an entry without picking a time | **Add task**. This also opens a timed event if you chose Event as your Mixed mode default. Week uses the selected date if it is visible, otherwise the first displayed day. |
-| Read the source note | **Open daily note** in Day or Cycle. In Week, **Open weekly note** appears when Weekly Tasks is enabled. |
-| Show the task panel | **Tasks list** in Day. In Week, tap a date or the calendar’s week number. Each view remembers its own choice. |
-| Bring back category chips | **Show categories** on the Clock, timelines or Blocks with activity colors enabled. |
-| Reverse the last eligible change | **Undo last schedule change** or tap **Undo** in the confirmation. |
+| Read the source note | **Daily note** in Day or Cycle. In Week, **Weekly note** appears when Weekly Tasks is enabled. |
+| Show the task panel | **Task panel** in Day. In Week, tap a date or the calendar’s week number. Each view remembers its own choice. |
+| Bring back category chips | **Categories** on the Clock, timelines or Blocks with activity colors enabled. |
+| Reverse the last eligible change | **Undo schedule** or tap **Undo** in the confirmation. |
 | Expand the planner | **Full screen**. Tap **Exit full screen** to return. |
-| Open a sidebar planner in a tab | **Open in main pane** in the sidebar’s eye menu. |
+| Open a sidebar planner in a tab | **Main pane** in the sidebar’s eye menu. |
+
+The mobile menu groups task and note actions first, followed by **Activity timer** and **Focus**, display toggles, planning options and window controls. During a recording, the timer shows elapsed time when the menu is built. **Review timer** opens a stopped recording. On desktop, the timer and Focus shortcuts sit together when individual buttons are visible.
 
 On phones with **Native interface**, the main pane leaves a fixed gap for Obsidian’s bottom controls. The calendar stays the same height while you scroll, so you can reach the final block or task.
 
@@ -375,7 +377,7 @@ Full screen puts the inward arrows for **Exit full screen** beside the eye inste
 
 The mobile editor keeps **Add task**, **Add event** or **Save** first in a single bottom row. **Cancel** comes next, followed by **Delete** or **Skip** when available.
 
-Category chips start hidden on mobile, including after an update. Your category icons and colors still appear on activities. **Show categories** and **Settings → TaskTime → Categories → Show activity legend** control the same mobile preference. Desktop keeps its own choice. In Day and Week Blocks with the native interface enabled, the chips stay above the grid while you scroll.
+Category chips start hidden on mobile, including after an update. Your category icons and colors still appear on activities. **Categories** and **Settings → TaskTime → Categories → Show activity legend** control the same mobile preference. Desktop keeps its own choice. Category chips sit above the calendar on desktop and mobile, including Day and Week Blocks.
 
 #### Move, resize and schedule
 
@@ -405,7 +407,7 @@ In lists, drag the grip on the left to move an activity. Tap the clock beside an
 
 In **Settings → TaskTime → Appearance → Desktop view options**, choose how Day, Week and Cycle display their visibility controls. **Automatic** (default) groups controls in the eye menu below 960 px and shows individual buttons from 960 px. With Automatic or Dropdown menu, the toolbar fits on one row from 760 px. Choose **Dropdown menu** or **Individual buttons** to keep one style at every desktop width. Mobile always uses the menu. Switching styles preserves your visibility preferences.
 
-Open **View options** with the eye icon. A checkmark shows what is active. Select an item to toggle it. The menu includes only options available in the current layout, such as Weekly Tasks, All-day tasks, Tasks list, Day hours only and Time blocks. When no options apply, the eye is hidden. Open note and Add task stay on the toolbar when available.
+Open **View options** with the eye icon. A checkmark shows what is active. Select an item to toggle it. The menu includes only options available in the current layout, such as Weekly tasks, All-day tasks, Task panel, Day hours only and Time blocks. When no options apply, the eye is hidden. Open note and Add task stay on the toolbar when available.
 
 Use the layout selector beside the view buttons to switch Day or Week layouts. The mobile header uses the icon for the selected layout. The timer shows or hides hours outside the configured range, the sun toggles all-day tasks and the checklist toggles the task pane. Week’s Tasks list layout keeps the all-day toggle and the optional Weekly Tasks toggle. The document icon immediately before **Add task** opens the selected Daily Note in Day and Cycle. In Week it opens the Weekly Note when Weekly Tasks is enabled. Hover over an icon for its label.
 
@@ -575,7 +577,7 @@ When you reopen an entry, TaskTime treats an exact match for the category name a
 
 Choose a shortcut to apply its category or select it again to clear it. The first three favorites in **Quick Add → Customize** appear as shortcuts. Reorder or hide shortcuts there to change them. Hidden categories are still available in the full picker. Typing a matching tag in **Name** updates the picker and shortcuts. Choosing a category replaces all configured category tags in the name with one tag. Choose **None** to clear them. Other tags, links and trailing block IDs stay in place. Saving without changing the category preserves titles with multiple tags.
 
-**Show activity legend** displays parent categories on the Clock, Day and Week timelines, Blocks and the Week task list. On mobile, enable **Show categories** in View options. A + count shows how many subcategories have entries. Select Work to reveal its children and Work only. Choose **← All** to return to the full list. Select a child to narrow the list to those entries. Other scheduled activities stay dimmed on the calendar so occupied time remains visible. Select the active category again to clear the filter. In narrow panes, the selected category shows its scheduled duration. Scroll horizontally to see more categories. Your filter stays selected across dates, even when a date has no matching entries. The Clock and its timeline share one highlight and one daily total across both rings. The legend uses the displayed dates and calendar hours. A 15-minute meeting in an hourly tile counts as 15 minutes. Overlapping entries with the same color rule count shared minutes once. Completed tasks still count.
+**Show activity legend** displays parent categories on the Clock, Day and Week timelines, Blocks and the Week task list. On mobile, enable **Categories** in View options. A + count shows how many subcategories have entries. Select Work to reveal its children and Work only. Choose **← All** to return to the full list. Select a child to narrow the list to those entries. Other scheduled activities stay dimmed on the calendar so occupied time remains visible. Select the active category again to clear the filter. In narrow panes, the selected category shows its scheduled duration. Scroll horizontally to see more categories. Your filter stays selected across dates, even when a date has no matching entries. The Clock and its timeline share one highlight and one daily total across both rings. The legend uses the displayed dates and calendar hours. A 15-minute meeting in an hourly tile counts as 15 minutes. Overlapping entries with the same color rule count shared minutes once. Completed tasks still count.
 
 Disabling activity colors keeps your rules. Editing or removing a rule leaves tags in your notes untouched.
 
@@ -613,7 +615,7 @@ Tap free time on the Clock or a timeline for up to 30 minutes, or drag to select
 
 ### Paint activities
 
-Enable **Show Paint in Blocks** in Categories or use the **Paint** toggle in the Blocks toolbar or View options.
+Enable **Show Paint in Blocks** in Categories or use the **Paint tool** toggle in the Blocks toolbar or View options.
 
 1. Choose **Paint** above Day or Week Blocks. Pick a [Quick Add favorite](#quick-add-visibility-and-order) or open **Category** to search by name, path or tag. Use the chevrons to browse. Selecting a category sets the brush. It keeps your custom name and task or event type. A blank name uses the category name. With categories off, the presets are Work, Meeting and Break.
 2. To reuse a timed entry from the displayed dates, open the search button and choose **Activities**. Search by title, category or type. A selection restores the title, tags and type without copying completion, block IDs, subtasks or repeat rules. Single-format modes use the configured type. You can also type a title without choosing a category.
@@ -632,7 +634,7 @@ Untimed tasks stay untimed and get a `(copy)` suffix. The menu for an untimed We
 
 Both methods preserve the entry type, title, tags, note links, nested checklists and bullets. Copied checkboxes start unchecked. TaskTime omits trailing Obsidian block IDs from the copy. Text metadata such as Tasks due dates stays unchanged. Duplicating a planned repeat makes a separate one-off entry and leaves the occurrence available. **Create copy** on a planned repeat instead saves that occurrence and records it in the rules note.
 
-**Undo.** Choose **Undo** in the brief confirmation after a scheduling change, select the curved arrow on desktop or **View options → Undo last schedule change** on mobile or run **TaskTime: Undo last schedule change**. TaskTime remembers a single scheduling change in memory, including an addition, copy, move or resize. Undo restores the entire saved change, including any other fields edited at the same time. A later task edit can replace or clear that record. Restarting or reloading TaskTime clears it. Deletions and series management are outside this command.
+**Undo.** Choose **Undo** in the brief confirmation after a scheduling change, select the curved arrow on desktop or **View options → Undo schedule** on mobile or run **TaskTime: Undo last schedule change**. TaskTime remembers a single scheduling change in memory, including an addition, copy, move or resize. Undo restores the entire saved change, including any other fields edited at the same time. A later task edit can replace or clear that record. Restarting or reloading TaskTime clears it. Deletions and series management are outside this command.
 
 TaskTime checks the affected notes before restoring them. If a note changed, review it manually. Undo keeps any newly created note and its original template. No undo history is written to plugin settings.
 
@@ -751,9 +753,9 @@ On phones, Calendar stacks month cards with the month name pinned as you scroll.
 
 Rows become more compact for longer cycles. Short cycles show hours inside the cells when space permits. The right column shows weekly scheduled time or available time and hides in very narrow panes.
 
-Hover over a counted date from today onward to see free and remaining blocks when Cycle blocks are enabled. With **Follow calendar visibility** and Day hours enabled, use **Count day hours only** in the toolbar or View options. This changes the shared calendar visibility preference. Fixed ranges ignore that preference and hide the button.
+Hover over a counted date from today onward to see free and remaining blocks when Cycle blocks are enabled. With **Follow calendar visibility** and Day hours enabled, use **Day hours only** in the toolbar or View options. This changes the shared calendar visibility preference. Fixed ranges ignore that preference and hide the button.
 
-Cycle excludes your configured weekend days from totals by default. They stay visible with dashed borders. Toggle **Include weekends** in the toolbar or View options to count them. With Day hours and Cycle blocks enabled, **Settings → TaskTime → Time blocks → Cycle block calculation range** follows calendar visibility by default. When blocks are off, **Cycle → Cycle calculation range** still controls capacity and Time Insights. You can also count the full day or always use configured day hours. With day hours disabled, all 24 hours count.
+Cycle excludes your configured weekend days from totals by default. They stay visible with dashed borders. Toggle **Weekends** in the toolbar or View options to count them. With Day hours and Cycle blocks enabled, **Settings → TaskTime → Time blocks → Cycle block calculation range** follows calendar visibility by default. When blocks are off, **Cycle → Cycle calculation range** still controls capacity and Time Insights. You can also count the full day or always use configured day hours. With day hours disabled, all 24 hours count.
 
 When Cycle and Time blocks are enabled, choose **Settings → TaskTime → Time blocks → Cycle blocks**. Select **10**, **15**, **30** or **60 minutes** (default), or **Off** for calendar progress. Saved durations and visibility choices are preserved. A partially occupied slot is reserved, and a shortened final slot contributes fractional capacity. Available blocks exclude elapsed and already-started slots. For example, 12 five-day weeks at 09:00–17:00 give 480 one-hour blocks.
 
@@ -822,9 +824,9 @@ All-day Schedule buttons use the same compact size in Day and Week views.
 
 ## Resizable weekly panes
 
-Day and Week calendars hide their task-list pane by default. On mobile, use **Tasks list** in Day’s menu or tap a Week calendar header. You can also use **Show tasks list** and **Hide tasks list** in the desktop toolbar. Day and Week remember separate visibility preferences across Obsidian restarts. These are plugin configuration, not task metadata. The explicit Week / Tasks list layout remains available.
+Day and Week calendars hide their task-list pane by default. On mobile, use **Task panel** in Day’s menu or tap a Week calendar header. You can also use **Show task panel** and **Hide task panel** in the desktop toolbar. Day and Week remember separate visibility preferences across Obsidian restarts. These are plugin configuration, not task metadata. The explicit Week / Tasks list layout remains available.
 
-In a Week calendar, tap the week number in the top-left corner (for example, **W53**) to see tasks grouped by displayed date alongside the calendar. Weekly Tasks appear once at the top when enabled and visible. Drag the divider to resize the panel or use **×** to close it. Tap a date header to switch to just that day. The document button opens that date’s existing Daily Note, the calendar button takes you to Day, **+** adds a task for that date and **×** closes the panel. The selected date stays highlighted while the panel is open. In Minimal Blocks the panel is temporary.
+In a Week calendar, tap the week number in the top-left corner (for example, **W53**) to see tasks grouped by displayed date alongside the calendar. Weekly Tasks appear once at the top when enabled and visible. Drag the divider to resize the panel or use **×** to close it. Tap a date header to switch to just that day. Tap the selected date or week number again to close the panel. The document button opens that date’s existing Daily Note, the calendar button takes you to Day, **+** adds a task for that date and **×** closes the panel. The selected date stays highlighted while the panel is open. In Minimal Blocks the panel is temporary.
 
 Choose **Week → Tasks list** for the full page of dates without a divider. The category strip sits above the week heading. The button beside the heading folds or expands Weekly Tasks and all displayed days together. Each day still has its own disclosure arrow.
 
@@ -1041,7 +1043,7 @@ For **Full calendar week** and **Exclude weekends**, the first displayed date de
 
 ### Cycle block calculation scope
 
-Use **Settings → TaskTime → Cycle → Exclude weekends from Cycle totals** or toggle **Include weekends** in View options. This applies to calendar months, custom weeks, quarters and years. Excluded dates have no availability tooltip.
+Use **Settings → TaskTime → Cycle → Exclude weekends from Cycle totals** or toggle **Weekends** in View options. This applies to calendar months, custom weeks, quarters and years. Excluded dates have no availability tooltip.
 
 Both options keep weekend tasks visible and editable. Use **Calendar preferences → Shade weekends** to change the background independently.
 
@@ -1079,7 +1081,7 @@ To use a time range, turn on **Settings → TaskTime → Day hours → Enable da
 
 Use **View options → Day hours only** or the timer icon in a Day or Week calendar to switch between the full day and your configured hours. The icon is highlighted when only day hours are visible. The choice is shared across layouts and saved across restarts. The Week task list has no timer.
 
-In Cycle, **Count day hours only** appears when Day hours are enabled and **Cycle block calculation range** follows calendar visibility. Use it to update the strip and date tooltips. With hourly blocks and all 31 dates included, 09:00–17:00 gives 248 blocks and the full day gives 744. Switching in Cycle also changes the Day and Week timelines.
+In Cycle, **Day hours only** appears when Day hours are enabled and **Cycle block calculation range** follows calendar visibility. Use it to update the strip and date tooltips. With hourly blocks and all 31 dates included, 09:00–17:00 gives 248 blocks and the full day gives 744. Switching in Cycle also changes the Day and Week timelines.
 
 With day hours enabled, times outside the range are shaded grey unless you hide them. In Day and Week Blocks, only empty tiles entirely outside the range receive shading. For example, if your day starts at 06:00, a Rest event from 00:40 to 06:50 keeps its color across the 06:00 boundary.
 
@@ -1143,7 +1145,7 @@ Edits are serialized and re-read the source and destination. Changed or ambiguou
 
 ## Weekly Tasks (optional)
 
-When Weekly Tasks is enabled, choose **View options → Weekly Tasks** or use the calendar-check button beside the sun to show or hide the section in any Week layout. The sidebar and main pane share this choice, and TaskTime remembers it across restarts. The separate calendar shelf folds its own rows. In the grouped week panel and **Week → Tasks list**, use the shared control beside the week heading. Show the section again to drop tasks there or add a weekly task.
+When Weekly Tasks is enabled, choose **View options → Weekly tasks** or use the calendar-check button beside the sun to show or hide the section in any Week layout. The sidebar and main pane share this choice, and TaskTime remembers it across restarts. The separate calendar shelf folds its own rows. In the grouped week panel and **Week → Tasks list**, use the shared control beside the week heading. Show the section again to drop tasks there or add a weekly task.
 
 Enable **Settings → TaskTime → Notes and storage → Enable Weekly Tasks**, then check **Integrations → Note source**. This one setting applies to daily and weekly notes. **Daily Notes / Periodic Notes** uses Periodic Notes or Calendar for weekly notes. With **Journals**, choose a **Daily journal** and a **Weekly journal**. If an older setup used different sources, TaskTime keeps the daily source and remembers both journal names. Existing notes stay in place.
 
@@ -1165,7 +1167,7 @@ The collapsible **Weekly Tasks** section appears at the top of the Week side pan
 - Moves transfer the Markdown entry between notes rather than creating a second task. Missing Daily or Weekly Notes require confirmation before the selected provider creates them. Canceled moves leave the source unchanged.
 - Click a weekly task row (or focus it and press Enter) to edit its name, optional priority, or completion in the task dialog. Save writes back to the same weekly note and preserves nested items. Delete asks for confirmation and removes the task with its nested items. Checkboxes, links, and drag grips keep their separate actions.
 - Wiki links such as `[[Project Note]]` are clickable in both weekly task titles and nested items, and resolve relative to the weekly note. Ctrl/Command-click opens a new pane.
-- Complete parent and child checkboxes directly in the weekly list. Use **Open weekly note** in the mobile menu or the desktop toolbar to edit the weekly list in Markdown; simply viewing or opening a missing note never creates it.
+- Complete parent and child checkboxes directly in the weekly list. Use **Weekly note** in the mobile menu or the desktop toolbar to edit the weekly list in Markdown; simply viewing or opening a missing note never creates it.
 
 Weekly-note planning is disabled by default. Disabling it hides the section without changing your notes. Weekly task content stays in the weekly note.
 

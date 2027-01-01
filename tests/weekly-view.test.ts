@@ -1,7 +1,8 @@
 import { pickCategory } from "../src/ui/planner/category-picker";
 vi.mock("../src/ui/planner/category-picker", () => ({ pickCategory: vi.fn() }));
 import { Menu } from "obsidian";
-import { populateViewOptions } from "../src/ui/planner/visibility";
+import { ActivityTimer } from "../src/ui/activity-timer";
+import { paneMenuVersion, populateViewOptions } from "../src/ui/planner/visibility";
 import { populateHeaderLayouts } from "../src/ui/planner/toolbar";
 import type { PlannerContext } from "../src/ui/planner/context";
 import * as taskDrag from "../src/ui/calendar/all-day-drag";
@@ -254,7 +255,7 @@ it("keeps mobile Undo in the single View options menu without shifting toolbar b
   options.onclick!();
   expect(menu.show).toHaveBeenCalledOnce();
   expect(menu.show).toHaveBeenCalledWith(expect.anything(), options.ownerDocument);
-  menuItems.find(item => item.title === "Undo last schedule change")!.click();
+  menuItems.find(item => item.title === "Undo schedule")!.click();
   expect(plugin.undoSchedule).toHaveBeenCalledOnce();
   menu.dismiss();
   expect(options.attrs["aria-expanded"]).toBe("false");
@@ -282,12 +283,12 @@ it("keeps pane actions and switches between mobile header and local controls", (
     expect(menuItems[0].title).toBe("Built-in action");
     expect(menuItems.some(i => i.title === "All-day tasks")).toBe(!inline);
     expect(menuItems.some(i => i.title === "Add task")).toBe(!inline);
-    expect(menuItems.some(i => i.title === "Open daily note")).toBe(!inline);
-    expect(menuItems.some(i => i.title === "Show categories")).toBe(false);
-    expect(menuItems.some(i => i.title === "Open in main pane")).toBe(false);
+    expect(menuItems.some(i => i.title === "Daily note")).toBe(!inline);
+    expect(menuItems.some(i => i.title === "Categories")).toBe(false);
+    expect(menuItems.some(i => i.title === "Main pane")).toBe(false);
     if (inline) {
       root.querySelector(".tasktime-visibility-menu")!.onclick!();
-      expect(menuItems.some(i => i.title === "Open in main pane")).toBe(sidebar && !screen.active);
+      expect(menuItems.some(i => i.title === "Main pane")).toBe(sidebar && !screen.active);
       menu.dismiss();
     }
   };
@@ -324,7 +325,7 @@ it("keeps pane actions and switches between mobile header and local controls", (
   screen.active = false;
   location = workspace.leftSplit;
   check(true, true);
-  menuItems.find(i => i.title === "Open in main pane")!.click();
+  menuItems.find(i => i.title === "Main pane")!.click();
   expect(plugin.openInMainPane).toHaveBeenCalledOnce();
   location = workspace.rightSplit;
   check(true, true);
@@ -539,9 +540,9 @@ it("hides task panes by default and toggles them in Day and Week calendars", () 
     Object.assign(view, { contentEl: root, mode }); view.refresh();
     expect(root.querySelector(".tasktime-task-pane")).toBeNull();
     expect(root.querySelector(".tasktime-divider")).toBeNull();
-    root.all().find(n => n.attrs["aria-label"] === "Show tasks list")!.onclick!();
+    root.all().find(n => n.attrs["aria-label"] === "Show task panel")!.onclick!();
     expect(root.querySelector(".tasktime-task-pane")).not.toBeNull();
-    root.all().find(n => n.attrs["aria-label"] === "Hide tasks list")!.onclick!();
+    root.all().find(n => n.attrs["aria-label"] === "Hide task panel")!.onclick!();
     expect(root.querySelector(".tasktime-task-pane")).toBeNull();
   }
 });
@@ -551,7 +552,7 @@ it("restores separate Day and Week visibility preferences after reloading config
   const plugin = { data: configuration(null), getPlan: () => [], getAllDay: () => [], persist: vi.fn(async () => {}) };
   const view = new TaskTimeView({} as never, plugin as never), root = new Node();
   Object.assign(view, { contentEl: root }); view.refresh();
-  root.all().find(n => n.attrs["aria-label"] === "Show tasks list")!.onclick!();
+  root.all().find(n => n.attrs["aria-label"] === "Show task panel")!.onclick!();
   expect(plugin.persist).toHaveBeenCalledOnce();
   plugin.data = configuration(JSON.parse(JSON.stringify(plugin.data)));
   const reopened = new TaskTimeView({} as never, plugin as never);
@@ -624,8 +625,8 @@ it("orders layout, visibility and note controls before Add task across planner m
   const plugin = { data: configuration({ weekLayout: "vertical", dayHoursEnabled: true }), getPlan: () => [], getAllDay: () => [] };
   const view = new TaskTimeView({} as never, plugin as never), root = new Node();
   for (const [mode, labels] of [
-    ["day", ["Schedule layout", "Hide all-day tasks", "Show tasks list", "Day hours only", "Open selected Daily Note", "Add task"]],
-    ["week", ["Schedule layout", "Hide all-day tasks", "Show tasks list", "Day hours only", "Add task"]],
+    ["day", ["Schedule layout", "Open focus mode", "Hide all-day tasks", "Show task panel", "Day hours only", "Open selected Daily Note", "Add task"]],
+    ["week", ["Schedule layout", "Open focus mode", "Hide all-day tasks", "Show task panel", "Day hours only", "Add task"]],
   ] as const) {
     Object.assign(view, { contentEl: root, date: "2026-12-09", mode });
     view.refresh();
@@ -639,8 +640,8 @@ it("orders layout, visibility and note controls before Add task across planner m
     expect(views.children[0]).toBe(views.querySelector(".tasktime-mode-switch"));
     expect(views.children[1]).toBe(views.querySelector(".tasktime-action-separator"));
     expect(views.children[2]).toBe(views.querySelector(".tasktime-layout-picker"));
-    expect(nav.children[3].attrs["aria-label"]).toBe("View options");
-    expect(nav.children[4]).toBe(nav.querySelector(".tasktime-action-separator"));
+    expect(nav.children[4].attrs["aria-label"]).toBe("View options");
+    expect(nav.children[5]).toBe(nav.querySelector(".tasktime-action-separator"));
     expect([...views.all(), ...nav.all()].filter(n => n.tag === "select" || (n.tag === "button" && !n.classList.contains("tasktime-visibility-menu"))).map(n => n.attrs["aria-label"]).filter(Boolean)).toEqual(labels);
   }
 });
@@ -666,7 +667,7 @@ it("shows the shared day-hours toggle only in Day and Week calendars when blocks
     view.refresh();
     expect(toggle()).toBeNull();
     const nav = root.querySelector(".tasktime-actions")!;
-    expect(nav.children[0].attrs["aria-label"]).toBe("Hide all-day tasks");
+    expect(nav.children[1].attrs["aria-label"]).toBe("Hide all-day tasks");
     expect(data.hideOutsideHours).toBe(before);
     if (layout === "circle") {
       expect(vi.mocked(drawDial).mock.lastCall![1].hours).toBeUndefined();
@@ -773,6 +774,58 @@ it("restores Weekly Tasks visibility after reloading independently of the daily 
   expect(reopen().querySelector(".tasktime-weekly-note-tasks")).not.toBeNull();
 });
 
+it("omits unavailable controls and empty menu groups across layouts", () => {
+  const data = configuration({ cycleEnabled: true, weeklyTasksEnabled: true, timeInsightsEnabled: true,
+    cyclePanelMode: "tasks", timeBlocksEnabled: true, dayHoursEnabled: true, weekLayout: "blocks" });
+  const insights = { open: false, toggle: vi.fn() };
+  const context = { plugin: { data }, mode: "cycle", date: "2026-12-09", displayedDays: ["2026-12-09"], insights } as unknown as PlannerContext;
+  const groups = () => {
+    const menu = new Menu(), boundaries = [0];
+    vi.spyOn(menu, "addSeparator").mockImplementation(() => { boundaries.push(menuItems.length); return menu; });
+    populateViewOptions(menu, context, true);
+    return boundaries.map((start, index) => menuItems.slice(start, boundaries[index + 1]).map(item => item.title));
+  };
+  expect(groups()).toEqual([["Add task", "Daily note"], ["Focus"], ["Time insights", "Details panel", "Weekly tasks"],
+    ["Day hours only", "Weekends", "Cycle blocks"]]);
+  data.hideCyclePanel = true;
+  expect(groups()[2]).toEqual(["Time insights", "Details panel"]);
+  insights.open = true;
+  expect(groups()).toEqual([["Add task", "Daily note"], ["Focus"], ["Time insights"]]);
+  insights.open = false;
+  context.mode = "week";
+  expect(groups()[2]).toEqual(["Weekly tasks", "All-day tasks", "Paint tool"]);
+  context.minimalBlocks = true;
+  expect(groups()).toEqual([["Add task", "Weekly note"], ["Focus"]]);
+});
+
+it("tracks elapsed time, review and disabled timer states in cached menus", () => {
+  const data = configuration({ activityTimerEnabled: true });
+  const timer = new ActivityTimer({} as never, () => {});
+  const context = { plugin: { data, activityTimer: timer }, mode: "day", date: "2026-12-09" } as unknown as PlannerContext;
+  const menuTitles = () => {
+    populateViewOptions(new Menu(), context, true);
+    return menuItems.map(item => item.title);
+  };
+  const clock = vi.spyOn(Date, "now").mockReturnValue(1500000);
+  try {
+    expect(menuTitles().slice(2, 4)).toEqual(["Activity timer", "Focus"]);
+    const idle = paneMenuVersion(context);
+    data.activityTimerEnabled = false;
+    const current = { started: 44000, deadline: 9000000 };
+    Object.assign(timer, { current });
+    expect(menuTitles().slice(2, 4)).toEqual(["Timer · 24:16", "Focus"]);
+    const running = paneMenuVersion(context);
+    expect(running).not.toBe(idle);
+    clock.mockReturnValue(3705000);
+    expect(menuTitles()[2]).toBe("Timer · 01:01:01");
+    Object.assign(current, { stopped: 3705000 });
+    expect(menuTitles().slice(2, 4)).toEqual(["Review timer", "Focus"]);
+    expect(paneMenuVersion(context)).not.toBe(running);
+    Object.assign(timer, { current: undefined });
+    expect(menuTitles()[2]).toBe("Focus");
+  } finally { clock.mockRestore(); }
+});
+
 it.each(["vertical", "blocks"])("puts the timer in adaptive controls only for %s", dayLayout => {
   vi.stubGlobal("document", { activeElement: null });
   const data = configuration({ activityTimerEnabled: true, dayLayout, showPaintButton: true });
@@ -796,13 +849,13 @@ it.each([false, true])("keeps shared Day and Week actions in order with day hour
   const plugin = { data, getPlan: () => [], getAllDay: () => [], getWeeklyTasks: () => [], getWeeklyError: () => undefined };
   const view = new TaskTimeView({} as never, plugin as never), root = new Node();
   Object.assign(view, { contentEl: root, date: "2026-12-09" });
-  const shared = ["Hide all-day tasks", "Show tasks list", ...(dayHoursEnabled ? ["Day hours only"] : [])];
+  const shared = ["Hide all-day tasks", "Show task panel", ...(dayHoursEnabled ? ["Day hours only"] : [])];
   for (const mode of ["day", "week"]) {
     Object.assign(view, { mode });
     view.refresh();
     const nav = root.querySelector(".tasktime-actions")!;
     const actions = nav.children.slice(0, nav.children.indexOf(nav.querySelector(".tasktime-action-separator")!));
-    expect(actions.filter(n => n.classList.contains("tasktime-visibility-shortcut")).map(n => n.attrs["aria-label"])).toEqual(mode === "week" ? ["Hide Weekly Tasks", ...shared] : shared);
+    expect(actions.filter(n => n.classList.contains("tasktime-visibility-shortcut")).map(n => n.attrs["aria-label"])).toEqual(["Open focus mode", ...(mode === "week" ? ["Hide Weekly Tasks"] : []), ...shared]);
   }
 });
 
@@ -1391,18 +1444,18 @@ it("offers checked visibility actions for the active layout and saves changes fr
     const button = root.querySelector(".tasktime-visibility-menu")!;
     expect(button.attrs["aria-haspopup"]).toBe("menu");
     button.onclick!();
-    menuItems.find(item => item.title === "Open focus mode")!.click();
+    menuItems.find(item => item.title === "Focus")!.click();
     expect(plugin.openFocus).toHaveBeenCalled();
-    return Object.fromEntries(menuItems.filter(item => item.title !== "Open focus mode").map(item => [item.title, item.checked]));
+    return Object.fromEntries(menuItems.filter(item => item.title !== "Focus").map(item => [item.title, item.checked]));
   };
-  expect(open("day")).toEqual({ "All-day tasks": true, "Tasks list": false, "Day hours only": false, "Time blocks": true });
-  menuItems.find(i => i.title === "Tasks list")!.click();
-  expect(open("day")["Tasks list"]).toBe(true);
-  expect(open("week")["Weekly Tasks"]).toBe(true);
-  menuItems.find(i => i.title === "Weekly Tasks")!.click();
+  expect(open("day")).toEqual({ "All-day tasks": true, "Task panel": false, "Day hours only": false, "Time blocks": true });
+  menuItems.find(i => i.title === "Task panel")!.click();
+  expect(open("day")["Task panel"]).toBe(true);
+  expect(open("week")["Weekly tasks"]).toBe(true);
+  menuItems.find(i => i.title === "Weekly tasks")!.click();
   data.weekLayout = "list";
-  expect(open("week")).toEqual({ "Weekly Tasks": false, "All-day tasks": true, "Time blocks": true });
-  expect(open("cycle")).toMatchObject({ "Count day hours only": false, "Cycle blocks": true });
+  expect(open("week")).toEqual({ "Weekly tasks": false, "All-day tasks": true, "Time blocks": true });
+  expect(open("cycle")).toMatchObject({ "Day hours only": false, "Cycle blocks": true });
   menuItems.find(i => i.title === "Cycle blocks")!.click();
   expect(open("cycle")).toMatchObject({ "Cycle blocks": false });
   expect(open("day")["Time blocks"]).toBe(true);
@@ -1685,7 +1738,7 @@ it("closes the Day Tasks list once through a mobile toolbar rebuild", () => {
   const click = (button: Node, detail = 1) => (button.onclick as (event: { detail: number }) => void)({ detail });
   const before = toolbar();
   click(before);
-  const hide = menuItems.find(i => i.title === "Tasks list")!;
+  const hide = menuItems.find(i => i.title === "Task panel")!;
   expect(hide.checked).toBe(true);
   hide.click();
   hide.click();
@@ -1702,7 +1755,7 @@ it("closes the Day Tasks list once through a mobile toolbar rebuild", () => {
   click(toolbar());
   expect(menu.show).toHaveBeenCalledTimes(2);
   dismiss(); // A late hide from the old menu must not release the new one.
-  const show = menuItems.find(i => i.title === "Tasks list")!;
+  const show = menuItems.find(i => i.title === "Task panel")!;
   expect(show.checked).toBe(false);
   menu.dismiss();
   show.click();
@@ -1723,15 +1776,15 @@ it.each(["day", "week", "cycle"] as const)("handles each mobile %s view option o
   const render = vi.fn();
   const context = { plugin, mode, inSidebar: true, date: "2026-12-09", displayedDays: ["2026-12-07", "2026-12-08"], showTasks: true, hideAllDay: false, screen, render } as unknown as PlannerContext;
   const open = () => populateViewOptions(new Menu(), context, true);
-  const commands = new Map([["Activity timer", plugin.activityTimer.open], ["Add task", plugin.openTaskFromList], ["Open daily note", plugin.openDailyNote],
-    ["Open weekly note", plugin.openWeeklyNote], ["Undo last schedule change", plugin.undoSchedule], ["Open focus mode", plugin.openFocus],
-    ["Open in main pane", plugin.openInMainPane], ["Full screen", screen.toggle]]);
+  const commands = new Map([["Activity timer", plugin.activityTimer.open], ["Add task", plugin.openTaskFromList], ["Daily note", plugin.openDailyNote],
+    ["Weekly note", plugin.openWeeklyNote], ["Undo schedule", plugin.undoSchedule], ["Focus", plugin.openFocus],
+    ["Main pane", plugin.openInMainPane], ["Full screen", screen.toggle]]);
   open();
   const titles = menuItems.map(item => item.title);
-  expect(titles.slice(0, 2)).toEqual(["Add task", mode === "week" ? "Open weekly note" : "Open daily note"]);
-  expect(titles).toContain("Activity timer");
-  expect(titles.includes("Tasks list")).toBe(mode === "day");
-  expect(titles.includes("Show categories")).toBe(mode !== "cycle");
+  expect(titles.slice(0, 2)).toEqual(["Add task", mode === "week" ? "Weekly note" : "Daily note"]);
+  expect(titles.slice(2, 5)).toEqual(["Undo schedule", "Activity timer", "Focus"]);
+  expect(titles.includes("Task panel")).toBe(mode === "day");
+  expect(titles.includes("Categories")).toBe(mode !== "cycle");
   expect(new Set(titles).size).toBe(titles.length);
   for (const title of titles) {
     open();
@@ -1753,8 +1806,8 @@ it.each(["day", "week", "cycle"] as const)("handles each mobile %s view option o
     data.weeklyTasksEnabled = false;
     data.weekLayout = "list";
     open();
-    expect(menuItems.some(i => i.title === "Open weekly note")).toBe(false);
-    expect(menuItems.filter(i => i.title === "Show categories")).toHaveLength(1);
+    expect(menuItems.some(i => i.title === "Weekly note")).toBe(false);
+    expect(menuItems.filter(i => i.title === "Categories")).toHaveLength(1);
   } else expect(plugin.openDailyNote).toHaveBeenCalledWith("2026-12-09");
   expect(render).not.toHaveBeenCalled();
   screen.active = true;
@@ -1802,7 +1855,7 @@ it("saves the mobile category chips separately and keeps category rules on hidde
   expect(latest().showActivityLegend).toBe(false);
   expect(latest().activityColors).toEqual(data.activityColors);
   root.querySelector(".tasktime-visibility-menu")!.onclick!();
-  const toggle = menuItems.find(i => i.title === "Show categories")!;
+  const toggle = menuItems.find(i => i.title === "Categories")!;
   expect(toggle.checked).toBe(false);
   toggle.click();
   menu.dismiss();
@@ -1870,14 +1923,14 @@ it("refreshes cached native main-pane options on Cycle, Day and Week switches", 
   expect(open()).toContain("All-day tasks");
   expect(open()).not.toContain("Details panel");
   tab(1);
-  expect(open()).toContain("Open weekly note");
-  expect(open()).not.toContain("Open daily note");
+  expect(open()).toContain("Weekly note");
+  expect(open()).not.toContain("Daily note");
   tab(2);
-  expect(open()).toContain("Include weekends");
+  expect(open()).toContain("Weekends");
   data.excludeCycleWeekends = !data.excludeCycleWeekends;
   view.refresh();
   open();
-  expect(menuItems.find(item => item.title === "Include weekends")!.checked).toBe(!data.excludeCycleWeekends);
+  expect(menuItems.find(item => item.title === "Weekends")!.checked).toBe(!data.excludeCycleWeekends);
   const before = cached;
   view.refresh();
   open();
@@ -2789,6 +2842,12 @@ it.each(["vertical", "horizontal", "blocks", "minimal"] as const)("opens one dat
   expect(root.querySelectorAll(".tasktime-week-task-day")).toHaveLength(3);
   expect(root.querySelector(".tasktime-divider")).toBeTruthy();
   expect(view).toMatchObject({ date: days[1], mode: "week" });
+  grid().weekTasks!.open();
+  expect(root.querySelector(".tasktime-task-pane")).toBeNull();
+  grid().onOpenDay(days[1]);
+  grid().onOpenDay(days[1]);
+  expect(root.querySelector(".tasktime-task-pane")).toBeNull();
+  grid().weekTasks!.open();
   click("Close week tasks");
   expect(root.querySelector(".tasktime-task-pane")).toBeNull();
   grid().weekTasks!.open();

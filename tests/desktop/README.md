@@ -15,7 +15,7 @@ The editor checks cover disclosure, title and subtask keyboard handling, suggest
 
 The time strip checks cover compact height, expanded charts and fitting across all periods. Focus checks cover the countdown ring, task completion and waiting for tomorrow’s entry.
 
-The Week checks cover date selection without paging, the selected-day pane, shared Weekly Tasks folding, category strip order and mobile header icons. The calendar checks measure overlap separation in both orientations, day column alignment, sticky headers, equal row heights and joins between consecutive rectangular blocks.
+The planner checks verify adjacent timer and Focus controls on desktop and in simulated native mobile menus across Day, Week and Cycle. The Week checks cover repeat taps to close both panels, date selection without paging, the selected-day pane, shared Weekly Tasks folding, category strip order and mobile header icons. The calendar checks measure overlap separation in both orientations, day column alignment, sticky headers, equal row heights and joins between consecutive rectangular blocks.
 
 The appearance checks exercise category chips, task checkboxes, event diamonds, checklist disclosure and progress, wiki link aliases, and tooltip dismissal and suppression while dragging.
 

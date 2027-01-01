@@ -103,8 +103,7 @@ function weekCorner(parent: HTMLElement, cls: string, tasks: WeekViewOptions["we
 
 export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
   const { from, to } = visibleHours(o.hours);
-  const trackActivity = o.blockSize ? undefined :
-    activityLegend(root, o.days, o.plans, o.activityColors, from, to, o.blockHighlight, o.showActivityLegend);
+  const trackActivity = activityLegend(root, o.days, o.plans, o.activityColors, from, to, o.blockHighlight, o.showActivityLegend);
   const weekendClass = (day: string) => o.shadeWeekends && isWeekend(day, o.weekendDays) ? " tasktime-weekend" : "";
   const zoom = clampZoom(o.zoom ?? 1);
   let hourPx = WEEK_HOUR_PX * zoom;
@@ -237,7 +236,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
   const body = wrap.createDiv({ cls: "tasktime-week-body" });
   body.setAttribute("data-period", o.showDayHeaders === false ? "day" : "week");
   if (o.blockSize) {
-    drawBlockGrid(wrap, body, o, o.blockSize, gutterWidth, weekendClass);
+    drawBlockGrid(wrap, body, o, o.blockSize, gutterWidth, weekendClass, trackActivity);
     alignWeekColumns(wrap, body);
     return;
   }

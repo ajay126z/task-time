@@ -17,6 +17,7 @@ export interface PlannerContext {
   showTasks: boolean;
   readonly groupedWeekTasks: boolean;
   openWeekTasks(day?: string): void;
+  closeWeekTasks(day?: string): void;
   hideAllDay: boolean;
   weeklyTasksCollapsed: boolean;
   expandedAllDay?: string;

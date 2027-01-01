@@ -165,7 +165,7 @@ function checkMobileBlockLegend(t, view, day) {
         assert.equal(chip.getAttribute("aria-pressed"), "true");
         chip.click();
         body.removeClass("has-native-chrome");
-        assert.ok(legend.getBoundingClientRect().top >= grid.getBoundingClientRect().bottom, layout);
+        assert.ok(legend.getBoundingClientRect().bottom <= grid.getBoundingClientRect().top, layout);
       }
     }
   } finally {
@@ -686,8 +686,9 @@ module.exports = class DesktopQA extends Plugin {
         assert.equal(root.querySelectorAll(fallback).length, 0);
         assert.equal(root.querySelector(".tasktime-add"), null);
         phone.onPaneMenu(new Menu(), "more-options");
-        const previousMode = phone.mode, previousCycle = t.data.cycleEnabled;
+        const previousMode = phone.mode, previousCycle = t.data.cycleEnabled, previousTimer = t.data.activityTimerEnabled;
         try {
+          t.data.activityTimerEnabled = true;
           t.data.cycleEnabled = true;
           phone.refresh();
           const versions = new Set();
@@ -696,7 +697,20 @@ module.exports = class DesktopQA extends Plugin {
             assert.equal(phone.mode, ["day", "week", "cycle"][index]);
             assert.ok(phone.moreButton.menuVersion);
             versions.add(phone.moreButton.menuVersion);
-            phone.onPaneMenu(new Menu(), "more-options");
+            const native = new Menu(), rows = [];
+            const add = native.addItem.bind(native), separator = native.addSeparator.bind(native);
+            native.addSeparator = () => { rows.push("|"); return separator(); };
+            native.addItem = build => add(item => {
+              const title = item.setTitle.bind(item);
+              item.setTitle = text => { rows.push(text); return title(text); };
+              build(item);
+            });
+            phone.onPaneMenu(native, "more-options");
+            const start = rows.indexOf("Activity timer");
+            assert.ok(start > 0, phone.mode);
+            assert.deepEqual(rows.slice(start - 1, start + 3), ["|", "Activity timer", "Focus", "|"]);
+            assert.equal(rows.includes("Task panel"), phone.mode === "day");
+            assert.equal(rows.includes("Details panel"), phone.mode === "cycle");
           }
           assert.equal(versions.size, 3);
           const previousLayout = t.data.weekLayout;
@@ -711,6 +725,7 @@ module.exports = class DesktopQA extends Plugin {
         } finally {
           phone.mode = previousMode;
           t.data.cycleEnabled = previousCycle;
+          t.data.activityTimerEnabled = previousTimer;
           phone.refresh();
         }
         body.addClass("is-sidebar-web-view");
@@ -1166,10 +1181,10 @@ module.exports = class DesktopQA extends Plugin {
       const fixturePane = body.createDiv({ cls: "tasktime-view" });
       fixturePane.style.cssText = "position:fixed;left:0;top:0;visibility:hidden;padding:0;";
       const positions = new Map(), shared = new Map();
-      const navSettings = { dayLayout: t.data.dayLayout, weekLayout: t.data.weekLayout, weeklyTasksEnabled: t.data.weeklyTasksEnabled, dayHoursEnabled: t.data.dayHoursEnabled,
+      const navSettings = { activityTimerEnabled: t.data.activityTimerEnabled, dayLayout: t.data.dayLayout, weekLayout: t.data.weekLayout, weeklyTasksEnabled: t.data.weeklyTasksEnabled, dayHoursEnabled: t.data.dayHoursEnabled,
         timeBlocksEnabled: t.data.timeBlocksEnabled, hideWeeklyNoteTasks: t.data.hideWeeklyNoteTasks };
       try {
-        Object.assign(t.data, { weeklyTasksEnabled: true, hideWeeklyNoteTasks: true, dayHoursEnabled: true, timeBlocksEnabled: true });
+        Object.assign(t.data, { activityTimerEnabled: true, weeklyTasksEnabled: true, hideWeeklyNoteTasks: true, dayHoursEnabled: true, timeBlocksEnabled: true });
         for (const mode of ["day-vertical", "week-vertical", "week-list", "cycle"]) {
           view.mode = mode.split("-")[0];
           t.data.dayLayout = "vertical";
@@ -1179,6 +1194,8 @@ module.exports = class DesktopQA extends Plugin {
           const toolbar = fixturePane.firstElementChild;
           const actions = toolbar.querySelector(".tasktime-actions");
           const addButton = toolbar.querySelector(".tasktime-add");
+          const timer = actions.querySelector('[aria-label="Activity timer"]');
+          assert.equal(timer.nextElementSibling.getAttribute("aria-label"), "Open focus mode");
           // Include the optional Undo slot even though this test has not written any notes.
           actions.prepend(addButton.cloneNode(true));
           actions.firstElementChild.classList.remove("tasktime-add");
@@ -1223,6 +1240,9 @@ module.exports = class DesktopQA extends Plugin {
             assert.ok(corner().scrollWidth <= corner().clientWidth);
             corner().click();
             assert.equal(corner().getAttribute("aria-pressed"), "true");
+            corner().click();
+            assert.ok(!navRoot.querySelector(".tasktime-task-pane"));
+            corner().click();
             assert.equal(navRoot.querySelectorAll(".tasktime-week-task-day").length, 3);
             assert.ok(navRoot.querySelector(".tasktime-divider"));
             navRoot.querySelector('[aria-label="Close week tasks"]').click();
@@ -1232,6 +1252,9 @@ module.exports = class DesktopQA extends Plugin {
             assert.equal(view.mode, "week");
             assert.equal(view.date, day(2));
             assert.equal(headers()[1].getAttribute("aria-pressed"), "true");
+            headers()[1].click();
+            assert.ok(!navRoot.querySelector(".tasktime-task-pane"));
+            headers()[1].click();
             assert.equal(navRoot.querySelectorAll(".tasktime-week-task-day").length, 1);
             assert.ok(navRoot.querySelector('[aria-label="Open Daily Note for ' + day(2) + '"]'));
             headers()[2].click();
@@ -1851,6 +1874,7 @@ module.exports = class DesktopQA extends Plugin {
         assert.equal(chip.textContent, "Work · 30m");
         assert.equal(chip.getAttribute("aria-label"), "Work · 30m");
         const legend = chip.parentElement;
+        assert.ok(legend.getBoundingClientRect().bottom <= root.querySelector(".tasktime-block-grid").getBoundingClientRect().top);
         legend.style.maxWidth = "280px";
         assert.equal(getComputedStyle(chip.querySelector(".tasktime-legend-time")).display, "none");
         assert.ok(legend.scrollWidth <= legend.clientWidth + 1);

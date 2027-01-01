@@ -22,7 +22,9 @@ function visibilityOptions(context: VisibilityContext, parent?: HTMLElement) {
   const hasTimeline = hasSchedule(context);
   const { mode, plugin } = context;
   const data = plugin.data;
-  const options: Option[] = [];
+  const tools: Option[] = [], view: Option[] = [], planning: Option[] = [];
+  const options = [tools, view, planning];
+  let section = view;
   function add(title: string, icon: string, checked: boolean, change: () => void, tooltip?: string) {
     const toggle = () => {
       change();
@@ -30,8 +32,8 @@ function visibilityOptions(context: VisibilityContext, parent?: HTMLElement) {
       if (parent) context.render();
       void plugin.persist();
     };
-    options.push({ title, icon, checked, toggle });
-    const label = title === "Weekly Tasks" ? title : title.toLowerCase();
+    section.push({ title, icon, checked, toggle });
+    const label = title === "Weekly tasks" ? "Weekly Tasks" : title.toLowerCase();
     if (!parent) return;
     const button = iconButton(parent, icon, tooltip ?? `${checked ? "Hide" : "Show"} ${label}`, toggle);
     button.addClass("tasktime-visibility-shortcut");
@@ -40,16 +42,21 @@ function visibilityOptions(context: VisibilityContext, parent?: HTMLElement) {
   }
 
   if (data.activityTimerEnabled || plugin.activityTimer?.active) {
-    const title = timerLabels.feature;
+    const title = () => plugin.activityTimer?.menuLabel ?? timerLabels.feature;
     const icon = "circle-play";
     const toggle = () => plugin.activityTimer.open();
-    options.push({ title, icon, toggle });
-    if (parent) iconButton(parent, icon, title, toggle).addClass("tasktime-visibility-shortcut");
+    tools.push({ get title() { return title(); }, icon, toggle });
+    if (parent) iconButton(parent, icon, title(), toggle).addClass("tasktime-visibility-shortcut");
   }
+  const focus = () => plugin.openFocus();
+  tools.push({ title: "Focus", icon: "focus", toggle: focus });
+  if (parent) iconButton(parent, "focus", "Open focus mode", focus).addClass("tasktime-visibility-shortcut");
+  if (context.minimalBlocks) return options;
+
   if (mode === "cycle" && data.cycleEnabled && data.timeInsightsEnabled && context.insights) {
     const insights = context.insights;
     const toggle = () => insights.toggle();
-    options.push({ title: "Time insights", icon: "chart-column", checked: insights.open, toggle });
+    view.push({ title: "Time insights", icon: "chart-column", checked: insights.open, toggle });
     if (parent) {
       const button = iconButton(parent, "chart-column", "Time insights", toggle);
       button.addClass("tasktime-visibility-shortcut");
@@ -59,17 +66,18 @@ function visibilityOptions(context: VisibilityContext, parent?: HTMLElement) {
     if (insights.open) return options;
   }
   if (mode === "cycle") {
+    add("Details panel", "panel-right", !data.hideCyclePanel, () => { data.hideCyclePanel = !data.hideCyclePanel; });
+    if (!data.hideCyclePanel && data.cyclePanelMode === "tasks" && data.weeklyTasksEnabled) add("Weekly tasks", "calendar-check", !data.hideWeeklyNoteTasks, () => { data.hideWeeklyNoteTasks = !data.hideWeeklyNoteTasks; });
+    section = planning;
     if (data.dayHoursEnabled && data.cycleRange === "calendar") {
-      const hours = add("Count day hours only", "timer", data.hideOutsideHours, () => {
+      const hours = add("Day hours only", "timer", data.hideOutsideHours, () => {
         data.hideOutsideHours = !data.hideOutsideHours;
       }, data.hideOutsideHours ? "Count all 24 hours per day" : "Count configured day hours only");
       hours?.addClass("tasktime-hours-toggle");
       hours?.setAttribute("aria-label", "Count day hours only");
       hours?.setAttribute("aria-pressed", String(data.hideOutsideHours));
     }
-    add("Details panel", "panel-right", !data.hideCyclePanel, () => { data.hideCyclePanel = !data.hideCyclePanel; });
-    if (data.cyclePanelMode === "tasks" && data.weeklyTasksEnabled) add("Weekly Tasks", "calendar-check", !data.hideWeeklyNoteTasks, () => { data.hideWeeklyNoteTasks = !data.hideWeeklyNoteTasks; });
-    add("Include weekends", "calendar-days", !data.excludeCycleWeekends, () => { data.excludeCycleWeekends = !data.excludeCycleWeekends; },
+    add("Weekends", "calendar-days", !data.excludeCycleWeekends, () => { data.excludeCycleWeekends = !data.excludeCycleWeekends; },
       data.excludeCycleWeekends ? "Include weekends in Cycle totals" : "Exclude weekends from Cycle totals");
     if (data.timeBlocksEnabled) {
       add("Cycle blocks", "blocks", data.showCycleBlocks, () => { data.showCycleBlocks = !data.showCycleBlocks; })
@@ -78,21 +86,24 @@ function visibilityOptions(context: VisibilityContext, parent?: HTMLElement) {
     return options;
   }
   if (mode === "week" && data.weeklyTasksEnabled) {
-    add("Weekly Tasks", "calendar-check", !data.hideWeeklyNoteTasks, () => { data.hideWeeklyNoteTasks = !data.hideWeeklyNoteTasks; });
+    add("Weekly tasks", "calendar-check", !data.hideWeeklyNoteTasks, () => { data.hideWeeklyNoteTasks = !data.hideWeeklyNoteTasks; });
   }
   add("All-day tasks", "sun", !context.hideAllDay, () => { context.hideAllDay = !context.hideAllDay; });
-  if (hasTimeline) {
-    const blocks = (mode === "day" ? data.dayLayout : data.weekLayout) === "blocks";
-    if (blocks && !context.minimalBlocks) add("Paint", "paintbrush", data.showPaintButton, () => {
-      data.showPaintButton = !data.showPaintButton;
-    })?.addClass("tasktime-quick-toggle");
-    if (mode !== "week" || parent) add("Tasks list", "list-checks", context.showTasks, () => { context.showTasks = !context.showTasks; });
+  if (hasTimeline && (mode !== "week" || parent)) {
+    add("Task panel", "list-checks", context.showTasks, () => { context.showTasks = !context.showTasks; });
   }
-  if (!parent && !context.minimalBlocks && data.activityColorsEnabled && data.activityColors.length) {
-    add("Show categories", "tags", data.showMobileActivityLegend, () => {
+  if (!parent && data.activityColorsEnabled && data.activityColors.length) {
+    add("Categories", "tags", data.showMobileActivityLegend, () => {
       data.showMobileActivityLegend = !data.showMobileActivityLegend;
     });
   }
+  if (hasTimeline) {
+    const blocks = (mode === "day" ? data.dayLayout : data.weekLayout) === "blocks";
+    if (blocks) add("Paint tool", "paintbrush", data.showPaintButton, () => {
+      data.showPaintButton = !data.showPaintButton;
+    })?.addClass("tasktime-quick-toggle");
+  }
+  section = planning;
   if (data.dayHoursEnabled && hasTimeline) {
     const title = "Day hours only";
     const tooltip = data.hideOutsideHours ? "Show hours outside day hours" : "Hide hours outside day hours";
@@ -118,50 +129,51 @@ export function paneMenuVersion(context: VisibilityContext, pinned?: boolean) {
   return JSON.stringify([
     "tasktime", pinned, context.mode, context.date, context.minimalBlocks, context.plugin.canUndoSchedule,
     week && context.displayedDays, week && context.plugin.data.weekStartsOn,
-    visibilityOptions(context).map(option => [option.title, option.checked]),
+    visibilityOptions(context).map(group => group.map(option => [option.title, option.checked])),
   ]);
 }
 
 export function populateViewOptions(menu: Menu, context: VisibilityContext, mobile: boolean, options = visibilityOptions(context)) {
   const { plugin } = context;
-  const select = mobile ? oncePerOpening : (action: () => void) => action;
+  const actions: Option[] = [], workspace: Option[] = [];
   if (mobile) {
     const week = context.mode === "week";
     const days = week ? context.displayedDays : [context.date];
     const selected = days.includes(context.date) ? context.date : days[0];
-    menu.addItem(item => item.setTitle("Add task").setIcon("plus").onClick(select(() => plugin.openTaskFromList(selected))));
+    actions.push({ title: "Add task", icon: "plus", toggle: () => plugin.openTaskFromList(selected) });
     if (!week) {
-      menu.addItem(item => item.setTitle("Open daily note").setIcon("file-text").onClick(select(() => void plugin.openDailyNote(selected))));
+      actions.push({ title: "Daily note", icon: "file-text", toggle: () => void plugin.openDailyNote(selected) });
     } else if (plugin.data.weeklyTasksEnabled) {
       const start = weekStart(days[0], plugin.data.weekStartsOn);
-      menu.addItem(item => item.setTitle("Open weekly note").setIcon("file-text").onClick(select(() => void plugin.openWeeklyNote(start))));
+      actions.push({ title: "Weekly note", icon: "file-text", toggle: () => void plugin.openWeeklyNote(start) });
     }
-    menu.addSeparator();
+    if (plugin.canUndoSchedule) actions.push({ title: "Undo schedule", icon: "undo-2", toggle: () => void plugin.undoSchedule() });
   }
-  for (const option of options) {
-    menu.addItem(item => {
-      item.setTitle(option.title).setIcon(option.icon);
-      if (option.checked !== undefined) item.setChecked(option.checked);
-      item.onClick(select(option.toggle));
-    });
-  }
-  if (mobile && options.length) menu.addSeparator();
-  if (mobile && plugin.canUndoSchedule) {
-    menu.addItem(item => item.setTitle("Undo last schedule change").setIcon("undo-2").onClick(select(() => void plugin.undoSchedule())));
-  }
-  menu.addItem(item => item.setTitle("Open focus mode").setIcon("focus").onClick(select(() => plugin.openFocus())));
   const screen = context.screen;
-  if (screen) menu.addItem(item => item.setTitle(screen.active ? "Exit full screen" : "Full screen")
-    .setIcon(screen.active ? "minimize-2" : "maximize-2").onClick(select(() => screen.toggle())));
+  if (screen) workspace.push({ title: screen.active ? "Exit full screen" : "Full screen",
+    icon: screen.active ? "minimize-2" : "maximize-2", toggle: () => screen.toggle() });
   if (mobile && context.inSidebar && !screen?.active) {
-    menu.addItem(item => item.setTitle("Open in main pane").setIcon("panel-top").onClick(select(() => void plugin.openInMainPane())));
+    workspace.push({ title: "Main pane", icon: "panel-top", toggle: () => void plugin.openInMainPane() });
+  }
+
+  let populated = false;
+  for (const group of [actions, ...options, workspace]) {
+    if (!group.length) continue;
+    if (populated) menu.addSeparator();
+    populated = true;
+    for (const option of group) {
+      menu.addItem(item => {
+        item.setTitle(option.title).setIcon(option.icon);
+        if (option.checked !== undefined) item.setChecked(option.checked);
+        item.onClick(mobile ? oncePerOpening(option.toggle) : option.toggle);
+      });
+    }
   }
 }
 
 export function renderVisibilityControls(parent: HTMLElement, context: VisibilityContext, mobile: boolean) {
   parent.setAttribute("data-view-options", context.plugin.data.desktopViewOptions);
   const options = mobile ? undefined : visibilityOptions(context, parent);
-  if (!mobile && !options?.length && !context.screen) return;
   const populate = (menu: Menu) => populateViewOptions(menu, context, mobile, options);
   const trigger = iconButton(parent, "eye", "View options", () => showPlannerMenu(trigger, populate), !mobile);
   if (mobile) trigger.onclick = mobileMenuTrigger(trigger, context.contentEl, populate);

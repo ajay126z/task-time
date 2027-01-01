@@ -2,12 +2,10 @@ import { indicator, blockInitials } from "../activity-display";
 export { blockInitials } from "../activity-display";
 import type { Activity, ActivityColor } from "../../core/types";
 import { addCategoryIcon } from "../category-icon";
-import { activityLegend } from "./activity-legend";
+import type { TrackActivity } from "./activity-legend";
 import type { WeekViewOptions } from "./week";
 
-/** Attach the legend before measuring the grid so it shares the pane with the time axis. */
-export function blockAppearance(wrap: HTMLElement, o: WeekViewOptions, from: number, to: number) {
-  const trackActivity = activityLegend(wrap, o.days, o.plans, o.activityColors, from, to, o.blockHighlight, o.showActivityLegend);
+export function blockAppearance(o: WeekViewOptions, trackActivity: TrackActivity) {
   function track(button: HTMLElement, activity?: Activity) {
     const rule = trackActivity(button, activity);
     if (rule) button.style.setProperty("--tt-tint", rule.color);

@@ -171,6 +171,13 @@ export class ActivityTimer {
 
   get active() { return !!this.current; }
 
+  get menuLabel() {
+    const recording = this.current;
+    if (!recording) return timerLabels.feature;
+    if (recording.stopped !== undefined) return "Review timer";
+    return "Timer · " + stopwatch(recording, Date.now()).replace(/^00:/, "");
+  }
+
   private label(r: Recording) {
     const data = this.plugin.data;
     return displayTaskName(r.name, effectivePriorityTags(data), r.event, enabledActivityColors(data));

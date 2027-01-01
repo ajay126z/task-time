@@ -1857,10 +1857,7 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
   .is-mobile .tasktime-view .tasktime-all-day-actions { grid-column: 1 / -1; justify-content: flex-end; }
 }
 .is-mobile .tasktime-view .tasktime-activity-legend { max-height: 86px; }
-/* Native navigation floats over the bottom of the pane. Keep the Blocks
-   legend above the headers and outside the scrolling time grid. */
-.is-mobile.has-native-chrome .tasktime-view .tasktime-week > .tasktime-activity-legend {
-  order: -1;
+.tasktime-view .tasktime-activity-legend {
   border-top: 0;
   border-bottom: 1px solid var(--tt-line);
 }

@@ -8135,8 +8135,7 @@ function paintChoices(data, entries) {
 }
 
 // src/ui/calendar/block-appearance.ts
-function blockAppearance(wrap, o, from, to) {
-  const trackActivity = activityLegend(wrap, o.days, o.plans, o.activityColors, from, to, o.blockHighlight, o.showActivityLegend);
+function blockAppearance(o, trackActivity) {
   function track(button, activity) {
     const rule = trackActivity(button, activity);
     if (rule) button.style.setProperty("--tt-tint", rule.color);
@@ -8441,7 +8440,7 @@ function positionInTile(element, cell, span, now) {
   element.style.setProperty("--tt-to", until);
   return until;
 }
-function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
+function drawBlockGrid(wrap, body, o, size, gutter, weekendClass, trackActivity) {
   var _a, _b, _c, _d, _e, _f;
   const { from, to } = visibleHours(o.hours);
   const single = o.showDayHeaders === false;
@@ -8450,7 +8449,7 @@ function drawBlockGrid(wrap, body, o, size, gutter, weekendClass) {
   const rows2 = Math.ceil((to - from) / step);
   const paint = o.paint;
   if (paint) body.addClass("is-painting");
-  const appearance = blockAppearance(wrap, o, from, to);
+  const appearance = blockAppearance(o, trackActivity);
   const density = o.blockDensity === "compact" ? 0.8 : o.blockDensity === "roomy" ? 1.4 : 1;
   const minimum = mobileUI(body.ownerDocument) ? density < 1 ? 38 : density > 1 ? 52 : 44 : 22;
   const height = Math.max(minimum, (single ? 64 : 30) * density * ((_a = o.zoom) != null ? _a : 1), (body.clientHeight - 18) / rows2);
@@ -9065,7 +9064,7 @@ function weekCorner(parent, cls, tasks, fallback = "") {
 function drawWeek(root, o) {
   var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o;
   const { from, to } = visibleHours(o.hours);
-  const trackActivity = o.blockSize ? void 0 : activityLegend(root, o.days, o.plans, o.activityColors, from, to, o.blockHighlight, o.showActivityLegend);
+  const trackActivity = activityLegend(root, o.days, o.plans, o.activityColors, from, to, o.blockHighlight, o.showActivityLegend);
   const weekendClass = (day) => o.shadeWeekends && isWeekend(day, o.weekendDays) ? " tasktime-weekend" : "";
   const zoom = clampZoom((_a = o.zoom) != null ? _a : 1);
   let hourPx = WEEK_HOUR_PX * zoom;
@@ -9209,7 +9208,7 @@ function drawWeek(root, o) {
   const body = wrap.createDiv({ cls: "tasktime-week-body" });
   body.setAttribute("data-period", o.showDayHeaders === false ? "day" : "week");
   if (o.blockSize) {
-    drawBlockGrid(wrap, body, o, o.blockSize, gutterWidth, weekendClass);
+    drawBlockGrid(wrap, body, o, o.blockSize, gutterWidth, weekendClass, trackActivity);
     alignWeekColumns(wrap, body);
     return;
   }
@@ -14365,14 +14364,7 @@ var PlannerTaskLists = class {
     this.drawList(group, plan, day === today ? nowMin : null, day);
   }
   closePaneButton(parent, day) {
-    iconButton(parent, "x", day ? "Close day tasks" : "Close week tasks", () => {
-      var _a;
-      this.context.showTasks = false;
-      this.context.render();
-      if (!this.context.minimalBlocks) void this.context.plugin.persist();
-      const selector = day ? '[aria-label="Show tasks for ' + day + '"]' : ".tasktime-week-number";
-      (_a = this.context.contentEl.querySelector(selector)) == null ? void 0 : _a.focus({ preventScroll: true });
-    });
+    iconButton(parent, "x", day ? "Close day tasks" : "Close week tasks", () => this.context.closeWeekTasks(day));
   }
   drawWeekList(root, nowMin, today, panelHeader) {
     const section = root.createDiv({ cls: "tasktime-week-task-list" });
@@ -14738,15 +14730,17 @@ function visibilityOptions(context, parent) {
   const hasTimeline = hasSchedule(context);
   const { mode, plugin } = context;
   const data = plugin.data;
-  const options = [];
+  const tools = [], view = [], planning = [];
+  const options = [tools, view, planning];
+  let section = view;
   function add(title, icon, checked, change, tooltip) {
     const toggle = () => {
       change();
       if (parent) context.render();
       void plugin.persist();
     };
-    options.push({ title, icon, checked, toggle });
-    const label = title === "Weekly Tasks" ? title : title.toLowerCase();
+    section.push({ title, icon, checked, toggle });
+    const label = title === "Weekly tasks" ? "Weekly Tasks" : title.toLowerCase();
     if (!parent) return;
     const button = iconButton(parent, icon, tooltip != null ? tooltip : `${checked ? "Hide" : "Show"} ${label}`, toggle);
     button.addClass("tasktime-visibility-shortcut");
@@ -14754,16 +14748,25 @@ function visibilityOptions(context, parent) {
     return button;
   }
   if (data.activityTimerEnabled || ((_a = plugin.activityTimer) == null ? void 0 : _a.active)) {
-    const title = timerLabels.feature;
+    const title = () => {
+      var _a2, _b2;
+      return (_b2 = (_a2 = plugin.activityTimer) == null ? void 0 : _a2.menuLabel) != null ? _b2 : timerLabels.feature;
+    };
     const icon = "circle-play";
     const toggle = () => plugin.activityTimer.open();
-    options.push({ title, icon, toggle });
-    if (parent) iconButton(parent, icon, title, toggle).addClass("tasktime-visibility-shortcut");
+    tools.push({ get title() {
+      return title();
+    }, icon, toggle });
+    if (parent) iconButton(parent, icon, title(), toggle).addClass("tasktime-visibility-shortcut");
   }
+  const focus = () => plugin.openFocus();
+  tools.push({ title: "Focus", icon: "focus", toggle: focus });
+  if (parent) iconButton(parent, "focus", "Open focus mode", focus).addClass("tasktime-visibility-shortcut");
+  if (context.minimalBlocks) return options;
   if (mode === "cycle" && data.cycleEnabled && data.timeInsightsEnabled && context.insights) {
     const insights = context.insights;
     const toggle = () => insights.toggle();
-    options.push({ title: "Time insights", icon: "chart-column", checked: insights.open, toggle });
+    view.push({ title: "Time insights", icon: "chart-column", checked: insights.open, toggle });
     if (parent) {
       const button = iconButton(parent, "chart-column", "Time insights", toggle);
       button.addClass("tasktime-visibility-shortcut");
@@ -14773,22 +14776,23 @@ function visibilityOptions(context, parent) {
     if (insights.open) return options;
   }
   if (mode === "cycle") {
+    add("Details panel", "panel-right", !data.hideCyclePanel, () => {
+      data.hideCyclePanel = !data.hideCyclePanel;
+    });
+    if (!data.hideCyclePanel && data.cyclePanelMode === "tasks" && data.weeklyTasksEnabled) add("Weekly tasks", "calendar-check", !data.hideWeeklyNoteTasks, () => {
+      data.hideWeeklyNoteTasks = !data.hideWeeklyNoteTasks;
+    });
+    section = planning;
     if (data.dayHoursEnabled && data.cycleRange === "calendar") {
-      const hours4 = add("Count day hours only", "timer", data.hideOutsideHours, () => {
+      const hours4 = add("Day hours only", "timer", data.hideOutsideHours, () => {
         data.hideOutsideHours = !data.hideOutsideHours;
       }, data.hideOutsideHours ? "Count all 24 hours per day" : "Count configured day hours only");
       hours4 == null ? void 0 : hours4.addClass("tasktime-hours-toggle");
       hours4 == null ? void 0 : hours4.setAttribute("aria-label", "Count day hours only");
       hours4 == null ? void 0 : hours4.setAttribute("aria-pressed", String(data.hideOutsideHours));
     }
-    add("Details panel", "panel-right", !data.hideCyclePanel, () => {
-      data.hideCyclePanel = !data.hideCyclePanel;
-    });
-    if (data.cyclePanelMode === "tasks" && data.weeklyTasksEnabled) add("Weekly Tasks", "calendar-check", !data.hideWeeklyNoteTasks, () => {
-      data.hideWeeklyNoteTasks = !data.hideWeeklyNoteTasks;
-    });
     add(
-      "Include weekends",
+      "Weekends",
       "calendar-days",
       !data.excludeCycleWeekends,
       () => {
@@ -14804,27 +14808,30 @@ function visibilityOptions(context, parent) {
     return options;
   }
   if (mode === "week" && data.weeklyTasksEnabled) {
-    add("Weekly Tasks", "calendar-check", !data.hideWeeklyNoteTasks, () => {
+    add("Weekly tasks", "calendar-check", !data.hideWeeklyNoteTasks, () => {
       data.hideWeeklyNoteTasks = !data.hideWeeklyNoteTasks;
     });
   }
   add("All-day tasks", "sun", !context.hideAllDay, () => {
     context.hideAllDay = !context.hideAllDay;
   });
-  if (hasTimeline) {
-    const blocks = (mode === "day" ? data.dayLayout : data.weekLayout) === "blocks";
-    if (blocks && !context.minimalBlocks) (_c = add("Paint", "paintbrush", data.showPaintButton, () => {
-      data.showPaintButton = !data.showPaintButton;
-    })) == null ? void 0 : _c.addClass("tasktime-quick-toggle");
-    if (mode !== "week" || parent) add("Tasks list", "list-checks", context.showTasks, () => {
+  if (hasTimeline && (mode !== "week" || parent)) {
+    add("Task panel", "list-checks", context.showTasks, () => {
       context.showTasks = !context.showTasks;
     });
   }
-  if (!parent && !context.minimalBlocks && data.activityColorsEnabled && data.activityColors.length) {
-    add("Show categories", "tags", data.showMobileActivityLegend, () => {
+  if (!parent && data.activityColorsEnabled && data.activityColors.length) {
+    add("Categories", "tags", data.showMobileActivityLegend, () => {
       data.showMobileActivityLegend = !data.showMobileActivityLegend;
     });
   }
+  if (hasTimeline) {
+    const blocks = (mode === "day" ? data.dayLayout : data.weekLayout) === "blocks";
+    if (blocks) (_c = add("Paint tool", "paintbrush", data.showPaintButton, () => {
+      data.showPaintButton = !data.showPaintButton;
+    })) == null ? void 0 : _c.addClass("tasktime-quick-toggle");
+  }
+  section = planning;
   if (data.dayHoursEnabled && hasTimeline) {
     const title = "Day hours only";
     const tooltip = data.hideOutsideHours ? "Show hours outside day hours" : "Hide hours outside day hours";
@@ -14854,47 +14861,51 @@ function paneMenuVersion(context, pinned) {
     context.plugin.canUndoSchedule,
     week && context.displayedDays,
     week && context.plugin.data.weekStartsOn,
-    visibilityOptions(context).map((option) => [option.title, option.checked])
+    visibilityOptions(context).map((group) => group.map((option) => [option.title, option.checked]))
   ]);
 }
 function populateViewOptions(menu, context, mobile, options = visibilityOptions(context)) {
   const { plugin } = context;
-  const select = mobile ? oncePerOpening : (action) => action;
+  const actions = [], workspace = [];
   if (mobile) {
     const week = context.mode === "week";
     const days = week ? context.displayedDays : [context.date];
     const selected2 = days.includes(context.date) ? context.date : days[0];
-    menu.addItem((item) => item.setTitle("Add task").setIcon("plus").onClick(select(() => plugin.openTaskFromList(selected2))));
+    actions.push({ title: "Add task", icon: "plus", toggle: () => plugin.openTaskFromList(selected2) });
     if (!week) {
-      menu.addItem((item) => item.setTitle("Open daily note").setIcon("file-text").onClick(select(() => void plugin.openDailyNote(selected2))));
+      actions.push({ title: "Daily note", icon: "file-text", toggle: () => void plugin.openDailyNote(selected2) });
     } else if (plugin.data.weeklyTasksEnabled) {
       const start = weekStart(days[0], plugin.data.weekStartsOn);
-      menu.addItem((item) => item.setTitle("Open weekly note").setIcon("file-text").onClick(select(() => void plugin.openWeeklyNote(start))));
+      actions.push({ title: "Weekly note", icon: "file-text", toggle: () => void plugin.openWeeklyNote(start) });
     }
-    menu.addSeparator();
+    if (plugin.canUndoSchedule) actions.push({ title: "Undo schedule", icon: "undo-2", toggle: () => void plugin.undoSchedule() });
   }
-  for (const option of options) {
-    menu.addItem((item) => {
-      item.setTitle(option.title).setIcon(option.icon);
-      if (option.checked !== void 0) item.setChecked(option.checked);
-      item.onClick(select(option.toggle));
-    });
-  }
-  if (mobile && options.length) menu.addSeparator();
-  if (mobile && plugin.canUndoSchedule) {
-    menu.addItem((item) => item.setTitle("Undo last schedule change").setIcon("undo-2").onClick(select(() => void plugin.undoSchedule())));
-  }
-  menu.addItem((item) => item.setTitle("Open focus mode").setIcon("focus").onClick(select(() => plugin.openFocus())));
   const screen = context.screen;
-  if (screen) menu.addItem((item) => item.setTitle(screen.active ? "Exit full screen" : "Full screen").setIcon(screen.active ? "minimize-2" : "maximize-2").onClick(select(() => screen.toggle())));
+  if (screen) workspace.push({
+    title: screen.active ? "Exit full screen" : "Full screen",
+    icon: screen.active ? "minimize-2" : "maximize-2",
+    toggle: () => screen.toggle()
+  });
   if (mobile && context.inSidebar && !(screen == null ? void 0 : screen.active)) {
-    menu.addItem((item) => item.setTitle("Open in main pane").setIcon("panel-top").onClick(select(() => void plugin.openInMainPane())));
+    workspace.push({ title: "Main pane", icon: "panel-top", toggle: () => void plugin.openInMainPane() });
+  }
+  let populated = false;
+  for (const group of [actions, ...options, workspace]) {
+    if (!group.length) continue;
+    if (populated) menu.addSeparator();
+    populated = true;
+    for (const option of group) {
+      menu.addItem((item) => {
+        item.setTitle(option.title).setIcon(option.icon);
+        if (option.checked !== void 0) item.setChecked(option.checked);
+        item.onClick(mobile ? oncePerOpening(option.toggle) : option.toggle);
+      });
+    }
   }
 }
 function renderVisibilityControls(parent, context, mobile) {
   parent.setAttribute("data-view-options", context.plugin.data.desktopViewOptions);
   const options = mobile ? void 0 : visibilityOptions(context, parent);
-  if (!mobile && !(options == null ? void 0 : options.length) && !context.screen) return;
   const populate = (menu) => populateViewOptions(menu, context, mobile, options);
   const trigger = iconButton(parent, "eye", "View options", () => showPlannerMenu(trigger, populate), !mobile);
   if (mobile) trigger.onclick = mobileMenuTrigger(trigger, context.contentEl, populate);
@@ -16043,6 +16054,7 @@ var TaskTimeView = class extends import_obsidian38.ItemView {
         return view.groupedWeekTasks;
       },
       openWeekTasks: (day) => view.openWeekTasks(day),
+      closeWeekTasks: (day) => view.closeWeekTasks(day),
       get showTasks() {
         return view.showTasks;
       },
@@ -16640,11 +16652,25 @@ var TaskTimeView = class extends import_obsidian38.ItemView {
     if (side) resizeSidePanel(this.renderContext, split, divider, side);
     else resizePlannerPanes(this.renderContext, split, upper, divider, lower, weekly);
   }
+  closeWeekTasks(day) {
+    var _a;
+    if (this.busy || this.mode !== "week") return;
+    this.showTasks = false;
+    this.render();
+    if (!this.minimalBlocks) void this.plugin.persist();
+    const selector = day ? '[aria-label="Show tasks for ' + day + '"]' : ".tasktime-week-number";
+    (_a = this.contentEl.querySelector(selector)) == null ? void 0 : _a.focus({ preventScroll: true });
+  }
   openWeekTasks(day) {
     const days = this.displayedDays;
     if (this.mode !== "week" || this.busy || day !== void 0 && !days.includes(day)) return;
-    if (weekStep(this.plugin.data) < 7) this.weekPageStart = days[0];
     const grouped = day === void 0;
+    const selected2 = days.includes(this.date) ? this.date : days[0];
+    if (this.showTasks && this.groupedWeekTasks === grouped && (grouped || day === selected2)) {
+      this.closeWeekTasks(day);
+      return;
+    }
+    if (weekStep(this.plugin.data) < 7) this.weekPageStart = days[0];
     if (this.groupedWeekTasks !== grouped) {
       const pane = this.contentEl.querySelector(".tasktime-task-pane");
       if (pane) pane.scrollTop = 0;
@@ -17277,6 +17303,12 @@ var ActivityTimer = class {
   }
   get active() {
     return !!this.current;
+  }
+  get menuLabel() {
+    const recording = this.current;
+    if (!recording) return timerLabels.feature;
+    if (recording.stopped !== void 0) return "Review timer";
+    return "Timer \xB7 " + stopwatch(recording, Date.now()).replace(/^00:/, "");
   }
   label(r) {
     const data = this.plugin.data;

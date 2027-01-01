@@ -17,7 +17,7 @@ import { bindEntryKeys, bindTaskContext } from "../task-actions";
 import { calendarTitle, decorateTitle } from "../activity-display";
 import { activityDisplay } from "../../core/config";
 import type { PlannerContext } from "./context";
-type TaskListContext = Pick<PlannerContext, "groupedWeekTasks" | "showTasks" | "minimalBlocks" | "displayedDays" | "plugin" | "date" | "mode" | "selectDate" | "hideAllDay" | "collapsedListDays" | "collapsedSchedules" | "collapsedAllDay" | "expandedAllDay" | "contentEl" | "render" | "busy" | "dirty" | "priorityTags" | "childDisclosure" | "weeklyTasksCollapsed">;
+type TaskListContext = Pick<PlannerContext, "groupedWeekTasks" | "closeWeekTasks" | "minimalBlocks" | "displayedDays" | "plugin" | "date" | "mode" | "selectDate" | "hideAllDay" | "collapsedListDays" | "collapsedSchedules" | "collapsedAllDay" | "expandedAllDay" | "contentEl" | "render" | "busy" | "dirty" | "priorityTags" | "childDisclosure" | "weeklyTasksCollapsed">;
 
 /** Daily, weekly-note, and grouped task presentation; mutations stay in the plugin API. */
 export class PlannerTaskLists {
@@ -213,13 +213,7 @@ export class PlannerTaskLists {
   }
 
   private closePaneButton(parent: HTMLElement, day?: string) {
-    iconButton(parent, "x", day ? "Close day tasks" : "Close week tasks", () => {
-      this.context.showTasks = false;
-      this.context.render();
-      if (!this.context.minimalBlocks) void this.context.plugin.persist();
-      const selector = day ? '[aria-label="Show tasks for ' + day + '"]' : ".tasktime-week-number";
-      this.context.contentEl.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
-    });
+    iconButton(parent, "x", day ? "Close day tasks" : "Close week tasks", () => this.context.closeWeekTasks(day));
   }
 
   drawWeekList(root: HTMLElement, nowMin: number, today: string, panelHeader?: HTMLElement) {

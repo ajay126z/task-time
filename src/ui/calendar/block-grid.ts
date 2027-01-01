@@ -5,6 +5,7 @@ import { formatClock, formatDuration, MIN_ACTIVITY, type Span } from "../../doma
 import { displayTaskName } from "../../domain/priority";
 import { mobileUI } from "../mobile";
 import { applyLane, calendarLanes } from "./lanes";
+import type { TrackActivity } from "./activity-legend";
 import { blockAppearance } from "./block-appearance";
 import { blockGestures } from "./block-gestures";
 import { bindTaskTooltip, markRepeat } from "../task-tooltip";
@@ -42,7 +43,7 @@ function positionInTile(element: HTMLElement, cell: Span, span: Span, now: numbe
 
 /** Day wraps each hour into a row. Week stacks the same cells down each date. */
 export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewOptions, size: BlockDuration,
-  gutter: string, weekendClass: (day: string) => string) {
+  gutter: string, weekendClass: (day: string) => string, trackActivity: TrackActivity) {
   const { from, to } = visibleHours(o.hours);
   const single = o.showDayHeaders === false;
   const across = single ? 60 / size : 1;
@@ -50,7 +51,7 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
   const rows = Math.ceil((to - from) / step);
   const paint = o.paint;
   if (paint) body.addClass("is-painting");
-  const appearance = blockAppearance(wrap, o, from, to);
+  const appearance = blockAppearance(o, trackActivity);
   const density = o.blockDensity === "compact" ? 0.8 : o.blockDensity === "roomy" ? 1.4 : 1;
   const minimum = mobileUI(body.ownerDocument) ? (density < 1 ? 38 : density > 1 ? 52 : 44) : 22;
   const height = Math.max(minimum, (single ? 64 : 30) * density * (o.zoom ?? 1), (body.clientHeight - 18) / rows);
