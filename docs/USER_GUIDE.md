@@ -4,9 +4,13 @@ Plan timed and all-day activities in Day, Week and Cycle. Daily Notes and option
 
 This standalone TaskTime plugin uses the `tasktime` plugin ID and `.obsidian/plugins/tasktime/` folder. Its default Daily Note heading is `TaskTime`; choose any existing heading in settings to read tasks from your current notes.
 
-**[New in 1.4.0](releases/1.4.0.md)** · [Activity timer](#activity-timer) · [Mobile controls](#find-the-controls) · [Touch gestures](#move-resize-and-schedule) · [Blocks layout](#blocks-layout) · [Category icons](#category-icons) · [Task status](#task-status-indicators) · [Focus mode](#focus-mode)
+**[New in 1.5.0](releases/1.5.0.md)** · [Activity timer](#activity-timer) · [Mobile controls](#find-the-controls) · [Touch gestures](#move-resize-and-schedule) · [Blocks layout](#blocks-layout) · [Category icons](#category-icons) · [Task status](#task-status-indicators) · [Focus mode](#focus-mode)
 
 [Time strip](#day-week-and-cycle-progress) · [Duplicate and undo](#duplicate-and-undo) · [Appearance previews](#appearance-previews) · [Drag to select a duration](#drag-to-select-a-duration) · [Choose your weekend](#weekend-days) · [Set exact day hours](#day-hours) · [Understand partial blocks](#partial-blocks) · [Privacy and network access](#privacy-and-network-access)
+
+## Upgrading to 1.5.0
+
+Your visible Quick Add shortcuts become [Favorites](#quick-add-visibility-and-order) in the same order. Previously hidden shortcuts stay off the favorites row and are now searchable. [Paint](#paint-activities) uses the same favorites. Quick Add still starts in Name unless you choose Category search under **Settings → TaskTime → Categories → Quick Add initial focus**. No note migration is needed.
 
 ## Upgrading to 1.4.0
 

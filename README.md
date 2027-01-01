@@ -2,13 +2,19 @@
 
 Plan a day, a week or a longer cycle from your Daily Notes. Drag a task onto the calendar to give it a time, resize it when plans change, or move it back to **All-day**. TaskTime updates the Markdown in your vault.
 
-[Install](#install-or-update) · [User guide](docs/USER_GUIDE.md) · [What’s new in 1.4.0](docs/releases/1.4.0.md) · [Latest release](https://github.com/ajay126z/task-time/releases/latest)
+[Install](#install-or-update) · [User guide](docs/USER_GUIDE.md) · [What’s new in 1.5.0](docs/releases/1.5.0.md) · [Latest release](https://github.com/ajay126z/task-time/releases/latest)
 
 ![Week in Vertical layout with five days of color-coded activities and 20 hours available](docs/images/week-vertical.png)
 
 *Week view with Workweek, day hours and category colors enabled. Requires Obsidian 1.13.4 or later on desktop or mobile.*
 
-## What’s new in 1.4.0
+## What’s new in 1.5.0
+
+**Quick Add and Paint share favorites.** Star your most-used categories in [Quick Add → Customize](docs/USER_GUIDE.md#quick-add-visibility-and-order). Search by name, path or tag, or browse the category tree to find the rest. Choose whether Quick Add opens with focus on Name or Category search.
+
+**Reuse a scheduled activity.** In [Paint](docs/USER_GUIDE.md#paint-activities), open the search button and select **Activities**. Choose an entry from the displayed day or week, then tap or drag across free time to schedule it again.
+
+### Highlights from 1.4.0
 
 Choose one to five [category levels](docs/USER_GUIDE.md#nested-categories) below your root tag. The default stays at two. Lower the limit to simplify your shortcuts and roll up historical time to the nearest visible parent. Raise it again to see the breakdown. Changing the limit alone leaves Markdown untouched.
 
