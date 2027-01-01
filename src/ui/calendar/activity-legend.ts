@@ -1,4 +1,4 @@
-import { categoryGroups, categoryMatches, legendBranch } from "../../domain/category-groups";
+import { flattenGroups, categoryGroups, categoryMatches, legendBranch } from "../../domain/category-groups";
 import { revealFilter } from "../mobile";
 import { addCategoryIcon } from "../category-icon";
 import type { Activity, ActivityColor } from "../../core/types";
@@ -43,7 +43,7 @@ export function activityLegend(root: HTMLElement, days: string[], plans: Record<
       const parent = legendBranch(groups, selection.tag);
       const previous = selection.tag;
       choose(undefined);
-      if (previous) chips.get(parent?.tag ?? previous)?.focus({ preventScroll: true });
+      if (previous) chips.get(groups.find(g => categoryMatches(g.tag, parent?.tag ?? previous))?.tag ?? previous)?.focus({ preventScroll: true });
     };
     function choose(tag?: string) {
       selection.tag = tag;
@@ -51,7 +51,10 @@ export function activityLegend(root: HTMLElement, days: string[], plans: Record<
       root.querySelectorAll(".tasktime-highlightable").forEach(update);
       selection.changed?.();
     }
-    for (const item of groups.flatMap(group => [group, ...group.children])) {
+    const rows = flattenGroups(groups);
+    const up = rows.some(item => item.children.some(child => child.children.length))
+      ? legend.createEl("button", { cls: "tasktime-legend-up" }) : undefined;
+    for (const item of rows) {
       const { tag, name, color, minutes } = item;
       const path = tag.replace("/*", "");
       const time = minutes ? " · " + formatDuration(minutes) : "";
@@ -64,12 +67,18 @@ export function activityLegend(root: HTMLElement, days: string[], plans: Record<
       if (color) chip.style.setProperty("--tt-tint", color);
       chip.onclick = () => {
         choose(selection.tag === tag ? undefined : tag);
-        if (chip.hidden) chips.get(groups.find(g => g.children.includes(item))!.tag)?.focus();
+        if (chip.hidden) legend.querySelector<HTMLElement>("button:not([hidden])")?.focus();
       };
       chips.set(tag, chip);
     }
     function refresh() {
       const branch = legendBranch(groups, selection.tag);
+      const ancestor = rows.find(item => branch && item.children.includes(branch));
+      if (up) up.hidden = !ancestor;
+      if (up && ancestor) {
+        up.setText("← " + ancestor.name);
+        up.onclick = () => { choose(ancestor.tag); chips.get(ancestor.tag)?.focus(); };
+      }
       clear.hidden = !selection.tag;
       revealFilter(legend);
       const visible = new Set((branch ? [branch, ...branch.children] : groups).map(item => item.tag));

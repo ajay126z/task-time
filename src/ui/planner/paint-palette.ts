@@ -1,5 +1,5 @@
 import type { Activity } from "../../core/types";
-import { activityColor, categoryDisplay } from "../../domain/activity-colors";
+import { activityColor, categoryDisplay, visibleCategories } from "../../domain/activity-colors";
 import { paintChoices, type Brush } from "../../domain/block-paint";
 import type { PlannerContext } from "./context";
 import { addCategoryIcon } from "../category-icon";
@@ -17,7 +17,7 @@ export function paintPalette(root: HTMLElement, context: Pick<PlannerContext, "b
   const label = "Paint activities";
   const panel = root.createDiv({ cls: "tasktime-paint", attr: { role: "group", "aria-label": label } });
   const choices = paintChoices(data, entries);
-  const rules = data.activityColorsEnabled ? data.activityColors : [];
+  const rules = data.activityColorsEnabled ? visibleCategories(data) : [];
   function choiceButton(list: HTMLElement, choice: typeof choices[number]) {
     const label = categoryDisplay(choice.name, rules);
     const kind = choice.event ? "Event" : "Task";

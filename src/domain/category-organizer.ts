@@ -1,3 +1,4 @@
+import { categoryDepth } from "./activity-colors";
 import type { ActivityColor } from "../core/types";
 
 export interface CategoryNode {
@@ -12,28 +13,43 @@ export function dropZone(fraction: number, outdent: boolean): DropZone {
   return outdent ? "outside" : fraction < .25 ? "before" : fraction > .75 ? "after" : "inside";
 }
 
-/** A flat, parent-first draft. A destination is an insertion slot in the list after extraction. */
-export function destination<T extends CategoryNode & { parent?: T }>(list: T[], source: T, target: T, zone: DropZone, expanded: boolean) {
-  const children = (item: T) => list.filter(x => x.parent === item);
-  if (!list.includes(source) || !list.includes(target) || source.removed || target.removed || target.parent === source || (target === source && zone !== "outside")) return;
-  const group = [source, ...children(source)];
+export function below(node: CategoryNode, ancestor: CategoryNode) {
+  for (let p = node.parent; p; p = p.parent) if (p === ancestor) return true;
+  return false;
+}
+
+export function level(node: CategoryNode) {
+  let depth = 1;
+  for (let p = node.parent; p; p = p.parent) depth++;
+  return depth;
+}
+
+/** Extract the whole subtree before computing the insertion slot. */
+export function destination<T extends CategoryNode & { parent?: T }>(list: T[], source: T, target: T, zone: DropZone, expanded: boolean, depth = 2) {
+  if (!list.includes(source) || !list.includes(target) || source.removed || target.removed ||
+      below(target, source) || (target === source && zone !== "outside")) return;
+  const group = list.filter(item => item === source || below(item, source));
   const rest = list.filter(item => !group.includes(item));
+  const after = (node: T) => rest.indexOf(node) + 1 + rest.filter(item => below(item, node)).length;
   let parent: T | undefined = target.parent;
   let at = rest.indexOf(target);
   if (zone === "outside") {
     if (!parent) return;
-    at = rest.indexOf(parent) + 1 + rest.filter(x => x.parent === parent).length;
+    while (parent.parent) parent = parent.parent;
+    at = after(parent);
     parent = undefined;
   } else if (zone === "inside") {
-    if (target.parent) return;
     parent = target;
-    at += 1 + rest.filter(x => x.parent === target).length;
+    at = after(target);
   } else if (zone === "after") {
-    at++;
-    if (expanded && children(target).length) parent = target;
-    else at += children(target).length;
+    if (expanded && rest.some(item => item.parent === target)) {
+      parent = target;
+      at++;
+    } else at = after(target);
   }
-  if (parent && (parent.removed || group.length > 1 || parent.tag.split("/").length !== 2)) return;
+  if (parent && (parent.removed || parent.tag.split("/").length !== level(parent) + 1)) return;
+  const height = Math.max(...group.map(level)) - level(source) + 1;
+  if (parent !== source.parent && height + (parent ? level(parent) : 0) > categoryDepth(depth)) return;
   if (rest.some(x => !x.removed && x.parent === parent && x.segment.trim().toLowerCase() === source.segment.trim().toLowerCase())) return;
   rest.splice(at, 0, ...group);
   return { parent, order: rest, group };

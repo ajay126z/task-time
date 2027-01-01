@@ -1,4 +1,4 @@
-import { activityColor, categoryLabel } from "../../domain/activity-colors";
+import { activityColor, categoryLabel, visibleCategories } from "../../domain/activity-colors";
 import type { Activity } from "../../core/types";
 import type { cycleStats, cyclePeriod } from "../../domain/cycle";
 import { formatDuration, parseKey } from "../../domain/plan";
@@ -16,7 +16,8 @@ type Rows = ReturnType<typeof cycleStats>["rows"];
 
 export function cycleTaskStatus(plugin: PlannerContext["plugin"], entries: readonly Activity[], minutes: ReadonlyMap<string, number>) {
   const { done, total } = completionCounts(entries);
-  const { activityColorsEnabled, activityColors } = plugin.data;
+  const { activityColorsEnabled } = plugin.data;
+  const activityColors = visibleCategories(plugin.data);
   const categories = new Map<string, { color: string; name: string; minutes: number }>();
   for (const entry of entries) {
     const rule = activityColorsEnabled ? activityColor(entry.name, activityColors) : undefined;

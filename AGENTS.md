@@ -29,7 +29,7 @@ TaskTime plans tasks and events in Obsidian across Day, Week and optional Cycle.
 - Confirm creation of missing notes for additions and moves. Use only the selected provider. Journals may prompt for a template or path after confirmation. Background reads never create notes.
 - Treat Tasks metadata as text. The Daily Note sets the calendar day; do not rewrite embedded due dates or invoke recurrence/completion automation.
 - Validate timed writes in integer minutes from midnight, at least 10 minutes long and ending by midnight. The reader also accepts shorter ranges. Reject scheduling conflicts, including hidden entries and repeat previews. Preserve existing overlaps.
-- Categories use a root tag and up to two levels. Preview path changes before rewriting TaskTime entries and repeat templates. Preserve unrelated text.
+- Categories use a root tag and one to five levels (default two). Preserve deeper paths and roll up minutes to the nearest visible ancestor when the limit drops. Preview path changes before rewriting TaskTime entries and repeat templates. Preserve unrelated text.
 
 ## UI invariants
 

@@ -1,7 +1,7 @@
 import { InsightHistory } from "./insight-history";
 import { compactHours, mobileUI } from "../mobile";
 import { cycleStats } from "../../domain/cycle";
-import { categoryGroups } from "../../domain/category-groups";
+import { categoryMatches, flattenGroups, categoryGroups } from "../../domain/category-groups";
 import { compareCategories, insightPeriods, insightSummary, rangeError, type InsightRange, type Comparison, type InsightSummary } from "../../domain/time-insights";
 import { formatDuration, parseKey, toTime } from "../../domain/plan";
 import { displayTaskName } from "../../domain/priority";
@@ -37,8 +37,10 @@ export class TimeInsights {
     this.highlight = resolve(this.highlight);
     this.expanded = resolve(this.expanded);
     this.groups = new Set([...this.groups].map(resolve).filter((key): key is string => !!key?.endsWith("/*")));
-    if (this.expanded?.split("/").length === 3 && !this.expanded.endsWith("/*")) {
-      this.groups.add(this.expanded.slice(0, this.expanded.lastIndexOf("/")) + "/*");
+    let path = this.expanded?.replace("/*", "");
+    while (path && path.split("/").length > 2) {
+      path = path.slice(0, path.lastIndexOf("/"));
+      this.groups.add(path + "/*");
     }
   }
 
@@ -249,7 +251,7 @@ export class TimeInsights {
       : Math.abs(item.minutes - item.previous);
     if (this.sortChange) {
       groups.sort((a, b) => difference(b) - difference(a));
-      for (const group of groups) group.children.sort((a, b) => difference(b) - difference(a));
+      for (const group of flattenGroups(groups)) group.children.sort((a, b) => difference(b) - difference(a));
     }
     if (groups.length > 1) {
       const sort = heading.createEl("select", { attr: { "aria-label": "Sort categories", "data-tt-nav": "insight-sort" } });
@@ -258,21 +260,19 @@ export class TimeInsights {
       sort.value = this.sortChange ? "change" : "time";
       sort.onchange = () => { this.sortChange = sort.value === "change"; context.render(); };
     }
-    const categories = groups.flatMap(group => this.groups.has(group.tag) ? [group, ...group.children] : [group]);
+    const categories = flattenGroups(groups, this.groups);
     const selected = categories.find(item => item.tag === this.highlight);
     const strip = (label: string, field: "minutes" | "previous", total: number) => {
       const line = panel.createDiv({ cls: "tasktime-insight-strip" });
       line.createSpan({ text: label });
       const track = line.createDiv({ cls: "tasktime-insight-track", attr: { "aria-hidden": "true" } });
-      for (const group of groups) {
-        const parts = this.groups.has(group.tag) ? group.children : [group];
-        for (const item of parts) {
-          if (!item[field]) continue;
-          const part = track.createSpan({ attr: { title: item.name + " · " + duration(item[field]) + " · " + pct(item[field], total) + "%" } });
-          part.style.setProperty("--tt-weight", String(item[field]));
-          if (item.color) part.style.setProperty("--tt-tint", item.color);
-          if (selected && selected !== item && selected !== group) part.addClass("is-muted");
-        }
+      for (const item of categories) {
+        if (item.children.length && this.groups.has(item.tag)) continue;
+        if (!item[field]) continue;
+        const part = track.createSpan({ attr: { title: item.name + " · " + duration(item[field]) + " · " + pct(item[field], total) + "%" } });
+        part.style.setProperty("--tt-weight", String(item[field]));
+        if (item.color) part.style.setProperty("--tt-tint", item.color);
+        if (selected && selected !== item && (!selected.children.length || !categoryMatches(selected.tag, item.tag))) part.addClass("is-muted");
       }
       line.createSpan({ text: selected ? amount(selected[field], total) : unit === "blocks" ? amount(total, total) : clock(total) });
     };
@@ -296,7 +296,10 @@ export class TimeInsights {
       const button = panel.createEl("button", { cls: "tasktime-insight-row", attr: {
         "aria-expanded": String(expanded), "data-tt-nav": "insight-row-" + index,
       } });
-      if (parent) button.addClass("is-subcategory");
+      if (parent) {
+        button.addClass("is-subcategory");
+        button.style.setProperty("--tt-level", String(parent.tag.split("/").length - 2));
+      }
       button.title = item.name + " · " + duration(item.minutes) + " vs " + duration(item.previous);
       button.createSpan({ text: (grouped ? expanded ? "▾ " : "▸ " : "") + item.name });
       button.createSpan({ text: amount(item.minutes, current.scheduled) });
@@ -306,7 +309,7 @@ export class TimeInsights {
       if (selected === item) button.addClass("is-highlighted");
       button.onclick = () => {
         this.highlight = expanded ? undefined : item.tag;
-        if (grouped && expanded && item.children.some(child => child.tag === this.expanded)) this.expanded = undefined;
+        if (grouped && expanded && categoryMatches(item.tag, this.expanded)) this.expanded = undefined;
         if (!grouped) this.expanded = expanded ? undefined : item.tag;
         else if (expanded) this.groups.delete(item.tag);
         else this.groups.add(item.tag);
@@ -324,7 +327,7 @@ export class TimeInsights {
         for (const { day, activity, minutes } of entries) {
           const row = list.createDiv();
           row.createSpan({ text: short.format(parseKey(day)) + " · " + toTime(activity.start) });
-          row.createSpan({ text: displayTaskName(activity.name, context.priorityTags, activity.plainBullet, data.activityColors) });
+          row.createSpan({ text: displayTaskName(activity.name, context.priorityTags, activity.plainBullet, current.rules) });
           row.createSpan({ text: duration(minutes) });
         }
       };

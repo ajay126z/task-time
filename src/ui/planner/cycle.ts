@@ -1,6 +1,6 @@
 import { mobileUI, compactHours } from "../mobile";
 import { categoryLabel } from "../../domain/activity-colors";
-import { categoryGroups, groupMinutes } from "../../domain/category-groups";
+import { flattenGroups, categoryGroups, groupMinutes } from "../../domain/category-groups";
 import { blockPosition, drawTimeBreakdown, stripTime } from "./time-strip";
 import { drawCycleCalendar, drawCycleDots, cycleTaskStatus } from "./cycle-calendar";
 import { cycleStats, type cyclePeriod } from "../../domain/cycle";
@@ -191,7 +191,7 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
     if (rule || !path) {
       const empty = { tag: path, name: rule ? categoryLabel(rule) : "Uncategorized", color: rule?.color, minutes: 0 };
       stats.groups = categoryGroups([...stats.allocation, empty], stats.rules);
-      stats.filters = stats.groups.flatMap(group => [group, ...group.children]);
+      stats.filters = flattenGroups(stats.groups);
     }
   }
   const filter = weekly ? stats.filters.find(item => item.tag === display.category) : undefined;

@@ -441,12 +441,12 @@ function sectionLines(lines, heading2, includeSubheadings = true) {
   const code = fencedLines(lines);
   const i = lines.findIndex((l, index) => !code.has(index) && isHeading(l, heading2));
   if (i === -1) return null;
-  const level = headingLevel(lines[i]);
+  const level2 = headingLevel(lines[i]);
   let end = lines.length;
   for (let j = i + 1; j < lines.length; j++) {
     if (code.has(j)) continue;
     const l = headingLevel(lines[j]);
-    if (l && (!includeSubheadings || l <= level)) {
+    if (l && (!includeSubheadings || l <= level2)) {
       end = j;
       break;
     }
@@ -632,15 +632,46 @@ var examples = [
 function validActivityTag(value) {
   return /^#[\p{L}\p{N}_-]+(?:\/[\p{L}\p{N}_-]+)*$/u.test(value) && !/^#\d+$/.test(value);
 }
+var MAX_CATEGORY_DEPTH = 5;
+function categoryDepth(value) {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= MAX_CATEGORY_DEPTH ? value : 2;
+}
 function categoryTree(rules) {
-  const groups = new Map(rules.map((rule) => [rule.tag.toLowerCase(), { rule, children: [] }]));
-  return [...groups.values()].filter(({ rule }) => {
-    const parts = rule.tag.toLowerCase().split("/");
-    const parent = parts.length === 3 && groups.get(parts.slice(0, 2).join("/"));
-    if (!parent) return true;
-    parent.children.push(rule);
-    return false;
-  });
+  var _a;
+  const byTag = new Map(rules.map((rule) => [rule.tag.toLowerCase(), rule]));
+  const children = /* @__PURE__ */ new Map();
+  for (const rule of rules) {
+    const key2 = rule.tag.toLowerCase();
+    const split = key2.lastIndexOf("/");
+    const parent = split > key2.indexOf("/") ? byTag.get(key2.slice(0, split)) : void 0;
+    if (!children.has(parent)) children.set(parent, []);
+    children.get(parent).push(rule);
+  }
+  const rows2 = [];
+  function visit(rule, ancestors) {
+    var _a2;
+    const nested = (_a2 = children.get(rule)) != null ? _a2 : [];
+    rows2.push({ rule, children: nested, ancestors });
+    for (const child of nested) visit(child, [...ancestors, rule]);
+  }
+  for (const root of (_a = children.get(void 0)) != null ? _a : []) visit(root, []);
+  return rows2;
+}
+var projections = /* @__PURE__ */ new WeakMap();
+var sources = /* @__PURE__ */ new WeakMap();
+function visibleCategories(data) {
+  const all = data.activityColors;
+  const depth = categoryDepth(data.categoryDepth);
+  const cached = projections.get(all);
+  if ((cached == null ? void 0 : cached.depth) === depth) return cached.visible;
+  const owners = /* @__PURE__ */ new Map();
+  for (const { rule, ancestors } of categoryTree(all)) {
+    if (ancestors.length >= depth) owners.set(rule, ancestors[depth - 1]);
+  }
+  const visible = owners.size ? all.filter((rule) => !owners.has(rule)) : all;
+  if (owners.size) sources.set(visible, { all, owners });
+  projections.set(all, { depth, visible });
+  return visible;
 }
 function activityColors(raw) {
   var _a, _b;
@@ -678,9 +709,11 @@ function activityColors(raw) {
     });
     if (!((_b = rule.pendingTags) == null ? void 0 : _b.length)) delete rule.pendingTags;
   }
-  for (const { rule, children } of categoryTree(result)) {
-    delete rule.inheritColor;
-    delete rule.inheritIcon;
+  for (const { rule, children, ancestors } of categoryTree(result)) {
+    if (!ancestors.length) {
+      delete rule.inheritColor;
+      delete rule.inheritIcon;
+    }
     for (const child of children) {
       if (child.inheritColor) child.color = rule.color;
       if (child.inheritIcon) {
@@ -692,7 +725,7 @@ function activityColors(raw) {
   return result;
 }
 function quickCategories(rules, order, hidden = []) {
-  const list2 = categoryTree(rules).flatMap(({ rule, children }) => [rule, ...children]);
+  const list2 = categoryTree(rules).map(({ rule }) => rule);
   const rank = new Map(order.map((tag, index) => [tag.toLowerCase(), index]));
   const position = (rule) => {
     var _a, _b;
@@ -724,16 +757,18 @@ function normalizeActivityTag(input) {
   const tag = input.trim();
   return tag && !tag.startsWith("#") ? "#" + tag : tag;
 }
-function categoryBatch(rows2) {
+function categoryBatch(rows2, depth = 2, unchangedBranch) {
   const seen = /* @__PURE__ */ new Set();
   const rules = [];
-  for (const { original: original2, name, tag: input, color, icon, inheritColor, inheritIcon } of rows2) {
+  for (const row of rows2) {
+    const { original: original2, name, tag: input, color, icon, inheritColor, inheritIcon } = row;
     const tag = normalizeActivityTag(input);
     if (!tag && !original2 && !(name == null ? void 0 : name.trim())) continue;
     if (name && /[\r\n]/.test(name)) return { error: "Enter a single line for the category name." };
     if (!validActivityTag(tag)) return { error: "Enter a single tag such as #task/work in each category." };
-    if (tag !== (original2 == null ? void 0 : original2.tag) && tag.split("/").length > 3) {
-      return { error: "Use at most two levels below the root, such as #task/work/meetings." };
+    const level2 = tag.split("/").length - 1;
+    if (tag !== (original2 == null ? void 0 : original2.tag) && level2 > categoryDepth(depth) && !(original2 && level2 <= MAX_CATEGORY_DEPTH && (unchangedBranch == null ? void 0 : unchangedBranch(row)))) {
+      return { error: depth !== 2 ? "Increase Maximum category depth before editing " + tag : "Use at most two levels below the root or increase Maximum category depth." };
     }
     if (seen.has(tag.toLowerCase())) return { error: "Duplicate category tag " + tag };
     seen.add(tag.toLowerCase());
@@ -764,24 +799,29 @@ function replaceCategoryTags(line, replacements) {
   return line;
 }
 function activityColor(title, rules) {
-  var _a;
+  var _a, _b;
   const words = new Set(tagTokens(title).map((match) => match[0].toLowerCase()));
   const matches = (rule) => ruleTags(rule).some((tag) => words.has(tag));
-  const first = rules.find(matches);
-  if (!first || words.size < 2 || first.tag.split("/").length !== 2) return first;
-  const prefix = first.tag.toLowerCase() + "/";
-  return (_a = rules.find((rule) => rule.tag.toLowerCase().startsWith(prefix) && rule.tag.split("/").length === 3 && matches(rule))) != null ? _a : first;
+  const projection = sources.get(rules);
+  const all = (_a = projection == null ? void 0 : projection.all) != null ? _a : rules;
+  let first = all.find(matches);
+  if (first && words.size > 1 && first.tag.includes("/")) {
+    for (const rule of all) {
+      if (rule.tag.toLowerCase().startsWith(first.tag.toLowerCase() + "/") && matches(rule)) first = rule;
+    }
+  }
+  return first && ((_b = projection == null ? void 0 : projection.owners.get(first)) != null ? _b : first);
 }
 function withCategory(title, tag, rules) {
-  var _a;
+  var _a, _b, _c;
   if (tag && !rules.some((rule) => rule.tag === tag)) return title;
-  const categories = new Set(rules.flatMap(ruleTags));
+  const categories = new Set(((_b = (_a = sources.get(rules)) == null ? void 0 : _a.all) != null ? _b : rules).flatMap(ruleTags));
   for (const match of tagTokens(title).reverse()) {
     if (!categories.has(match[0].toLowerCase())) continue;
     title = title.slice(0, match.index) + title.slice(match.index + match[0].length).trimStart();
   }
   const clean = title.trim();
-  const id = (_a = clean.match(/(?:^|\s)(\^[\w-]+)$/u)) == null ? void 0 : _a[1];
+  const id = (_c = clean.match(/(?:^|\s)(\^[\w-]+)$/u)) == null ? void 0 : _c[1];
   return [id ? clean.slice(0, -id.length).trimEnd() : clean, tag, id].filter(Boolean).join(" ");
 }
 function categoryParts(title, rules) {
@@ -789,7 +829,7 @@ function categoryParts(title, rules) {
   const tokens = tagTokens(title);
   const labels = /* @__PURE__ */ new Map();
   for (const match of tokens.reverse()) {
-    const rule = rules.find((r) => ruleTags(r).includes(match[0].toLowerCase()));
+    const rule = activityColor(match[0], rules);
     if (!rule) continue;
     labels.set(categoryLabel(rule), rule);
     title = title.slice(0, match.index) + title.slice(match.index + match[0].length).trimStart();
@@ -828,7 +868,7 @@ function legendKey(doc) {
   return mobileUI(doc) ? "showMobileActivityLegend" : "showActivityLegend";
 }
 function enabledActivityColors(data) {
-  return data.activityColorsEnabled ? data.activityColors : void 0;
+  return data.activityColorsEnabled ? visibleCategories(data) : void 0;
 }
 function tintActivity(el, title, rules) {
   var _a;
@@ -899,9 +939,9 @@ function markers(title, tags) {
   for (const match of title.matchAll(parts)) {
     const word = match[0].replace(/[\uFE0E\uFE0F]$/u, "");
     const emoji = emojiLevels.find(([, value]) => value === word);
-    const level = (_a = emoji == null ? void 0 : emoji[0]) != null ? _a : levels.find((key2) => tags[key2] === word);
-    if (word && level && (match.index === 0 || /\s/.test(title[match.index - 1]))) {
-      matches.push({ level, value: (_b = emoji == null ? void 0 : emoji[1]) != null ? _b : level, start: match.index, end: match.index + match[0].length });
+    const level2 = (_a = emoji == null ? void 0 : emoji[0]) != null ? _a : levels.find((key2) => tags[key2] === word);
+    if (word && level2 && (match.index === 0 || /\s/.test(title[match.index - 1]))) {
+      matches.push({ level: level2, value: (_b = emoji == null ? void 0 : emoji[1]) != null ? _b : level2, start: match.index, end: match.index + match[0].length });
     }
   }
   return matches;
@@ -927,7 +967,7 @@ function withoutPriority(title, tags) {
 function withPriority(title, choice, tags) {
   var _a, _b;
   if (tags === NO_PRIORITY_TAGS) return title;
-  const marker = levels.find((level) => level === choice);
+  const marker = levels.find((level2) => level2 === choice);
   const value = marker ? tags[marker] : (_a = emojiLevels.find(([, emoji]) => emoji === choice)) == null ? void 0 : _a[1];
   if (choice && !value) return title;
   const clean = withoutPriority(title, tags);
@@ -1345,9 +1385,9 @@ var HEADING_LEVELS = [1, 2, 3, 4, 5, 6];
 function normalizeRepeatHeading(value) {
   return typeof value === "string" ? value.replace(/[\r\n]+/g, " ").trim().replace(/^#+\s*/, "").trim() : "";
 }
-function normalizeHeadingLevel(level) {
+function normalizeHeadingLevel(level2) {
   var _a;
-  return (_a = HEADING_LEVELS.find((value) => value === level)) != null ? _a : 2;
+  return (_a = HEADING_LEVELS.find((value) => value === level2)) != null ? _a : 2;
 }
 function shortcutTags(value) {
   return Array.isArray(value) ? [...new Set(value.filter((tag) => typeof tag === "string" && tag.startsWith("#")))] : [];
@@ -1413,6 +1453,7 @@ function configuration(raw) {
     activityColorsEnabled: d.activityColorsEnabled === true,
     quickCategoryOrder: shortcutTags(d.quickCategoryOrder),
     hiddenQuickCategories: shortcutTags(d.hiddenQuickCategories),
+    categoryDepth: categoryDepth(d.categoryDepth),
     categoryRootTag: categoryRoot(d.categoryRootTag) || "#task",
     activityColors: activityColors(d.activityColors),
     showActivityLegend: d.showActivityLegend !== false,
@@ -3317,12 +3358,12 @@ async function planCategoryUpdates(app, data, rules) {
   for (const rule of rules) for (const previous of (_a = rule.pendingTags) != null ? _a : []) replacements.set(previous.toLowerCase(), rule.tag);
   const writes = [];
   if (!replacements.size) return writes;
-  const sources = /* @__PURE__ */ new Map();
+  const sources2 = /* @__PURE__ */ new Map();
   function add(files, source) {
     for (const file of files) {
       if (file.extension !== "md") continue;
-      if (sources.has(file) && sources.get(file) !== source) throw new Error("Conflicting note sources for " + file.path);
-      sources.set(file, source);
+      if (sources2.has(file) && sources2.get(file) !== source) throw new Error("Conflicting note sources for " + file.path);
+      sources2.set(file, source);
     }
   }
   const daily = data.noteSource === "journals";
@@ -3341,7 +3382,7 @@ async function planCategoryUpdates(app, data, rules) {
     if (!file) throw new Error("Repeat rules note missing. Check the selected path.");
     add([file], "rules");
   }
-  for (const [file, source] of sources) {
+  for (const [file, source] of sources2) {
     const path = file.path;
     const before = await app.vault.read(file);
     const after = updateCategoryText(before, source, data, replacements);
@@ -5565,8 +5606,11 @@ function renderCategories(editor, rules, shortcuts, choose) {
   const label = trigger.createSpan();
   (0, import_obsidian14.setIcon)(trigger.createSpan(), "chevron-down");
   const groups = categoryTree(rules);
-  const parents = new Map(groups.flatMap(({ rule, children }) => children.map((child) => [child, categoryLabel(rule)])));
-  const path = (rule) => [parents.get(rule), categoryLabel(rule)].filter(Boolean).join(" \u203A ");
+  const parents = new Map(groups.map(({ rule, ancestors }) => [rule, ancestors]));
+  const path = (rule) => {
+    var _a;
+    return [...(_a = parents.get(rule)) != null ? _a : [], rule].map(categoryLabel).join(" \u203A ");
+  };
   const list2 = shortcuts.length ? host.createDiv({ cls: "tasktime-category-shortcuts", attr: { role: "group", "aria-label": "Quick Add shortcuts" } }) : void 0;
   const buttons = list2 ? shortcuts.map((rule) => {
     const button = list2.createEl("button", { text: categoryLabel(rule), attr: { type: "button", title: rule.tag } });
@@ -5601,7 +5645,7 @@ function renderCategories(editor, rules, shortcuts, choose) {
     const results = picker.createDiv({ cls: "tasktime-category-results" });
     const empty = picker.createDiv({ cls: "tasktime-hint", text: "No matching categories", attr: { role: "status" } });
     const option = (rule, container = results) => {
-      var _a2;
+      var _a2, _b;
       const name = rule ? path(rule) : "None";
       const button = container.createEl("button", { type: "button", attr: {
         "aria-label": name,
@@ -5610,7 +5654,7 @@ function renderCategories(editor, rules, shortcuts, choose) {
       } });
       if (rule) {
         button.style.setProperty("--tt-tint", rule.color);
-        button.toggleClass("is-child", parents.has(rule));
+        button.toggleClass("is-child", !!((_b = parents.get(rule)) == null ? void 0 : _b.length));
         if (!addCategoryIcon(button, rule.icon)) button.createSpan({ cls: "tasktime-category-dot" });
       } else (0, import_obsidian14.setIcon)(button.createSpan(), "circle-slash");
       button.createSpan({ text: rule ? categoryLabel(rule) : name });
@@ -5624,51 +5668,48 @@ function renderCategories(editor, rules, shortcuts, choose) {
       return button;
     };
     const none = option();
-    const rows2 = groups.map(({ rule, children }) => {
-      const row = results.createDiv({ cls: "tasktime-category-parent" });
-      const fold = children.length ? row.createEl("button", {
+    const searching = /* @__PURE__ */ new Set();
+    const rows2 = groups.map(({ rule, children, ancestors }) => {
+      const row = children.length || !ancestors.length ? results.createDiv({ cls: "tasktime-category-parent" }) : void 0;
+      const fold = children.length ? row == null ? void 0 : row.createEl("button", {
         type: "button",
         cls: "tasktime-category-disclosure",
         attr: { "aria-label": "Subcategories of " + categoryLabel(rule) }
       }) : void 0;
-      option(rule, row);
-      const nested = children.map((child) => ({ button: option(child), text: (path(child) + " " + child.tag).toLowerCase() }));
-      const text = (path(rule) + " " + rule.tag).toLowerCase();
-      let open = expanded.has(rule);
-      const update = (query, show) => {
-        open = show;
-        const match = text.includes(query);
-        let visible = match;
-        for (const child of nested) {
-          const found = match || child.text.includes(query);
-          child.button.hidden = !open || !found;
-          if (found) visible = true;
-        }
-        row.hidden = !visible;
-        if (fold) fold.setAttribute("aria-expanded", String(open));
-        return visible;
-      };
+      const button = option(rule, row);
+      const host2 = row != null ? row : button;
+      host2.style.setProperty("--tt-level", String(ancestors.length));
       if (fold) {
         (0, import_obsidian14.setIcon)(fold, "chevron-right");
         fold.onclick = () => {
-          const query = search.value.trim().toLowerCase();
-          if (!query) {
-            if (open) expanded.delete(rule);
-            else expanded.add(rule);
-          }
-          update(query, !open);
+          const open = search.value.trim() ? searching : expanded;
+          if (open.has(rule)) open.delete(rule);
+          else open.add(rule);
+          refresh();
         };
       }
-      update("", open);
-      return (query) => update(query, !!query || expanded.has(rule));
+      return { rule, ancestors, host: host2, fold, text: (path(rule) + " " + rule.tag).toLowerCase() };
     });
-    empty.hidden = true;
-    search.oninput = () => {
+    function refresh() {
       const query = search.value.trim().toLowerCase();
+      const open = query ? searching : expanded;
       none.hidden = !!query;
-      let count = 0;
-      for (const filter of rows2) if (filter(query)) count++;
-      empty.hidden = count > 0;
+      const found = /* @__PURE__ */ new Set();
+      for (const row of rows2) {
+        if (!row.text.includes(query)) continue;
+        found.add(row.rule);
+        for (const parent of row.ancestors) found.add(parent);
+      }
+      for (const { host: host2, fold, rule, ancestors } of rows2) {
+        host2.hidden = !found.has(rule) || ancestors.some((parent) => !open.has(parent));
+        fold == null ? void 0 : fold.setAttribute("aria-expanded", String(open.has(rule)));
+      }
+      empty.hidden = !query || found.size > 0;
+    }
+    refresh();
+    search.oninput = () => {
+      for (const { rule } of rows2) searching.add(rule);
+      refresh();
       results.scrollTop = 0;
     };
     picker.onkeydown = (e) => {
@@ -5688,19 +5729,18 @@ function renderCategories(editor, rules, shortcuts, choose) {
     if (panel && e.relatedTarget && !host.contains(e.relatedTarget)) close();
   });
   return (name) => {
-    var _a, _b;
+    var _a, _b, _c;
     close();
     const match = activityColor(name, rules);
     if (match && match !== selected2) {
-      const parent = groups.find((group) => group.children.includes(match));
-      if (parent) expanded.add(parent.rule);
+      for (const parent of (_a = parents.get(match)) != null ? _a : []) expanded.add(parent);
     }
     selected2 = match;
     summary.setText(selected2 ? " \xB7 " + path(selected2) : " \xB7 None");
-    trigger.value = (_a = selected2 == null ? void 0 : selected2.tag) != null ? _a : "";
+    trigger.value = (_b = selected2 == null ? void 0 : selected2.tag) != null ? _b : "";
     trigger.title = selected2 ? path(selected2) : "Choose a category";
     label.setText(selected2 ? path(selected2) : "None");
-    dot.style.setProperty("--tt-tint", (_b = selected2 == null ? void 0 : selected2.color) != null ? _b : "var(--text-faint)");
+    dot.style.setProperty("--tt-tint", (_c = selected2 == null ? void 0 : selected2.color) != null ? _c : "var(--text-faint)");
     for (const { rule, button } of buttons) button.setAttribute("aria-pressed", String(rule === selected2));
   };
 }
@@ -5799,7 +5839,7 @@ var ActivityModal = class extends import_obsidian15.Modal {
       syncCategory == null ? void 0 : syncCategory(value);
     };
     const rules = enabledActivityColors(this.plugin.data);
-    const categoryTitle2 = editorCategoryTitle(this.name, rules != null ? rules : []);
+    const categoryTitle2 = editorCategoryTitle(this.name, rules ? this.plugin.data.activityColors : []);
     this.name = categoryTitle2.initialName;
     const actions = showFocus ? header.createSpan({ cls: "tasktime-editor-live-actions" }) : void 0;
     if (item && actions) {
@@ -5963,11 +6003,11 @@ var ActivityModal = class extends import_obsidian15.Modal {
       const { priorityTags: tags, priorityFormat } = this.plugin.data;
       prioritySetting = new import_obsidian15.Setting(advanced).setName("Priority").addDropdown((dd) => {
         dd.addOption("", "None");
-        if (priorityFormat !== "emoji") for (const level of ["high", "medium", "low"]) {
-          if (tags[level]) dd.addOption(level, level[0].toUpperCase() + level.slice(1) + " \xB7 " + tags[level]);
+        if (priorityFormat !== "emoji") for (const level2 of ["high", "medium", "low"]) {
+          if (tags[level2]) dd.addOption(level2, level2[0].toUpperCase() + level2.slice(1) + " \xB7 " + tags[level2]);
         }
-        if (priorityFormat !== "tags") for (const [level, emoji] of Object.entries(TASKS_EMOJIS)) {
-          dd.addOption(emoji, emoji + " " + level[0].toUpperCase() + level.slice(1));
+        if (priorityFormat !== "tags") for (const [level2, emoji] of Object.entries(TASKS_EMOJIS)) {
+          dd.addOption(emoji, emoji + " " + level2[0].toUpperCase() + level2.slice(1));
         }
         let current;
         syncPriority = () => {
@@ -6349,7 +6389,7 @@ var fields2 = {
     "daySlicesEnabled",
     "daySliceSchedule"
   ],
-  Categories: ["activityColorsEnabled", "activityColors", "categoryRootTag", "quickCategoryOrder", "hiddenQuickCategories", "showActivityLegend", "showMobileActivityLegend", "showPaintButton"],
+  Categories: ["activityColorsEnabled", "activityColors", "categoryRootTag", "categoryDepth", "quickCategoryOrder", "hiddenQuickCategories", "showActivityLegend", "showMobileActivityLegend", "showPaintButton"],
   Priorities: ["prioritiesEnabled", "priorityFormat", "priorityTags"],
   "Repeating activities": [
     "repeatsEnabled",
@@ -7623,8 +7663,7 @@ function categoryGroups(items, rules) {
     var _a;
     return [item.tag, { ...item, previous: (_a = item.previous) != null ? _a : 0, children: [] }];
   }));
-  const groups = [];
-  for (const { rule, children } of categoryTree(rules)) {
+  for (const { rule, children } of categoryTree(rules).reverse()) {
     if (!children.length) continue;
     const members = [];
     for (const child of [...children, rule]) {
@@ -7633,7 +7672,7 @@ function categoryGroups(items, rules) {
       leaves.delete(child.tag);
       members.push(child === rule ? { ...item, name: item.name + " only" } : item);
     }
-    if (members.length) groups.push({
+    if (members.length) leaves.set(rule.tag, {
       tag: rule.tag + "/*",
       name: categoryLabel(rule),
       color: rule.color,
@@ -7642,25 +7681,27 @@ function categoryGroups(items, rules) {
       previous: members.reduce((sum, item) => sum + item.previous, 0)
     });
   }
-  return [...groups, ...leaves.values()].sort((a, b) => b.minutes - a.minutes || b.previous - a.previous);
+  return [...leaves.values()].sort((a, b) => b.minutes - a.minutes || b.previous - a.previous);
+}
+function flattenGroups(groups, expanded) {
+  return groups.flatMap((group) => !expanded || expanded.has(group.tag) ? [group, ...flattenGroups(group.children, expanded)] : [group]);
 }
 function groupMinutes(item, amounts) {
   var _a;
   if (!item.children.length) return (_a = amounts.get(item.tag)) != null ? _a : 0;
-  return item.children.reduce((sum, child) => {
-    var _a2;
-    return sum + ((_a2 = amounts.get(child.tag)) != null ? _a2 : 0);
-  }, 0);
+  return item.children.reduce((sum, child) => sum + groupMinutes(child, amounts), 0);
 }
 function legendBranch(groups, selected2) {
-  return groups.find((group) => group.children.length && (group.tag === selected2 || group.children.some((child) => child.tag === selected2)));
+  var _a;
+  const rows2 = flattenGroups(groups);
+  return (_a = rows2.find((group) => group.children.length && group.tag === selected2)) != null ? _a : rows2.find((group) => group.children.some((child) => child.tag === selected2));
 }
 function categoryMatches(filter, tag) {
   if (!filter) return true;
   if (!filter.endsWith("/*")) return filter === tag;
   const parent = filter.slice(0, -2).toLowerCase();
   const value = tag == null ? void 0 : tag.toLowerCase();
-  return value === parent || !!value && value.startsWith(parent + "/") && value.split("/").length === 3;
+  return value === parent || !!value && value.startsWith(parent + "/");
 }
 
 // src/ui/calendar/activity-legend.ts
@@ -7695,6 +7736,16 @@ function activityLegend(root, days, plans, rules, from, to, selection = {}, show
       (_a2 = selection.changed) == null ? void 0 : _a2.call(selection);
     }, refresh = function() {
       const branch = legendBranch(groups, selection.tag);
+      const ancestor = rows2.find((item) => branch && item.children.includes(branch));
+      if (up) up.hidden = !ancestor;
+      if (up && ancestor) {
+        up.setText("\u2190 " + ancestor.name);
+        up.onclick = () => {
+          var _a2;
+          choose(ancestor.tag);
+          (_a2 = chips.get(ancestor.tag)) == null ? void 0 : _a2.focus();
+        };
+      }
       clear.hidden = !selection.tag;
       revealFilter(legend);
       const visible = new Set((branch ? [branch, ...branch.children] : groups).map((item) => item.tag));
@@ -7715,13 +7766,18 @@ function activityLegend(root, days, plans, rules, from, to, selection = {}, show
     groups.sort((a, b) => order.indexOf(a.tag.replace("/*", "")) - order.indexOf(b.tag.replace("/*", "")));
     const clear = legend.createEl("button", { cls: "tasktime-all-categories", text: "\u2190 All", attr: { "aria-label": "All categories" } });
     clear.onclick = () => {
-      var _a2, _b;
+      var _a2, _b, _c;
       const parent = legendBranch(groups, selection.tag);
       const previous = selection.tag;
       choose(void 0);
-      if (previous) (_b = chips.get((_a2 = parent == null ? void 0 : parent.tag) != null ? _a2 : previous)) == null ? void 0 : _b.focus({ preventScroll: true });
+      if (previous) (_c = chips.get((_b = (_a2 = groups.find((g) => {
+        var _a3;
+        return categoryMatches(g.tag, (_a3 = parent == null ? void 0 : parent.tag) != null ? _a3 : previous);
+      })) == null ? void 0 : _a2.tag) != null ? _b : previous)) == null ? void 0 : _c.focus({ preventScroll: true });
     };
-    for (const item of groups.flatMap((group) => [group, ...group.children])) {
+    const rows2 = flattenGroups(groups);
+    const up = rows2.some((item) => item.children.some((child) => child.children.length)) ? legend.createEl("button", { cls: "tasktime-legend-up" }) : void 0;
+    for (const item of rows2) {
       const { tag, name, color, minutes } = item;
       const path = tag.replace("/*", "");
       const time = minutes ? " \xB7 " + formatDuration(minutes) : "";
@@ -7735,7 +7791,7 @@ function activityLegend(root, days, plans, rules, from, to, selection = {}, show
       chip.onclick = () => {
         var _a2;
         choose(selection.tag === tag ? void 0 : tag);
-        if (chip.hidden) (_a2 = chips.get(groups.find((g) => g.children.includes(item)).tag)) == null ? void 0 : _a2.focus();
+        if (chip.hidden) (_a2 = legend.querySelector("button:not([hidden])")) == null ? void 0 : _a2.focus();
       };
       chips.set(tag, chip);
     }
@@ -7801,17 +7857,20 @@ function categoryTitle(rule) {
 }
 function paintChoices(data, entries) {
   const choices = [];
+  const rules = data.activityColorsEnabled ? visibleCategories(data) : [];
   function add(name, event) {
     if (data.timedTaskFormat !== "mixed") event = data.timedTaskFormat === "bullet";
     if (name && !choices.some((c) => c.name === name && c.event === event)) choices.push({ name, event });
   }
   if (data.activityColorsEnabled && data.activityColors.length) {
-    for (const rule of data.activityColors) add(categoryTitle(rule), false);
+    for (const rule of rules) add(categoryTitle(rule), false);
   } else {
     for (const name of ["Work", "Meeting", "Break"]) add(name, false);
   }
   for (const entry of entries) {
     if (entry.allDay) continue;
+    const rule = data.activityColorsEnabled && activityColor(entry.name, data.activityColors);
+    if (rule && !rules.includes(rule)) continue;
     add(entry.name.replace(/\s+\^[\w-]+\s*$/, "").trim(), !!entry.plainBullet);
     if (choices.length >= 24) break;
   }
@@ -9345,9 +9404,9 @@ var AppearancePreviews = class {
     if (key2 === "daily" || key2 === "weekly") {
       const heading2 = key2 === "daily" ? d.noteHeading : d.weeklyTaskHeading;
       const prefix = (key2 === "daily" ? d.dailyHeadingSeparator : d.weeklyHeadingSeparator) ? "---\n" : "";
-      const level = key2 === "daily" ? d.dailyHeadingLevel : d.weeklyHeadingLevel;
+      const level2 = key2 === "daily" ? d.dailyHeadingLevel : d.weeklyHeadingLevel;
       const entry = key2 === "weekly" ? "- [ ] Review plans" : (newEntryType(d) === "event" ? "- " : "- [ ] ") + formatClock(540, d.clockFormat) + " - " + formatClock(570, d.clockFormat) + " Review plans";
-      host.createEl("pre", { text: prefix + "#".repeat(level) + " " + heading2 + "\n" + entry });
+      host.createEl("pre", { text: prefix + "#".repeat(level2) + " " + heading2 + "\n" + entry });
       return;
     }
     if (key2 === "calendar" || key2 === "week") {
@@ -9384,7 +9443,7 @@ var AppearancePreviews = class {
       }
       return;
     }
-    const rules = d.activityColorsEnabled ? d.activityColors.filter((rule) => rule.tag !== (draft == null ? void 0 : draft.tag)) : [];
+    const rules = d.activityColorsEnabled ? visibleCategories(d).filter((rule) => rule.tag !== (draft == null ? void 0 : draft.tag)) : [];
     if (draft) rules.unshift(draft);
     const plan = ["Plan", "Call", "Walk"].map((name, i) => ({
       id: String(i),
@@ -9484,27 +9543,39 @@ var AppearancePreviews = class {
 function dropZone(fraction, outdent) {
   return outdent ? "outside" : fraction < 0.25 ? "before" : fraction > 0.75 ? "after" : "inside";
 }
-function destination(list2, source, target, zone, expanded) {
-  const children = (item) => list2.filter((x) => x.parent === item);
-  if (!list2.includes(source) || !list2.includes(target) || source.removed || target.removed || target.parent === source || target === source && zone !== "outside") return;
-  const group = [source, ...children(source)];
+function below(node, ancestor) {
+  for (let p = node.parent; p; p = p.parent) if (p === ancestor) return true;
+  return false;
+}
+function level(node) {
+  let depth = 1;
+  for (let p = node.parent; p; p = p.parent) depth++;
+  return depth;
+}
+function destination(list2, source, target, zone, expanded, depth = 2) {
+  if (!list2.includes(source) || !list2.includes(target) || source.removed || target.removed || below(target, source) || target === source && zone !== "outside") return;
+  const group = list2.filter((item) => item === source || below(item, source));
   const rest = list2.filter((item) => !group.includes(item));
+  const after = (node) => rest.indexOf(node) + 1 + rest.filter((item) => below(item, node)).length;
   let parent = target.parent;
   let at = rest.indexOf(target);
   if (zone === "outside") {
     if (!parent) return;
-    at = rest.indexOf(parent) + 1 + rest.filter((x) => x.parent === parent).length;
+    while (parent.parent) parent = parent.parent;
+    at = after(parent);
     parent = void 0;
   } else if (zone === "inside") {
-    if (target.parent) return;
     parent = target;
-    at += 1 + rest.filter((x) => x.parent === target).length;
+    at = after(target);
   } else if (zone === "after") {
-    at++;
-    if (expanded && children(target).length) parent = target;
-    else at += children(target).length;
+    if (expanded && rest.some((item) => item.parent === target)) {
+      parent = target;
+      at++;
+    } else at = after(target);
   }
-  if (parent && (parent.removed || group.length > 1 || parent.tag.split("/").length !== 2)) return;
+  if (parent && (parent.removed || parent.tag.split("/").length !== level(parent) + 1)) return;
+  const height = Math.max(...group.map(level)) - level(source) + 1;
+  if (parent !== source.parent && height + (parent ? level(parent) : 0) > categoryDepth(depth)) return;
   if (rest.some((x) => !x.removed && x.parent === parent && x.segment.trim().toLowerCase() === source.segment.trim().toLowerCase())) return;
   rest.splice(at, 0, ...group);
   return { parent, order: rest, group };
@@ -9895,11 +9966,11 @@ function categoryRow(plugin, list2, draft, root, updateStatus, discard, preview)
     const parent = draft.parent;
     const segment = draft.segment.trim();
     const original2 = (_a = draft.original) == null ? void 0 : _a.tag;
-    const keep = original2 && !draft.edited && (root() === plugin.data.categoryRootTag || original2.split("/").length > 3) && (!parent || parent.tag === ((_b = parent.original) == null ? void 0 : _b.tag));
+    const keep = original2 && !draft.edited && (root() === plugin.data.categoryRootTag || !parent && original2.split("/").length > 3) && (!parent || parent.tag === ((_b = parent.original) == null ? void 0 : _b.tag));
     const orphan = !draft.edited && !parent && (original2 == null ? void 0 : original2.split("/").length) === 3 ? original2.split("/")[1] : "";
     const prefixPath = (_c = parent == null ? void 0 : parent.tag) != null ? _c : orphan ? root() + "/" + orphan : root();
     draft.tag = keep ? original2 : segment ? prefixPath + "/" + segment : "";
-    const parentSegment = (_d = parent == null ? void 0 : parent.segment) != null ? _d : orphan;
+    const parentSegment = (_d = parent == null ? void 0 : parent.tag.split("/").slice(1).join("/")) != null ? _d : orphan;
     prefix.setText(parentSegment ? parentSegment + "/" : "");
     prefix.title = parentSegment;
     prefix.hidden = !parentSegment;
@@ -9971,8 +10042,6 @@ function categoryRow(plugin, list2, draft, root, updateStatus, discard, preview)
     edit.disabled = draft.removed;
     edit.setAttribute("aria-expanded", String(open || draft.removed));
     edit.setAttribute("aria-label", (open ? "Close editor for " : "Edit ") + caption.textContent);
-    if (draft.parent) toggle.setAttribute("aria-expanded", String(open || draft.removed));
-    else toggle.removeAttribute("aria-expanded");
     toggle.disabled = draft.removed;
     count.setText(children ? String(children) : "");
     if (!open) picker.collapse();
@@ -9981,9 +10050,19 @@ function categoryRow(plugin, list2, draft, root, updateStatus, discard, preview)
 }
 function categorySettings(plugin, row, save, refreshSettings, preview) {
   const d = plugin.data;
+  let depth = d.categoryDepth;
   let root = d.categoryRootTag;
   let refresh = () => {
   };
+  row("Maximum category depth", "Levels below the root tag. Save all to apply. Deeper categories stay in notes and count toward their nearest visible parent.", (setting) => {
+    setting.addDropdown((dd) => {
+      for (let i = 1; i <= MAX_CATEGORY_DEPTH; i++) dd.addOption(String(i), i === 1 ? "1 level" : i + " levels");
+      dd.setValue(String(depth)).onChange((value) => {
+        depth = categoryDepth(Number(value));
+        refresh();
+      });
+    });
+  });
   row("Category root tag", "Applies to all categories. Save all previews changes to TaskTime entries in Daily Notes, Weekly Notes and repeat templates. Other text stays unchanged.", (setting) => {
     setting.addText((text) => {
       text.setPlaceholder("#task").setValue(root);
@@ -10009,9 +10088,9 @@ function categorySettings(plugin, row, save, refreshSettings, preview) {
     icon: original2.icon,
     removed: false
   }));
-  const drafts = categoryTree(initial).flatMap(({ rule, children }) => {
+  const drafts = categoryTree(initial).map(({ rule, children }) => {
     for (const child of children) child.parent = rule;
-    return [rule, ...children];
+    return rule;
   });
   const order = [...drafts];
   const pending = d.activityColors.some((rule) => {
@@ -10046,7 +10125,7 @@ function categorySettings(plugin, row, save, refreshSettings, preview) {
     const children = (draft) => drafts.filter((item) => item.parent === draft);
     const updateStatus = () => {
       var _a;
-      if ((selected2 == null ? void 0 : selected2.parent) || (selected2 == null ? void 0 : selected2.removed)) selected2 = void 0;
+      if (selected2 && (level(selected2) >= depth || selected2.removed)) selected2 = void 0;
       const groups = /* @__PURE__ */ new Map();
       for (const item of drafts) {
         if (!item.parent) continue;
@@ -10064,14 +10143,18 @@ function categorySettings(plugin, row, save, refreshSettings, preview) {
         buttons.fold.title = nested.length + " subcategories";
         buttons.fold.setAttribute("aria-expanded", String(!closed));
         buttons.row.toggleClass("is-subcategory", !!item.parent);
-        buttons.row.hidden = !!item.parent && !item.parent.removed && collapsed.has(item.parent);
+        buttons.row.style.setProperty("--tt-level", String(level(item) - 1));
+        buttons.row.hidden = !!item.parent && (controls.get(item.parent).row.hidden || !item.parent.removed && collapsed.has(item.parent));
+        if (buttons.row.hidden && selected2 === item) selected2 = void 0;
+        buttons.row.toggleClass("is-above-limit", level(item) > depth);
+        buttons.toggle.title = level(item) > depth ? "Hidden at the current category depth" : level(item) === depth ? "Maximum depth reached" : "Select to add a subcategory";
         buttons.row.toggleClass("is-selected-parent", item === selected2);
-        if (item.parent) buttons.toggle.removeAttribute("aria-pressed");
+        if (level(item) >= depth) buttons.toggle.removeAttribute("aria-pressed");
         else buttons.toggle.setAttribute("aria-pressed", String(item === selected2));
         buttons.render(false);
         buttons.disclose(editing.has(item), nested.filter((child) => !child.removed).length);
       }
-      const count = drafts.filter(isChanged).length + Number(reordered()) + Number(root !== d.categoryRootTag);
+      const count = drafts.filter(isChanged).length + Number(reordered()) + Number(root !== d.categoryRootTag) + Number(depth !== d.categoryDepth);
       const changes = count ? count + (count === 1 ? " unsaved change" : " unsaved changes") : "";
       status.setText([changes, selected2 && "Adding under " + (selected2.name.trim() || selected2.segment || "new category")].filter(Boolean).join(" \xB7 "));
     };
@@ -10081,7 +10164,7 @@ function categorySettings(plugin, row, save, refreshSettings, preview) {
       updateStatus();
     }
     function moveDraft(draft, target, zone, expanded = false) {
-      const dest = destination(drafts, draft, target, zone, expanded);
+      const dest = destination(drafts, draft, target, zone, expanded, depth);
       if (!dest || dest.parent === draft.parent && dest.order.every((x, i) => x === drafts[i])) return;
       const before = [...drafts], parent = draft.parent, edited = draft.edited;
       const style = { inheritIcon: draft.inheritIcon, inheritColor: draft.inheritColor, icon: draft.icon, color: draft.color };
@@ -10101,7 +10184,7 @@ function categorySettings(plugin, row, save, refreshSettings, preview) {
         draft.edited = true;
         draft.inheritColor = draft.inheritIcon = false;
       }
-      if (dest.parent) collapsed.delete(dest.parent);
+      for (let p = dest.parent; p; p = p.parent) collapsed.delete(p);
       arrange(dest.order);
     }
     function discard(draft) {
@@ -10138,7 +10221,7 @@ function categorySettings(plugin, row, save, refreshSettings, preview) {
         updateStatus();
       };
       buttons.toggle.onclick = () => {
-        if (draft.parent) return buttons.edit.click();
+        if (level(draft) >= depth) return buttons.edit.click();
         selected2 = selected2 === draft ? void 0 : draft;
         updateStatus();
       };
@@ -10149,10 +10232,11 @@ function categorySettings(plugin, row, save, refreshSettings, preview) {
         if (target) move(target, direction < 0 ? "before" : "after");
       }, {
         menu(menu) {
-          if (draft.parent) menu.addItem((item) => item.setTitle("Move to top level").setIcon("outdent").setDisabled(!destination(drafts, draft, draft, "outside", false)).onClick(() => move(draft, "outside")));
-          if (children(draft).length) return;
-          for (const parent of drafts.filter((x) => !x.parent && x !== draft && !x.removed && x !== draft.parent)) {
-            menu.addItem((item) => item.setTitle("Move under " + parent.name).setDisabled(!destination(drafts, draft, parent, "inside", false)).onClick(() => move(parent, "inside")));
+          if (draft.parent) menu.addItem((item) => item.setTitle("Move to top level").setIcon("outdent").setDisabled(!destination(drafts, draft, draft, "outside", false, depth)).onClick(() => move(draft, "outside")));
+          for (const parent of drafts) {
+            if (parent === draft.parent || !destination(drafts, draft, parent, "inside", false, depth)) continue;
+            const path = drafts.filter((item) => item === parent || below(parent, item)).map((item) => item.name).join(" \u203A ");
+            menu.addItem((item) => item.setTitle("Move under " + path).onClick(() => move(parent, "inside")));
           }
         },
         locate(hit, event) {
@@ -10162,11 +10246,19 @@ function categorySettings(plugin, row, save, refreshSettings, preview) {
           const zone = dropZone((event.clientY - rect.top) / rect.height, !!target.parent && event.clientX < rect.left + 42);
           if (target === draft && zone !== "outside") return;
           const expanded = !collapsed.has(target);
-          const dest = destination(drafts, draft, target, zone, expanded);
+          const dest = destination(drafts, draft, target, zone, expanded, depth);
           if (!dest) return { target: el, marker: "is-drop-invalid", hint: "Cannot move here \xB7 Check depth or duplicate tags" };
           const first = zone === "after" && dest.parent === target;
           const marker = first ? "first" : zone === "outside" ? "after" : zone;
-          const row2 = zone === "outside" && target.parent && !collapsed.has(target.parent) ? controls.get(children(target.parent).slice(-1)[0]).row : el;
+          let row2 = el;
+          if (zone === "outside") {
+            let top = target;
+            while (top.parent) top = top.parent;
+            for (const item of drafts) {
+              const candidate = controls.get(item).row;
+              if (!candidate.hidden && (item === top || below(item, top))) row2 = candidate;
+            }
+          }
           const hint = zone === "outside" ? "Move to top level" : first ? "First under " + target.name : (zone === "inside" ? "Nest under " : zone === "before" ? "Before " : "After ") + target.name;
           const label = event.pointerType === "touch" && draft.name ? draft.name + " \xB7 " + hint : hint;
           return { target: row2, marker: "is-drop-" + marker, hint: label, commit: () => move(target, zone, expanded) };
@@ -10181,7 +10273,7 @@ function categorySettings(plugin, row, save, refreshSettings, preview) {
     add.onclick = () => {
       var _a, _b;
       const parent = selected2;
-      if (parent && (!validActivityTag(parent.tag) || parent.tag.split("/").length !== 2)) {
+      if (parent && (!validActivityTag(parent.tag) || parent.tag.split("/").length !== level(parent) + 1 || level(parent) >= depth)) {
         new import_obsidian22.Notice("Enter a valid parent tag before adding a subcategory.");
         (_a = controls.get(parent)) == null ? void 0 : _a.tag.focus();
         return;
@@ -10197,7 +10289,7 @@ function categorySettings(plugin, row, save, refreshSettings, preview) {
         removed: false,
         ...parent && { parent, icon: parent.icon, inheritColor: true, inheritIcon: true }
       };
-      const index = parent ? drafts.indexOf(parent) + children(parent).length + 1 : drafts.length;
+      const index = parent ? drafts.indexOf(parent) + drafts.filter((item) => below(item, parent)).length + 1 : drafts.length;
       const next = drafts[index];
       drafts.splice(index, 0, draft);
       const field2 = addRow(draft);
@@ -10217,6 +10309,7 @@ function categorySettings(plugin, row, save, refreshSettings, preview) {
           new import_obsidian22.Notice("Enter a single root tag such as #task.");
           return;
         }
+        const targetDepth = depth;
         const targetRoot = root;
         const rootChanged = targetRoot !== d.categoryRootTag;
         updateStatus();
@@ -10224,7 +10317,7 @@ function categorySettings(plugin, row, save, refreshSettings, preview) {
           if (item.removed || !item.name.trim() && !item.tag && !item.original) continue;
           const control = controls.get(item);
           if (control.tag.getAttribute("aria-invalid") === "true" || !item.tag || item.parent && !item.parent.removed && !item.parent.segment.trim()) {
-            if (item.parent) collapsed.delete(item.parent);
+            for (let p = item.parent; p; p = p.parent) collapsed.delete(p);
             editing.add(item);
             updateStatus();
             control.tag.focus();
@@ -10247,7 +10340,14 @@ function categorySettings(plugin, row, save, refreshSettings, preview) {
           new import_obsidian22.Notice("Restore the category and finish updating its previous tags before removal.");
           return;
         }
-        const batch = categoryBatch(active3);
+        const batch = categoryBatch(active3, depth, (item) => {
+          var _a, _b;
+          for (let node = item; node; node = node.parent) {
+            if (!node.original || node.original.tag.split("/").length !== level(node) + 1) return false;
+            if (node.parent && node.original.tag.slice(0, node.original.tag.lastIndexOf("/")).toLowerCase() !== ((_a = node.parent.original) == null ? void 0 : _a.tag.toLowerCase())) return false;
+          }
+          return item.segment === ((_b = item.original) == null ? void 0 : _b.tag.split("/").pop());
+        });
         if (!batch.rules) {
           new import_obsidian22.Notice(batch.error);
           return;
@@ -10256,12 +10356,24 @@ function categorySettings(plugin, row, save, refreshSettings, preview) {
         button.setDisabled(true);
         setting.controlEl.inert = true;
         try {
+          if (!migration && targetDepth !== d.categoryDepth && !rootChanged && !reordered() && !drafts.some(isChanged)) {
+            const previous = d.categoryDepth;
+            d.categoryDepth = targetDepth;
+            try {
+              await save();
+            } catch (error) {
+              d.categoryDepth = previous;
+              throw error;
+            }
+            return;
+          }
           const rules = stageCategories(batch.rules, active3.map((item) => item.original));
           const changes = rules.flatMap((rule) => {
             var _a;
             return ((_a = rule.pendingTags) != null ? _a : []).map((tag) => tag + " \u2192 " + rule.tag);
           });
           const old = {
+            categoryDepth: d.categoryDepth,
             categoryRootTag: d.categoryRootTag,
             activityColors: d.activityColors,
             quickCategoryOrder: d.quickCategoryOrder,
@@ -10278,7 +10390,8 @@ function categorySettings(plugin, row, save, refreshSettings, preview) {
             );
             if (!approved) return;
           }
-          if (!setting.settingEl.isConnected || old.activityColors !== d.activityColors || targetRoot !== root) throw new Error("Settings changed. Reopen Categories.");
+          if (!setting.settingEl.isConnected || old.activityColors !== d.activityColors || targetRoot !== root || targetDepth !== depth) throw new Error("Settings changed. Reopen Categories.");
+          d.categoryDepth = targetDepth;
           d.categoryRootTag = targetRoot;
           d.quickCategoryOrder = remapShortcuts(d.quickCategoryOrder, rules);
           d.hiddenQuickCategories = remapShortcuts(d.hiddenQuickCategories, rules);
@@ -10779,13 +10892,13 @@ var TaskTimeSettingTab = class extends import_obsidian24.PluginSettingTab {
     });
     const headingOptions = (kind) => {
       const label = kind === "daily" ? "Daily" : "Weekly";
-      const level = `${kind}HeadingLevel`;
+      const level2 = `${kind}HeadingLevel`;
       const separator = `${kind}HeadingSeparator`;
       row(`${label} heading level`, "Used when creating a section. Existing headings keep their level.", (setting) => {
         setting.addDropdown((dd) => {
           for (const n of HEADING_LEVELS) dd.addOption(String(n), `H${n} (${"#".repeat(n)})`);
-          dd.setValue(String(d[level])).onChange(async (value) => {
-            d[level] = normalizeHeadingLevel(Number(value));
+          dd.setValue(String(d[level2])).onChange(async (value) => {
+            d[level2] = normalizeHeadingLevel(Number(value));
             previews.paint(kind);
             await this.plugin.persist();
           });
@@ -11467,6 +11580,7 @@ function shiftCycle(date, data, step) {
 }
 function cycleStats(days, data, today, now, getPlan, onBooked) {
   var _a, _b, _c, _d;
+  const rules = data.activityColorsEnabled ? visibleCategories(data) : [];
   const hours4 = timeBlockHours(data, "cycle");
   const { from, to } = visibleHours(hours4);
   const duration2 = data.cycleBlockDuration;
@@ -11489,7 +11603,7 @@ function cycleStats(days, data, today, now, getPlan, onBooked) {
       if (start >= end) continue;
       until = end;
       free -= Math.max(0, end - Math.max(start, remainingStart));
-      const rule = data.activityColorsEnabled ? activityColor(task.name, data.activityColors) : void 0;
+      const rule = data.activityColorsEnabled ? activityColor(task.name, rules) : void 0;
       const key2 = (_a = rule == null ? void 0 : rule.tag) != null ? _a : "";
       totals.set(key2, ((_b = totals.get(key2)) != null ? _b : 0) + end - start);
       if (countDay) {
@@ -11522,13 +11636,12 @@ function cycleStats(days, data, today, now, getPlan, onBooked) {
     var _a2;
     return (_a2 = plans.get(day)) != null ? _a2 : [];
   }, hours4);
-  const rules = data.activityColorsEnabled ? data.activityColors : [];
   const sorted = [...allocation.values()].sort((a, b) => b.minutes - a.minutes);
   const groups = categoryGroups(sorted, rules);
   return {
     rules,
     groups,
-    filters: groups.flatMap((group) => [group, ...group.children]),
+    filters: flattenGroups(groups),
     rows: rows2,
     scheduled,
     futureFree,
@@ -11733,7 +11846,9 @@ var InsightHistory = class {
       data.weekendDays,
       current.from,
       current.to,
-      current.rules,
+      data.categoryDepth,
+      data.activityColors,
+      data.activityColorsEnabled,
       data.timedTaskFormat
     ]);
     if (!this.load || this.signature !== signature) {
@@ -11970,8 +12085,10 @@ var TimeInsights = class {
     this.highlight = resolve(this.highlight);
     this.expanded = resolve(this.expanded);
     this.groups = new Set([...this.groups].map(resolve).filter((key2) => !!(key2 == null ? void 0 : key2.endsWith("/*"))));
-    if (((_a = this.expanded) == null ? void 0 : _a.split("/").length) === 3 && !this.expanded.endsWith("/*")) {
-      this.groups.add(this.expanded.slice(0, this.expanded.lastIndexOf("/")) + "/*");
+    let path = (_a = this.expanded) == null ? void 0 : _a.replace("/*", "");
+    while (path && path.split("/").length > 2) {
+      path = path.slice(0, path.lastIndexOf("/"));
+      this.groups.add(path + "/*");
     }
   }
   close() {
@@ -12205,7 +12322,7 @@ var TimeInsights = class {
     const difference = (item) => unit === "percent" ? Math.abs(pct(item.minutes, current.scheduled) - pct(item.previous, previous.scheduled)) : Math.abs(item.minutes - item.previous);
     if (this.sortChange) {
       groups.sort((a, b) => difference(b) - difference(a));
-      for (const group of groups) group.children.sort((a, b) => difference(b) - difference(a));
+      for (const group of flattenGroups(groups)) group.children.sort((a, b) => difference(b) - difference(a));
     }
     if (groups.length > 1) {
       const sort = heading2.createEl("select", { attr: { "aria-label": "Sort categories", "data-tt-nav": "insight-sort" } });
@@ -12217,21 +12334,19 @@ var TimeInsights = class {
         context.render();
       };
     }
-    const categories = groups.flatMap((group) => this.groups.has(group.tag) ? [group, ...group.children] : [group]);
+    const categories = flattenGroups(groups, this.groups);
     const selected2 = categories.find((item) => item.tag === this.highlight);
     const strip = (label, field2, total) => {
       const line = panel.createDiv({ cls: "tasktime-insight-strip" });
       line.createSpan({ text: label });
       const track = line.createDiv({ cls: "tasktime-insight-track", attr: { "aria-hidden": "true" } });
-      for (const group of groups) {
-        const parts = this.groups.has(group.tag) ? group.children : [group];
-        for (const item of parts) {
-          if (!item[field2]) continue;
-          const part = track.createSpan({ attr: { title: item.name + " \xB7 " + duration(item[field2]) + " \xB7 " + pct(item[field2], total) + "%" } });
-          part.style.setProperty("--tt-weight", String(item[field2]));
-          if (item.color) part.style.setProperty("--tt-tint", item.color);
-          if (selected2 && selected2 !== item && selected2 !== group) part.addClass("is-muted");
-        }
+      for (const item of categories) {
+        if (item.children.length && this.groups.has(item.tag)) continue;
+        if (!item[field2]) continue;
+        const part = track.createSpan({ attr: { title: item.name + " \xB7 " + duration(item[field2]) + " \xB7 " + pct(item[field2], total) + "%" } });
+        part.style.setProperty("--tt-weight", String(item[field2]));
+        if (item.color) part.style.setProperty("--tt-tint", item.color);
+        if (selected2 && selected2 !== item && (!selected2.children.length || !categoryMatches(selected2.tag, item.tag))) part.addClass("is-muted");
       }
       line.createSpan({ text: selected2 ? amount(selected2[field2], total) : unit === "blocks" ? amount(total, total) : clock(total) });
     };
@@ -12258,7 +12373,10 @@ var TimeInsights = class {
         "aria-expanded": String(expanded),
         "data-tt-nav": "insight-row-" + index
       } });
-      if (parent) button.addClass("is-subcategory");
+      if (parent) {
+        button.addClass("is-subcategory");
+        button.style.setProperty("--tt-level", String(parent.tag.split("/").length - 2));
+      }
       button.title = item.name + " \xB7 " + duration(item.minutes) + " vs " + duration(item.previous);
       button.createSpan({ text: (grouped ? expanded ? "\u25BE " : "\u25B8 " : "") + item.name });
       button.createSpan({ text: amount(item.minutes, current.scheduled) });
@@ -12268,7 +12386,7 @@ var TimeInsights = class {
       if (selected2 === item) button.addClass("is-highlighted");
       button.onclick = () => {
         this.highlight = expanded ? void 0 : item.tag;
-        if (grouped && expanded && item.children.some((child) => child.tag === this.expanded)) this.expanded = void 0;
+        if (grouped && expanded && categoryMatches(item.tag, this.expanded)) this.expanded = void 0;
         if (!grouped) this.expanded = expanded ? void 0 : item.tag;
         else if (expanded) this.groups.delete(item.tag);
         else this.groups.add(item.tag);
@@ -12284,7 +12402,7 @@ var TimeInsights = class {
         for (const { day, activity, minutes } of entries) {
           const row = list2.createDiv();
           row.createSpan({ text: short2.format(parseKey(day)) + " \xB7 " + toTime(activity.start) });
-          row.createSpan({ text: displayTaskName(activity.name, context.priorityTags, activity.plainBullet, data.activityColors) });
+          row.createSpan({ text: displayTaskName(activity.name, context.priorityTags, activity.plainBullet, current.rules) });
           row.createSpan({ text: duration(minutes) });
         }
       };
@@ -12767,7 +12885,7 @@ function showPicker(plugin, rules, choice) {
   const toolbar = root.createDiv({ cls: "tasktime-quick-toolbar" });
   const hint = toolbar.createSpan({ cls: "tasktime-hint" });
   const arrange = toolbar.createEl("button", { text: "Customize", type: "button" });
-  const parents = new Map(categoryTree(rules).flatMap(({ rule, children }) => children.map((child) => [child, categoryLabel(rule)])));
+  const parents = new Map(categoryTree(rules).map(({ rule, ancestors }) => [rule, ancestors.map(categoryLabel).join(" / ")]));
   const search = rules.length > 12 ? toolbar.createEl("input", {
     type: "search",
     placeholder: "Find category",
@@ -12979,8 +13097,18 @@ function showPicker(plugin, rules, choice) {
     const save = async (tags) => {
       const previous = plugin.data.quickCategoryOrder;
       const previousHidden = plugin.data.hiddenQuickCategories;
-      plugin.data.quickCategoryOrder = tags;
-      plugin.data.hiddenQuickCategories = ordered.filter((rule) => !shown.has(rule)).map((rule) => rule.tag);
+      const available = new Set(rules.flatMap((rule) => {
+        var _a2;
+        return [rule.tag, ...(_a2 = rule.pendingTags) != null ? _a2 : []];
+      }).map((tag) => tag.toLowerCase()));
+      const unavailable = (tag) => !available.has(tag.toLowerCase());
+      const hidden = previousHidden.filter(unavailable);
+      const next = [...tags];
+      if (tags.length && tags !== previous) {
+        for (const [i, tag] of previous.entries()) if (unavailable(tag)) next.splice(i, 0, tag);
+      }
+      plugin.data.quickCategoryOrder = next;
+      plugin.data.hiddenQuickCategories = [...hidden, ...ordered.filter((rule) => !shown.has(rule)).map((rule) => rule.tag)];
       footer.querySelectorAll("button").forEach((button) => button.disabled = true);
       try {
         await plugin.persist();
@@ -13054,7 +13182,7 @@ function paintPalette(root, context, entries) {
   const label = "Paint activities";
   const panel = root.createDiv({ cls: "tasktime-paint", attr: { role: "group", "aria-label": label } });
   const choices = paintChoices(data, entries);
-  const rules = data.activityColorsEnabled ? data.activityColors : [];
+  const rules = data.activityColorsEnabled ? visibleCategories(data) : [];
   function choiceButton(list3, choice) {
     const label2 = categoryDisplay(choice.name, rules);
     const kind = choice.event ? "Event" : "Task";
@@ -14539,7 +14667,7 @@ function drawAllocation(root, stats, days, highlight, scope = days ? "Week" : "C
     const toggle = combined ? name : label.createEl("button", {
       cls: "tasktime-tree-toggle",
       type: "button",
-      attr: { "aria-label": (parent ? "Statistics for " : "Subcategories of ") + item.name }
+      attr: { "aria-label": (!item.children.length ? "Statistics for " : "Subcategories of ") + item.name }
     });
     if (!compact) label.prepend(toggle);
     const chevron = combined ? name.createSpan({ attr: { "aria-hidden": "true" } }) : toggle;
@@ -14559,7 +14687,7 @@ function drawAllocation(root, stats, days, highlight, scope = days ? "Week" : "C
     sync();
     if (!highlight && !combined) name.onclick = () => toggle.click();
     function populate() {
-      if (!parent) {
+      if (item.children.length || !parent) {
         body.createDiv({ cls: "tasktime-cycle-caption", text: "Share of " + item.name });
         for (const child of item.children) renderItem(body, child, item);
         return;
@@ -14703,7 +14831,8 @@ var weekday2 = new Intl.DateTimeFormat(void 0, { weekday: "short" });
 function cycleTaskStatus(plugin, entries, minutes) {
   var _a, _b, _c;
   const { done, total } = completionCounts(entries);
-  const { activityColorsEnabled, activityColors: activityColors2 } = plugin.data;
+  const { activityColorsEnabled } = plugin.data;
+  const activityColors2 = visibleCategories(plugin.data);
   const categories = /* @__PURE__ */ new Map();
   for (const entry of entries) {
     const rule = activityColorsEnabled ? activityColor(entry.name, activityColors2) : void 0;
@@ -14814,6 +14943,14 @@ function drawWeekLegend(root, stats, display, context) {
       context.render();
     };
   }
+  const ancestor = stats.filters.find((item) => branch && item.children.includes(branch));
+  if (ancestor) {
+    const up = legend.createEl("button", { cls: "tasktime-legend-up", text: "\u2190 " + ancestor.name });
+    up.onclick = () => {
+      display.category = ancestor.tag;
+      context.render();
+    };
+  }
   for (const item of branch ? [branch, ...branch.children] : stats.groups) {
     const index = stats.filters.indexOf(item);
     const button = legend.createEl("button", { cls: "tasktime-cycle-category", text: item.name, attr: {
@@ -14823,7 +14960,7 @@ function drawWeekLegend(root, stats, display, context) {
     if (item.children.length) {
       button.setAttribute("aria-expanded", String(branch === item));
       const count = item.children.filter((child) => child.tag !== item.tag.slice(0, -2)).length;
-      if (!branch && count) button.createSpan({
+      if (branch !== item && count) button.createSpan({
         cls: "tasktime-branch-count",
         text: "+" + count,
         attr: { title: "Show subcategories" }
@@ -15062,7 +15199,7 @@ function drawCycle(root, header, context, period, today, now, display) {
     if (rule || !path) {
       const empty = { tag: path, name: rule ? categoryLabel(rule) : "Uncategorized", color: rule == null ? void 0 : rule.color, minutes: 0 };
       stats.groups = categoryGroups([...stats.allocation, empty], stats.rules);
-      stats.filters = stats.groups.flatMap((group) => [group, ...group.children]);
+      stats.filters = flattenGroups(stats.groups);
     }
   }
   const filter = weekly ? stats.filters.find((item) => item.tag === display.category) : void 0;
@@ -15628,8 +15765,8 @@ var TaskTimeView = class extends import_obsidian35.ItemView {
     }
   }
   renderPlanner() {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v;
-    const before = this.previousCategories, after = this.plugin.data.activityColors;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w;
+    const before = this.previousCategories, after = (_a = enabledActivityColors(this.plugin.data)) != null ? _a : this.plugin.data.activityColors;
     if (before && before !== after) {
       this.blockHighlight.tag = remapFilter(this.blockHighlight.tag, before, after);
       this.cycleDisplay.category = remapFilter(this.cycleDisplay.category, before, after);
@@ -15649,17 +15786,17 @@ var TaskTimeView = class extends import_obsidian35.ItemView {
       this.cycleDisplay.weekClick = void 0;
     }
     if (!this.plugin.data.enableMinimalBlocks) this.minimalBlocks = false;
-    (_a = this.dayTimelineObserver) == null ? void 0 : _a.disconnect();
+    (_b = this.dayTimelineObserver) == null ? void 0 : _b.disconnect();
     this.dayTimelineObserver = void 0;
     const root = this.contentEl;
-    const insightScroll = this.renderedDate === this.date ? (_c = (_b = root.querySelector(".tasktime-insights")) == null ? void 0 : _b.scrollTop) != null ? _c : 0 : 0;
-    const oldScroll = (_d = root.querySelector(".tasktime-week-horizontal")) != null ? _d : root.querySelector(".tasktime-tl-scroll");
+    const insightScroll = this.renderedDate === this.date ? (_d = (_c = root.querySelector(".tasktime-insights")) == null ? void 0 : _c.scrollTop) != null ? _d : 0 : 0;
+    const oldScroll = (_e = root.querySelector(".tasktime-week-horizontal")) != null ? _e : root.querySelector(".tasktime-tl-scroll");
     if (oldScroll && !this.centerTimeline) this.tlScroll = oldScroll.scrollLeft;
     if (this.mode === "week" && oldScroll && (!mobileUI(root.ownerDocument) || oldScroll.classList.contains("tasktime-week-horizontal"))) {
       this.horizontalWeekScroll = oldScroll.scrollLeft;
       this.horizontalWeekTop = oldScroll.scrollTop;
     }
-    const legendScroll = this.mode === "cycle" ? (_e = root.querySelector(".tasktime-week-legend")) == null ? void 0 : _e.scrollLeft : void 0;
+    const legendScroll = this.mode === "cycle" ? (_f = root.querySelector(".tasktime-week-legend")) == null ? void 0 : _f.scrollLeft : void 0;
     const oldWeek = root.querySelector(".tasktime-week-body");
     const layout = this.minimalBlocks ? "blocks" : this.mode === "day" ? this.plugin.data.dayLayout : this.plugin.data.weekLayout;
     const layoutKey = this.mode + "/" + (this.mode === "cycle" ? this.plugin.data.cycleLayout : this.minimalBlocks ? "minimal" : layout);
@@ -15673,8 +15810,8 @@ var TaskTimeView = class extends import_obsidian35.ItemView {
     const oldAgenda = this.mode === "cycle" && this.plugin.data.continuousCycleAgenda && !this.cycleDisplay.resetPanel ? root.querySelector(".tasktime-cycle-agenda-day.is-agenda-focus") : null;
     const agendaPanel = oldAgenda == null ? void 0 : oldAgenda.parentElement;
     const agendaOffset = oldAgenda && agendaPanel ? Math.max(0, agendaPanel.getBoundingClientRect().top + agendaPanel.clientTop - oldAgenda.getBoundingClientRect().top) : 0;
-    const listScroll = this.renderedDate === this.date ? (_g = (_f = root.querySelector(".tasktime-task-pane")) == null ? void 0 : _f.scrollTop) != null ? _g : 0 : 0;
-    const upperScroll = this.renderedDate === this.date ? (_i = (_h = root.querySelector(".tasktime-clock-pane")) == null ? void 0 : _h.scrollTop) != null ? _i : 0 : 0;
+    const listScroll = this.renderedDate === this.date ? (_h = (_g = root.querySelector(".tasktime-task-pane")) == null ? void 0 : _g.scrollTop) != null ? _h : 0 : 0;
+    const upperScroll = this.renderedDate === this.date ? (_j = (_i = root.querySelector(".tasktime-clock-pane")) == null ? void 0 : _i.scrollTop) != null ? _j : 0 : 0;
     this.renderedDate = this.date;
     const oldDial = root.querySelector(".tasktime-dial-viewport");
     if (oldDial) this.dialScroll = { left: oldDial.scrollLeft, top: oldDial.scrollTop };
@@ -15702,12 +15839,12 @@ var TaskTimeView = class extends import_obsidian35.ItemView {
       const toolbar = root.querySelector(".tasktime-toolbar");
       if (toolbar) root.prepend(toolbar);
     }
-    (_j = this.plugin.activityTimer) == null ? void 0 : _j.render(root);
+    (_k = this.plugin.activityTimer) == null ? void 0 : _k.render(root);
     if (this.insights.open) {
       this.insights.draw(root, this.renderContext, today, nowMin);
       const pane = root.querySelector(".tasktime-insights");
       if (pane) pane.scrollTop = insightScroll;
-      if (navFocus) (_k = root.querySelector('[data-tt-nav="' + navFocus + '"]')) == null ? void 0 : _k.focus({ preventScroll: true });
+      if (navFocus) (_l = root.querySelector('[data-tt-nav="' + navFocus + '"]')) == null ? void 0 : _l.focus({ preventScroll: true });
       return;
     }
     const mode = this.mode;
@@ -15726,7 +15863,7 @@ var TaskTimeView = class extends import_obsidian35.ItemView {
         this.render();
       }
     );
-    if (navFocus && mode !== "cycle") (_l = root.querySelector('[data-tt-nav="' + navFocus + '"]')) == null ? void 0 : _l.focus({ preventScroll: true });
+    if (navFocus && mode !== "cycle") (_m = root.querySelector('[data-tt-nav="' + navFocus + '"]')) == null ? void 0 : _m.focus({ preventScroll: true });
     if (mode === "cycle") {
       const period = cyclePeriod(this.date, this.plugin.data);
       this.syncCycle(period);
@@ -15765,8 +15902,8 @@ var TaskTimeView = class extends import_obsidian35.ItemView {
           lower.scrollTop = display.resetPanel ? 0 : listScroll;
         }
       }
-      if (navFocus && !(retained == null ? void 0 : retained.contains(active3))) (_m = root.querySelector('[data-tt-nav="' + navFocus + '"]')) == null ? void 0 : _m.focus({ preventScroll: true });
-      if (focusedDate) (_n = upper2.querySelector('[data-cycle-date="' + focusedDate + '"]')) == null ? void 0 : _n.focus({ preventScroll: true });
+      if (navFocus && !(retained == null ? void 0 : retained.contains(active3))) (_n = root.querySelector('[data-tt-nav="' + navFocus + '"]')) == null ? void 0 : _n.focus({ preventScroll: true });
+      if (focusedDate) (_o = upper2.querySelector('[data-cycle-date="' + focusedDate + '"]')) == null ? void 0 : _o.focus({ preventScroll: true });
       split2.onkeydown = (event) => {
         var _a2;
         if (event.key !== "Escape" || this.busy || !display.selection) return;
@@ -15780,14 +15917,14 @@ var TaskTimeView = class extends import_obsidian35.ItemView {
         this.selectDate(this.date);
         (_a2 = root.querySelector('[data-cycle-date="' + this.date + '"]')) == null ? void 0 : _a2.focus({ preventScroll: true });
       };
-      upper2.scrollTop = (_o = display.scroll) != null ? _o : upperScroll;
+      upper2.scrollTop = (_p = display.scroll) != null ? _p : upperScroll;
       if (display.scroll === void 0 && (display.resetPanel || this.cycleDisplay.reveal)) {
         const cell = upper2.querySelector('[data-cycle-date="' + this.date + '"]');
         const target = cell == null ? void 0 : cell.getBoundingClientRect();
         const bounds = upper2.getBoundingClientRect();
-        const ruler = (_p = upper2.querySelector(".tasktime-cycle-ruler")) != null ? _p : upper2.querySelector(".tasktime-cycle-weekdays");
+        const ruler = (_q = upper2.querySelector(".tasktime-cycle-ruler")) != null ? _q : upper2.querySelector(".tasktime-cycle-weekdays");
         const card = cell == null ? void 0 : cell.closest(".tasktime-cycle-card");
-        const inset = (_u = ruler == null ? void 0 : ruler.offsetHeight) != null ? _u : (card == null ? void 0 : card.closest(".is-mobile")) ? ((_r = (_q = card.querySelector("h4")) == null ? void 0 : _q.offsetHeight) != null ? _r : 0) + ((_t = (_s = card.querySelector(".tasktime-cycle-card-row")) == null ? void 0 : _s.offsetHeight) != null ? _t : 0) : 0;
+        const inset = (_v = ruler == null ? void 0 : ruler.offsetHeight) != null ? _v : (card == null ? void 0 : card.closest(".is-mobile")) ? ((_s = (_r = card.querySelector("h4")) == null ? void 0 : _r.offsetHeight) != null ? _s : 0) + ((_u = (_t = card.querySelector(".tasktime-cycle-card-row")) == null ? void 0 : _t.offsetHeight) != null ? _u : 0) : 0;
         if (target && (target.top < bounds.top + inset || target.bottom > bounds.bottom)) {
           upper2.scrollTop += target.top - bounds.top - inset - Math.max(0, (upper2.clientHeight - inset - target.height) / 2);
         }
@@ -15878,7 +16015,7 @@ var TaskTimeView = class extends import_obsidian35.ItemView {
         this.blockHighlight,
         this.plugin.data[legendKey(root.ownerDocument)]
       );
-      const half = to <= 720 ? 0 : from >= 720 ? 1 : (_v = this.half) != null ? _v : isToday && nowMin >= 720 ? 1 : 0;
+      const half = to <= 720 ? 0 : from >= 720 ? 1 : (_w = this.half) != null ? _w : isToday && nowMin >= 720 ? 1 : 0;
       this.drawClock(upper, plan, half, isToday ? nowMin : null);
       if (isToday && plan.length) this.drawPills(upper, plan, nowMin);
       if (this.plugin.data.showDayTimeline) {
@@ -17128,11 +17265,11 @@ var TaskTimePlugin = class extends import_obsidian38.Plugin {
       (_a = this.feedback) == null ? void 0 : _a.hide();
       this.feedback = void 0;
     }
-    const sources = this.tasks.sourceSignature;
+    const sources2 = this.tasks.sourceSignature;
     await this.saveData(configuration(this.data));
-    if (sources !== this.savedSources) {
+    if (sources2 !== this.savedSources) {
       await this.syncAll();
-      this.savedSources = sources;
+      this.savedSources = sources2;
     }
     this.refreshViews();
   }

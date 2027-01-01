@@ -11,7 +11,10 @@ TaskTime provides a compact calendar over tasks that remain readable and editabl
 - Keep checklist counts in the disclosure control so collapsing a list keeps its progress visible. Exclude notes and numbered bullets from the count.
 - Calendar tooltips share a single passive popup. Show the entry type, title, range, optional priority and recurrence, and a short child preview. Suppress hover while a pointer button is held.
 
-## Desktop category navigation
+## Category navigation
+
+- Default to two levels below the root. Allow one through five. Keep deeper paths in the organizer so users can recover them by raising the limit. Show only visible choices in pickers.
+- Show one branch at a time in Day, Week and Cycle legends. Use the parent button to go up one branch and **All** to clear. Report direct bookings separately when a group is expanded.
 
 - Use one proportional strip for Cycle, week and day overviews. Keep durations and shares aligned. Show the date range once and explain excluded days only when applicable.
 - Adapt to the panel width. Keep compact durations in narrow panes and full durations in wide panes. Category filters scroll horizontally, with a pinned return action and the active chip in view.

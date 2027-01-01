@@ -76,7 +76,7 @@ export function drawAllocation(root: HTMLElement, stats: Stats, days?: string[],
     const body = host.createDiv({ cls: "tasktime-tree-body" });
     const combined = compact && !highlight;
     const toggle = combined ? name : label.createEl("button", { cls: "tasktime-tree-toggle", type: "button",
-      attr: { "aria-label": (parent ? "Statistics for " : "Subcategories of ") + item.name } });
+      attr: { "aria-label": (!item.children.length ? "Statistics for " : "Subcategories of ") + item.name } });
     if (!compact) label.prepend(toggle);
     const chevron = combined ? name.createSpan({ attr: { "aria-hidden": "true" } }) : toggle;
     const sync = () => {
@@ -95,7 +95,7 @@ export function drawAllocation(root: HTMLElement, stats: Stats, days?: string[],
     sync();
     if (!highlight && !combined) name.onclick = () => toggle.click();
     function populate() {
-      if (!parent) {
+      if (item.children.length || !parent) {
         body.createDiv({ cls: "tasktime-cycle-caption", text: "Share of " + item.name });
         for (const child of item.children) renderItem(body, child, item);
         return;

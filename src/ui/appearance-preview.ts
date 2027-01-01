@@ -1,3 +1,4 @@
+import { visibleCategories } from "../domain/activity-colors";
 import { displayTaskName } from "../domain/priority";
 import { renderActivityLabel } from "./activity-label";
 import { calendarTitle, decorateTitle } from "./activity-display";
@@ -106,7 +107,7 @@ export class AppearancePreviews {
       }
       return;
     }
-    const rules = d.activityColorsEnabled ? d.activityColors.filter(rule => rule.tag !== draft?.tag) : [];
+    const rules = d.activityColorsEnabled ? visibleCategories(d).filter(rule => rule.tag !== draft?.tag) : [];
     if (draft) rules.unshift(draft);
     const plan: Activity[] = ["Plan", "Call", "Walk"].map((name, i) => ({
       id: String(i), name: name + (rules[i] ? " " + rules[i].tag : i === 0 && !(key === "activity" && this.view === "lists") ? " #work" : ""),

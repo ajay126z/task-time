@@ -358,7 +358,7 @@ export class TaskTimeView extends ItemView {
 
   private previousCategories?: ActivityColor[];
   private renderPlanner() {
-    const before = this.previousCategories, after = this.plugin.data.activityColors;
+    const before = this.previousCategories, after = enabledActivityColors(this.plugin.data) ?? this.plugin.data.activityColors;
     if (before && before !== after) {
       this.blockHighlight.tag = remapFilter(this.blockHighlight.tag, before, after);
       this.cycleDisplay.category = remapFilter(this.cycleDisplay.category, before, after);

@@ -126,7 +126,7 @@ export class ActivityModal extends Modal {
     let syncCategory: ((name: string) => void) | undefined;
     const updateName = (value: string) => { this.clearError?.(); this.name = value; syncPriority?.(); syncCategory?.(value); };
     const rules = enabledActivityColors(this.plugin.data);
-    const categoryTitle = editorCategoryTitle(this.name, rules ?? []);
+    const categoryTitle = editorCategoryTitle(this.name, rules ? this.plugin.data.activityColors : []);
     this.name = categoryTitle.initialName;
     const actions = showFocus ? header.createSpan({ cls: "tasktime-editor-live-actions" }) : undefined;
     if (item && actions) {

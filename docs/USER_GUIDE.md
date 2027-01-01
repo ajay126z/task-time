@@ -4,9 +4,13 @@ Plan timed and all-day activities in Day, Week and Cycle. Daily Notes and option
 
 This standalone TaskTime plugin uses the `tasktime` plugin ID and `.obsidian/plugins/tasktime/` folder. Its default Daily Note heading is `TaskTime`; choose any existing heading in settings to read tasks from your current notes.
 
-**[New in 1.3.1](releases/1.3.1.md)** · [Activity timer](#activity-timer) · [Mobile controls](#find-the-controls) · [Touch gestures](#move-resize-and-schedule) · [Blocks layout](#blocks-layout) · [Category icons](#category-icons) · [Task status](#task-status-indicators) · [Focus mode](#focus-mode)
+**[New in 1.4.0](releases/1.4.0.md)** · [Activity timer](#activity-timer) · [Mobile controls](#find-the-controls) · [Touch gestures](#move-resize-and-schedule) · [Blocks layout](#blocks-layout) · [Category icons](#category-icons) · [Task status](#task-status-indicators) · [Focus mode](#focus-mode)
 
 [Time strip](#day-week-and-cycle-progress) · [Duplicate and undo](#duplicate-and-undo) · [Appearance previews](#appearance-previews) · [Drag to select a duration](#drag-to-select-a-duration) · [Choose your weekend](#weekend-days) · [Set exact day hours](#day-hours) · [Understand partial blocks](#partial-blocks) · [Privacy and network access](#privacy-and-network-access)
+
+## Upgrading to 1.4.0
+
+Existing vaults start with two [category levels](#nested-categories) below the root tag. No migration is required. Update all devices before creating deeper categories.
 
 ## Upgrading to 1.3.1
 
@@ -495,7 +499,7 @@ In **Settings → TaskTime → Categories**, turn on **Enable activity colors**.
 
 Cycle shows up to three category dots under each date. Select a date in **Tasks** to see its activities and category colors.
 
-**Category root tag** defaults to `#task`. Set it once for the entire category list. The organizer shows full paths ending in `work` for Work and `work/meetings` for its Meetings child. The actual Markdown tag is `#task/work/meetings`. Only the final segment is editable. A category can have children, and a child cannot have children of its own.
+**Category root tag** defaults to `#task`. Set it once for the entire category list. The organizer shows full paths ending in `work` for Work and `work/meetings` for its Meetings child. The actual Markdown tag is `#task/work/meetings`. Only the final segment is editable. The root does not count toward the [category depth](#nested-categories).
 
 To change the root, enter a single tag such as `#area` and choose **Save all**. Review the old and new tags and the affected files. **Cancel** leaves the saved root and notes intact. **Update notes** changes matching tags in TaskTime task and event titles in the configured Daily Notes, enabled Weekly Notes and repeat templates. It leaves child bullets, unrelated text and other notes alone.
 
@@ -524,12 +528,18 @@ Drag a grip or choose a position number to move a shortcut directly. Numbers fol
 
 ### Nested categories
 
+In **Settings → TaskTime → Categories**, enable activity colors. Choose **Maximum category depth** (1–5, default 2) and **Save all**. At depth 3, select Body and add Exercise, then select Exercise and add Strength.
+
+Lowering the limit alone leaves notes and saved categories intact. Deeper categories stay in the organizer but disappear from the editor choices, Quick Add, timer shortcuts and Paint. Editing another field keeps the original tag. Increase the limit to see the deeper choices again.
+
+For example, if Strength has 4 hours and Cardio has 2 hours under Body → Exercise, depth 2 shows 6 hours under Exercise. Depth 1 includes those 6 hours under Body. Cycle and Time Insights count the time once, including previous periods. In a nested legend, tap the parent arrow to go up one level or **← All** to clear the filter.
+
 To organize existing categories, open **Settings → TaskTime → Categories**. Drag the grip on Meeting onto Work. The highlighted row and **Nest under Work** preview show where it will go. With the root set to `#time`, saving changes `#time/meeting` to `#time/work/meeting`. Tap the grip and choose **Move under Work** for the same result without dragging.
 
 - Drop at the top or bottom edge to insert before or after a row. The bottom edge of an expanded parent inserts its first child. Dropping in the center appends the last child.
-- Drag a child to a top-level insertion line or the left edge of a child row, or select **Move to top level**. Dragging a parent moves its entire group. Only two levels are allowed below the root.
+- Drag a child to a top-level insertion line or the left edge of a child row, or select **Move to top level**. Dragging a parent moves its entire group. A move must fit the entire branch within the selected depth.
 - Focus the grip and use the up and down arrows to reorder. Press Enter to access move options. Escape cancels a drag. Choose **Undo move** before saving to reverse the last move.
-- Use the pencil to edit a category and the chevron to show or hide its children. Neither changes the selected parent.
+- Use the pencil to edit a category and the chevron to show or hide its children. Collapsing a branch clears selection inside it.
 - Select **Health**, choose **Add category** and type **Exercise**. Select **Health** again to clear the highlight and add at the top level. If Exercise already exists, drag it onto Health. Check the full tag and choose **Save all**. The name suggests a tag until you edit the tag directly. Newly created children inherit color and icon. Moving an existing category preserves its appearance. Enable **Use parent color** or **Use parent icon** to follow the new parent.
 - Move or remove the children before removing their parent. Deleting a new category discards it immediately. For a saved category, you can undo removal until you choose **Save all**. Its Markdown stays in place. Reordering, changing names and styling alone leave notes unchanged. Custom Quick Add order and visibility follow moved categories.
 

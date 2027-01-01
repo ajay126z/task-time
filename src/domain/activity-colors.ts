@@ -1,4 +1,4 @@
-import type { Activity, ActivityColor } from "../core/types";
+import type { Activity, ActivityColor, TaskTimeData } from "../core/types";
 
 const examples = [
   { tag: "#task/work", color: "#4789e6" }, { tag: "#task/meeting", color: "#9968da" },
@@ -10,16 +10,48 @@ export function validActivityTag(value: string) {
   return /^#[\p{L}\p{N}_-]+(?:\/[\p{L}\p{N}_-]+)*$/u.test(value) && !/^#\d+$/.test(value);
 }
 
-/** Only a configured, exact two-part prefix owns a third-level tag. */
+export const MAX_CATEGORY_DEPTH = 5;
+export function categoryDepth(value: unknown) {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= MAX_CATEGORY_DEPTH ? value : 2;
+}
+
+/** Preorder with direct children and the complete ancestry. Keep detached legacy rules reachable. */
 export function categoryTree<T extends ActivityColor>(rules: T[]) {
-  const groups = new Map(rules.map(rule => [rule.tag.toLowerCase(), { rule, children: [] as T[] }]));
-  return [...groups.values()].filter(({ rule }) => {
-    const parts = rule.tag.toLowerCase().split("/");
-    const parent = parts.length === 3 && groups.get(parts.slice(0, 2).join("/"));
-    if (!parent) return true;
-    parent.children.push(rule);
-    return false;
-  });
+  const byTag = new Map(rules.map(rule => [rule.tag.toLowerCase(), rule]));
+  const children = new Map<T | undefined, T[]>();
+  for (const rule of rules) {
+    const key = rule.tag.toLowerCase();
+    const split = key.lastIndexOf("/");
+    const parent = split > key.indexOf("/") ? byTag.get(key.slice(0, split)) : undefined;
+    if (!children.has(parent)) children.set(parent, []);
+    children.get(parent)!.push(rule);
+  }
+  const rows: { rule: T; children: T[]; ancestors: T[] }[] = [];
+  function visit(rule: T, ancestors: T[]) {
+    const nested = children.get(rule) ?? [];
+    rows.push({ rule, children: nested, ancestors });
+    for (const child of nested) visit(child, [...ancestors, rule]);
+  }
+  for (const root of children.get(undefined) ?? []) visit(root, []);
+  return rows;
+}
+
+// Settings replace the rules array on save. Keep display projections out of persisted rules.
+const projections = new WeakMap<ActivityColor[], { depth: number; visible: ActivityColor[] }>();
+const sources = new WeakMap<ActivityColor[], { all: ActivityColor[]; owners: Map<ActivityColor, ActivityColor> }>();
+export function visibleCategories(data: Pick<TaskTimeData, "activityColors"> & Partial<Pick<TaskTimeData, "categoryDepth">>) {
+  const all = data.activityColors;
+  const depth = categoryDepth(data.categoryDepth);
+  const cached = projections.get(all);
+  if (cached?.depth === depth) return cached.visible;
+  const owners = new Map<ActivityColor, ActivityColor>();
+  for (const { rule, ancestors } of categoryTree(all)) {
+    if (ancestors.length >= depth) owners.set(rule, ancestors[depth - 1]);
+  }
+  const visible = owners.size ? all.filter(rule => !owners.has(rule)) : all;
+  if (owners.size) sources.set(visible, { all, owners });
+  projections.set(all, { depth, visible });
+  return visible;
 }
 
 export function activityColors(raw: unknown): ActivityColor[] {
@@ -53,9 +85,11 @@ export function activityColors(raw: unknown): ActivityColor[] {
     if (!rule.pendingTags?.length) delete rule.pendingTags;
   }
   // Materialize inherited styles once for all renderers. Keep legacy styles explicit.
-  for (const { rule, children } of categoryTree(result)) {
-    delete rule.inheritColor;
-    delete rule.inheritIcon;
+  for (const { rule, children, ancestors } of categoryTree(result)) {
+    if (!ancestors.length) {
+      delete rule.inheritColor;
+      delete rule.inheritIcon;
+    }
     for (const child of children) {
       if (child.inheritColor) child.color = rule.color;
       if (child.inheritIcon) {
@@ -69,7 +103,7 @@ export function activityColors(raw: unknown): ActivityColor[] {
 
 /** An empty preference follows the category tree. Renames retain their shortcut position. */
 export function quickCategories(rules: ActivityColor[], order: string[], hidden: string[] = []) {
-  const list = categoryTree(rules).flatMap(({ rule, children }) => [rule, ...children]);
+  const list = categoryTree(rules).map(({ rule }) => rule);
   const rank = new Map(order.map((tag, index) => [tag.toLowerCase(), index]));
   const position = (rule: ActivityColor) => rank.get(rule.tag.toLowerCase()) ??
     Math.min(...(rule.pendingTags ?? []).map(alias => rank.get(alias.toLowerCase()) ?? Infinity));
@@ -101,16 +135,18 @@ export function normalizeActivityTag(input: string) {
 }
 
 /** Build the whole batch before changing any saved rules. */
-export function categoryBatch(rows: (ActivityColor & { original?: ActivityColor })[]) {
+export function categoryBatch<T extends ActivityColor & { original?: ActivityColor }>(rows: T[], depth = 2, unchangedBranch?: (row: T) => boolean) {
   const seen = new Set<string>();
   const rules: ActivityColor[] = [];
-  for (const { original, name, tag: input, color, icon, inheritColor, inheritIcon } of rows) {
+  for (const row of rows) {
+    const { original, name, tag: input, color, icon, inheritColor, inheritIcon } = row;
     const tag = normalizeActivityTag(input);
     if (!tag && !original && !name?.trim()) continue;
     if (name && /[\r\n]/.test(name)) return { error: "Enter a single line for the category name." };
     if (!validActivityTag(tag)) return { error: "Enter a single tag such as #task/work in each category." };
-    if (tag !== original?.tag && tag.split("/").length > 3) {
-      return { error: "Use at most two levels below the root, such as #task/work/meetings." };
+    const level = tag.split("/").length - 1;
+    if (tag !== original?.tag && level > categoryDepth(depth) && !(original && level <= MAX_CATEGORY_DEPTH && unchangedBranch?.(row))) {
+      return { error: depth !== 2 ? "Increase Maximum category depth before editing " + tag : "Use at most two levels below the root or increase Maximum category depth." };
     }
     if (seen.has(tag.toLowerCase())) return { error: "Duplicate category tag " + tag };
     seen.add(tag.toLowerCase());
@@ -152,16 +188,21 @@ export function replaceCategoryTags(line: string, replacements: ReadonlyMap<stri
 export function activityColor(title: string, rules: ActivityColor[]) {
   const words = new Set(tagTokens(title).map(match => match[0].toLowerCase()));
   const matches = (rule: ActivityColor) => ruleTags(rule).some(tag => words.has(tag));
-  const first = rules.find(matches);
-  if (!first || words.size < 2 || first.tag.split("/").length !== 2) return first;
-  const prefix = first.tag.toLowerCase() + "/";
-  return rules.find(rule => rule.tag.toLowerCase().startsWith(prefix) && rule.tag.split("/").length === 3 && matches(rule)) ?? first;
+  const projection = sources.get(rules);
+  const all = projection?.all ?? rules;
+  let first = all.find(matches);
+  if (first && words.size > 1 && first.tag.includes("/")) {
+    for (const rule of all) {
+      if (rule.tag.toLowerCase().startsWith(first.tag.toLowerCase() + "/") && matches(rule)) first = rule;
+    }
+  }
+  return first && (projection?.owners.get(first) ?? first);
 }
 
 /** Explicit dropdown changes replace configured categories only. */
 export function withCategory(title: string, tag: string, rules: ActivityColor[]) {
   if (tag && !rules.some(rule => rule.tag === tag)) return title;
-  const categories = new Set(rules.flatMap(ruleTags));
+  const categories = new Set((sources.get(rules)?.all ?? rules).flatMap(ruleTags));
   for (const match of tagTokens(title).reverse()) {
     if (!categories.has(match[0].toLowerCase())) continue;
     title = title.slice(0, match.index) + title.slice(match.index + match[0].length).trimStart();
@@ -177,7 +218,7 @@ export function categoryParts(title: string, rules?: ActivityColor[]) {
   const tokens = tagTokens(title);
   const labels = new Map<string, ActivityColor>();
   for (const match of tokens.reverse()) {
-    const rule = rules.find(r => ruleTags(r).includes(match[0].toLowerCase()));
+    const rule = activityColor(match[0], rules);
     if (!rule) continue;
     labels.set(categoryLabel(rule), rule);
     title = title.slice(0, match.index) + title.slice(match.index + match[0].length).trimStart();

@@ -139,8 +139,8 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
   const toolbar = root.createDiv({ cls: "tasktime-quick-toolbar" });
   const hint = toolbar.createSpan({ cls: "tasktime-hint" });
   const arrange = toolbar.createEl("button", { text: "Customize", type: "button" });
-  const parents = new Map(categoryTree(rules).flatMap(({ rule, children }) =>
-    children.map(child => [child, categoryLabel(rule)] as const)));
+  const parents = new Map(categoryTree(rules).map(({ rule, ancestors }) =>
+    [rule, ancestors.map(categoryLabel).join(" / ")] as const));
   const search = rules.length > 12 ? toolbar.createEl("input", { type: "search", placeholder: "Find category",
     attr: { "aria-label": "Find category" } }) : undefined;
   toolbar.appendChild(arrange);
@@ -334,8 +334,16 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
     const save = async (tags: string[]) => {
       const previous = plugin.data.quickCategoryOrder;
       const previousHidden = plugin.data.hiddenQuickCategories;
-      plugin.data.quickCategoryOrder = tags;
-      plugin.data.hiddenQuickCategories = ordered.filter(rule => !shown.has(rule)).map(rule => rule.tag);
+      // Keep out-of-depth shortcuts in their saved slots when arranging visible ones.
+      const available = new Set(rules.flatMap(rule => [rule.tag, ...rule.pendingTags ?? []]).map(tag => tag.toLowerCase()));
+      const unavailable = (tag: string) => !available.has(tag.toLowerCase());
+      const hidden = previousHidden.filter(unavailable);
+      const next = [...tags];
+      if (tags.length && tags !== previous) {
+        for (const [i, tag] of previous.entries()) if (unavailable(tag)) next.splice(i, 0, tag);
+      }
+      plugin.data.quickCategoryOrder = next;
+      plugin.data.hiddenQuickCategories = [...hidden, ...ordered.filter(rule => !shown.has(rule)).map(rule => rule.tag)];
       footer.querySelectorAll("button").forEach(button => button.disabled = true);
       try {
         await plugin.persist();

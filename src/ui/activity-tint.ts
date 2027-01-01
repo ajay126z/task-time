@@ -1,13 +1,13 @@
 import { mobileUI } from "./mobile";
 import type { ActivityColor, TaskTimeData } from "../core/types";
-import { activityColor } from "../domain/activity-colors";
+import { activityColor, visibleCategories } from "../domain/activity-colors";
 
 export function legendKey(doc: Document | undefined) {
   return mobileUI(doc) ? "showMobileActivityLegend" : "showActivityLegend";
 }
 
 export function enabledActivityColors(data: Pick<TaskTimeData, "activityColorsEnabled" | "activityColors">) {
-  return data.activityColorsEnabled ? data.activityColors : undefined;
+  return data.activityColorsEnabled ? visibleCategories(data) : undefined;
 }
 
 /** Apply to freshly rendered entries only. Keep theme colors for unmatched titles. */

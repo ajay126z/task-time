@@ -1,9 +1,9 @@
-import { destination, dropZone, remapShortcuts, stageCategories, type DropZone } from "../domain/category-organizer";
+import { below, level, destination, dropZone, remapShortcuts, stageCategories, type DropZone } from "../domain/category-organizer";
 import { mobileUI } from "./mobile";
 import { orderHandle } from "./category-order";
 import { Notice, setIcon, type Setting } from "obsidian";
 import type { ActivityColor } from "../core/types";
-import { categoryBatch, categoryLabel, categoryRoot, categoryTree, normalizeActivityTag, suggestActivityTag, validActivityTag } from "../domain/activity-colors";
+import { categoryDepth, MAX_CATEGORY_DEPTH, categoryBatch, categoryLabel, categoryRoot, categoryTree, normalizeActivityTag, suggestActivityTag, validActivityTag } from "../domain/activity-colors";
 import type TaskTimePlugin from "../main";
 import { chooseCategoryIcon, iconLabel } from "./category-icon-picker";
 import { categoryColorPicker } from "./category-color-picker";
@@ -74,12 +74,12 @@ function categoryRow(plugin: TaskTimePlugin, list: HTMLElement, draft: Draft, ro
     const segment = draft.segment.trim();
     // Preserve unedited legacy tags, including standalone and alternate-root rules.
     const original = draft.original?.tag;
-    const keep = original && !draft.edited && (root() === plugin.data.categoryRootTag || original.split("/").length > 3) &&
+    const keep = original && !draft.edited && (root() === plugin.data.categoryRootTag || (!parent && original.split("/").length > 3)) &&
       (!parent || parent.tag === parent.original?.tag);
     const orphan = !draft.edited && !parent && original?.split("/").length === 3 ? original.split("/")[1] : "";
     const prefixPath = parent?.tag ?? (orphan ? root() + "/" + orphan : root());
     draft.tag = keep ? original : segment ? prefixPath + "/" + segment : "";
-    const parentSegment = parent?.segment ?? orphan;
+    const parentSegment = parent?.tag.split("/").slice(1).join("/") ?? orphan;
     prefix.setText(parentSegment ? parentSegment + "/" : "");
     prefix.title = parentSegment;
     prefix.hidden = !parentSegment;
@@ -151,8 +151,7 @@ function categoryRow(plugin: TaskTimePlugin, list: HTMLElement, draft: Draft, ro
     edit.disabled = draft.removed;
     edit.setAttribute("aria-expanded", String(open || draft.removed));
     edit.setAttribute("aria-label", (open ? "Close editor for " : "Edit ") + caption.textContent);
-    if (draft.parent) toggle.setAttribute("aria-expanded", String(open || draft.removed));
-    else toggle.removeAttribute("aria-expanded");
+
     toggle.disabled = draft.removed;
     count.setText(children ? String(children) : "");
 
@@ -165,8 +164,15 @@ export function categorySettings(plugin: TaskTimePlugin,
   row: (name: string, desc: string, render: (setting: Setting) => void) => void,
   save: () => Promise<void>, refreshSettings: () => void, preview: (draft?: ActivityColor) => void) {
   const d = plugin.data;
+  let depth = d.categoryDepth;
   let root = d.categoryRootTag;
   let refresh = () => {};
+  row("Maximum category depth", "Levels below the root tag. Save all to apply. Deeper categories stay in notes and count toward their nearest visible parent.", setting => {
+    setting.addDropdown(dd => {
+      for (let i = 1; i <= MAX_CATEGORY_DEPTH; i++) dd.addOption(String(i), i === 1 ? "1 level" : i + " levels");
+      dd.setValue(String(depth)).onChange(value => { depth = categoryDepth(Number(value)); refresh(); });
+    });
+  });
   row("Category root tag", "Applies to all categories. Save all previews changes to TaskTime entries in Daily Notes, Weekly Notes and repeat templates. Other text stays unchanged.", setting => {
     setting.addText(text => {
       text.setPlaceholder("#task").setValue(root);
@@ -182,9 +188,9 @@ export function categorySettings(plugin: TaskTimePlugin,
   const initial: Draft[] = d.activityColors.map(original => ({ ...original,
     original, segment: original.tag.split("/").pop()!.replace(/^#/, ""), name: categoryLabel(original), tag: original.tag, color: original.color, icon: original.icon, removed: false,
   }));
-  const drafts = categoryTree(initial).flatMap(({ rule, children }) => {
+  const drafts = categoryTree(initial).map(({ rule, children }) => {
     for (const child of children) child.parent = rule;
-    return [rule, ...children];
+    return rule;
   });
   const order = [...drafts];
   const pending = d.activityColors.some(rule => rule.pendingTags?.length);
@@ -210,7 +216,7 @@ export function categorySettings(plugin: TaskTimePlugin,
     const siblings = (draft: Draft) => drafts.filter(item => !item.removed && item.parent === draft.parent);
     const children = (draft: Draft) => drafts.filter(item => item.parent === draft);
     const updateStatus = () => {
-      if (selected?.parent || selected?.removed) selected = undefined;
+      if (selected && (level(selected) >= depth || selected.removed)) selected = undefined;
       const groups = new Map<Draft, Draft[]>();
       for (const item of drafts) {
         if (!item.parent) continue;
@@ -228,14 +234,19 @@ export function categorySettings(plugin: TaskTimePlugin,
         buttons.fold.title = nested.length + " subcategories";
         buttons.fold.setAttribute("aria-expanded", String(!closed));
         buttons.row.toggleClass("is-subcategory", !!item.parent);
-        buttons.row.hidden = !!item.parent && !item.parent.removed && collapsed.has(item.parent);
+        buttons.row.style.setProperty("--tt-level", String(level(item) - 1));
+        buttons.row.hidden = !!item.parent && (controls.get(item.parent)!.row.hidden || (!item.parent.removed && collapsed.has(item.parent)));
+        if (buttons.row.hidden && selected === item) selected = undefined;
+        buttons.row.toggleClass("is-above-limit", level(item) > depth);
+        buttons.toggle.title = level(item) > depth ? "Hidden at the current category depth" :
+          level(item) === depth ? "Maximum depth reached" : "Select to add a subcategory";
         buttons.row.toggleClass("is-selected-parent", item === selected);
-        if (item.parent) buttons.toggle.removeAttribute("aria-pressed");
+        if (level(item) >= depth) buttons.toggle.removeAttribute("aria-pressed");
         else buttons.toggle.setAttribute("aria-pressed", String(item === selected));
         buttons.render(false);
         buttons.disclose(editing.has(item), nested.filter(child => !child.removed).length);
       }
-      const count = drafts.filter(isChanged).length + Number(reordered()) + Number(root !== d.categoryRootTag);
+      const count = drafts.filter(isChanged).length + Number(reordered()) + Number(root !== d.categoryRootTag) + Number(depth !== d.categoryDepth);
       const changes = count ? count + (count === 1 ? " unsaved change" : " unsaved changes") : "";
       status.setText([changes, selected && "Adding under " + (selected.name.trim() || selected.segment || "new category")].filter(Boolean).join(" · "));
     };
@@ -245,7 +256,7 @@ export function categorySettings(plugin: TaskTimePlugin,
       updateStatus();
     }
     function moveDraft(draft: Draft, target: Draft, zone: DropZone, expanded = false) {
-      const dest = destination<Draft>(drafts, draft, target, zone, expanded);
+      const dest = destination<Draft>(drafts, draft, target, zone, expanded, depth);
       if (!dest || (dest.parent === draft.parent && dest.order.every((x, i) => x === drafts[i]))) return;
       const before = [...drafts], parent = draft.parent, edited = draft.edited;
       const style = { inheritIcon: draft.inheritIcon, inheritColor: draft.inheritColor, icon: draft.icon, color: draft.color };
@@ -264,7 +275,7 @@ export function categorySettings(plugin: TaskTimePlugin,
         draft.edited = true;
         draft.inheritColor = draft.inheritIcon = false;
       }
-      if (dest.parent) collapsed.delete(dest.parent);
+      for (let p = dest.parent; p; p = p.parent) collapsed.delete(p);
       arrange(dest.order);
     }
     function discard(draft: Draft) {
@@ -302,7 +313,7 @@ export function categorySettings(plugin: TaskTimePlugin,
         updateStatus();
       };
       buttons.toggle.onclick = () => {
-        if (draft.parent) return buttons.edit.click();
+        if (level(draft) >= depth) return buttons.edit.click();
         selected = selected === draft ? undefined : draft;
         updateStatus();
       };
@@ -314,11 +325,11 @@ export function categorySettings(plugin: TaskTimePlugin,
       }, {
         menu(menu) {
           if (draft.parent) menu.addItem(item => item.setTitle("Move to top level").setIcon("outdent")
-            .setDisabled(!destination(drafts, draft, draft, "outside", false)).onClick(() => move(draft, "outside")));
-          if (children(draft).length) return;
-          for (const parent of drafts.filter(x => !x.parent && x !== draft && !x.removed && x !== draft.parent)) {
-            menu.addItem(item => item.setTitle("Move under " + parent.name)
-              .setDisabled(!destination(drafts, draft, parent, "inside", false)).onClick(() => move(parent, "inside")));
+            .setDisabled(!destination(drafts, draft, draft, "outside", false, depth)).onClick(() => move(draft, "outside")));
+          for (const parent of drafts) {
+            if (parent === draft.parent || !destination(drafts, draft, parent, "inside", false, depth)) continue;
+            const path = drafts.filter(item => item === parent || below(parent, item)).map(item => item.name).join(" › ");
+            menu.addItem(item => item.setTitle("Move under " + path).onClick(() => move(parent, "inside")));
           }
         },
         locate(hit, event) {
@@ -328,12 +339,19 @@ export function categorySettings(plugin: TaskTimePlugin,
           const zone = dropZone((event.clientY - rect.top) / rect.height, !!target.parent && event.clientX < rect.left + 42);
           if (target === draft && zone !== "outside") return;
           const expanded = !collapsed.has(target);
-          const dest = destination<Draft>(drafts, draft, target, zone, expanded);
+          const dest = destination<Draft>(drafts, draft, target, zone, expanded, depth);
           if (!dest) return { target: el, marker: "is-drop-invalid", hint: "Cannot move here · Check depth or duplicate tags" };
           const first = zone === "after" && dest.parent === target;
           const marker = first ? "first" : zone === "outside" ? "after" : zone;
-          const row = zone === "outside" && target.parent && !collapsed.has(target.parent)
-            ? controls.get(children(target.parent).slice(-1)[0])!.row : el;
+          let row = el;
+          if (zone === "outside") {
+            let top = target;
+            while (top.parent) top = top.parent;
+            for (const item of drafts) {
+              const candidate = controls.get(item)!.row;
+              if (!candidate.hidden && (item === top || below(item, top))) row = candidate;
+            }
+          }
           const hint = zone === "outside" ? "Move to top level" : first ? "First under " + target.name :
             (zone === "inside" ? "Nest under " : zone === "before" ? "Before " : "After ") + target.name;
           const label = event.pointerType === "touch" && draft.name ? draft.name + " · " + hint : hint;
@@ -348,7 +366,7 @@ export function categorySettings(plugin: TaskTimePlugin,
     const add = setting.controlEl.createEl("button", { type: "button", text: "Add category" });
     add.onclick = () => {
       const parent = selected;
-      if (parent && (!validActivityTag(parent.tag) || parent.tag.split("/").length !== 2)) {
+      if (parent && (!validActivityTag(parent.tag) || parent.tag.split("/").length !== level(parent) + 1 || level(parent) >= depth)) {
         new Notice("Enter a valid parent tag before adding a subcategory.");
         controls.get(parent)?.tag.focus();
         return;
@@ -357,7 +375,7 @@ export function categorySettings(plugin: TaskTimePlugin,
       undoMoves.length = 0; undo.hidden = true;
       const draft: Draft = { segment: "", name: "", tag: "", color: parent?.color ?? "#4789e6", removed: false,
         ...(parent && { parent, icon: parent.icon, inheritColor: true, inheritIcon: true }) };
-      const index = parent ? drafts.indexOf(parent) + children(parent).length + 1 : drafts.length;
+      const index = parent ? drafts.indexOf(parent) + drafts.filter(item => below(item, parent)).length + 1 : drafts.length;
       const next = drafts[index];
       drafts.splice(index, 0, draft);
       const field = addRow(draft);
@@ -372,6 +390,7 @@ export function categorySettings(plugin: TaskTimePlugin,
           new Notice("Use Save all to review your edits and previous tags together."); return;
         }
         if (!root) { new Notice("Enter a single root tag such as #task."); return; }
+        const targetDepth = depth;
         const targetRoot = root;
         const rootChanged = targetRoot !== d.categoryRootTag;
         updateStatus();
@@ -380,7 +399,7 @@ export function categorySettings(plugin: TaskTimePlugin,
           const control = controls.get(item)!;
           if (control.tag.getAttribute("aria-invalid") === "true" || !item.tag ||
               (item.parent && !item.parent.removed && !item.parent.segment.trim())) {
-            if (item.parent) collapsed.delete(item.parent);
+            for (let p = item.parent; p; p = p.parent) collapsed.delete(p);
             editing.add(item);
             updateStatus();
             control.tag.focus();
@@ -395,15 +414,31 @@ export function categorySettings(plugin: TaskTimePlugin,
         if (drafts.some(item => item.removed && item.original?.pendingTags?.length)) {
           new Notice("Restore the category and finish updating its previous tags before removal."); return;
         }
-        const batch = categoryBatch(active);
+        // A root or ancestor rename may change the prefix of an existing hidden path.
+        // Only grant this exception when all original parent links remain intact.
+        const batch = categoryBatch(active, depth, item => {
+          for (let node: Draft | undefined = item; node; node = node.parent) {
+            if (!node.original || node.original.tag.split("/").length !== level(node) + 1) return false;
+            if (node.parent && node.original.tag.slice(0, node.original.tag.lastIndexOf("/")).toLowerCase() !== node.parent.original?.tag.toLowerCase()) return false;
+          }
+          return item.segment === item.original?.tag.split("/").pop();
+        });
         if (!batch.rules) { new Notice(batch.error); return; }
         busy = true;
         button.setDisabled(true);
         setting.controlEl.inert = true;
         try {
+          // A depth-only change must never run tag migration or reorder existing preferences.
+          if (!migration && targetDepth !== d.categoryDepth && !rootChanged && !reordered() && !drafts.some(isChanged)) {
+            const previous = d.categoryDepth;
+            d.categoryDepth = targetDepth;
+            try { await save(); }
+            catch (error) { d.categoryDepth = previous; throw error; }
+            return;
+          }
           const rules = stageCategories(batch.rules, active.map(item => item.original));
           const changes = rules.flatMap(rule => (rule.pendingTags ?? []).map(tag => tag + " → " + rule.tag));
-          const old = { categoryRootTag: d.categoryRootTag, activityColors: d.activityColors,
+          const old = { categoryDepth: d.categoryDepth, categoryRootTag: d.categoryRootTag, activityColors: d.activityColors,
             quickCategoryOrder: d.quickCategoryOrder, hiddenQuickCategories: d.hiddenQuickCategories };
           const plan = changes.length || rootChanged ? await plugin.planCategoryUpdates(rules) : undefined;
           if (plan) {
@@ -413,7 +448,8 @@ export function categorySettings(plugin: TaskTimePlugin,
               "Update notes", plan.writes.map(write => write.path));
             if (!approved) return;
           }
-          if (!setting.settingEl.isConnected || old.activityColors !== d.activityColors || targetRoot !== root) throw new Error("Settings changed. Reopen Categories.");
+          if (!setting.settingEl.isConnected || old.activityColors !== d.activityColors || targetRoot !== root || targetDepth !== depth) throw new Error("Settings changed. Reopen Categories.");
+          d.categoryDepth = targetDepth;
           d.categoryRootTag = targetRoot;
           d.quickCategoryOrder = remapShortcuts(d.quickCategoryOrder, rules);
           d.hiddenQuickCategories = remapShortcuts(d.hiddenQuickCategories, rules);

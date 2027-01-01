@@ -39,8 +39,8 @@ export function renderCategories(editor: HTMLElement, rules: ActivityColor[], sh
   const label = trigger.createSpan();
   setIcon(trigger.createSpan(), "chevron-down");
   const groups = categoryTree(rules);
-  const parents = new Map(groups.flatMap(({ rule, children }) => children.map(child => [child, categoryLabel(rule)] as const)));
-  const path = (rule: ActivityColor) => [parents.get(rule), categoryLabel(rule)].filter(Boolean).join(" › ");
+  const parents = new Map(groups.map(({ rule, ancestors }) => [rule, ancestors] as const));
+  const path = (rule: ActivityColor) => [...parents.get(rule) ?? [], rule].map(categoryLabel).join(" › ");
   const list = shortcuts.length ? host.createDiv({ cls: "tasktime-category-shortcuts", attr: { role: "group", "aria-label": "Quick Add shortcuts" } }) : undefined;
   const buttons = list ? shortcuts.map(rule => {
     const button = list.createEl("button", { text: categoryLabel(rule), attr: { type: "button", title: rule.tag } });
@@ -75,7 +75,7 @@ export function renderCategories(editor: HTMLElement, rules: ActivityColor[], sh
       } });
       if (rule) {
         button.style.setProperty("--tt-tint", rule.color);
-        button.toggleClass("is-child", parents.has(rule));
+        button.toggleClass("is-child", !!parents.get(rule)?.length);
         if (!addCategoryIcon(button, rule.icon)) button.createSpan({ cls: "tasktime-category-dot" });
       } else setIcon(button.createSpan(), "circle-slash");
       button.createSpan({ text: rule ? categoryLabel(rule) : name });
@@ -88,48 +88,45 @@ export function renderCategories(editor: HTMLElement, rules: ActivityColor[], sh
       return button;
     };
     const none = option();
-    const rows = groups.map(({ rule, children }) => {
-      const row = results.createDiv({ cls: "tasktime-category-parent" });
-      const fold = children.length ? row.createEl("button", { type: "button", cls: "tasktime-category-disclosure",
+    const searching = new Set<ActivityColor>();
+    const rows = groups.map(({ rule, children, ancestors }) => {
+      const row = children.length || !ancestors.length ? results.createDiv({ cls: "tasktime-category-parent" }) : undefined;
+      const fold = children.length ? row?.createEl("button", { type: "button", cls: "tasktime-category-disclosure",
         attr: { "aria-label": "Subcategories of " + categoryLabel(rule) } }) : undefined;
-      option(rule, row);
-      const nested = children.map(child => ({ button: option(child), text: (path(child) + " " + child.tag).toLowerCase() }));
-      const text = (path(rule) + " " + rule.tag).toLowerCase();
-      let open = expanded.has(rule);
-      const update = (query: string, show: boolean) => {
-        open = show;
-        const match = text.includes(query);
-        let visible = match;
-        for (const child of nested) {
-          const found = match || child.text.includes(query);
-          child.button.hidden = !open || !found;
-          if (found) visible = true;
-        }
-        row.hidden = !visible;
-        if (fold) fold.setAttribute("aria-expanded", String(open));
-        return visible;
-      };
+      const button = option(rule, row);
+      const host = row ?? button;
+      host.style.setProperty("--tt-level", String(ancestors.length));
       if (fold) {
         setIcon(fold, "chevron-right");
         fold.onclick = () => {
-          const query = search.value.trim().toLowerCase();
-          if (!query) {
-            if (open) expanded.delete(rule);
-            else expanded.add(rule);
-          }
-          update(query, !open);
+          const open = search.value.trim() ? searching : expanded;
+          if (open.has(rule)) open.delete(rule);
+          else open.add(rule);
+          refresh();
         };
       }
-      update("", open);
-      return (query: string) => update(query, !!query || expanded.has(rule));
+      return { rule, ancestors, host, fold, text: (path(rule) + " " + rule.tag).toLowerCase() };
     });
-    empty.hidden = true;
-    search.oninput = () => {
+    function refresh() {
       const query = search.value.trim().toLowerCase();
+      const open = query ? searching : expanded;
       none.hidden = !!query;
-      let count = 0;
-      for (const filter of rows) if (filter(query)) count++;
-      empty.hidden = count > 0;
+      const found = new Set<ActivityColor>();
+      for (const row of rows) {
+        if (!row.text.includes(query)) continue;
+        found.add(row.rule);
+        for (const parent of row.ancestors) found.add(parent);
+      }
+      for (const { host, fold, rule, ancestors } of rows) {
+        host.hidden = !found.has(rule) || ancestors.some(parent => !open.has(parent));
+        fold?.setAttribute("aria-expanded", String(open.has(rule)));
+      }
+      empty.hidden = !query || found.size > 0;
+    }
+    refresh();
+    search.oninput = () => {
+      for (const { rule } of rows) searching.add(rule);
+      refresh();
       results.scrollTop = 0;
     };
     picker.onkeydown = e => {
@@ -151,8 +148,7 @@ export function renderCategories(editor: HTMLElement, rules: ActivityColor[], sh
     close();
     const match = activityColor(name, rules);
     if (match && match !== selected) {
-      const parent = groups.find(group => group.children.includes(match));
-      if (parent) expanded.add(parent.rule);
+      for (const parent of parents.get(match) ?? []) expanded.add(parent);
     }
     selected = match;
     summary.setText(selected ? " · " + path(selected) : " · None");

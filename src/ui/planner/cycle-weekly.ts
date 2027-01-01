@@ -21,6 +21,11 @@ export function drawWeekLegend(root: HTMLElement, stats: Stats, display: CycleDi
       attr: { "aria-label": "All categories", "data-tt-nav": "week-legend-clear" } });
     clear.onclick = () => { display.category = undefined; context.render(); };
   }
+  const ancestor = stats.filters.find(item => branch && item.children.includes(branch));
+  if (ancestor) {
+    const up = legend.createEl("button", { cls: "tasktime-legend-up", text: "← " + ancestor.name });
+    up.onclick = () => { display.category = ancestor.tag; context.render(); };
+  }
   for (const item of branch ? [branch, ...branch.children] : stats.groups) {
     const index = stats.filters.indexOf(item);
     const button = legend.createEl("button", { cls: "tasktime-cycle-category", text: item.name, attr: {
@@ -29,7 +34,7 @@ export function drawWeekLegend(root: HTMLElement, stats: Stats, display: CycleDi
     if (item.children.length) {
       button.setAttribute("aria-expanded", String(branch === item));
       const count = item.children.filter(child => child.tag !== item.tag.slice(0, -2)).length;
-      if (!branch && count) button.createSpan({ cls: "tasktime-branch-count", text: "+" + count,
+      if (branch !== item && count) button.createSpan({ cls: "tasktime-branch-count", text: "+" + count,
         attr: { title: "Show subcategories" } });
     }
     if (item.color) button.style.setProperty("--tt-tint", item.color);

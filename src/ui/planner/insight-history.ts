@@ -75,7 +75,7 @@ export class InsightHistory {
     const data = plugin.data;
     const signature = JSON.stringify([periods.mode, periods.cycle.start, periods.current.length, data.cyclePeriod,
       data.cycleWeeks, data.weekStartsOn, data.excludeCycleWeekends, data.weekendDays, current.from, current.to,
-      current.rules, data.timedTaskFormat]);
+      data.categoryDepth, data.activityColors, data.activityColorsEnabled, data.timedTaskFormat]);
     if (!this.load || this.signature !== signature) {
       this.signature = signature;
       const windows = trendPeriods(periods, data);

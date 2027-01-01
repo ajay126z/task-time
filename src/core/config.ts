@@ -1,5 +1,5 @@
 import { dateKey, parseKey } from "../domain/plan";
-import { activityColors, categoryRoot } from "../domain/activity-colors";
+import { activityColors, categoryDepth, categoryRoot } from "../domain/activity-colors";
 import { repeatNotePath } from "./repeat-path";
 import { DEFAULT_SLICES, parseSlices } from "../domain/day-slices";
 import { DEFAULT_WEEKEND } from "../domain/weekly";
@@ -147,6 +147,7 @@ export function configuration(raw: unknown): TaskTimeData {
     activityColorsEnabled: d.activityColorsEnabled === true,
     quickCategoryOrder: shortcutTags(d.quickCategoryOrder),
     hiddenQuickCategories: shortcutTags(d.hiddenQuickCategories),
+    categoryDepth: categoryDepth(d.categoryDepth),
     categoryRootTag: categoryRoot(d.categoryRootTag) || "#task",
     activityColors: activityColors(d.activityColors),
     showActivityLegend: d.showActivityLegend !== false,

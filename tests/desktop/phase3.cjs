@@ -1310,6 +1310,24 @@ module.exports = class DesktopQA extends Plugin {
                 t.getPlan = activePlan;
               }
               pass("Mobile Cycle filters, stacked hours and empty periods at five phone widths");
+              t.data.categoryDepth = 5;
+              t.data.activityColors = ["body", "body/exercise", "body/exercise/strength",
+                "body/exercise/strength/upper", "body/exercise/strength/upper/chest"]
+                .map(tag => ({ tag: "#task/" + tag, color: "#4789e6" }));
+              for (const width of phoneWidths) {
+                navRoot.style.minWidth = navRoot.style.maxWidth = width + "px";
+                view.refresh();
+                const legend = () => navRoot.querySelector(".tasktime-week-legend");
+                for (const name of ["Body", "Exercise", "Strength", "Upper", "Chest"]) {
+                  [...legend().querySelectorAll("button")].find(b => b.textContent.startsWith(name)).click();
+                }
+                assert.ok(navRoot.querySelector(".tasktime-week-value").textContent.includes("20%"));
+                legend().querySelector(".tasktime-legend-up").click();
+                assert.ok(legend().querySelector('[aria-pressed="true"]').textContent.startsWith("Strength"));
+                legend().querySelector(".tasktime-all-categories").click();
+              }
+              t.data.categoryDepth = 2;
+              pass("Mobile five-level weekly filtering and parent navigation");
               report("Checking mobile overview category rows");
               t.data.activityColors = ["work", "work/calls", "health"].map(tag => ({ tag: "#task/" + tag, color: "#4789e6" }));
               const display = view.cycleDisplay;
@@ -2415,6 +2433,31 @@ module.exports = class DesktopQA extends Plugin {
           modal.close();
         }
         pass("Add and edit event category search, selection, Escape and clearing at five mobile widths");
+        const prior = t.data.activityColors;
+        const basePath = "#task/work/research-1";
+        const leaf = basePath + "/phase/testing/coverage";
+        t.data.activityColors = [...prior, ...["phase", "phase/testing", "phase/testing/coverage"].map(path =>
+          ({ tag: basePath + "/" + path, color: "#4789e6" }))];
+        for (const limit of [5, 2]) {
+          t.data.categoryDepth = limit;
+          const entry = { id: "preview", name: "Review " + leaf, start: 600, duration: 30, plainBullet: true };
+          t.openActivityModal(day(6), entry);
+          const form = modal.contentEl;
+          form.querySelector(".tasktime-category-trigger").click();
+          await wait(200);
+          const results = form.querySelector(".tasktime-category-results");
+          assert.equal(results.querySelector('[aria-pressed="true"]').title, limit === 5 ? leaf : basePath);
+          assert.equal(form.querySelector(".tasktime-editor-title input").value, entry.name);
+          assert.equal(!!results.querySelector('[title="' + leaf + '"]'), limit === 5);
+          for (const width of phoneWidths) {
+            modal.containerEl.style.width = width + "px";
+            assert.ok(form.scrollWidth <= form.clientWidth + 1 && results.scrollWidth <= results.clientWidth + 1);
+          }
+          modal.close();
+          await wait(100);
+        }
+        t.data.activityColors = prior;
+        pass("Deep editor paths preserve existing hidden assignments");
         for (const [index, width] of phoneWidths.entries()) {
           selectBlock();
           modal.containerEl.style.width = width + "px";
@@ -3405,6 +3448,41 @@ module.exports = class DesktopQA extends Plugin {
       assert.equal((await t.loadData()).categoryRootTag, "#area");
       await vault.process(vault.getFileByPath(target), () => originalNote);
       pass("Root change preview, cancellation and confirmed parent and child migration");
+      const setDepth = n => {
+        const menu = settingRow("Maximum category depth").querySelector("select");
+        assert.equal(menu.options.length, 5);
+        menu.value = String(n);
+        menu.dispatchEvent(new Event("change", { bubbles: true }));
+      };
+      const saveDepth = async n => {
+        const button = categoryButton("Save all");
+        button.click();
+        await until(() => !button.isConnected && categoryByTag("planning") && t.data.categoryDepth === n);
+        assert.equal((await t.loadData()).categoryDepth, n);
+      };
+      await until(() => categoryByTag("side-projects") && !rootField.isConnected);
+      assert.equal(t.data.categoryDepth, 2);
+      setDepth(5);
+      categoryByTag("side-projects").querySelector(".tasktime-category-fold").click();
+      let branch = categoryByTag("planning");
+      for (const name of ["Sprint", "Sketch", "Research"]) {
+        branch.querySelector(".tasktime-rule-toggle").click();
+        categoryButton("Add category").click();
+        branch = categoryRows().find(row => !categoryTag(row).value);
+        typeName(branch, name);
+      }
+      const deepTag = "#area/side-projects/planning/sprint/sketch/research";
+      assert.equal(categoryTag(branch).title, deepTag);
+      await saveDepth(5);
+      assert.ok(t.data.activityColors.some(rule => rule.tag === deepTag));
+      const deepNote = originalNote + "\n- [ ] Research " + deepTag + "\n";
+      await vault.process(vault.getFileByPath(target), () => deepNote);
+      setDepth(2);
+      await saveDepth(2);
+      assert.equal(await read(target), deepNote);
+      assert.ok(t.data.activityColors.some(rule => rule.tag === deepTag));
+      await vault.process(vault.getFileByPath(target), () => originalNote);
+      pass("Five-level organizer and lossless depth reduction");
       app.setting.close();
       body.addClass("is-mobile");
       try {
@@ -3443,6 +3521,22 @@ module.exports = class DesktopQA extends Plugin {
           child.querySelector(".tasktime-rule-toggle").click();
           toggle.click();
         }
+        setDepth(5);
+        for (const key of ["planning", "sprint", "sketch"]) {
+          const row = categoryByTag(key);
+          if (row.querySelector(".tasktime-category-fold").getAttribute("aria-expanded") === "false")
+            row.querySelector(".tasktime-category-fold").click();
+        }
+        const deep = categoryByTag("research");
+        assert.ok(!deep.hidden);
+        deep.querySelector(".tasktime-rule-edit").click();
+        for (const width of phoneWidths) {
+          editor.style.maxWidth = width - 40 + "px";
+          assert.ok(editor.scrollWidth <= editor.clientWidth + 1, "Deep category overflow at " + width);
+        }
+        parent.querySelector(".tasktime-category-fold").click();
+        assert.ok(deep.hidden);
+        setDepth(2);
         pass("Mobile category editor and disclosure at five phone widths");
       } finally {
         body.removeClass("is-mobile");

@@ -1,6 +1,6 @@
-import { categoryGroups } from "./category-groups";
+import { flattenGroups, categoryGroups } from "./category-groups";
 import type { Activity, TaskTimeData } from "../core/types";
-import { activityColor, categoryLabel } from "./activity-colors";
+import { activityColor, categoryLabel, visibleCategories } from "./activity-colors";
 import { timeBlockHours, visibleHours } from "./hours";
 import { addDays, dateKey, parseKey } from "./plan";
 import { periodBlocks, periodSchedule } from "./time-blocks";
@@ -45,6 +45,7 @@ export function shiftCycle(date: string, data: PeriodSettings, step: number) {
 export function cycleStats(days: string[], data: TaskTimeData, today: string, now: number,
   getPlan: (date: string) => readonly Activity[],
   onBooked?: (day: string, task: Activity, tag: string, minutes: number) => void) {
+  const rules = data.activityColorsEnabled ? visibleCategories(data) : [];
   const hours = timeBlockHours(data, "cycle");
   const { from, to } = visibleHours(hours);
   const duration = data.cycleBlockDuration;
@@ -68,7 +69,7 @@ export function cycleStats(days: string[], data: TaskTimeData, today: string, no
       if (start >= end) continue;
       until = end;
       free -= Math.max(0, end - Math.max(start, remainingStart));
-      const rule = data.activityColorsEnabled ? activityColor(task.name, data.activityColors) : undefined;
+      const rule = data.activityColorsEnabled ? activityColor(task.name, rules) : undefined;
       const key = rule?.tag ?? "";
       totals.set(key, (totals.get(key) ?? 0) + end - start);
       if (countDay) {
@@ -91,10 +92,10 @@ export function cycleStats(days: string[], data: TaskTimeData, today: string, no
     futureFree += free;
   }
   const blocks = periodBlocks(included, today, now, duration, day => plans.get(day) ?? [], hours);
-  const rules = data.activityColorsEnabled ? data.activityColors : [];
+
   const sorted = [...allocation.values()].sort((a, b) => b.minutes - a.minutes);
   const groups = categoryGroups(sorted, rules);
-  return { rules, groups, filters: groups.flatMap(group => [group, ...group.children]), rows, scheduled, futureFree, capacity: blocks.minutes, unplanned: blocks.minutes - scheduled,
+  return { rules, groups, filters: flattenGroups(groups), rows, scheduled, futureFree, capacity: blocks.minutes, unplanned: blocks.minutes - scheduled,
     blocks, reserved, from, to, allocation: sorted };
 }
 
