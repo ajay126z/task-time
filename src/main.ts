@@ -84,6 +84,13 @@ export default class TaskTimePlugin extends Plugin {
     registerCategoryIcons();
     const saved: unknown = await this.loadData();
     this.data = configuration(saved);
+    if (this.data.weeklyTasksEnabled && saved && typeof saved === "object" && "weeklyNoteSource" in saved) {
+      const source = this.data.noteSource === "journals" ? "journals" : "periodic";
+      if (saved.weeklyNoteSource !== source) {
+        const provider = source === "journals" ? "Journals" : "Periodic Notes / Calendar";
+        new Notice(`TaskTime now shares one note source. Weekly Tasks uses ${provider} to match your daily settings. No notes moved. Review Settings → TaskTime → Integrations.`, 15000);
+      }
+    }
     if (this.data.activityColors.some(rule => rule.pendingTags?.length)) {
       new Notice("TaskTime has previous category tags to review. Open Settings → TaskTime → Categories → Review note updates.", 12000);
     }

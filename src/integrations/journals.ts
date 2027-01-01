@@ -28,7 +28,7 @@ export async function dailyJournals(app: App): Promise<string[]> {
     .filter((j) => j.write.type === "day").map((j) => j.name).sort();
 }
 async function selected(app: App, journal: string, type: "day" | "week" = "day") {
-  if (!journal) throw new Error("Choose a daily journal in TaskTime settings.");
+  if (!journal) throw new Error(type === "week" ? "Choose a weekly journal in TaskTime settings." : "Choose a daily journal in TaskTime settings.");
   const api = apiFor(app);
   const selector: Selector = { journal, writeType: type };
   const matches = await api.listJournals(selector);

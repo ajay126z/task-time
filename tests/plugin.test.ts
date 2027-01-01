@@ -434,7 +434,7 @@ const weeklyStart = "2026-12-07";
 const weeklyText = "# Weekly\n## Tasks\n- [ ] Plan launch 📅 2026-12-09 #priority/high\n  - [ ] Brief team\n- [ ] Undated task\n## Other\n- [ ] Leave alone\n";
 async function weeklyFixture() {
   const f = fixture();
-  f.plugin.data = configuration({ ...f.plugin.data, weeklyTasksEnabled: true, weeklyNoteSource: "periodic", weeklyTaskHeading: "Tasks" });
+  f.plugin.data = configuration({ ...f.plugin.data, weeklyTasksEnabled: true, weeklyJournalName: "Weekly", weeklyTaskHeading: "Tasks" });
   f.notes.set(`week:${weeklyStart}`, weeklyText);
   f.notes.set(weeklyStart, original);
   await f.plugin.syncDays([weeklyStart]);
@@ -460,7 +460,7 @@ it("returns a timed daily task to a missing weekly note with confirmation and no
   const { plugin, notes } = await weeklyFixture();
   notes.delete(`week:${weeklyStart}`);
   expect(await plugin.moveTimedToAllDay(weeklyStart, plugin.getPlan(weeklyStart)[0].id, `weekly:${weeklyStart}`)).toBe(true);
-  expect(confirmDailyNoteCreation).toHaveBeenCalledWith(plugin.app, weeklyStart, undefined, "weekly");
+  expect(confirmDailyNoteCreation).toHaveBeenCalledWith(plugin.app, weeklyStart, "Weekly", "weekly");
   expect(notes.get(`week:${weeklyStart}`)).toContain("## Tasks\n- [ ] Work #priority/high 📅 2026-12-06\n  - [ ] Child");
   expect(notes.get(weeklyStart)).not.toContain("Work");
 });
@@ -558,7 +558,7 @@ it("adds weekly tasks under the configured heading with creation confirmation an
   expect(notes.has(`week:${weeklyStart}`)).toBe(false);
   expect(await plugin.addWeeklyTask(weeklyStart, "New [[Project]] #priority/high")).toBe(true);
   expect(notes.get(`week:${weeklyStart}`)).toContain("## Weekly plan\n- [ ] New [[Project]] #priority/high");
-  expect(confirmDailyNoteCreation).toHaveBeenLastCalledWith(plugin.app, weeklyStart, undefined, "weekly");
+  expect(confirmDailyNoteCreation).toHaveBeenLastCalledWith(plugin.app, weeklyStart, "Weekly", "weekly");
   expect(notes.get(weeklyStart)).toBe(original);
   plugin.data.weeklyTasksEnabled = false;
   expect(await plugin.addWeeklyTask(weeklyStart, "Disabled")).toBe(false);

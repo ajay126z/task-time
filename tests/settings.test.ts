@@ -558,7 +558,8 @@ it("shows only applicable provider and range options and refreshes without savin
   expect(f.plugin.persist).not.toHaveBeenCalled();
   await f.render("Enable Weekly Tasks").change(true);
   await f.render("Enable day hours").change(true);
-  expect(names()).toContain("Weekly note source");
+  expect(names()).not.toContain("Weekly note source");
+  expect(names()).toContain("Note source");
   expect(names()).toContain("Day block calculation range");
 });
 
@@ -781,4 +782,24 @@ it("keeps mobile priority validation inline and clears errors without repeating 
   await high.change("#top");
   expect(high.setting.setDesc).toHaveBeenLastCalledWith("");
   expect(f.plugin.data.priorityTags.high).toBe("#top");
+});
+
+it.each(["daily", "journals"])("unifies legacy mixed sources under %s without losing journal names", async source => {
+  const f = fixture({ noteSource: source, weeklyNoteSource: source === "daily" ? "journals" : "periodic",
+    weeklyTasksEnabled: true, journalName: "Personal", weeklyJournalName: "Weekly" });
+  const names = () => f.definitions().map(def => def.name);
+  expect(f.plugin.data.noteSource).toBe(source);
+  expect(f.plugin.data).not.toHaveProperty("weeklyNoteSource");
+  expect(names().filter(name => /note source/i.test(name))).toEqual(["Note source"]);
+  expect(names().includes("Weekly journal")).toBe(source === "journals");
+  await f.render("Note source").change("daily");
+  expect(names()).not.toContain("Daily journal");
+  expect(names()).not.toContain("Weekly journal");
+  await f.render("Note source").change("journals");
+  expect(names()).toEqual(expect.arrayContaining(["Daily journal", "Weekly journal"]));
+  expect(f.plugin.resetNoteCache).toHaveBeenCalledTimes(2);
+  expect(configuration(f.plugin.data)).toMatchObject({ noteSource: "journals", journalName: "Personal", weeklyJournalName: "Weekly" });
+  await f.render("Enable Weekly Tasks").change(false);
+  expect(names()).toContain("Daily journal");
+  expect(names()).not.toContain("Weekly journal");
 });

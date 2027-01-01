@@ -3562,16 +3562,47 @@ text.tt-clock-symbol { text-anchor: middle; dominant-baseline: central; font-siz
 }
 .is-mobile .tasktime-mobile-setting input[type="time"] { width: 100%; }
 .is-mobile .tasktime-mobile-setting .tasktime-category-bar {
-  display: flex; position: sticky; bottom: 0; z-index: 2; flex-wrap: wrap; gap: 6px;
-  width: 100%; padding-block: 6px; background: var(--background-primary);
+  display: flex; flex-wrap: wrap; gap: 6px; min-width: 0;
+  flex: 0 0 100%; padding-block: 8px;
   border-top: 1px solid var(--background-modifier-border);
 }
 .is-mobile .tasktime-category-bar button {
-  flex: 1 1 auto; width: auto; min-height: 44px; height: auto; padding-inline: 8px; white-space: normal;
+  flex: 1 1 100px; width: auto; min-height: 44px; height: auto; padding-inline: 8px; white-space: normal;
 }
 .is-mobile .tasktime-category-bar button[hidden], .is-mobile .tasktime-category-status:empty { display: none; }
 .is-mobile .tasktime-category-bar .tasktime-category-status { flex-basis: 100%; overflow-wrap: anywhere; }
-.is-mobile .tasktime-mobile-rules .tasktime-category-fold.is-placeholder { display: none; }
+/* Reserve one disclosure column throughout a tree. Flat lists can use it for names. */
+.is-mobile .tasktime-mobile-rules:not(:has(.is-subcategory)) .tasktime-category-fold.is-placeholder { display: none; }
+.is-mobile .tasktime-mobile-rules .tasktime-color-rule.is-subcategory {
+  margin-inline-start: calc(clamp(7px, 3cqi, 16px) * var(--tt-level, 1));
+}
+.is-mobile .tasktime-mobile-rules .tasktime-rule-head { padding-inline: 0; }
+.is-mobile .tasktime-mobile-rules .tasktime-rule-toggle > span:empty { display: none; }
+.is-mobile .tasktime-mobile-setting.tasktime-category-editor {
+  padding-inline: 8px; gap: 8px;
+}
+.is-mobile .tasktime-mobile-setting.tasktime-category-editor > .setting-item-control {
+  width: 100%; flex-direction: row; flex-wrap: wrap; min-width: 0;
+}
+.is-mobile .tasktime-mobile-rules .tasktime-category-field input[type="text"] { font-size: 16px; }
+@container tt-categories (min-width: 360px) {
+  .is-mobile .tasktime-mobile-rules .tasktime-color-rule:not(.is-pending-removal) .tasktime-category-fields {
+    grid-template-columns: 44px 44px calc(50% - 103px) minmax(0, 1fr);
+    align-items: end;
+  }
+  .is-mobile .tasktime-mobile-rules .tasktime-color-rule:not(.is-pending-removal) .tasktime-category-field {
+    grid-area: 1 / 1 / 2 / 4;
+  }
+  .is-mobile .tasktime-mobile-rules .tasktime-color-rule:not(.is-pending-removal) .tasktime-tag-path {
+    grid-column: 4;
+  }
+  .is-mobile .tasktime-mobile-rules .tasktime-color-rule:not(.is-pending-removal) .tasktime-category-fields :is(.tasktime-color-toggle, .tasktime-icon-toggle) {
+    grid-row: 2;
+  }
+  .is-mobile .tasktime-mobile-rules .tasktime-color-rule:not(.is-pending-removal) .tasktime-category-actions {
+    grid-area: 2 / 3 / 3 / -1;
+  }
+}
 .is-mobile .tasktime-mobile-rules .tasktime-color-rule:not(.is-open) .tasktime-rule-path {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
 }

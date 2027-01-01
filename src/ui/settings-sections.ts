@@ -22,7 +22,7 @@ const fields = {
   Priorities: ["prioritiesEnabled", "priorityFormat", "priorityTags"],
   "Repeating activities": ["repeatsEnabled", "showFutureRepeats", "autoGenerateRepeats", "generateFutureRepeats",
     "askForRepeatNote", "generateMissedRepeats", "repeatNotePath", "repeatHeading", "repeatHeadingLevel", "repeatHeadingSeparator"],
-  Integrations: ["noteSource", "journalName", "weeklyNoteSource", "weeklyJournalName"],
+  Integrations: ["noteSource", "journalName", "weeklyJournalName"],
 } as const satisfies Record<string, readonly (keyof TaskTimeData)[]>;
 
 export type Section = keyof typeof fields;
@@ -32,7 +32,7 @@ export function resetGroup(plugin: TaskTimePlugin, section: Section, update: () 
     "Activity timer": "Turns off new timers and disconnects sync. The shared recording stays in the plugin folder.",
     Categories: "Custom names, colors, tag mappings and unsaved edits will be discarded.",
     "Repeating activities": "Repeats will turn off and the rules note selection will be cleared.",
-    Integrations: "Restores default providers and clears journal selections.",
+    Integrations: "Restores the default note source and clears journal selections.",
     "Notes and storage": "Restores default headings and turns off Weekly Tasks. Existing sections stay in place.",
     "Time blocks": "Restores default durations and replaces custom day slices.",
   };

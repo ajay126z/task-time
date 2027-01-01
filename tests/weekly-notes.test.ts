@@ -9,7 +9,7 @@ import { weeklyNote } from "../src/integrations/weekly-notes";
 import { readWeeklyEntries, locateWeeklyEntry } from "../src/notes/weekly-store";
 import { appHasWeeklyNotesPluginLoaded, WeeklyNotesFolderMissingError, getWeeklyNote, createWeeklyNote, getAllWeeklyNotes } from "obsidian-daily-notes-interface";
 import { weeklyJournalFile } from "../src/integrations/journals";
-const context = { app: {} as never, weeklyNoteSource: "periodic" as const, weeklyJournalName: "Weekly" };
+const context = { app: {} as never, noteSource: "daily" as const, weeklyJournalName: "Weekly" };
 beforeEach(() => { vi.clearAllMocks(); vi.mocked(getAllWeeklyNotes).mockReturnValue({}); vi.mocked(appHasWeeklyNotesPluginLoaded).mockReturnValue(true); });
 it("reads Periodic weekly notes without creating them, and only creates on explicit request", async () => {
   const file = { path: "Weekly/2026-W50.md" } as never;
@@ -23,7 +23,7 @@ it("reads Periodic weekly notes without creating them, and only creates on expli
 });
 it("never falls back from Journals and rejects disabled Periodic weekly notes", async () => {
   vi.mocked(weeklyJournalFile).mockResolvedValue(null);
-  expect(await weeklyNote("2026-12-07", { ...context, weeklyNoteSource: "journals" })).toBeNull();
+  expect(await weeklyNote("2026-12-07", { ...context, noteSource: "journals" })).toBeNull();
   expect(getWeeklyNote).not.toHaveBeenCalled();
   expect(weeklyJournalFile).toHaveBeenCalledWith(context.app, "Weekly", "2026-12-07", false);
   vi.mocked(appHasWeeklyNotesPluginLoaded).mockReturnValue(false);

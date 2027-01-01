@@ -75,8 +75,7 @@ const help = new Map<string, string>([
   ["Enable repeating tasks and events", "Templates create independent Daily Note entries."],
   ["Manage repeats", "Edit templates, skip or restore dates."],
   ["Choose folder", "Search or type a folder. Blank uses the vault root."],
-  ["Daily-note source", "Switching sources reloads the schedule."],
-  ["Weekly note source", ""],
+  ["Note source", "Applies to daily and weekly notes. Switching reloads the schedule without moving notes."],
   ["Sync now", "Refresh loaded notes without changing Markdown."],
 ]);
 

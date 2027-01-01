@@ -702,25 +702,20 @@ export class TaskTimeSettingTab extends PluginSettingTab {
 
     page(advanced, "Integrations", () => d.noteSource === "journals" ? "Journals" : "Daily Notes",
       "Daily Notes, Periodic Notes, Calendar and Journals");
-    group("Daily notes");
-    row("Daily-note source", "Planner edits are saved directly to your Daily Notes. Switching sources reloads the schedule.", setting => {
+    group("Daily and weekly notes");
+    row("Note source", "One source for daily and weekly notes. Daily Notes uses Periodic Notes or Calendar for weekly notes. Switching reloads the schedule without moving notes.", setting => {
       setting.addDropdown(dd => dd.addOption("daily", "Daily Notes / Periodic Notes").addOption("journals", "Journals")
         .setValue(d.noteSource).onChange(async value => { d.noteSource = value === "journals" ? "journals" : "daily"; await rebuild(); }));
     });
-    if (d.noteSource === "journals") journal(false);
-    if (d.weeklyTasksEnabled) {
-      group("Weekly notes");
-      row("Weekly note source", "Choose the provider for weekly tasks.", setting => {
-        setting.addDropdown(dd => dd.addOption("periodic", "Periodic Notes / Calendar").addOption("journals", "Journals")
-          .setValue(d.weeklyNoteSource).onChange(async value => { d.weeklyNoteSource = value === "journals" ? "journals" : "periodic"; await rebuild(); }));
-      });
-      if (d.weeklyNoteSource === "journals") journal(true);
+    if (d.noteSource === "journals") {
+      journal(false);
+      if (d.weeklyTasksEnabled) journal(true);
     }
 
     page(advanced, "Troubleshooting", () => "", "Check note sources and refresh the planner");
     group("Planner data");
     row("Active sources", "Daily · " + (d.noteSource === "journals" ? d.journalName || "Choose a journal in Integrations" : "Daily Notes / Periodic Notes")
-      + (mobile ? "\nWeekly · " : "  ·  Weekly · ") + (!d.weeklyTasksEnabled ? "Off" : d.weeklyNoteSource === "journals" ? d.weeklyJournalName || "Choose a journal in Integrations" : "Periodic Notes / Calendar"), () => {});
+      + (mobile ? "\nWeekly · " : "  ·  Weekly · ") + (!d.weeklyTasksEnabled ? "Off" : d.noteSource === "journals" ? d.weeklyJournalName || "Choose a journal in Integrations" : "Periodic Notes / Calendar"), () => {});
     row("Sync now", "Reread loaded Daily Notes and Weekly Notes without editing Markdown.", setting => {
       setting.addButton(button => button.setButtonText("Sync").onClick(async () => {
         try {

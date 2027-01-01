@@ -21,16 +21,13 @@ export async function planCategoryUpdates(app: App, data: TaskTimeData, rules: A
       sources.set(file, source);
     }
   }
-  const daily = data.noteSource === "journals";
-  const weekly = data.weeklyTasksEnabled && data.weeklyNoteSource === "journals";
-  if (daily || weekly) {
-    const files = await journalFiles(app, daily ? data.journalName : undefined, weekly ? data.weeklyJournalName : undefined);
+  if (data.noteSource === "journals") {
+    const files = await journalFiles(app, data.journalName, data.weeklyTasksEnabled ? data.weeklyJournalName : undefined);
     add(files.daily, "daily");
-    add(files.weekly, "weekly");
-  }
-  if (!daily) add(dailyFiles(), "daily");
-  if (data.weeklyTasksEnabled && !weekly) {
-    add(weeklyFiles(), "weekly");
+    if (data.weeklyTasksEnabled) add(files.weekly, "weekly");
+  } else {
+    add(dailyFiles(), "daily");
+    if (data.weeklyTasksEnabled) add(weeklyFiles(), "weekly");
   }
   if (data.repeatsEnabled && data.repeatNotePath) {
     const file = app.vault.getFileByPath(data.repeatNotePath);

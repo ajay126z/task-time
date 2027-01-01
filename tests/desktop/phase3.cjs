@@ -22,7 +22,7 @@ async function checkMobileSettings(app, t, report) {
     dayHoursEnabled: true, timeBlocksEnabled: true, daySlicesEnabled: true, showCycleBlocks: true, activityTimerEnabled: true,
     activityColorsEnabled: true, autoGenerateRepeats: true, repeatsEnabled: true, repeatNotePath: "Rules.md",
     timedTaskFormat: "mixed", priorityFormat: "both", daySliceSchedule: "00:00 Night\n09:00 Work",
-    blockDurations: { day: 30, week: 60 }, noteSource: "journals", weeklyNoteSource: "journals",
+    blockDurations: { day: 30, week: 60 }, noteSource: "journals",
     journalName: "QA", weeklyJournalName: "QAWeek", activityColors: [{ name: long, tag: "#task/" + long, color: "#808080" }] });
   let body, saved;
   try {
@@ -46,7 +46,11 @@ async function checkMobileSettings(app, t, report) {
         const visible = () => [...doc.querySelectorAll(".tasktime-mobile-setting")].filter(el => el.isShown());
         await until(() => visible().length >= 2);
         rows = visible();
-        if (page === "Integrations") await until(() => find("Weekly journal")?.querySelector("select"));
+        if (page === "Integrations") {
+          await until(() => find("Weekly journal")?.querySelector("select"));
+          assert.equal(find("Note source").querySelector("select").value, "journals");
+          assert.ok(find("Daily journal") && !find("Daily-note source") && !find("Weekly note source"));
+        }
         if (page === "Missing rules") assert.ok(find("Create repeat rules note"));
         if (page === "Repeating activities") assert.ok(find("Review recovery"));
         if (page === "Appearance") assert.ok(!find("Desktop view options") && !find("Task panel position"));
@@ -86,6 +90,15 @@ async function checkMobileSettings(app, t, report) {
             assert.equal(picker.querySelectorAll("button[aria-pressed]").length, 7);
             assert.ok(picker.offsetHeight <= 100);
           }
+          if (page === "Categories") {
+            const list = find("Category list");
+            const bar = list.querySelector(".tasktime-category-bar");
+            const editor = list.querySelector(".tasktime-category-rows");
+            assert.ok(bar.getBoundingClientRect().top >= editor.getBoundingClientRect().bottom, "Actions below editor");
+            const [name, tag] = editor.querySelectorAll(".tasktime-category-field input");
+            assert.equal(name.getBoundingClientRect().top === tag.getBoundingClientRect().top, editor.clientWidth >= 360);
+            assert.ok(bar.scrollWidth <= bar.clientWidth + 1);
+          }
           if (page === "Time blocks") {
             const field = doc.querySelector(".tasktime-mobile-setting textarea");
             assert.ok(field.offsetWidth >= field.parentElement.clientWidth - 1);
@@ -95,6 +108,17 @@ async function checkMobileSettings(app, t, report) {
             assert.equal(start.getBoundingClientRect().top === end.getBoundingClientRect().top, width >= 390, "Time inputs at " + width);
           }
         }
+      }
+      if (page === "Categories") {
+        const list = find("Category list");
+        const bar = list.querySelector(".tasktime-category-bar");
+        const [add, save] = [...bar.querySelectorAll("button")].filter(b => !b.hidden);
+        assert.equal(add.textContent, "Add category");
+        assert.equal(save.textContent, "Save all");
+        add.click();
+        const field = list.querySelector(".tasktime-color-rule:last-child .tasktime-category-field input");
+        assert.equal(doc.activeElement, field);
+        assert.ok(field.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top);
       }
       for (const details of disclosures) {
         details.querySelector("summary").click();
@@ -3712,6 +3736,11 @@ module.exports = class DesktopQA extends Plugin {
           select.click();
           assert.ok(categoryTag(parent).offsetHeight >= 44);
           parent.querySelector(".tasktime-category-fold").click();
+          const left = item => item.querySelector(".tasktime-rule-toggle").getBoundingClientRect().left;
+          assert.ok(left(child) > left(parent), "Nested name is indented at " + width);
+          for (const peer of categoryRows().filter(r => !r.hidden && !r.classList.contains("is-subcategory"))) {
+            assert.equal(left(peer), left(parent), "Root alignment at " + width);
+          }
           child.querySelector(".tasktime-rule-toggle").click();
           assert.ok(categoryTag(child).offsetHeight >= 44);
           child.querySelector(".tasktime-color-toggle").click();
@@ -3844,13 +3873,16 @@ module.exports = class DesktopQA extends Plugin {
       const weekFile = weekJournal.note.file;
       const weekStart = weekJournal.note.date;
       const originalSettings = { ...t.data };
-      const originalDay = await read(target);
-      const dayFile = vault.getFileByPath(target);
+      // Even in the Daily Notes profile the round trip uses Journals for both periods.
+      const dayFile = (await plugins.journals.api.ensureNote({ journal: "QA", writeType: "day" }, day(6),
+        { confirm: false, prompt: false })).note.file;
+      const originalDay = await vault.read(dayFile);
       try {
-        Object.assign(t.data, { weeklyTasksEnabled: true, weeklyNoteSource: "journals", weeklyJournalName: "QAWeek",
+        Object.assign(t.data, { weeklyTasksEnabled: true, noteSource: "journals", journalName: "QA", weeklyJournalName: "QAWeek",
           hideWeeklyNoteTasks: false, weekStartsOn: moment(weekStart).day(), weekDaysShown: 7,
           dayHoursEnabled: false, weekLayout: "blocks", showWeekTasks: false });
-        await vault.process(dayFile, text => text + "\n- [ ] 13:00 - 14:00 Transfer #work\n  - [ ] Read [[Plan]]\n");
+        t.resetNoteCache();
+        await vault.process(dayFile, text => text + (journal ? "" : "\n## " + t.data.noteHeading) + "\n- [ ] 13:00 - 14:00 Transfer #work\n  - [ ] Read [[Plan]]\n");
         view.showPlanner("week-blocks");
         view.selectDate(day(6));
         await t.syncDays(view.displayedDays);
@@ -3880,11 +3912,11 @@ module.exports = class DesktopQA extends Plugin {
         drag(scheduled, calendar.querySelector(".tasktime-weekly-note-tasks .tasktime-task-list-header"));
         await until(() => t.getWeeklyTasks(weekStart).some(a => a.name === "Transfer #work"));
         assert.ok((await vault.read(weekFile)).includes("- [ ] Transfer #work\n  - [ ] Read [[Plan]]"));
-        assert.ok(!(await read(target)).includes("Transfer #work"));
+        assert.ok(!(await vault.read(dayFile)).includes("Transfer #work"));
         const handle = calendar.querySelector(".tasktime-weekly-note-task .tasktime-all-day-grip");
         drag(handle, column().children[15].querySelector("button"));
         await until(() => plan(6).some(a => a.start === 900 && a.duration === 60 && a.name === "Transfer #work"));
-        assert.ok((await read(target)).includes("15:00 - 16:00 Transfer #work\n  - [ ] Read [[Plan]]"));
+        assert.ok((await vault.read(dayFile)).includes("15:00 - 16:00 Transfer #work\n  - [ ] Read [[Plan]]"));
         assert.ok(!(await vault.read(weekFile)).includes("Transfer #work"));
         pass("Live weekly Journals note round trip preserves tag and nested checklist");
         report("Scheduling a Weekly Task on the Cycle grid");
@@ -3900,7 +3932,7 @@ module.exports = class DesktopQA extends Plugin {
         const grip = calendar.querySelector(".tasktime-weekly-note-task .tasktime-all-day-grip");
         drag(grip, calendar.querySelector('[data-cycle-date="' + day(6) + '"]'));
         await until(() => t.getAllDay(day(6)).some(a => a.name === "Transfer #work"));
-        assert.ok((await read(target)).includes("- [ ] Transfer #work\n  - [ ] Read [[Plan]]"));
+        assert.ok((await vault.read(dayFile)).includes("- [ ] Transfer #work\n  - [ ] Read [[Plan]]"));
         assert.ok(!(await vault.read(weekFile)).includes("Transfer #work"));
         pass("Cycle grid drop moves Weekly Tasks to Daily Notes with tags and children");
         t.data.continuousCycleAgenda = true;

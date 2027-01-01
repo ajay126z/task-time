@@ -185,7 +185,7 @@ Day, Appearance, Blocks and Categories show local samples beside their controls.
 
 Clock labels and ticks are independent of grid lines, block duration and drag snapping. Hiding block labels keeps each tile’s accessible name and tooltip. Removing progress fills keeps the current time dot and activity tint. All appearance defaults preserve the existing planner.
 
-On mobile, the settings index pairs each page name with a short value. Week leads with the mobile day count, and Appearance omits desktop workspace options. Larger examples expand on demand. The grid and Day hours range stay visible during adjustments. Weekend buttons use two rows, and the day slice editor has its own Save button below the full-width field. The category editor keeps Add category and Save all together while the list scrolls. Long paths wrap in the expanded editor.
+On mobile, the settings index pairs each page name with a short value. Week leads with the mobile day count, and Appearance omits desktop workspace options. Larger examples expand on demand. The grid and Day hours range stay visible during adjustments. Weekend buttons use two rows, and the day slice editor has its own Save button below the full-width field. The category editor keeps Add category and Save all below the list so they never cover editable fields. Nested lists reserve the same arrow column for every sibling. A flat list uses that space for names. At 360 px of list width, the name and tag fields share a row. Long paths wrap in the expanded editor.
 
 ## Compactness and accessibility
 
@@ -200,6 +200,10 @@ On mobile, the settings index pairs each page name with a short value. Week lead
 ## Deliberate limits
 
 TaskTime calculates recurring dates from Markdown rules. The rules note keeps schedules, generated original dates and skipped dates. An interrupted save temporarily records its target for recovery. Once the save completes, moving a copy leaves no destination trail in the rules note. Plugin JSON contains settings only. Provider integrations locate/create notes; they do not import unrelated tasks or automatically rewrite dates embedded in task text. The design favors predictable Markdown edits over hidden synchronization behavior.
+
+## Shared note source
+
+Integrations offers one Note source for daily and weekly planning. Journals shows a Daily journal selector and adds a Weekly journal selector when Weekly Tasks is enabled. Both selections survive a switch away from Journals. The Daily Notes option uses Periodic Notes or Calendar for weekly access.
 
 ## Community release controls
 

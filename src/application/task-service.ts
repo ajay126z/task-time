@@ -112,7 +112,7 @@ export class TaskService {
     return entry.allDay || this.data.timedTaskFormat === "mixed" || !!entry.plainBullet === (this.data.timedTaskFormat === "bullet");
   }
   get sourceSignature() { return this.signature(); }
-  private signature() { return `${this.revision}\n${this.data.repeatsEnabled}\n${this.data.repeatNotePath}\n${this.data.timedTaskFormat}\n${this.data.noteSource}\n${this.data.journalName}\n${this.data.noteHeading}\n${this.data.weeklyTasksEnabled}\n${this.data.weeklyNoteSource}\n${this.data.weeklyJournalName}\n${this.data.weeklyTaskHeading}\n${this.data.weekStartsOn}`; }
+  private signature() { return `${this.revision}\n${this.data.repeatsEnabled}\n${this.data.repeatNotePath}\n${this.data.timedTaskFormat}\n${this.data.noteSource}\n${this.data.journalName}\n${this.data.noteHeading}\n${this.data.weeklyTasksEnabled}\n${this.data.weeklyJournalName}\n${this.data.weeklyTaskHeading}\n${this.data.weekStartsOn}`; }
   private enqueue<T>(work: () => Promise<T>): Promise<T> {
     const next = this.queue.then(work);
     this.queue = next.catch(() => { });
@@ -183,17 +183,15 @@ export class TaskService {
       if (paths) {
         const affected = new Set<string>();
         for (const [day, path] of this.sources) if (paths.has(path)) affected.add(day);
-        const daily = this.data.noteSource === "journals";
-        const weekly = this.data.weeklyTasksEnabled && this.data.weeklyNoteSource === "journals";
-        if (this.sources.size && (daily || weekly)) {
+        if (this.sources.size && this.data.noteSource === "journals") {
           for (const path of paths) {
             const file = this.app.vault.getFileByPath(path);
             if (!file) continue;
             try {
               const period = await journalPeriod(this.app, file);
               if (!period) continue;
-              if (daily && period.journal === this.data.journalName && this.plans.has(period.date)) affected.add(period.date);
-              if (weekly && period.journal === this.data.weeklyJournalName && this.weeklyPlans.has(period.date)) affected.add(weeklyKey(period.date));
+              if (period.journal === this.data.journalName && this.plans.has(period.date)) affected.add(period.date);
+              if (this.data.weeklyTasksEnabled && period.journal === this.data.weeklyJournalName && this.weeklyPlans.has(period.date)) affected.add(weeklyKey(period.date));
             } catch {
               // If the provider cannot classify the edit, recheck cached periods via normal guarded reads.
               for (const day of this.sources.keys()) affected.add(day);
@@ -234,7 +232,7 @@ export class TaskService {
       const start = endpointDate(date), context = { app: this.app, ...this.data };
       let file = await weeklyNote(start, context);
       if (!file) {
-        if (!await confirmDailyNoteCreation(this.app, start, this.data.weeklyNoteSource === "journals" ? this.data.weeklyJournalName : undefined, "weekly")) return null;
+        if (!await confirmDailyNoteCreation(this.app, start, context.noteSource === "journals" ? context.weeklyJournalName : undefined, "weekly")) return null;
         if (signature !== this.signature()) throw new Error("Note settings changed. Please retry.");
         file = await weeklyNote(start, context, true);
       }

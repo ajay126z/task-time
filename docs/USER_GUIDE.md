@@ -68,7 +68,7 @@ Open **Settings → TaskTime**. Each row opens a page. Editable pages show a cur
 | Planning | Day hours, Time blocks, Activity timer, Categories, Priorities, Repeating activities |
 | Advanced | Integrations, Troubleshooting |
 
-Turn on optional features to reveal their controls. For example, enable **Weekly Tasks** in **Notes and storage** to set the heading and choose the provider in **Integrations**. **Troubleshooting → Sync now** rereads loaded notes without editing them.
+Turn on optional features to reveal their controls. For example, enable **Weekly Tasks** in **Notes and storage** to set the heading and, if using Journals, choose the weekly journal in **Integrations**. **Troubleshooting → Sync now** rereads loaded notes without editing them.
 
 Under **Appearance → Feedback**, turn off **Show planner tooltips** to hide hover hints or **Show notifications** to silence confirmations and Undo popups. Toolbar Undo, errors, confirmation dialogs and drag previews remain available.
 
@@ -1113,7 +1113,7 @@ The separator goes above a new heading when there is preceding content. TaskTime
 
 ## Daily Notes
 
-Go to **Settings → TaskTime → Integrations → Daily-note source**. Choose **Daily Notes / Periodic Notes** or choose **Journals** and select a **Daily journal**. The schedule heading defaults to `TaskTime`; use an existing heading such as `Day planner` to share its entries.
+Go to **Settings → TaskTime → Integrations → Note source**. Choose **Daily Notes / Periodic Notes** or choose **Journals** and select a **Daily journal**. The schedule heading defaults to `TaskTime`; use an existing heading such as `Day planner` to share its entries.
 
 ```markdown
 ## TaskTime
@@ -1143,7 +1143,9 @@ Edits are serialized and re-read the source and destination. Changed or ambiguou
 
 When Weekly Tasks is enabled, choose **View options → Weekly Tasks** or use the calendar-check button beside the sun to show or hide the section in any Week layout. The sidebar and main pane share this choice, and TaskTime remembers it across restarts. The section heading still folds just the task rows. Show the section again to drop tasks there or add a weekly task.
 
-Enable **Settings → TaskTime → Notes and storage → Enable Weekly Tasks**, then open **Integrations** and set **Weekly note source** to **Periodic Notes / Calendar** or **Journals**. For Journals, select a **Weekly journal**. Return to **Notes and storage** to configure **Weekly tasks heading** (default: `Tasks`). The provider’s week boundaries must match TaskTime’s configured week start; a mismatch is reported instead of reading the wrong week.
+Enable **Settings → TaskTime → Notes and storage → Enable Weekly Tasks**, then check **Integrations → Note source**. This one setting applies to daily and weekly notes. **Daily Notes / Periodic Notes** uses Periodic Notes or Calendar for weekly notes. With **Journals**, choose a **Daily journal** and a **Weekly journal**. If an older setup used different sources, TaskTime keeps the daily source and remembers both journal names. Existing notes stay in place.
+
+Return to **Notes and storage** to configure **Weekly tasks heading** (default: `Tasks`). The provider’s week boundaries must match TaskTime’s configured week start; a mismatch is reported instead of reading the wrong week.
 
 ```markdown
 ## Tasks

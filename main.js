@@ -1718,7 +1718,6 @@ function configuration(raw) {
     repeatHeadingLevel: normalizeHeadingLevel(d.repeatHeadingLevel),
     repeatHeadingSeparator: d.repeatHeadingSeparator === true,
     weeklyTasksEnabled: d.weeklyTasksEnabled === true,
-    weeklyNoteSource: d.weeklyNoteSource === "journals" || !d.weeklyNoteSource && d.noteSource === "journals" ? "journals" : "periodic",
     weeklyJournalName: typeof d.weeklyJournalName === "string" ? d.weeklyJournalName : "",
     weeklyHeadingLevel: normalizeHeadingLevel(d.weeklyHeadingLevel),
     weeklyHeadingSeparator: d.weeklyHeadingSeparator === true,
@@ -2913,7 +2912,7 @@ async function dailyJournals(app) {
   return (await apiFor(app).listJournals({ writeType: "day" })).filter((j) => j.write.type === "day").map((j) => j.name).sort();
 }
 async function selected(app, journal, type = "day") {
-  if (!journal) throw new Error("Choose a daily journal in TaskTime settings.");
+  if (!journal) throw new Error(type === "week" ? "Choose a weekly journal in TaskTime settings." : "Choose a daily journal in TaskTime settings.");
   const api = apiFor(app);
   const selector = { journal, writeType: type };
   const matches = await api.listJournals(selector);
@@ -3397,7 +3396,7 @@ var FutureRepeats = class {
 // src/integrations/weekly-notes.ts
 async function weeklyNote(start, context, create = false) {
   var _a;
-  if (context.weeklyNoteSource === "journals") return weeklyJournalFile(context.app, context.weeklyJournalName, start, create);
+  if (context.noteSource === "journals") return weeklyJournalFile(context.app, context.weeklyJournalName, start, create);
   if (!appHasWeeklyNotesPluginLoaded()) throw new Error("Enable weekly notes in Periodic Notes before using weekly tasks.");
   const date = moment(parseKey(start));
   if (date.clone().startOf("week").format("YYYY-MM-DD") !== start) throw new Error("Match TaskTime's week start to your Periodic Notes calendar week start.");
@@ -3463,16 +3462,13 @@ async function planCategoryUpdates(app, data, rules) {
       sources2.set(file, source);
     }
   }
-  const daily = data.noteSource === "journals";
-  const weekly = data.weeklyTasksEnabled && data.weeklyNoteSource === "journals";
-  if (daily || weekly) {
-    const files = await journalFiles(app, daily ? data.journalName : void 0, weekly ? data.weeklyJournalName : void 0);
+  if (data.noteSource === "journals") {
+    const files = await journalFiles(app, data.journalName, data.weeklyTasksEnabled ? data.weeklyJournalName : void 0);
     add(files.daily, "daily");
-    add(files.weekly, "weekly");
-  }
-  if (!daily) add(dailyFiles(), "daily");
-  if (data.weeklyTasksEnabled && !weekly) {
-    add(weeklyFiles(), "weekly");
+    if (data.weeklyTasksEnabled) add(files.weekly, "weekly");
+  } else {
+    add(dailyFiles(), "daily");
+    if (data.weeklyTasksEnabled) add(weeklyFiles(), "weekly");
   }
   if (data.repeatsEnabled && data.repeatNotePath) {
     const file = app.vault.getFileByPath(data.repeatNotePath);
@@ -3742,7 +3738,6 @@ ${this.data.noteSource}
 ${this.data.journalName}
 ${this.data.noteHeading}
 ${this.data.weeklyTasksEnabled}
-${this.data.weeklyNoteSource}
 ${this.data.weeklyJournalName}
 ${this.data.weeklyTaskHeading}
 ${this.data.weekStartsOn}`;
@@ -3821,17 +3816,15 @@ ${this.data.weekStartsOn}`;
       if (paths) {
         const affected = /* @__PURE__ */ new Set();
         for (const [day, path] of this.sources) if (paths.has(path)) affected.add(day);
-        const daily = this.data.noteSource === "journals";
-        const weekly = this.data.weeklyTasksEnabled && this.data.weeklyNoteSource === "journals";
-        if (this.sources.size && (daily || weekly)) {
+        if (this.sources.size && this.data.noteSource === "journals") {
           for (const path of paths) {
             const file = this.app.vault.getFileByPath(path);
             if (!file) continue;
             try {
               const period = await journalPeriod(this.app, file);
               if (!period) continue;
-              if (daily && period.journal === this.data.journalName && this.plans.has(period.date)) affected.add(period.date);
-              if (weekly && period.journal === this.data.weeklyJournalName && this.weeklyPlans.has(period.date)) affected.add(weeklyKey(period.date));
+              if (period.journal === this.data.journalName && this.plans.has(period.date)) affected.add(period.date);
+              if (this.data.weeklyTasksEnabled && period.journal === this.data.weeklyJournalName && this.weeklyPlans.has(period.date)) affected.add(weeklyKey(period.date));
             } catch (e) {
               for (const day of this.sources.keys()) affected.add(day);
               break;
@@ -3877,7 +3870,7 @@ ${this.data.weekStartsOn}`;
       const start = endpointDate(date), context2 = { app: this.app, ...this.data };
       let file2 = await weeklyNote(start, context2);
       if (!file2) {
-        if (!await confirmDailyNoteCreation(this.app, start, this.data.weeklyNoteSource === "journals" ? this.data.weeklyJournalName : void 0, "weekly")) return null;
+        if (!await confirmDailyNoteCreation(this.app, start, context2.noteSource === "journals" ? context2.weeklyJournalName : void 0, "weekly")) return null;
         if (signature !== this.signature()) throw new Error("Note settings changed. Please retry.");
         file2 = await weeklyNote(start, context2, true);
       }
@@ -6537,8 +6530,7 @@ var help = /* @__PURE__ */ new Map([
   ["Enable repeating tasks and events", "Templates create independent Daily Note entries."],
   ["Manage repeats", "Edit templates, skip or restore dates."],
   ["Choose folder", "Search or type a folder. Blank uses the vault root."],
-  ["Daily-note source", "Switching sources reloads the schedule."],
-  ["Weekly note source", ""],
+  ["Note source", "Applies to daily and weekly notes. Switching reloads the schedule without moving notes."],
   ["Sync now", "Refresh loaded notes without changing Markdown."]
 ]);
 var inline = /* @__PURE__ */ new Set([
@@ -6666,7 +6658,7 @@ var fields2 = {
     "repeatHeadingLevel",
     "repeatHeadingSeparator"
   ],
-  Integrations: ["noteSource", "journalName", "weeklyNoteSource", "weeklyJournalName"]
+  Integrations: ["noteSource", "journalName", "weeklyJournalName"]
 };
 function resetGroup(plugin, section, update) {
   var _a;
@@ -6674,7 +6666,7 @@ function resetGroup(plugin, section, update) {
     "Activity timer": "Turns off new timers and disconnects sync. The shared recording stays in the plugin folder.",
     Categories: "Custom names, colors, tag mappings and unsaved edits will be discarded.",
     "Repeating activities": "Repeats will turn off and the rules note selection will be cleared.",
-    Integrations: "Restores default providers and clears journal selections.",
+    Integrations: "Restores the default note source and clears journal selections.",
     "Notes and storage": "Restores default headings and turns off Weekly Tasks. Existing sections stay in place.",
     "Time blocks": "Restores default durations and replaces custom day slices."
   };
@@ -11846,27 +11838,20 @@ var TaskTimeSettingTab = class extends import_obsidian25.PluginSettingTab {
       () => d.noteSource === "journals" ? "Journals" : "Daily Notes",
       "Daily Notes, Periodic Notes, Calendar and Journals"
     );
-    group("Daily notes");
-    row("Daily-note source", "Planner edits are saved directly to your Daily Notes. Switching sources reloads the schedule.", (setting) => {
+    group("Daily and weekly notes");
+    row("Note source", "One source for daily and weekly notes. Daily Notes uses Periodic Notes or Calendar for weekly notes. Switching reloads the schedule without moving notes.", (setting) => {
       setting.addDropdown((dd) => dd.addOption("daily", "Daily Notes / Periodic Notes").addOption("journals", "Journals").setValue(d.noteSource).onChange(async (value) => {
         d.noteSource = value === "journals" ? "journals" : "daily";
         await rebuild();
       }));
     });
-    if (d.noteSource === "journals") journal(false);
-    if (d.weeklyTasksEnabled) {
-      group("Weekly notes");
-      row("Weekly note source", "Choose the provider for weekly tasks.", (setting) => {
-        setting.addDropdown((dd) => dd.addOption("periodic", "Periodic Notes / Calendar").addOption("journals", "Journals").setValue(d.weeklyNoteSource).onChange(async (value) => {
-          d.weeklyNoteSource = value === "journals" ? "journals" : "periodic";
-          await rebuild();
-        }));
-      });
-      if (d.weeklyNoteSource === "journals") journal(true);
+    if (d.noteSource === "journals") {
+      journal(false);
+      if (d.weeklyTasksEnabled) journal(true);
     }
     page(advanced, "Troubleshooting", () => "", "Check note sources and refresh the planner");
     group("Planner data");
-    row("Active sources", "Daily \xB7 " + (d.noteSource === "journals" ? d.journalName || "Choose a journal in Integrations" : "Daily Notes / Periodic Notes") + (mobile ? "\nWeekly \xB7 " : "  \xB7  Weekly \xB7 ") + (!d.weeklyTasksEnabled ? "Off" : d.weeklyNoteSource === "journals" ? d.weeklyJournalName || "Choose a journal in Integrations" : "Periodic Notes / Calendar"), () => {
+    row("Active sources", "Daily \xB7 " + (d.noteSource === "journals" ? d.journalName || "Choose a journal in Integrations" : "Daily Notes / Periodic Notes") + (mobile ? "\nWeekly \xB7 " : "  \xB7  Weekly \xB7 ") + (!d.weeklyTasksEnabled ? "Off" : d.noteSource === "journals" ? d.weeklyJournalName || "Choose a journal in Integrations" : "Periodic Notes / Calendar"), () => {
     });
     row("Sync now", "Reread loaded Daily Notes and Weekly Notes without editing Markdown.", (setting) => {
       setting.addButton((button) => button.setButtonText("Sync").onClick(async () => {
@@ -17645,6 +17630,13 @@ var TaskTimePlugin = class extends import_obsidian41.Plugin {
     registerCategoryIcons();
     const saved = await this.loadData();
     this.data = configuration(saved);
+    if (this.data.weeklyTasksEnabled && saved && typeof saved === "object" && "weeklyNoteSource" in saved) {
+      const source = this.data.noteSource === "journals" ? "journals" : "periodic";
+      if (saved.weeklyNoteSource !== source) {
+        const provider = source === "journals" ? "Journals" : "Periodic Notes / Calendar";
+        new import_obsidian41.Notice(`TaskTime now shares one note source. Weekly Tasks uses ${provider} to match your daily settings. No notes moved. Review Settings \u2192 TaskTime \u2192 Integrations.`, 15e3);
+      }
+    }
     if (this.data.activityColors.some((rule) => {
       var _a2;
       return (_a2 = rule.pendingTags) == null ? void 0 : _a2.length;

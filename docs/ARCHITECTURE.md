@@ -132,7 +132,7 @@ flowchart TD
     Main --> Service[application: TaskService]
     Main --> Commands[application: command registration]
     UI --> Components[ui/planner: composition helpers]
-    Service --> Providers[integrations: note providers]
+    Service -->|shared noteSource| Providers[integrations: daily and weekly notes]
     Service --> Notes[notes: Markdown parsing and edits]
     Notes --> Domain[domain: scheduling and validation]
     Calendar --> Domain
@@ -216,7 +216,7 @@ The planner's `block-summary.ts` calls `periodBlocks` with the selected Day or t
 ## Reads and projections
 
 1. A view requests the dates for its day, visible week page or Cycle period.
-2. The configured provider resolves existing files. Background reads never create notes and never silently switch providers.
+2. The single `noteSource` setting controls daily and weekly lookup, creation, refresh and category updates. Configuration retains both journal names. Older mixed settings use the daily selection, and startup reports the change when Weekly Tasks is enabled. The retired `weeklyNoteSource` drops out of the saved configuration. Background reads never create notes and never silently switch providers.
 3. The Markdown helpers identify timed entries, untimed checkboxes and nested items. Weekly entries are restricted to their configured heading.
 4. The task service holds in-memory projections and refreshes open views. Renderers receive task data and callbacks, not ownership of persistence.
 

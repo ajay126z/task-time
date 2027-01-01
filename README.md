@@ -119,7 +119,7 @@ Look for **TaskTime** in **Settings → Community plugins → Browse**. To insta
 
 Saved entries stay in your Daily and Weekly Notes. The selected Markdown rules note holds repeat schedules and exceptions. Removing TaskTime leaves those notes intact. Unsaved occurrences appear only in TaskTime. The plugin’s `data.json` stores settings only. Day and Week zoom are saved separately on each device.
 
-- **Daily Notes, Periodic Notes, and Journals** provide the notes where you plan. For Journals, select the daily journal and, optionally, a weekly journal.
+- **Daily Notes, Periodic Notes, and Journals** provide the notes where you plan. Choose one **Note source** for both periods in **Integrations**. For Journals, select the daily journal and a weekly journal if Weekly Tasks is enabled.
 - **Day Planner** can share timed entries when both plugins use the same notes and heading.
 - **Tasks** tags, emoji metadata, recurrence text, and block references stay in your notes. Tasks handles its own recurrence and completion dates. Use a separate TaskTime repeat rule only for entries you want TaskTime to schedule.
 

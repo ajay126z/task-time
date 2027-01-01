@@ -90,7 +90,6 @@ export interface TaskTimeData {
   repeatHeadingLevel: HeadingLevel;
   repeatHeadingSeparator: boolean;
   weeklyTasksEnabled: boolean;
-  weeklyNoteSource: "periodic" | "journals";
   weeklyJournalName: string;
   weeklyTaskHeading: string;
   weeklyHeadingLevel: HeadingLevel;

@@ -187,7 +187,6 @@ export function configuration(raw: unknown): TaskTimeData {
     repeatHeadingLevel: normalizeHeadingLevel(d.repeatHeadingLevel),
     repeatHeadingSeparator: d.repeatHeadingSeparator === true,
     weeklyTasksEnabled: d.weeklyTasksEnabled === true,
-    weeklyNoteSource: d.weeklyNoteSource === "journals" || (!d.weeklyNoteSource && d.noteSource === "journals") ? "journals" : "periodic",
     weeklyJournalName: typeof d.weeklyJournalName === "string" ? d.weeklyJournalName : "",
     weeklyHeadingLevel: normalizeHeadingLevel(d.weeklyHeadingLevel),
     weeklyHeadingSeparator: d.weeklyHeadingSeparator === true,
