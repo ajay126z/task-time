@@ -1,3 +1,4 @@
+import { NoteCategoryTags } from "./ui/note-category-tags";
 import { registerCategoryIcons, unregisterCategoryIcons } from "./ui/category-icons";
 import { timerLabels } from "./ui/timer-labels";
 import { confirmSlot } from "./ui/calendar/confirm-slot";
@@ -48,6 +49,7 @@ export default class TaskTimePlugin extends Plugin {
     },
   });
 
+  private noteTags?: NoteCategoryTags;
   private feedback?: Notice;
   private focusModal?: FocusModal;
   private refreshTimer?: number;
@@ -85,6 +87,7 @@ export default class TaskTimePlugin extends Plugin {
     if (this.data.activityColors.some(rule => rule.pendingTags?.length)) {
       new Notice("TaskTime has previous category tags to review. Open Settings → TaskTime → Categories → Review note updates.", 12000);
     }
+    this.noteTags = new NoteCategoryTags(this);
     this.savedSources = this.tasks.sourceSignature;
     const archive = legacyArchive(saved);
     if (archive) {
@@ -218,6 +221,7 @@ export default class TaskTimePlugin extends Plugin {
     }
     const sources = this.tasks.sourceSignature;
     await this.saveData(configuration(this.data));
+    this.noteTags?.refresh();
     if (sources !== this.savedSources) {
       await this.syncAll();
       this.savedSources = sources;

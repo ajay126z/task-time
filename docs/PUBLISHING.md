@@ -5,7 +5,7 @@
 - Plugin name: **TaskTime**; plugin ID and installed folder: `tasktime`.
 - The release version is **1.4.0**. Use the tag `1.4.0` without a `v` prefix.
 - Minimum Obsidian version: **1.13.4**. The plugin uses searchable settings definitions and current destructive-button controls.
-- `isDesktopOnly: false`: the production bundle requires only Obsidian; it contains no external Node.js/Electron dependencies.
+- `isDesktopOnly: false`: the production bundle uses Obsidian and its built-in CodeMirror view API. It has no external Node.js or Electron dependencies.
 - MIT project license in `LICENSE`; retained adapted code and dependency notices in `THIRD_PARTY_LICENSES.md`. Both are embedded in `main.js`, including when the community installer downloads only the three standard files.
 
 ## Prepare assets

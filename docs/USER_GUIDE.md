@@ -499,6 +499,8 @@ In **Settings → TaskTime → Categories**, turn on **Enable activity colors**.
 
 Cycle shows up to three category dots under each date. Select a date in **Tasks** to see its activities and category colors.
 
+Enable **Hide category tags in notes** under **Categories** to hide configured tags on named tasks and events in Reading view and Live Preview. Live Preview shows the tags on the selected line. Source mode always shows them. This is off by default and leaves Markdown and planner display settings unchanged.
+
 **Category root tag** defaults to `#task`. Set it once for the entire category list. The organizer shows full paths ending in `work` for Work and `work/meetings` for its Meetings child. The actual Markdown tag is `#task/work/meetings`. Only the final segment is editable. The root does not count toward the [category depth](#nested-categories).
 
 To change the root, enter a single tag such as `#area` and choose **Save all**. Review the old and new tags and the affected files. **Cancel** leaves the saved root and notes intact. **Update notes** changes matching tags in TaskTime task and event titles in the configured Daily Notes, enabled Weekly Notes and repeat templates. It leaves child bullets, unrelated text and other notes alone.

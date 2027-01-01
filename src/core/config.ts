@@ -147,6 +147,7 @@ export function configuration(raw: unknown): TaskTimeData {
     activityColorsEnabled: d.activityColorsEnabled === true,
     quickCategoryOrder: shortcutTags(d.quickCategoryOrder),
     hiddenQuickCategories: shortcutTags(d.hiddenQuickCategories),
+    hideCategoryTagsInNotes: d.hideCategoryTagsInNotes === true,
     categoryDepth: categoryDepth(d.categoryDepth),
     categoryRootTag: categoryRoot(d.categoryRootTag) || "#task",
     activityColors: activityColors(d.activityColors),

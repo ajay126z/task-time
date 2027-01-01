@@ -13,6 +13,7 @@ TaskTime provides a compact calendar over tasks that remain readable and editabl
 
 ## Category navigation
 
+- Keep note tag visibility separate from planner labels. Always show tags when editing the line or when the tag is the only title.
 - Default to two levels below the root. Allow one through five. Keep deeper paths in the organizer so users can recover them by raising the limit. Show only visible choices in pickers.
 - Show one branch at a time in Day, Week and Cycle legends. Use the parent button to go up one branch and **All** to clear. Report direct bookings separately when a group is expanded.
 

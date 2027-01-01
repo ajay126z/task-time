@@ -27,8 +27,8 @@ if (prod) {
     throw new Error(`Review third-party notices for changed bundle inputs: ${bundledDependencies.join(", ")}`);
   }
   const externalImports = Object.values(result.metafile.outputs).flatMap(output => output.imports).filter(item => item.external);
-  if (externalImports.some(item => item.path !== "obsidian")) {
-    throw new Error("The mobile-compatible bundle must not require Node/Electron or unbundled packages.");
+  if (externalImports.some(item => item.path !== "obsidian" && item.path !== "@codemirror/view")) {
+    throw new Error("The mobile-compatible bundle must not require Node/Electron or packages outside the Obsidian host API.");
   }
 } else {
   await context.watch();

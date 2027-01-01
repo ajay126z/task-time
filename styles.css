@@ -3450,3 +3450,5 @@ text.tt-clock-symbol { text-anchor: middle; dominant-baseline: central; font-siz
   :is(.tasktime-week-block-name, .tasktime-bar-name).tt-title-icon .tasktime-category-icon { width: 11px; height: 11px; margin: 0; vertical-align: middle; }
 }
 .tt-no-label { display: none; }
+
+.markdown-rendered a.tag.tasktime-hidden-note-tag { display: none; }

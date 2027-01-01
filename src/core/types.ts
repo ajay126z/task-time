@@ -54,6 +54,7 @@ export interface TaskTimeData {
   softenCompletedBlocks: boolean;
   showBlockProgress: boolean;
   activityColorsEnabled: boolean;
+  hideCategoryTagsInNotes: boolean;
   categoryDepth: number;
   categoryRootTag: string;
   quickCategoryOrder: string[];

@@ -66,6 +66,12 @@ export function activitySettings(plugin: TaskTimePlugin, group: (name: string) =
     }));
   });
   if (!d.activityColorsEnabled && !d.activityColors.some(rule => rule.pendingTags?.length)) return;
+  row("Hide category tags in notes", "Hide configured category tags on tasks and events in Reading view and Live Preview. Edit a line or use Source mode to see the tags. Markdown stays unchanged.", setting => {
+    setting.addToggle(toggle => toggle.setValue(d.hideCategoryTagsInNotes).onChange(async value => {
+      d.hideCategoryTagsInNotes = value;
+      await plugin.persist();
+    }));
+  });
   row("Category preview", "Try a color below to see it on a sample activity before saving.", mount);
   row("Show activity legend", "Show time by category on the Clock, timelines and Blocks. Select a tag to highlight matching activities.", setting => {
     const key = legendKey(setting.settingEl?.ownerDocument);

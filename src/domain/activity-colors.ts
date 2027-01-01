@@ -160,7 +160,7 @@ function ruleTags(rule: ActivityColor) {
 }
 
 /** Mask links, comments and inline code without moving token offsets. */
-function tagTokens(title: string) {
+export function tagTokens(title: string) {
   const visible = title.replace(/<!--.*?-->|\[\[.*?\]\]|\[[^\]]*\]\([^)]*\)|`[^`]*`/gu, part => " ".repeat(part.length));
   return [...visible.matchAll(/#[\p{L}\p{N}_/-]+/gu)].filter(({ index, 0: word }) =>
     (!index || /\s/.test(title[index - 1])) && (index + word.length === title.length || /\s/.test(title[index + word.length])));
