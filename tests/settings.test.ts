@@ -746,3 +746,39 @@ it("shares legacy preferences and saves only supported appearance overrides", as
   delete saved.activityDisplayOverrides.lists;
   expect(activityDisplay(saved, "lists")).toEqual(activityDisplay(saved, "blocks"));
 });
+
+it("keeps the 15 mobile pages searchable and limits desktop choices to the secondary Week group", () => {
+  const f = fixture({ cycleEnabled: true, timeBlocksEnabled: true, prioritiesEnabled: true, mobileWeekDaysShown: 1 });
+  const pages = () => (f.tab.getSettingDefinitions() as SettingDefinitionGroup[]).flatMap(g => g.items as SettingDefinitionPage[]);
+  const desktop = pages();
+  const original = f.definitions();
+  Object.assign(f.tab, { containerEl: { ownerDocument: { body: { classList: { contains: (cls: string) => cls === "is-mobile" } } } } });
+  const mobile = pages();
+  expect(mobile).toHaveLength(15);
+  expect(mobile.map(p => p.name)).toEqual(desktop.map(p => p.name));
+  expect(mobile.every(p => !p.desc)).toBe(true);
+  const week = mobile.find(p => p.name === "Week")!;
+  expect(typeof week.displayValue === "function" && week.displayValue()).toBe("1 day");
+  expect((week.items as SettingDefinitionGroup[]).map(g => g.heading)).toEqual(["Week layout", "Desktop", "Defaults"]);
+  const controls = f.definitions();
+  expect(controls.map(c => c.name).sort()).toEqual(original.map(c => c.name)
+    .filter(name => name !== "Desktop view options" && name !== "Task panel position").sort());
+  for (const control of controls) {
+    const before = original.find(c => c.name === control.name);
+    if (control.aliases) expect(control.aliases).toContain(before?.desc);
+  }
+  expect(controls.find(c => c.name === "Clock numbers")?.aliases).toContain("Choose how many hour labels to show on the ring.");
+  expect(f.plugin.persist).not.toHaveBeenCalled();
+});
+
+it("keeps mobile priority validation inline and clears errors without repeating help", async () => {
+  const f = fixture({ prioritiesEnabled: true, priorityFormat: "tags" });
+  Object.assign(f.tab, { containerEl: { ownerDocument: { body: { classList: { contains: () => true } } } } });
+  const high = f.render("High priority");
+  await high.change("bad tag");
+  expect(high.setting.setDesc).toHaveBeenLastCalledWith(expect.stringContaining("not been saved"));
+  expect(f.plugin.persist).not.toHaveBeenCalled();
+  await high.change("#top");
+  expect(high.setting.setDesc).toHaveBeenLastCalledWith("");
+  expect(f.plugin.data.priorityTags.high).toBe("#top");
+});

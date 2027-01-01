@@ -13,6 +13,105 @@ async function until(test) {
 
 const phoneWidths = [320, 360, 375, 390, 430];
 
+async function checkMobileSettings(app, t, report) {
+  const pages = ["Notes and storage", "Calendar preferences", "Appearance", "Day", "Week", "Cycle", "Blocks",
+    "Day hours", "Time blocks", "Activity timer", "Categories", "Priorities", "Repeating activities", "Integrations", "Troubleshooting"];
+  const original = { ...t.data };
+  const long = "project".repeat(12);
+  Object.assign(t.data, { cycleEnabled: true, cyclePeriod: "weeks", weeklyTasksEnabled: true, prioritiesEnabled: true,
+    dayHoursEnabled: true, timeBlocksEnabled: true, daySlicesEnabled: true, showCycleBlocks: true, activityTimerEnabled: true,
+    activityColorsEnabled: true, autoGenerateRepeats: true, repeatsEnabled: true, repeatNotePath: "Rules.md",
+    timedTaskFormat: "mixed", priorityFormat: "both", daySliceSchedule: "00:00 Night\n09:00 Work",
+    blockDurations: { day: 30, week: 60 }, noteSource: "journals", weeklyNoteSource: "journals",
+    journalName: "QA", weeklyJournalName: "QAWeek", activityColors: [{ name: long, tag: "#task/" + long, color: "#808080" }] });
+  let body, saved;
+  try {
+    for (const page of ["Index", ...pages, "Missing rules"]) {
+      report("Mobile settings · " + page);
+      if (page === "Missing rules") t.data.repeatNotePath = long + "/Lost.md";
+      await app.setting.open();
+      await app.setting.openTabById("tasktime");
+      const tab = app.setting.activeTab, doc = tab.containerEl.ownerDocument;
+      body = doc.body;
+      const flags = ["is-mobile", "is-phone", "theme-dark", "theme-light"];
+      saved = flags.map(flag => [flag, body.classList.contains(flag)]);
+      body.classList.add("is-mobile", "is-phone");
+      tab.update();
+      const find = name => [...doc.querySelectorAll(".setting-item-name")].find(el => el.textContent === name && el.isShown())?.closest(".setting-item");
+      await until(() => find("Categories")?.querySelector(".setting-item-description")?.textContent === "");
+      let rows = pages.map(find);
+      assert.ok(rows.every(Boolean), "All settings pages available");
+      if (page !== "Index") {
+        find(page === "Missing rules" ? "Repeating activities" : page).click();
+        const visible = () => [...doc.querySelectorAll(".tasktime-mobile-setting")].filter(el => el.isShown());
+        await until(() => visible().length >= 2);
+        rows = visible();
+        if (page === "Integrations") await until(() => find("Weekly journal")?.querySelector("select"));
+        if (page === "Missing rules") assert.ok(find("Create repeat rules note"));
+        if (page === "Repeating activities") assert.ok(find("Review recovery"));
+        if (page === "Appearance") assert.ok(!find("Desktop view options") && !find("Task panel position"));
+        if (page === "Categories") {
+          assert.ok(doc.querySelector(".tasktime-category-bar .mod-cta"));
+          find("Category list").querySelector(".tasktime-rule-edit").click();
+          assert.ok(doc.querySelector(".tasktime-category-field input").isShown());
+        }
+      }
+      const disclosures = rows.flatMap(row => [...row.querySelectorAll(".tasktime-preview-disclosure")]);
+      const examples = { "Notes and storage": 2, "Calendar preferences": 1, Appearance: 1, Day: 1, Week: 1, Blocks: 1, Categories: 1 };
+      assert.equal(disclosures.length, examples[page] ?? 0, page);
+      for (const details of disclosures) {
+        assert.ok(!details.open && !details.querySelector(".tasktime-example").offsetHeight);
+        details.querySelector("summary").click();
+        await until(() => details.open && details.querySelector(".tasktime-example").offsetHeight > 0);
+      }
+      for (const dark of [true, false]) {
+        body.classList.toggle("theme-dark", dark);
+        body.classList.toggle("theme-light", !dark);
+        for (const width of phoneWidths) {
+          for (const parent of new Set(rows.map(row => row.parentElement))) {
+            parent.style.cssText = "box-sizing:border-box;width:" + (width - 32) + "px!important;max-width:none!important;flex:none";
+          }
+          await wait(30);
+          for (const row of rows) {
+            const label = page + " · " + width + " · " + row.querySelector(".setting-item-name").textContent;
+            assert.ok(row.offsetWidth > 0 && row.offsetWidth <= width - 31, label);
+            assert.ok(row.scrollWidth <= row.clientWidth + 1, label + " overflow " + (row.scrollWidth - row.clientWidth));
+            for (const control of row.querySelectorAll("button,summary,textarea,select:not(.is-measuring),input:not([type=range],[type=checkbox])")) {
+              if (!control.offsetWidth || control.closest("[inert]")) continue;
+              assert.ok(control.offsetHeight >= 44 && control.offsetWidth >= 44, label + " small " + control.outerHTML.slice(0, 100));
+            }
+          }
+          if (page === "Calendar preferences") {
+            const picker = find("Weekend days").querySelector(".tasktime-weekend-picker");
+            assert.equal(picker.querySelectorAll("button[aria-pressed]").length, 7);
+            assert.ok(picker.offsetHeight <= 100);
+          }
+          if (page === "Time blocks") {
+            const field = doc.querySelector(".tasktime-mobile-setting textarea");
+            assert.ok(field.offsetWidth >= field.parentElement.clientWidth - 1);
+          }
+          if (page === "Day hours") {
+            const start = find("Start time"), end = find("End time");
+            assert.equal(start.getBoundingClientRect().top === end.getBoundingClientRect().top, width >= 390, "Time inputs at " + width);
+          }
+        }
+      }
+      for (const details of disclosures) {
+        details.querySelector("summary").click();
+        assert.ok(!details.open);
+      }
+      for (const [flag, on] of saved) body.classList.toggle(flag, on);
+      saved = undefined;
+      app.setting.close();
+      await wait(60);
+    }
+  } finally {
+    if (saved) for (const [flag, on] of saved) body.classList.toggle(flag, on);
+    app.setting.close();
+    Object.assign(t.data, original);
+  }
+}
+
 function checkMobileBlockLegend(t, view, day) {
   const root = view.contentEl, body = root.ownerDocument.body;
   const data = { ...t.data }, getPlan = t.getPlan, width = root.style.maxWidth;
@@ -2912,6 +3011,10 @@ module.exports = class DesktopQA extends Plugin {
       pass("Create repeat rule command writes only the requested Markdown block");
       assert.equal(plan(4).length, 0);
       assert.equal(plan(6)[1].repeat, undefined);
+      if (!journal) {
+        await checkMobileSettings(app, t, report);
+        pass("Settings index, all 15 pages and missing rules at five phone widths in light and dark");
+      }
       report("Checking compact repeat settings");
       await app.setting.open();
       await app.setting.openTabById("tasktime");
@@ -3206,6 +3309,11 @@ module.exports = class DesktopQA extends Plugin {
       appearanceBody.classList.add("is-mobile");
       try {
         await chooseLayout("lists");
+        await until(() => appearanceRow().querySelector(".tasktime-preview-disclosure"));
+        const disclosure = appearanceRow().querySelector(".tasktime-preview-disclosure");
+        assert.ok(disclosure && !disclosure.open);
+        disclosure.querySelector("summary").click();
+        await until(() => disclosure.open && activityPreview().querySelector(".tt-display-line"));
         const savedRules = t.data.activityColors, colorsOn = t.data.activityColorsEnabled;
         t.data.activityColorsEnabled = true;
         t.data.activityColors = ["health", "health/rest", "health/cardio"].map((path, index) => ({

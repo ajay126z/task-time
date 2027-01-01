@@ -204,7 +204,7 @@ export function categorySettings(plugin: TaskTimePlugin,
     const status = setting.controlEl.createSpan({ cls: "tasktime-category-status", attr: { role: "status" } });
     const controls = new Map<Draft, ReturnType<typeof categoryRow>>();
     const reordered = () => drafts.some((draft, index) => draft.original && draft !== order[index]);
-    const phone = mobileUI(list.ownerDocument);
+    const phone = mobileUI(list.ownerDocument) || setting.settingEl.classList?.contains("tasktime-mobile-setting");
     if (phone) list.addClass("tasktime-mobile-rules");
     const collapsed = new Set(drafts);
     const editing = new Set<Draft>();
@@ -480,6 +480,10 @@ export function categorySettings(plugin: TaskTimePlugin,
       };
       review = () => { void submit(true); };
       button.setButtonText("Save all").setCta().onClick(() => submit(false));
+      if (phone) {
+        const bar = setting.controlEl.createDiv({ cls: "tasktime-category-bar" });
+        bar.append(status, undo, add, button.buttonEl);
+      }
     });
   });
 }

@@ -11,7 +11,7 @@ function rows(items: SettingGroupItem[]) {
   };
 }
 
-export function repeatSettings(plugin: TaskTimePlugin, update: () => void): SettingDefinitionGroup[] {
+export function repeatSettings(plugin: TaskTimePlugin, update: () => void, mobile = false): SettingDefinitionGroup[] {
   const data = plugin.data;
   const main: SettingGroupItem[] = [];
   const options: SettingDefinitionGroup[] = [{ type: "group", heading: "Repeats", items: main }];
@@ -37,7 +37,7 @@ export function repeatSettings(plugin: TaskTimePlugin, update: () => void): Sett
     options.push({ type: "group", heading, items });
     return rows(items);
   };
-  const preference = section("Calendar and Daily Notes");
+  const preference = section(mobile ? "Previews and automation" : "Calendar and Daily Notes");
   const toggleOption = (key: "showFutureRepeats" | "autoGenerateRepeats" | "askForRepeatNote" | "generateMissedRepeats" | "generateFutureRepeats", name: string, desc: string) => {
     preference(name, desc, setting => {
       setting.addToggle(toggle => toggle.setValue(data[key]).onChange(async value => {
@@ -55,7 +55,7 @@ export function repeatSettings(plugin: TaskTimePlugin, update: () => void): Sett
   }
   toggleOption("generateFutureRepeats", "Generate repeats in new future Daily Notes",
     "Copy matching tasks and events when you create a future Daily Note. Works even with previews hidden. Existing notes stay unchanged.");
-  const setup = available ? section("Rules note") : row;
+  const setup = available || mobile ? section("Rules note") : row;
   const current = () => data.repeatsEnabled && selected === data.repeatNotePath;
   const run = async (action: () => Promise<void>) => {
     try { if (current()) await action(); }
@@ -167,7 +167,7 @@ export function repeatSettings(plugin: TaskTimePlugin, update: () => void): Sett
         await plugin.persist();
       }));
     });
-    const tool = section("Maintenance");
+    const tool = section(mobile ? "Checks and recovery" : "Maintenance");
     tool("Check repeat rules", "Check templates, generated dates and skips without changing notes.", setting => {
       setting.addButton(button => button.setButtonText("Check").onClick(() => run(async () => {
         const result = await checkRepeatNote(app.vault, resolve());

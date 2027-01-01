@@ -185,6 +185,8 @@ Day, Appearance, Blocks and Categories show local samples beside their controls.
 
 Clock labels and ticks are independent of grid lines, block duration and drag snapping. Hiding block labels keeps each tile’s accessible name and tooltip. Removing progress fills keeps the current time dot and activity tint. All appearance defaults preserve the existing planner.
 
+On mobile, the settings index pairs each page name with a short value. Week leads with the mobile day count, and Appearance omits desktop workspace options. Larger examples expand on demand. The grid and Day hours range stay visible during adjustments. Weekend buttons use two rows, and the day slice editor has its own Save button below the full-width field. The category editor keeps Add category and Save all together while the list scrolls. Long paths wrap in the expanded editor.
+
 ## Compactness and accessibility
 
 - Keep task entry in dialogs to leave more room for calendars.
@@ -201,7 +203,7 @@ TaskTime calculates recurring dates from Markdown rules. The rules note keeps sc
 
 ## Community release controls
 
-Obsidian 1.13.4 is the minimum supported version. The settings home groups 14 native pages under General, Views, Planning and Advanced. Each editable page shows its current state on the home screen and keeps related controls one level deep. Settings use named definitions so Obsidian can index their names and descriptions. Custom render callbacks retain conditional provider and priority rows and validate day hours before saving them together.
+Obsidian 1.13.4 is the minimum supported version. The settings home groups 15 native pages under General, Views, Planning and Advanced. Each editable page shows its current state on the home screen and keeps related controls one level deep. Settings use named definitions so Obsidian can index their names and descriptions. Custom render callbacks retain conditional provider and priority rows and validate day hours before saving them together.
 
 Delete and nested-item removal use Obsidian confirmation dialogs; dismissal cancels the action. Closing a planner while dragging cancels the gesture rather than saving a partial move. Disabling or updating the plugin leaves pane restoration to Obsidian.
 

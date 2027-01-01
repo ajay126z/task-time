@@ -21,10 +21,12 @@ const readOnly = { onOpen: noop, onMove: noop, onNew: noop, onBusy: noop };
 export class AppearancePreviews {
   view: import("../core/types").DisplayView | "all" = "all";
   blockPeriod: "day" | "week" | "narrow" = "day";
+  private drafts = new Map<Preview, ActivityColor>();
+  private expanded = new Set<Preview>();
   private hosts = new Map<Preview, HTMLElement>();
   constructor(private data: () => TaskTimeData) {}
 
-  clear() { this.hosts.clear(); this.view = "all"; }
+  clear() { this.hosts.clear(); this.expanded.clear(); this.drafts.clear(); this.view = "all"; }
 
   mount(key: Preview, setting: Setting) {
     setting.settingEl.addClass("tasktime-example-row");
@@ -33,6 +35,21 @@ export class AppearancePreviews {
       ?? setting.settingEl.createDiv({ cls: "tasktime-example" });
     host.className = "tasktime-example tasktime-example-" + key;
     if (key === "categories") host.addClass("tasktime-example-blocks");
+    if (setting.settingEl.hasClass("tasktime-mobile-setting") && key !== "hours" && key !== "grid") {
+      const details = setting.settingEl.querySelector<HTMLDetailsElement>(".tasktime-preview-disclosure")
+        ?? setting.settingEl.createEl("details", { cls: "tasktime-preview-disclosure" });
+      const summary = details.querySelector("summary") ?? details.createEl("summary");
+      summary.setText(key === "activity" ? "Activity preview" : key === "blocks" ? "Show example" : setting.nameEl.textContent ?? "Preview");
+      details.appendChild(host);
+      details.open = this.expanded.has(key);
+      details.ontoggle = () => {
+        if (this.hosts.get(key) !== host) return;
+        if (details.open) {
+          this.expanded.add(key);
+          this.paint(key, this.drafts.get(key));
+        } else this.expanded.delete(key);
+      };
+    }
     host.inert = true;
     this.hosts.set(key, host);
     this.paint(key);
@@ -59,6 +76,10 @@ export class AppearancePreviews {
   paint(key: Preview, draft?: ActivityColor) {
     const host = this.hosts.get(key);
     if (!host) return;
+    if (host.parentElement?.matches("details.tasktime-preview-disclosure")) {
+      if (draft) this.drafts.set(key, draft); else this.drafts.delete(key);
+      if (!host.parentElement.hasAttribute("open")) return;
+    }
     host.empty();
     const d = this.data();
     if (key === "hours") {

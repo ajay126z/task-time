@@ -1,3 +1,5 @@
+import { compactSettings } from "./mobile-settings";
+import { mobileUI } from "./mobile";
 import { timerLabels } from "./timer-labels";
 import { dateKey, parseKey } from "../domain/plan";
 import { weekStart } from "../domain/weekly";
@@ -28,6 +30,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
 
   getSettingDefinitions(): SettingDefinitionItem[] {
     const d = this.plugin.data;
+    const mobile = Platform.isMobile || mobileUI(this.containerEl?.ownerDocument);
     const previews = this.previews;
     const general: SettingDefinitionPage[] = [];
     const views: SettingDefinitionPage[] = [];
@@ -161,7 +164,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       row("Weekly Markdown preview", "Example of a new weekly section.", setting => previews.mount("weekly", setting));
     }
 
-    page(general, "Calendar preferences", () => weekdays[d.weekStartsOn] + " start", "Week start, weekends and time format");
+    page(general, "Calendar preferences", () => weekdays[d.weekStartsOn] + (mobile ? "" : " start"), "Week start, weekends and time format");
     group("Dates and times");
     row("Calendar preview", "Week order and weekend shading.", setting => previews.mount("calendar", setting));
     row("Week starts on", "First day of the planning week.", setting => {
@@ -171,6 +174,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
         }
         dd.setValue(String(d.weekStartsOn)).onChange(value => {
           d.weekStartsOn = Number(value);
+          if (mobile) this.update();
           previews.paint("calendar");
           void this.plugin.persist().catch((error: unknown) => new Notice(error instanceof Error ? error.message : String(error)));
         });
@@ -254,8 +258,8 @@ export class TaskTimeSettingTab extends PluginSettingTab {
         await this.plugin.persist();
       }));
     });
-    group(Platform.isMobile ? "Toolbar" : "Desktop workspace");
-    if (!Platform.isMobile) row("Task panel position", "Automatic places tasks on the right at 900 px or wider. Left and Right move below the calendar under 700 px. Mobile always uses the bottom.", setting => {
+    if (!mobile) group("Desktop workspace");
+    if (!mobile) row("Task panel position", "Automatic places tasks on the right at 900 px or wider. Left and Right move below the calendar under 700 px. Mobile always uses the bottom.", setting => {
       setting.addDropdown(dd => dd.addOption("auto", "Automatic").addOption("right", "Right")
         .addOption("left", "Left").addOption("bottom", "Bottom").setValue(d.desktopTaskPanel)
         .onChange(async value => {
@@ -263,7 +267,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
           await this.plugin.persist();
         }));
     });
-    row("Desktop view options", "Automatic groups view controls in the eye menu below 960 px and shows individual buttons in wider panes. Mobile always uses the dropdown.", setting => {
+    if (!mobile) row("Desktop view options", "Automatic groups view controls in the eye menu below 960 px and shows individual buttons in wider panes. Mobile always uses the dropdown.", setting => {
       setting.addDropdown(dd => dd.addOption("auto", "Automatic").addOption("buttons", "Individual buttons")
         .addOption("menu", "Dropdown menu").setValue(d.desktopViewOptions).onChange(async value => {
           d.desktopViewOptions = value === "buttons" || value === "menu" ? value : "auto";
@@ -281,18 +285,26 @@ export class TaskTimeSettingTab extends PluginSettingTab {
     });
     for (const [name, key] of [["Light mode line visibility", "gridLightVisibility"], ["Dark mode line visibility", "gridDarkVisibility"]] as const) {
       row(name, "Set to 0 to hide lines or 100 for maximum contrast. Hour lines remain stronger than minor divisions.", setting => {
-        setting.addSlider(slider => slider.setLimits(0, 100, 1).setValue(d[key]).onChange(async value => { d[key] = value; previews.paint("grid"); await this.plugin.persist(); }));
+        setting.addSlider(slider => {
+          const output = mobile ? setting.controlEl.createEl("output", { text: d[key] + "%" }) : undefined;
+          slider.setLimits(0, 100, 1).setValue(d[key]).onChange(async value => {
+            d[key] = value;
+            output?.setText(value + "%");
+            previews.paint("grid");
+            await this.plugin.persist();
+          });
+        });
       });
     }
 
-    page(views, "Day", () => d.ringHours + "-hour ring", "Clock and timeline");
+    page(views, "Day", () => d.ringHours + (mobile ? " hr" : "-hour ring"), "Clock and timeline");
     group("Clock and timeline");
     row("Clock preview", "Sample morning schedule at 09:25.", setting => previews.mount("clock", setting));
     row("Show horizontal timeline in Day", "Show the collapsible timeline beneath the Clock view.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.showDayTimeline).onChange(async value => { d.showDayTimeline = value; await this.plugin.persist(); }));
     });
     row("Clock ring", "Show separate AM/PM halves or the entire day on one ring.", setting => {
-      setting.addDropdown(dd => dd.addOption("12", "12 hours (AM/PM)").addOption("24", "24 hours (full day)").setValue(String(d.ringHours))
+      setting.addDropdown(dd => dd.addOption("12", mobile ? "12 hours" : "12 hours (AM/PM)").addOption("24", mobile ? "24 hours" : "24 hours (full day)").setValue(String(d.ringHours))
         .onChange(async value => { d.ringHours = value === "24" ? 24 : 12; previews.paint("clock"); await this.plugin.persist(); }));
     });
     row("Clock ticks", "Set the interval between tick marks independently of the timeline grid.", setting => {
@@ -314,10 +326,10 @@ export class TaskTimeSettingTab extends PluginSettingTab {
         }));
     });
 
-    page(views, "Week", () => "Desktop " + d.weekDaysShown + " · Mobile " + d.mobileWeekDaysShown, "Days shown on desktop and mobile, horizontal layout");
+    page(views, "Week", () => mobile ? (d.mobileWeekDaysShown === "workweek" ? "Workweek" : d.mobileWeekDaysShown + (d.mobileWeekDaysShown === 1 ? " day" : " days")) : "Desktop " + d.weekDaysShown + " · Mobile " + d.mobileWeekDaysShown, "Days shown on desktop and mobile, horizontal layout");
     group("Week layout");
     row("Week preview", "Visible days on desktop and mobile.", setting => previews.mount("week", setting));
-    for (const [key, label] of [["weekDaysShown", "Days shown on desktop"], ["mobileWeekDaysShown", "Days shown on mobile"]] as const) {
+    const weekDays = (key: "weekDaysShown" | "mobileWeekDaysShown", label: string) => {
       row(label, "Show consecutive days from your week start, or choose Workweek to hide your selected weekend days.", setting => {
         setting.addDropdown(dd => {
           for (const count of WEEK_DAY_COUNTS) {
@@ -331,12 +343,19 @@ export class TaskTimeSettingTab extends PluginSettingTab {
           });
         });
       });
-    }
+    };
+    if (!mobile) weekDays("weekDaysShown", "Days shown on desktop");
+    weekDays("mobileWeekDaysShown", "Days shown on mobile");
     row("Enable horizontal Week view", "Turning it off switches an active horizontal layout to Vertical.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.enableWeekHorizontal).onChange(async value => {
         d.enableWeekHorizontal = value; if (!value && d.weekLayout === "horizontal") d.weekLayout = "vertical"; await this.plugin.persist();
       }));
     });
+
+    if (mobile) {
+      group("Desktop");
+      weekDays("weekDaysShown", "Days shown on desktop");
+    }
 
     const weekLabel = (weeks: number) => weeks === 1 ? "1 week" : weeks + " weeks";
     page(views, "Cycle", () => d.cycleEnabled ? d.cyclePeriod === "weeks" ? weekLabel(d.cycleWeeks) : calendarPeriodLabels[d.cyclePeriod] : "Off",
@@ -351,12 +370,13 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       }));
     });
     if (d.cycleEnabled) {
-      row("Continuous cycle agenda", "In Tasks, scroll beyond the selected day or week through the end of the cycle.", setting => {
+      const agenda = () => row("Continuous cycle agenda", "In Tasks, scroll beyond the selected day or week through the end of the cycle.", setting => {
         setting.addToggle(toggle => toggle.setValue(d.continuousCycleAgenda).onChange(async value => {
           d.continuousCycleAgenda = value;
           await this.plugin.persist();
         }));
       });
+      if (!mobile) agenda();
       row("Planning period", "Choose a number of weeks or a calendar month, quarter or year.", setting => {
         setting.addDropdown(dd => {
           dd.addOption("weeks", "Custom weeks");
@@ -389,6 +409,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
           });
         });
       }
+      if (mobile) { group("Display"); agenda(); }
       row("Show activity dots", "Show dots below dates in Calendar and Grid. Task status markers stay visible either way.", setting => {
         setting.addToggle(toggle => toggle.setValue(d.showCycleActivityDots).onChange(async value => {
           d.showCycleActivityDots = value;
@@ -415,6 +436,8 @@ export class TaskTimeSettingTab extends PluginSettingTab {
           await this.plugin.persist();
         }));
       });
+      if (mobile && (!d.timeBlocksEnabled || !d.showCycleBlocks)) rangeRow("cycle", "Cycle calculation range");
+      if (mobile) group("Insights");
       row("Enable time insights", "Compare matching days or full cycles with an earlier period. Enable activity colors for category breakdowns.", setting => {
         setting.addToggle(toggle => toggle.setValue(d.timeInsightsEnabled).onChange(async value => {
           d.timeInsightsEnabled = value;
@@ -422,7 +445,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
         }));
       });
       // Cycle capacity and Insights still use this range without a block strip.
-      if (!d.timeBlocksEnabled || !d.showCycleBlocks) rangeRow("cycle", "Cycle calculation range");
+      if (!mobile && (!d.timeBlocksEnabled || !d.showCycleBlocks)) rangeRow("cycle", "Cycle calculation range");
     }
 
     page(views, "Blocks", () => d.blockShape, "Tile shape, spacing, density, labels and progress");
@@ -502,11 +525,12 @@ export class TaskTimeSettingTab extends PluginSettingTab {
       }));
     });
     if (d.timeBlocksEnabled) {
-      group("Block duration and calculation range");
+      if (!mobile) group("Block duration and calculation range");
       for (const [mode, label, desc] of [
         ["day", "Day", "Sets the Day strip, day slices and Blocks layout. With Off, the layout uses 10 minutes."],
         ["week", "Week", "Sets the Week strip and Blocks layout. With Off, the layout uses 60 minutes."],
       ] as const) {
+        if (mobile) group(label);
         row(`${label} blocks`, desc, setting => {
           setting.addDropdown(dd => {
             dd.addOption("0", "Off");
@@ -521,7 +545,9 @@ export class TaskTimeSettingTab extends PluginSettingTab {
         });
         if (d.dayHoursEnabled && d.blockDurations[mode]) rangeRow(mode, label + " block calculation range");
       }
-      if (d.cycleEnabled) {
+      const cycleBlocks = () => {
+        if (!d.cycleEnabled) return;
+        if (mobile) group("Cycle");
         row("Cycle blocks", "Choose the duration of each Cycle block. Off shows calendar progress instead.", setting => {
           setting.addDropdown(dd => {
             dd.addOption("0", "Off");
@@ -536,8 +562,9 @@ export class TaskTimeSettingTab extends PluginSettingTab {
           });
         });
         if (d.dayHoursEnabled && d.showCycleBlocks) rangeRow("cycle", "Cycle block calculation range");
-      }
-      if (d.blockDurations.week) group("Counting rules");
+      };
+      if (!mobile) cycleBlocks();
+      if (!mobile && d.blockDurations.week) group("Counting rules");
       if (d.blockDurations.week) row("Week block calculation scope", "Count displayed dates, all seven days or only working days in the week containing the first displayed date.", setting => {
         setting.addDropdown(dd => dd
           .addOption("displayed", "Displayed days")
@@ -548,6 +575,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
             await this.plugin.persist();
           }));
       });
+      if (mobile) cycleBlocks();
       if (d.blockDurations.day) group("Day slices");
       if (d.blockDurations.day) row("Enable day slices", "Group blocks into named parts of the day in all Day layouts.", setting => {
         setting.addToggle(toggle => toggle.setValue(d.daySlicesEnabled).onChange(async value => {
@@ -585,12 +613,14 @@ export class TaskTimeSettingTab extends PluginSettingTab {
         await this.plugin.persist();
       }));
     });
+    if (mobile) group("Synchronization");
     row("Sync activity timer across devices", "Enable on each device and include ActivityTimer.json in the TaskTime plugin folder in your vault sync. Tap Done on any synced device to stop and save there.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.activityTimerSync).onChange(async value => {
         d.activityTimerSync = value;
         await this.plugin.persist();
       }));
     });
+    if (mobile) group("Display");
     row("Open activity timer in full screen", "Show the running timer across the Obsidian window. Turn off for a compact dialog.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.activityTimerFullScreen).onChange(async value => {
         d.activityTimerFullScreen = value;
@@ -648,6 +678,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
           this.update();
         }));
     });
+    if (mobile && d.prioritiesEnabled && d.priorityFormat !== "emoji") group("Unique tags · leave blank to hide");
     if (d.prioritiesEnabled && d.priorityFormat !== "emoji") for (const priority of ["high", "medium", "low"] as const) {
       row(`${priority[0].toUpperCase()}${priority.slice(1)} priority`, "Choose a unique tag, or leave empty to hide this tag option.", setting => {
         setting.addText(text => text.setValue(d.priorityTags[priority]).onChange(async value => {
@@ -656,7 +687,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
           const duplicate = tag && Object.entries(d.priorityTags).some(([key, other]) => key !== priority && other === tag);
           setting.setDesc(invalid ? "Enter a tag starting with # and no spaces. Changes have not been saved."
             : duplicate ? "Another priority already uses this tag. Changes have not been saved."
-            : "Choose a unique tag, or leave empty to hide this tag option.");
+            : mobile ? "" : "Choose a unique tag, or leave empty to hide this tag option.");
           if (invalid || duplicate) return;
           d.priorityTags[priority] = tag; await this.plugin.persist();
         }));
@@ -667,7 +698,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
         if (!d.repeatNotePath) return "Choose note";
         if (!this.plugin.app.vault.getFileByPath(d.repeatNotePath)) return "Missing note";
         return d.autoGenerateRepeats || d.generateFutureRepeats ? "Automatic" : "Manual";
-      }, "Templates, automatic copies and recovery").push(...repeatSettings(this.plugin, () => this.update()));
+      }, "Templates, automatic copies and recovery").push(...repeatSettings(this.plugin, () => this.update(), mobile));
 
     page(advanced, "Integrations", () => d.noteSource === "journals" ? "Journals" : "Daily Notes",
       "Daily Notes, Periodic Notes, Calendar and Journals");
@@ -689,7 +720,7 @@ export class TaskTimeSettingTab extends PluginSettingTab {
     page(advanced, "Troubleshooting", () => "", "Check note sources and refresh the planner");
     group("Planner data");
     row("Active sources", "Daily · " + (d.noteSource === "journals" ? d.journalName || "Choose a journal in Integrations" : "Daily Notes / Periodic Notes")
-      + "  ·  Weekly · " + (!d.weeklyTasksEnabled ? "Off" : d.weeklyNoteSource === "journals" ? d.weeklyJournalName || "Choose a journal in Integrations" : "Periodic Notes / Calendar"), () => {});
+      + (mobile ? "\nWeekly · " : "  ·  Weekly · ") + (!d.weeklyTasksEnabled ? "Off" : d.weeklyNoteSource === "journals" ? d.weeklyJournalName || "Choose a journal in Integrations" : "Periodic Notes / Calendar"), () => {});
     row("Sync now", "Reread loaded Daily Notes and Weekly Notes without editing Markdown.", setting => {
       setting.addButton(button => button.setButtonText("Sync").onClick(async () => {
         try {
@@ -700,11 +731,13 @@ export class TaskTimeSettingTab extends PluginSettingTab {
     });
 
     for (const [name, items] of editable) items.push(resetGroup(this.plugin, name, () => this.update()));
+    if (mobile) compactSettings([...general, ...views, ...planning, ...advanced]);
+    const cls = mobile ? "tasktime-mobile-index" : undefined;
     return [
-      { type: "group", heading: "General", items: general },
-      { type: "group", heading: "Views", items: views },
-      { type: "group", heading: "Planning", items: planning },
-      { type: "group", heading: "Advanced", items: advanced },
+      { type: "group", heading: "General", items: general, cls },
+      { type: "group", heading: "Views", items: views, cls },
+      { type: "group", heading: "Planning", items: planning, cls },
+      { type: "group", heading: "Advanced", items: advanced, cls },
     ];
   }
 }

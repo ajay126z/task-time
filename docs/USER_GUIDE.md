@@ -417,7 +417,9 @@ Use the layout selector beside the view buttons to switch Day or Week layouts. T
 
 ### Appearance previews
 
-Open **Settings → TaskTime** and choose a page below. The examples use sample activities so you can adjust the appearance without opening a Daily Note. Changes apply immediately, except for activity color rules, which use **Add** or **Save**.
+Open **Settings → TaskTime** and choose a page below. The examples use sample activities so you can adjust the appearance without opening a Daily Note. On mobile, tap a preview heading to expand it. In **Blocks**, select a layout and tap **Show example**. The grid and Day hours previews stay visible. Use **Save all** for category edits, **Save day hours** for the time range and **Save slices** for day slices.
+
+On phones, the Week summary shows your mobile day count. The desktop day count is in the **Desktop** section of Week. Adjust desktop workspace options from Obsidian on desktop.
 
 | Settings page | Preview and controls |
 | --- | --- |
