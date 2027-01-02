@@ -1220,6 +1220,75 @@ module.exports = class DesktopQA extends Plugin {
         }
       } finally { Object.assign(t.data, navSettings); fixturePane.remove(); }
       pass("Keyboard navigation and stable toolbar positions from 280 to 1000 pixels");
+      report("Checking responsive Today navigation in Day, Week and Cycle");
+      {
+        const saved = { ...t.data }, css = navRoot.style.cssText, originalMode = view.mode, originalDate = view.date;
+        const mobileBefore = body.classList.contains("is-mobile");
+        try {
+          Object.assign(t.data, { cycleEnabled: true, cycleWeeks: 4, cycleAnchor: "2026-12-28", weekStartsOn: 1, weekDaysShown: 7, mobileWeekDaysShown: 7,
+            enableWeekHorizontal: true, enableMinimalBlocks: true, hideCyclePanel: true });
+          view.date = "2027-01-01";
+          for (const mobile of [true, false]) {
+            body.classList.toggle("is-mobile", mobile);
+            for (const width of mobile ? phoneWidths : [320, 492, 760, 893, 980, 1040, 1200]) {
+              navRoot.style.minWidth = navRoot.style.maxWidth = width + "px";
+              let todayX;
+              for (const [mode, layouts] of [["day", ["circle", "vertical", "blocks", "minimal"]],
+                ["week", ["vertical", "horizontal", "blocks", "list", "minimal"]],
+                ["cycle", ["weeks", "month", "quarter", "year"]]]) {
+                for (const layout of layouts) {
+                  view.mode = mode;
+                  view.minimalBlocks = layout === "minimal";
+                  if (!view.minimalBlocks) t.data[mode === "cycle" ? "cyclePeriod" : mode + "Layout"] = layout;
+                  view.refresh();
+                  const find = selector => navRoot.querySelector(selector);
+                  const today = find(".tasktime-today"), caption = find(".tasktime-date-label");
+                  const row = find(view.minimalBlocks ? ".tasktime-minimal-nav" : ".tasktime-tools-row");
+                  const tag = [mobile ? "mobile" : "desktop", width, mode, layout, caption.textContent,
+                    caption.clientWidth, caption.scrollWidth].join(" ");
+                  assert.equal(today.textContent, "Today", tag);
+                  assert.equal(find(".tasktime-date-picker").value, "2027-01-01", tag);
+                  assert.ok(caption.clientWidth > 0 && caption.scrollWidth <= caption.clientWidth + 1, tag);
+                  assert.ok(row.scrollWidth <= row.clientWidth + 1 && row.offsetHeight < 60, tag);
+                  if (!view.minimalBlocks) {
+                    const x = today.getBoundingClientRect().left;
+                    todayX ??= x;
+                    assert.ok(Math.abs(x - todayX) < 2, "Today moved " + tag);
+                  }
+                  if (mode === "day") assert.ok(caption.textContent.includes(new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(new Date(2027, 0, 1))), tag);
+                  if (mode === "week") assert.match(caption.textContent, /28.*3/, tag);
+                  if (layout === "weeks") {
+                    assert.equal(find(".tasktime-period-name").textContent, "4 weeks");
+                    assert.match(caption.textContent, /28.*24/, tag);
+                    for (const weeks of [12, 13, 26, 52]) {
+                      t.data.cycleWeeks = weeks;
+                      view.refresh();
+                      const range = find(".tasktime-date-label");
+                      const end = moment("2026-12-28").add(weeks * 7 - 1, "days").date();
+                      const description = [mobile, width, weeks, range.textContent].join(" ");
+                      assert.match(range.textContent, new RegExp("28.*" + end), description);
+                      assert.ok(range.scrollWidth <= range.clientWidth + 1, description);
+                      assert.equal(find(".tasktime-date-picker").value, "2027-01-01");
+                    }
+                    t.data.cycleWeeks = 4;
+                  }
+                  if (layout === "quarter") assert.equal(caption.textContent, "Q1 · 2027");
+                  if (layout === "year") assert.equal(caption.textContent, "2027");
+                }
+              }
+            }
+          }
+        } finally {
+          body.classList.toggle("is-mobile", mobileBefore);
+          navRoot.style.cssText = css;
+          Object.assign(t.data, saved);
+          view.minimalBlocks = false;
+          view.mode = originalMode;
+          view.date = originalDate;
+          view.refresh();
+        }
+        pass("Today alignment, weekday, date picker and cross-year ranges at phone and desktop widths");
+      }
       report("Checking Week date selection and shared list controls");
       {
         const previous = { ...t.data }, date = view.date, persist = t.persist, weekly = t.getWeeklyTasks;
@@ -1637,9 +1706,9 @@ module.exports = class DesktopQA extends Plugin {
           t.data.cycleWeeks = 6;
           view.refresh();
           assert.equal(cells().length, 42);
-          assert.equal(navRoot.querySelector(".tasktime-cycle-period").textContent, "Period");
-          assert.equal(navRoot.querySelector(".tasktime-today").textContent, "6w");
-          assert.equal(navRoot.querySelector(".tasktime-date-label").textContent, view.date);
+          assert.equal(navRoot.querySelector(".tasktime-period-name").textContent, "6 weeks");
+          assert.equal(navRoot.querySelector(".tasktime-today").textContent, "Today");
+          assert.equal(navRoot.querySelector(".tasktime-date-picker").value, view.date);
           const boundary = cells()[41].getAttribute("data-cycle-date");
           navRoot.querySelector(".tasktime-next-period").click();
           assert.equal(view.date, moment(boundary).add(1, "day").format("YYYY-MM-DD"));
@@ -1674,7 +1743,7 @@ module.exports = class DesktopQA extends Plugin {
           t.data.cyclePeriod = "year";
           view.selectDate("2036-02-29");
           assert.equal(cells().length, 366);
-          assert.equal(navRoot.querySelector(".tasktime-today").textContent, "2036");
+          assert.equal(navRoot.querySelector(".tasktime-date-label").textContent, "2036");
           t.data.cycleLayout = "calendar";
           view.refresh();
           assert.equal(navRoot.querySelectorAll(".tasktime-cycle-card").length, 12);

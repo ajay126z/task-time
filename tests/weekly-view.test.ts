@@ -3,6 +3,8 @@ vi.mock("../src/ui/planner/category-picker", () => ({ pickCategory: vi.fn() }));
 import { Menu } from "obsidian";
 import { ActivityTimer } from "../src/ui/activity-timer";
 import { paneMenuVersion, populateViewOptions } from "../src/ui/planner/visibility";
+import { updatePeriodNav } from "../src/ui/planner/period-nav";
+import { cyclePeriod } from "../src/domain/cycle";
 import { populateHeaderLayouts } from "../src/ui/planner/toolbar";
 import type { PlannerContext } from "../src/ui/planner/context";
 import * as taskDrag from "../src/ui/calendar/all-day-drag";
@@ -112,7 +114,8 @@ it.each(["day", "week"] as const)("temporarily shows Minimal Blocks in %s withou
     blockLabelMode: "icon", connectBlocks: false, showDayHeaders: mode === "week" });
   expect(options.blockSize).toBeGreaterThan(0);
   expect(options.days).toHaveLength(mode === "day" ? 1 : 3);
-  expect(root.querySelector(".tasktime-today")!.textContent.length).toBeGreaterThan(4);
+  expect(root.querySelector(".tasktime-today")!.textContent).toBe("Today");
+  expect(root.querySelector(".tasktime-date-label")!.textContent).toContain(mode === "week" ? "–" : new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(new Date(2026, 11, 9)));
   root.all().find(n => n.attrs["aria-label"] === "Exit Minimal Blocks")!.onclick!();
   expect(root.querySelector(".tasktime-toolbar")).toBeTruthy();
   const picker = () => root.querySelector(".tasktime-layout-picker")!.children.find(n => n.tag === "select")!;
@@ -634,7 +637,8 @@ it("orders layout, visibility and note controls before Add task across planner m
     expect(dateNav.children[2].attrs["aria-label"]).toBe(`Next ${mode}`);
     expect(dateNav.children[3]).toBe(dateNav.querySelector(".tasktime-action-separator"));
     expect(dateNav.children[4]).toBe(dateNav.querySelector(".tasktime-jump"));
-    expect(dateNav.querySelector(".tasktime-date-label")!.textContent).toBe("2026-12-09");
+    expect(dateNav.querySelector(".tasktime-today")!.textContent).toBe("Today");
+    expect(dateNav.querySelector(".tasktime-date-picker")!.value).toBe("2026-12-09");
     const nav = root.querySelector(".tasktime-actions")!;
     const views = root.querySelector(".tasktime-views")!;
     expect(views.children[0]).toBe(views.querySelector(".tasktime-mode-switch"));
@@ -1020,6 +1024,9 @@ it("uses the same visible dates in every Week layout and defaults Add task to a 
     expect(root.querySelectorAll(".tasktime-task-list-add").map(n => n.attrs["aria-label"])).toEqual((layout === "list" ? days : [days[0]]).map(day => "Add task for " + day));
     expect(root.querySelectorAll(".tasktime-weekend")).toHaveLength(0);
     expect(root.querySelector(".tasktime-date-picker")!.value).toBe(days[0]);
+    const fmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+    expect(root.querySelector(".tasktime-date-label")!.textContent).toBe(
+      fmt.format(new Date(2026, 11, 7)) + " – " + fmt.format(new Date(2026, 11, 11)));
     root.querySelector(".tasktime-add")!.onclick!();
     expect(plugin.openTaskFromList).toHaveBeenLastCalledWith(days[0]);
   }
@@ -1030,6 +1037,10 @@ it("uses the same visible dates in every Week layout and defaults Add task to a 
   root.all().find(n => n.attrs["aria-label"] === "Next 3 days")!.onclick!();
   expect(root.querySelector(".tasktime-date-picker")!.value).toBe("2026-12-09");
   expect(plugin.syncDays.mock.calls[0][0]).toHaveLength(7);
+  data.weekDaysShown = 1;
+  view.refresh();
+  expect(root.querySelector(".tasktime-date-label")!.textContent).toBe(
+    new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" }).format(new Date(2026, 11, 9)));
 });
 
 it("hides all-day tasks independently across Day and Week without leaving a blank vertical band", () => {
@@ -1068,8 +1079,8 @@ it("uses the shared date row for Month navigation, date jumps and returning to t
     const center = () => root.querySelector(".tasktime-today")!.textContent;
     expect(tabs().map(n => n.textContent)).toEqual(["Day", "Week", "Cycle"]);
     expect(tabs()[2].attrs["aria-pressed"]).toBe("true");
-    expect(root.querySelector(".tasktime-date-label")!.textContent).toBe("2027-01-31");
-    expect(center()).toBe(new Intl.DateTimeFormat(undefined, { month: "short" }).format(new Date(2027, 0, 31)));
+    expect(root.querySelector(".tasktime-date-label")!.textContent).toBe(new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(new Date(2027, 0, 31)));
+    expect(center()).toBe("Today");
     expect(picker().value).toBe("2027-01-31");
     click("Next month");
     expect(picker().value).toBe("2027-02-28");
@@ -1081,15 +1092,15 @@ it("uses the shared date row for Month navigation, date jumps and returning to t
     root.querySelector(".tasktime-today")!.onclick!();
     expect(picker().value).toBe("2026-12-14");
     tabs()[1].onclick!();
-    expect(center()).toBe("W51");
+    expect(center()).toBe("Today");
     click("Next week");
-    expect(center()).toBe("W52");
+    expect(center()).toBe("Today");
     expect(picker().value).toBe("2026-12-21");
     tabs()[0].onclick!();
     const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" });
-    expect(center()).toBe(weekday.format(new Date(2026, 11, 21)));
+    expect(root.querySelector(".tasktime-date-label")!.textContent).toContain(weekday.format(new Date(2026, 11, 21)));
     click("Previous day");
-    expect(center()).toBe(weekday.format(new Date(2026, 11, 20)));
+    expect(root.querySelector(".tasktime-date-label")!.textContent).toContain(weekday.format(new Date(2026, 11, 20)));
     expect(picker().value).toBe("2026-12-20");
     click("Next day");
     expect(picker().value).toBe("2026-12-21");
@@ -2014,7 +2025,7 @@ it("changes Cycle presets once, keeps the anchor and restores the chosen length 
   expect(configuration(data)).toMatchObject({ cycleWeeks: 6, cyclePeriod: "quarter", cycleAnchor: "2026-12-07" });
   choose("Calendar year");
   expect(cells()).toHaveLength(365);
-  expect(root.querySelector(".tasktime-today")!.textContent).toBe("2026");
+  expect(root.querySelector(".tasktime-date-label")!.textContent).toBe("2026");
   choose("52 weeks");
   expect(cells()).toHaveLength(364);
   expect(root.querySelector(".tasktime-cycle-grid")!.attrs["data-density"]).toBe("dense");
@@ -2110,10 +2121,33 @@ it("remembers the Cycle layout and preserves the selected day when switching via
   expect(plugin.syncDays).toHaveBeenCalledOnce();
 });
 
+it("preserves both endpoints of a cross-year cycle and the selected date as the toolbar narrows", () => {
+  const { root, data } = cycleFixture({ cyclePeriod: "weeks", cycleWeeks: 4, cycleAnchor: "2026-12-28", weekStartsOn: 1 });
+  const period = cyclePeriod("2027-01-01", data);
+  const label = root.querySelector(".tasktime-date-label")!;
+  const picker = root.querySelector(".tasktime-date-picker")!;
+  const full = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
+  const short = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+  const start = new Date(2026, 11, 28), end = new Date(2027, 0, 24);
+  const range = full.formatRange(start, end);
+  const compact = short.format(start) + " – " + short.format(end);
+  Object.defineProperty(label, "scrollWidth", { get: () => label.textContent === range ? 180 : label.textContent === compact ? 120 : 90 });
+  for (const [width, caption] of [[200, range], [130, compact], [95, short.formatRange(start, end).replace(/\s*–\s*/u, "–")], [200, range]] as const) {
+    label.clientWidth = width;
+    updatePeriodNav(root as unknown as HTMLElement, "2027-01-01", "cycle", period, "weeks");
+    expect(label.textContent).toBe(caption);
+    expect(picker.value).toBe("2027-01-01");
+    expect(picker.attrs["aria-label"]).toContain(range);
+  }
+  updatePeriodNav(root as unknown as HTMLElement, "2027-01-15", "cycle", period, "weeks");
+  expect(label.textContent).toBe(range);
+  expect(picker.value).toBe("2027-01-15");
+});
+
 it("uses the shared date controls in Cycle and keeps the period menu separate", () => {
   const { root, data, view } = cycleFixture();
-  expect(root.querySelector(".tasktime-today")!.textContent).toBe("12w");
-  expect(root.querySelector(".tasktime-date-label")!.textContent).toBe("2026-12-09");
+  expect(root.querySelector(".tasktime-period-name")!.textContent).toBe("12 weeks");
+  expect(root.querySelector(".tasktime-date-label")!.textContent).toContain("2026");
   const picker = root.querySelector(".tasktime-date-picker")!;
   picker.value = "2027-04-03";
   picker.onchange!();
@@ -2121,9 +2155,9 @@ it("uses the shared date controls in Cycle and keeps the period menu separate", 
   expect(root.querySelector(".tasktime-cycle-open")!.attrs["aria-label"]).toBe("Open day");
   data.cyclePeriod = "quarter";
   view.refresh();
-  expect(root.querySelector(".tasktime-today")!.textContent).toBe("Q2");
+  expect(root.querySelector(".tasktime-date-label")!.textContent).toBe("Q2 · 2027");
   root.querySelector(".tasktime-next-period")!.onclick!();
-  expect(root.querySelector(".tasktime-date-label")!.textContent).toBe("2027-07-01");
+  expect(root.querySelector(".tasktime-date-label")!.textContent).toBe("Q3 · 2027");
   expect(root.querySelector(".tasktime-cycle-period")).toBeTruthy();
   root.querySelector(".tasktime-today")!.onclick!();
   expect(root.querySelector(".tasktime-today")!.attrs["aria-current"]).toBe("date");
@@ -2689,12 +2723,12 @@ it.each(["grid", "calendar"])("preserves monthly navigation and shows daily free
     date("2026-12-09").onkeydown!({ key: "ArrowRight", preventDefault() {}, stopPropagation() {} });
     expect(date("2026-12-10").attrs["aria-pressed"]).toBe("true");
     view.showPlanner("next");
-    expect(root.querySelector(".tasktime-date-label")!.textContent).toBe("2027-01-10");
+    expect(root.querySelector(".tasktime-date-picker")!.value).toBe("2027-01-10");
     data.cycleRange = "full-day";
     view.refresh();
     expect(root.querySelector(".tasktime-hours-toggle")).toBeNull();
     date("2027-01-01").onkeydown!({ key: "ArrowLeft", preventDefault() {}, stopPropagation() {} });
-    expect(root.querySelector(".tasktime-date-label")!.textContent).toBe("2026-12-31");
+    expect(root.querySelector(".tasktime-date-picker")!.value).toBe("2026-12-31");
   } finally { vi.useRealTimers(); }
 });
 
@@ -2832,7 +2866,12 @@ it.each(["vertical", "horizontal", "blocks", "minimal"] as const)("opens one dat
   const grid = () => vi.mocked(drawWeek).mock.lastCall![1];
   const click = (label: string) => root.all().find(n => n.attrs["aria-label"] === label)!.onclick!();
   view.refresh();
+  const caption = () => root.querySelector(".tasktime-date-label")!.textContent;
+  const initial = caption();
+  const fmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+  expect(initial).toBe(fmt.format(new Date(2027, 0, 3)) + " – " + fmt.format(new Date(2027, 0, 5)));
   grid().onOpenDay(days[1]);
+  expect(caption()).toBe(initial);
   expect(grid()).toMatchObject({ days, taskDay: days[1] });
   expect(grid().weekTasks).toMatchObject({ number: 53, selected: false });
   grid().weekTasks!.open();

@@ -5,24 +5,63 @@ import { mobileUI } from "../mobile";
 import { weekStep } from "./week-display";
 import { setIcon } from "obsidian";
 import { addDays, dateKey, parseKey } from "../../domain/plan";
-import { weekNumber } from "../../domain/weekly";
 import { shiftMonth } from "../calendar/month";
+import type { TaskTimeData } from "../../core/types";
 import type { PlannerContext } from "./context";
 import { iconButton, plannerTooltip } from "./icon-button";
 
 type NavContext = Pick<PlannerContext, "displayedDays" | "date" | "mode" | "plugin" | "selectDate" | "focusNow" | "weekScroll" | "contentEl">;
 const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: "short" });
-const monthFormat = new Intl.DateTimeFormat(undefined, { month: "short" });
+const dateFormat = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
+const shortDate = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+const numericDate = new Intl.DateTimeFormat(undefined, { month: "numeric", day: "numeric" });
+const monthFormat = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" });
+const shortMonth = new Intl.DateTimeFormat(undefined, { month: "short", year: "numeric" });
 
-export function updatePeriodNav(root: HTMLElement, date: string, mode: NavContext["mode"], first: number, cycleLabel?: string) {
+/** Fit the visible caption only. The native picker always targets the exact selected date. */
+export function updatePeriodNav(root: HTMLElement, date: string, mode: NavContext["mode"],
+  period?: { start: string; end: string; label?: string }, kind?: TaskTimeData["cyclePeriod"]) {
   const value = parseKey(date);
-  const center = root.querySelector<HTMLElement>(".tasktime-today");
-  if (center) center.textContent = cycleLabel ?? (mode === "day" ? weekdayFormat.format(value)
-    : mode === "week" ? `W${String(weekNumber(date, first).week).padStart(2, "0")}` : monthFormat.format(value));
-  const label = root.querySelector<HTMLElement>(".tasktime-date-label");
-  if (label) label.textContent = date;
   const picker = root.querySelector<HTMLInputElement>(".tasktime-date-picker");
-  if (picker) picker.value = date;
+  const label = root.querySelector<HTMLElement>(".tasktime-date-label");
+  if (!picker || !label) return;
+  picker.value = date;
+  const selected = dateFormat.format(value);
+  let captions = [selected, date];
+  const range = period && (mode === "week" || kind === "weeks");
+  let detail = "";
+  if (range) {
+    const start = parseKey(period.start), end = parseKey(period.end);
+    detail = dateFormat.formatRange(start, end);
+    const compact = shortDate.format(start) + " – " + shortDate.format(end);
+    captions = mode === "week" ? [compact] : [detail, compact];
+    captions.push(shortDate.formatRange(start, end).replace(/\s*–\s*/u, "–"),
+      numericDate.format(start) + "–" + numericDate.format(end));
+  } else if (period && kind === "month") {
+    captions = [monthFormat.format(value), shortMonth.format(value), date.slice(0, 7)];
+  } else if (period?.label && kind === "quarter") {
+    captions = [period.label + " · " + date.slice(0, 4)];
+  } else if (period && kind === "year") {
+    captions = [date.slice(0, 4)];
+  } else if (mode === "day") {
+    const weekday = weekdayFormat.format(value) + " ";
+    captions = [weekday + selected, weekday + shortDate.format(value)];
+  }
+  if (period) detail = (detail || captions[0]) + " · Selected " + selected;
+  else detail = captions[0];
+  picker.setAttribute("aria-label", "Jump to date · " + detail);
+  picker.title = detail;
+  const symbol = root.querySelector<HTMLElement>(".tasktime-date-symbol");
+  if (symbol) symbol.hidden = false;
+  for (const caption of captions) {
+    label.textContent = caption;
+    if (!label.clientWidth || label.scrollWidth <= label.clientWidth) break;
+    // Prefer readable endpoints over a decorative icon in a crowded toolbar.
+    if (symbol && range && (mode === "week" || caption !== captions[0])) {
+      symbol.hidden = true;
+      if (label.scrollWidth <= label.clientWidth) break;
+    }
+  }
 }
 
 /** Toolbar arrows, touch swipes and hotkeys use the same displayed-page boundary. */
@@ -53,6 +92,7 @@ export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: s
   const label = isToday && mode === "day" ? "Return to the current time" : "Return to today";
   const center = nav.createEl("button", { cls: "tasktime-today", attr: { "aria-label": label } });
   center.setAttribute("data-tt-nav", "today");
+  center.textContent = "Today";
   const today = dateKey(new Date());
   const current = cycle ? cycle.days.includes(today) : mode === "week" ? context.displayedDays.includes(today)
     : isToday;
@@ -77,20 +117,11 @@ export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: s
     if (event.key === "Home") center.click();
     else move(event.key === "ArrowLeft" ? -1 : 1);
   };
-  if (minimal) {
-    const days = context.displayedDays;
-    const short = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
-    center.textContent = mode === "week" && days.length > 1
-      ? short.format(parseKey(days[0])) + " – " + short.format(parseKey(days[days.length - 1]))
-      : weekdayFormat.format(parseKey(anchor)) + ", " + short.format(parseKey(anchor));
-    center.setAttribute("aria-label", center.textContent + " · " + label);
-    return;
-  }
-  nav.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
+  if (!minimal) nav.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
   const jump = nav.createDiv({ cls: "tasktime-jump" });
   setIcon(jump.createSpan({ cls: "tasktime-date-symbol", attr: { "aria-hidden": "true" } }), "calendar-days");
   jump.createSpan({ cls: "tasktime-date-label", attr: { "aria-hidden": "true" } });
-  plannerTooltip(jump, "Jump to date");
+
   const picker = jump.createEl("input", { cls: "tasktime-date-picker", attr: { type: "date", "aria-label": "Jump to date" } });
   picker.onchange = () => {
     if (/^\d{4}-\d{2}-\d{2}$/.test(picker.value) && dateKey(parseKey(picker.value)) === picker.value) {
@@ -98,10 +129,11 @@ export function renderPeriodNav(context: NavContext, tools: HTMLElement, date: s
       else context.selectDate(picker.value);
     }
   };
-  updatePeriodNav(nav, anchor, mode, context.plugin.data.weekStartsOn, cycle?.label);
   if (cycle) {
     nav.addClass("tasktime-cycle-nav");
-    center.setAttribute("aria-label", cycle.label + " · Return to today");
     renderCyclePeriodMenu(context, tools);
   }
+  const days = mode === "week" ? context.displayedDays : [];
+  const week = days.length > 1 ? { start: days[0], end: days[days.length - 1] } : undefined;
+  return () => updatePeriodNav(nav, anchor, mode, cycle ?? week, cycle ? context.plugin.data.cyclePeriod : undefined);
 }

@@ -28,12 +28,13 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
   if (context.minimalBlocks) {
     const bar = root.createDiv({ cls: "tasktime-minimal-nav" });
     exitScreen(bar);
-    renderPeriodNav(context, bar, context.date, isToday, true);
+    const fitDate = renderPeriodNav(context, bar, context.date, isToday, true);
     const exit = iconButton(bar, "maximize-2", "Exit Minimal Blocks", () => {
       context.minimalBlocks = false;
       context.render();
     });
     exit.setAttribute("data-tt-nav", "layout");
+    fitDate();
     return;
   }
   const toolbar = root.createDiv({ cls: "tasktime-toolbar" });
@@ -62,8 +63,9 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
   }
 
   const tools = toolbar.createDiv({ cls: "tasktime-nav tasktime-tools-row", attr: { role: "group", "aria-label": context.mode === "cycle" ? "Date and period" : "Date and zoom" } });
-  renderPeriodNav(context, tools, selectedDate, isToday);
+  const fitDate = renderPeriodNav(context, tools, selectedDate, isToday);
   if (hasTimeline) renderZoom(context, tools);
+  fitDate();
 }
 
 function renderZoom(context: ToolbarContext, tools: HTMLElement) {

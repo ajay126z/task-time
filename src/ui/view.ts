@@ -490,7 +490,7 @@ export class TaskTimeView extends ItemView {
           drawCycleAgenda(lower, upper, context, period.days, today, nowMin, agendaOffset, day => {
             this.date = this.renderedDate = day;
             display.lastClick = undefined;
-            updatePeriodNav(root, day, "cycle", this.plugin.data.weekStartsOn, period.label);
+            updatePeriodNav(root, day, "cycle", period, this.plugin.data.cyclePeriod);
           });
         } else {
           if (continuous) {

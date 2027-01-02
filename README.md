@@ -36,7 +36,7 @@ TaskTime verifies both notes when a move reports a write error. If the outcome i
 
 ### Upgrading from 0.7.x
 
-**Breaking change for Month users.** The standalone Month tab has moved to **Cycle → Period → Calendar month**. Choose **Tasks** for the agenda or **Overview** for totals. TaskTime imports saved Month preferences automatically. If Cycle is missing, enable it in **Settings → TaskTime → Cycle**. [Read the upgrade guide](docs/USER_GUIDE.md#upgrading-to-100).
+**Breaking change for Month users.** The standalone Month tab has moved to **Cycle → period menu → Calendar month**. Choose **Tasks** for the agenda or **Overview** for totals. TaskTime imports saved Month preferences automatically. If Cycle is missing, enable it in **Settings → TaskTime → Cycle**. [Read the upgrade guide](docs/USER_GUIDE.md#upgrading-to-100).
 
 - Plan a month, quarter, year or 1–52 weeks. Select a date or week to switch between its schedule and its category totals.
 - Group categories under a parent, then use **Quick Add → Customize** to keep your most-used shortcuts within reach.
@@ -72,7 +72,7 @@ Prefer to start on the calendar? Drag across free time from 09:00 to 11:00 to se
 
 ### Cycle · Calendar
 
-For a monthly agenda, choose **Cycle → Period → Calendar month** and switch to **Tasks**. Select a date or week number to see its tasks. Enable **Settings → TaskTime → Cycle → Continuous cycle agenda** to scroll through the rest of the month. Existing Month hotkeys open this period in Cycle.
+For a monthly agenda, choose **Cycle → period menu → Calendar month** and switch to **Tasks**. Select a date or week number to see its tasks. Enable **Settings → TaskTime → Cycle → Continuous cycle agenda** to scroll through the rest of the month. Existing Month hotkeys open this period in Cycle.
 
 ![Cycle Calendar with category dots under the dates and the May 14 schedule beside the calendar](docs/images/cycle-calendar.png)
 

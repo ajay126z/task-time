@@ -14597,12 +14597,15 @@ function renderCyclePeriodMenu(context, tools) {
   const data = context.plugin.data;
   const weeksMode = data.cyclePeriod === "weeks";
   const mobile = mobileUI(tools.ownerDocument);
-  const trigger = tools.createEl("button", { cls: "tasktime-cycle-period", text: "Period", attr: {
+  const name = weeksMode ? weekLabel(data.cycleWeeks) : { month: "Month", quarter: "Quarter", year: "Year", weeks: "" }[data.cyclePeriod];
+  const trigger = tools.createEl("button", { cls: "tasktime-cycle-period", attr: {
     "aria-label": "Planning period \xB7 " + (data.cyclePeriod === "weeks" ? weekLabel(data.cycleWeeks) : calendarPeriodLabels[data.cyclePeriod]),
     "aria-haspopup": "menu",
     "aria-expanded": "false",
     "data-tt-nav": "period"
   } });
+  trigger.createSpan({ cls: "tasktime-period-name", text: name });
+  trigger.createSpan({ cls: "tasktime-period-short", text: weeksMode ? data.cycleWeeks + "w" : name === "Quarter" ? "Qtr" : name });
   const populate = (menu) => {
     for (const weeks of presets3) menu.addItem((item) => item.setTitle(weekLabel(weeks)).setChecked(weeksMode && weeks === data.cycleWeeks).onClick(oncePerOpening(() => changePeriod(context, weeks))));
     menu.addSeparator();
@@ -14635,15 +14638,54 @@ function shiftMonth(date, offset) {
 
 // src/ui/planner/period-nav.ts
 var weekdayFormat = new Intl.DateTimeFormat(void 0, { weekday: "short" });
-var monthFormat = new Intl.DateTimeFormat(void 0, { month: "short" });
-function updatePeriodNav(root, date, mode, first, cycleLabel) {
+var dateFormat = new Intl.DateTimeFormat(void 0, { day: "numeric", month: "short", year: "numeric" });
+var shortDate2 = new Intl.DateTimeFormat(void 0, { day: "numeric", month: "short" });
+var numericDate = new Intl.DateTimeFormat(void 0, { month: "numeric", day: "numeric" });
+var monthFormat = new Intl.DateTimeFormat(void 0, { month: "long", year: "numeric" });
+var shortMonth = new Intl.DateTimeFormat(void 0, { month: "short", year: "numeric" });
+function updatePeriodNav(root, date, mode, period, kind) {
   const value = parseKey(date);
-  const center = root.querySelector(".tasktime-today");
-  if (center) center.textContent = cycleLabel != null ? cycleLabel : mode === "day" ? weekdayFormat.format(value) : mode === "week" ? `W${String(weekNumber(date, first).week).padStart(2, "0")}` : monthFormat.format(value);
-  const label = root.querySelector(".tasktime-date-label");
-  if (label) label.textContent = date;
   const picker = root.querySelector(".tasktime-date-picker");
-  if (picker) picker.value = date;
+  const label = root.querySelector(".tasktime-date-label");
+  if (!picker || !label) return;
+  picker.value = date;
+  const selected2 = dateFormat.format(value);
+  let captions = [selected2, date];
+  const range3 = period && (mode === "week" || kind === "weeks");
+  let detail = "";
+  if (range3) {
+    const start = parseKey(period.start), end = parseKey(period.end);
+    detail = dateFormat.formatRange(start, end);
+    const compact = shortDate2.format(start) + " \u2013 " + shortDate2.format(end);
+    captions = mode === "week" ? [compact] : [detail, compact];
+    captions.push(
+      shortDate2.formatRange(start, end).replace(/\s*–\s*/u, "\u2013"),
+      numericDate.format(start) + "\u2013" + numericDate.format(end)
+    );
+  } else if (period && kind === "month") {
+    captions = [monthFormat.format(value), shortMonth.format(value), date.slice(0, 7)];
+  } else if ((period == null ? void 0 : period.label) && kind === "quarter") {
+    captions = [period.label + " \xB7 " + date.slice(0, 4)];
+  } else if (period && kind === "year") {
+    captions = [date.slice(0, 4)];
+  } else if (mode === "day") {
+    const weekday4 = weekdayFormat.format(value) + " ";
+    captions = [weekday4 + selected2, weekday4 + shortDate2.format(value)];
+  }
+  if (period) detail = (detail || captions[0]) + " \xB7 Selected " + selected2;
+  else detail = captions[0];
+  picker.setAttribute("aria-label", "Jump to date \xB7 " + detail);
+  picker.title = detail;
+  const symbol = root.querySelector(".tasktime-date-symbol");
+  if (symbol) symbol.hidden = false;
+  for (const caption of captions) {
+    label.textContent = caption;
+    if (!label.clientWidth || label.scrollWidth <= label.clientWidth) break;
+    if (symbol && range3 && (mode === "week" || caption !== captions[0])) {
+      symbol.hidden = true;
+      if (label.scrollWidth <= label.clientWidth) break;
+    }
+  }
 }
 function movePeriod(context, step) {
   const { mode, date } = context;
@@ -14671,6 +14713,7 @@ function renderPeriodNav(context, tools, date, isToday, minimal = false) {
   const label = isToday && mode === "day" ? "Return to the current time" : "Return to today";
   const center = nav.createEl("button", { cls: "tasktime-today", attr: { "aria-label": label } });
   center.setAttribute("data-tt-nav", "today");
+  center.textContent = "Today";
   const today = dateKey(/* @__PURE__ */ new Date());
   const current = cycle2 ? cycle2.days.includes(today) : mode === "week" ? context.displayedDays.includes(today) : isToday;
   if (current) center.setAttribute("aria-current", "date");
@@ -14694,18 +14737,10 @@ function renderPeriodNav(context, tools, date, isToday, minimal = false) {
     if (event.key === "Home") center.click();
     else move(event.key === "ArrowLeft" ? -1 : 1);
   };
-  if (minimal) {
-    const days = context.displayedDays;
-    const short6 = new Intl.DateTimeFormat(void 0, { day: "numeric", month: "short" });
-    center.textContent = mode === "week" && days.length > 1 ? short6.format(parseKey(days[0])) + " \u2013 " + short6.format(parseKey(days[days.length - 1])) : weekdayFormat.format(parseKey(anchor)) + ", " + short6.format(parseKey(anchor));
-    center.setAttribute("aria-label", center.textContent + " \xB7 " + label);
-    return;
-  }
-  nav.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
+  if (!minimal) nav.createSpan({ cls: "tasktime-action-separator", attr: { "aria-hidden": "true" } });
   const jump = nav.createDiv({ cls: "tasktime-jump" });
   (0, import_obsidian35.setIcon)(jump.createSpan({ cls: "tasktime-date-symbol", attr: { "aria-hidden": "true" } }), "calendar-days");
   jump.createSpan({ cls: "tasktime-date-label", attr: { "aria-hidden": "true" } });
-  plannerTooltip(jump, "Jump to date");
   const picker = jump.createEl("input", { cls: "tasktime-date-picker", attr: { type: "date", "aria-label": "Jump to date" } });
   picker.onchange = () => {
     if (/^\d{4}-\d{2}-\d{2}$/.test(picker.value) && dateKey(parseKey(picker.value)) === picker.value) {
@@ -14713,12 +14748,13 @@ function renderPeriodNav(context, tools, date, isToday, minimal = false) {
       else context.selectDate(picker.value);
     }
   };
-  updatePeriodNav(nav, anchor, mode, context.plugin.data.weekStartsOn, cycle2 == null ? void 0 : cycle2.label);
   if (cycle2) {
     nav.addClass("tasktime-cycle-nav");
-    center.setAttribute("aria-label", cycle2.label + " \xB7 Return to today");
     renderCyclePeriodMenu(context, tools);
   }
+  const days = mode === "week" ? context.displayedDays : [];
+  const week = days.length > 1 ? { start: days[0], end: days[days.length - 1] } : void 0;
+  return () => updatePeriodNav(nav, anchor, mode, cycle2 != null ? cycle2 : week, cycle2 ? context.plugin.data.cyclePeriod : void 0);
 }
 
 // src/ui/planner/visibility.ts
@@ -14936,12 +14972,13 @@ function renderPlannerToolbar(context, root, isToday, useHeader = false) {
   if (context.minimalBlocks) {
     const bar = root.createDiv({ cls: "tasktime-minimal-nav" });
     exitScreen(bar);
-    renderPeriodNav(context, bar, context.date, isToday, true);
+    const fitDate2 = renderPeriodNav(context, bar, context.date, isToday, true);
     const exit = iconButton(bar, "maximize-2", "Exit Minimal Blocks", () => {
       context.minimalBlocks = false;
       context.render();
     });
     exit.setAttribute("data-tt-nav", "layout");
+    fitDate2();
     return;
   }
   const toolbar = root.createDiv({ cls: "tasktime-toolbar" });
@@ -14968,8 +15005,9 @@ function renderPlannerToolbar(context, root, isToday, useHeader = false) {
     }
   }
   const tools = toolbar.createDiv({ cls: "tasktime-nav tasktime-tools-row", attr: { role: "group", "aria-label": context.mode === "cycle" ? "Date and period" : "Date and zoom" } });
-  renderPeriodNav(context, tools, selectedDate, isToday);
+  const fitDate = renderPeriodNav(context, tools, selectedDate, isToday);
   if (hasTimeline) renderZoom(context, tools);
+  fitDate();
 }
 function renderZoom(context, tools) {
   const zoomTools = tools.createDiv({ cls: "tasktime-nav tasktime-zoom-controls", attr: { role: "group", "aria-label": "Schedule zoom" } });
@@ -16496,7 +16534,7 @@ var TaskTimeView = class extends import_obsidian38.ItemView {
           drawCycleAgenda(lower, upper2, context, period.days, today, nowMin, agendaOffset, (day) => {
             this.date = this.renderedDate = day;
             display.lastClick = void 0;
-            updatePeriodNav(root, day, "cycle", this.plugin.data.weekStartsOn, period.label);
+            updatePeriodNav(root, day, "cycle", period, this.plugin.data.cyclePeriod);
           });
         } else {
           if (continuous) {

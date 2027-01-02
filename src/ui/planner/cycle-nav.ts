@@ -56,10 +56,14 @@ export function renderCyclePeriodMenu(context: Context, tools: HTMLElement) {
   const data = context.plugin.data;
   const weeksMode = data.cyclePeriod === "weeks";
   const mobile = mobileUI(tools.ownerDocument);
-  const trigger = tools.createEl("button", { cls: "tasktime-cycle-period", text: "Period", attr: {
+  const name = weeksMode ? weekLabel(data.cycleWeeks) :
+    { month: "Month", quarter: "Quarter", year: "Year", weeks: "" }[data.cyclePeriod];
+  const trigger = tools.createEl("button", { cls: "tasktime-cycle-period", attr: {
     "aria-label": "Planning period · " + (data.cyclePeriod === "weeks" ? weekLabel(data.cycleWeeks) : calendarPeriodLabels[data.cyclePeriod]),
     "aria-haspopup": "menu", "aria-expanded": "false", "data-tt-nav": "period",
   } });
+  trigger.createSpan({ cls: "tasktime-period-name", text: name });
+  trigger.createSpan({ cls: "tasktime-period-short", text: weeksMode ? data.cycleWeeks + "w" : name === "Quarter" ? "Qtr" : name });
   const populate = (menu: Menu) => {
     for (const weeks of presets) menu.addItem(item => item.setTitle(weekLabel(weeks))
       .setChecked(weeksMode && weeks === data.cycleWeeks).onClick(oncePerOpening(() => changePeriod(context, weeks))));

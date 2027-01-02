@@ -36,7 +36,7 @@ If you skipped 1.2, review the category migration below before updating older ta
 
 These steps also apply if you upgrade directly from 0.7.x to 1.3.0. The [activity timer](#activity-timer) and cross-device timer sync are off by default.
 
-The standalone **Month** tab is gone. To open a familiar monthly agenda, choose **Cycle → Period → Calendar month**, select the **Calendar** layout and switch to **Tasks**. Select a date for its entries or a week number for the week. The task panel holds the titles and drag handles. Switch to **Overview** to inspect totals for the same selection.
+The standalone **Month** tab is gone. To open a familiar monthly agenda, choose **Cycle → period menu → Calendar month**, select the **Calendar** layout and switch to **Tasks**. Select a date for its entries or a week number for the week. The task panel holds the titles and drag handles. Switch to **Overview** to inspect totals for the same selection.
 
 | Previously | In 1.0.0 |
 | --- | --- |
@@ -291,7 +291,7 @@ On desktop, the segmented **Day**, **Week** and optional **Cycle** buttons stay 
 
 **Keyboard navigation** works when the corresponding controls have focus. Tab to a view button and press **Left** or **Right** to switch views. **Home** selects Day and **End** selects the last enabled view. On the previous, current or next period button, press **Left** or **Right** to move by a period and **Home** to return to today. The date input keeps its native editing keys.
 
-Use the **Day**, **Week** and optional **Cycle** buttons to switch views. The arrows move one day in Day and one full period in Cycle. In Week they move by the number of days shown, except that Workweek moves by a full week. Click the center button (**Mon**, **W51** or **Dec**, for example) to return to today. The date picker beside the arrows shows `YYYY-MM-DD`. The default week begins on Monday. Change it under **Settings → TaskTime → Week → Week starts on**. Click it to jump to a different date.
+Use the **Day**, **Week** and optional **Cycle** buttons to switch views. The arrows move one day in Day and one full period in Cycle. In Week they move by the number of days shown, except that Workweek moves by a full week. Choose **Today** between the arrows to return to the current date. It is highlighted when today is visible. Select the adjacent date or range to jump to a date. Day includes the weekday. Week shows the first and last displayed dates, or a single date for a one-day page. Selecting a day’s tasks keeps the same range. The default week begins on Monday. Change it under **Settings → TaskTime → Week → Week starts on**.
 
 ### Reading the calendar
 
@@ -448,7 +448,7 @@ Choose **None** under **Activity labels** to hide names and symbols. You can sti
 
 ### Blocks layout
 
-Minimal Blocks is off by default. Turn on **Settings → TaskTime → Blocks → Enable Minimal Blocks**, then choose **Minimal Blocks** from the Day or Week layout selector for a compact grid with time labels and category icons. Each interval stays separate even when connected blocks are enabled. Week keeps its day headers. Use the arrows to browse, tap the date to return to today, or use the expand icon to restore the full planner. This mode is temporary and applies only to the current pane. Your saved layout, task lists and other display preferences stay intact. Tap or drag on free blocks to plan time and select an activity to see its details.
+Minimal Blocks is off by default. Turn on **Settings → TaskTime → Blocks → Enable Minimal Blocks**, then choose **Minimal Blocks** from the Day or Week layout selector for a compact grid with time labels and category icons. Each interval stays separate even when connected blocks are enabled. Week keeps its day headers. Use the arrows to browse, tap **Today** to return to the current date, or use the expand icon to restore the full planner. This mode is temporary and applies only to the current pane. Your saved layout, task lists and other display preferences stay intact. Tap or drag on free blocks to plan time and select an activity to see its details.
 
 Choose **Blocks** in the Day or Week layout selector, or run **TaskTime: Open Day: Blocks** or **TaskTime: Open Week: Blocks** from the command palette.
 
@@ -680,8 +680,8 @@ Turn on **Settings → TaskTime → Cycle → Enable Cycle view**. Fresh install
 - **Calendar month** runs from the first through the last date of the selected month. Use Grid to compare weeks or Calendar to see a single month card. The arrows keep the same day of the month when possible and stop at the last day of a shorter month. Both layouts show only the selected month, using four to six rows. Blank spaces before and after the month cannot receive drops. Time Insights can compare matching counted days or whole calendar months.
 - **Calendar quarter** shows January–March, April–June, July–September or October–December. Blank cells before and after the quarter are outside the period. Only dates in the quarter count.
 - **Calendar year** covers January 1 through December 31, including February 29 in leap years. A 52-week cycle always covers 364 days. Use Calendar for all twelve months or Grid to compare weeks, including partial weeks at both ends.
-- Open **Period** beside the date picker to choose 2, 4, 6, 8, 12, 13, 26 or 52 weeks, **Custom…** for any length from 1 to 52 weeks, **Calendar month**, **Calendar quarter** or **Calendar year**. **Set cycle start date…** switches to weeks and anchors the first week to your chosen date.
-- Use the arrows to move one period at a time. The center button shows the cycle length (such as **12w**), abbreviated month, calendar quarter (such as **Q1**) or year. Press it to show today's plan. Use the **YYYY-MM-DD** picker to jump to a date. Expand the time strip to see the full date range. On mobile you can swipe the navigation bar. With a navigation button focused, use Left or Right to change periods and Home to return to today.
+- Open the period button beside the date picker (for example, **4 weeks** or **Month**) to choose 2, 4, 6, 8, 12, 13, 26 or 52 weeks, **Custom…** for any length from 1 to 52 weeks, **Calendar month**, **Calendar quarter** or **Calendar year**. **Set cycle start date…** switches to weeks and anchors the first week to your chosen date.
+- Use the arrows to move one period at a time. Choose **Today** to return to the current period. The date picker shows the calendar month, quarter or year. For custom weeks it shows both the start and end dates, using shorter labels in narrow panes. Tap the label to pick an exact date. Expand the time strip to see the full date range. On mobile you can swipe the navigation bar. With a navigation button focused, use Left or Right to change periods and Home to return to today.
 - Week labels count rows within the period by default. Enable **Calendar week numbers** to use calendar numbering instead. **Hide week numbers in Cycle** removes the week column in both layouts. With the column hidden, use the week picker in Tasks when viewing a week.
 
 ### Choose a Cycle layout
@@ -717,7 +717,7 @@ Choose **Overview** or **Tasks** just below the time strip. In Grid, the visuali
 
 **Overview** shows scheduled and available time, category distribution when enabled, and completed and remaining checkboxes. The change in scheduled time compares the selected day or full week with its immediate predecessor inside the same cycle. A selected weekend date still shows its own schedule when excluded from cycle totals. Use **Time insights** to compare whole cycles.
 
-In **Tasks**, tap a date for that day’s activities or a week number for the week’s tasks. For a longer list, enable **Settings → TaskTime → Cycle → Continuous cycle agenda**. It is off by default. When enabled, tapping a date jumps to its heading in the continuous agenda. Scrolling highlights the date in the calendar. Tapping a week number shows that week’s collapsible lists and optional weekly note, followed by later dates through the end of the period. Turn the setting off to limit the panel to the selected day or week. The **Period** menu beside the date picker changes cycle length.
+In **Tasks**, tap a date for that day’s activities or a week number for the week’s tasks. For a longer list, enable **Settings → TaskTime → Cycle → Continuous cycle agenda**. It is off by default. When enabled, tapping a date jumps to its heading in the continuous agenda. Scrolling highlights the date in the calendar. Tapping a week number shows that week’s collapsible lists and optional weekly note, followed by later dates through the end of the period. Turn the setting off to limit the panel to the selected day or week. The period menu beside the date picker changes cycle length.
 
 Drag onto another day’s All-day section to remove the time, even across weeks. Double-click a week number to open Week view.
 
@@ -765,7 +765,7 @@ Under **Settings → TaskTime → Week**, set **Days shown on desktop** and **Da
 
 These preferences apply to both Week calendars and the Week task lists. The arrows move by the selected number of days. For example, a three-day page showing Monday–Wednesday advances to Thursday–Saturday, then Sunday–Tuesday. The previous arrow reverses the same steps. Seven-day and Workweek views move by a full week.
 
-In a one- to six-day view, the date picker sets the first displayed date. Use the week number to start at today. When a page spans a week boundary, the week number, Weekly Tasks and Open weekly note refer to the first displayed date. For example, on a Sunday–Tuesday page with a Monday week start, **Plan…** offers only Sunday. Use the task dialog or drop onto another date’s list heading to move a daily entry across the week boundary. Time-grid moves stay in the source week.
+In a one- to six-day view, the date picker sets the first displayed date. Choose **Today** to start the page at today. When a page spans a week boundary, the week number, Weekly Tasks and Open weekly note refer to the first displayed date. For example, on a Sunday–Tuesday page with a Monday week start, **Plan…** offers only Sunday. Use the task dialog or drop onto another date’s list heading to move a daily entry across the week boundary. Time-grid moves stay in the source week.
 
 ### Weekend days
 
@@ -802,7 +802,7 @@ Moving and resizing existing activities uses five-minute steps on the Clock. Day
 
 Hover over a free arc to preview a new task’s start and end, then click to open the dialog. Dragging a block or its edges updates the center with the proposed times. Use Tab to focus an arc and Enter or Space to edit a task or add one at the start of a free interval.
 
-All Day layouts show the date once, beside the abbreviated weekday. Click the time at the upper left of the clock to jump to now. On other dates this button reads **Now**. It returns to today, selects the current AM/PM half, and reveals the timeline. In Day Vertical, click the abbreviated weekday to return to today and center the current time. The clock defaults to 10-minute ticks with longer half-hour and hour marks. Adjust **Clock ticks** and **Clock numbers** in [Day view settings](#appearance-previews). Use **Settings → TaskTime → Day → Show horizontal timeline in Day** to hide the timeline, or **Settings → TaskTime → Week → Enable horizontal Week view** to remove that layout. Both are enabled by default. Turning off Week Horizontal switches it to Vertical. Hover over or focus a Clock or horizontal task for a styled popup with its name, time, priority (when enabled), completion, subtasks, and bullets. Long lists show the first ten items with a remaining count; open the task for the full list.
+All Day layouts show the date once, beside the abbreviated weekday. Click the time at the upper left of the clock to jump to now. On other dates this button reads **Now**. It returns to today, selects the current AM/PM half, and reveals the timeline. In Day Vertical, click **Today** to return to today and center the current time. The clock defaults to 10-minute ticks with longer half-hour and hour marks. Adjust **Clock ticks** and **Clock numbers** in [Day view settings](#appearance-previews). Use **Settings → TaskTime → Day → Show horizontal timeline in Day** to hide the timeline, or **Settings → TaskTime → Week → Enable horizontal Week view** to remove that layout. Both are enabled by default. Turning off Week Horizontal switches it to Vertical. Hover over or focus a Clock or horizontal task for a styled popup with its name, time, priority (when enabled), completion, subtasks, and bullets. Long lists show the first ten items with a remaining count; open the task for the full list.
 
 Timed tasks whose end time has passed, including tasks on previous dates, appear faded in calendar blocks and task lists. Current and future tasks keep their normal emphasis. All-day tasks are not faded based on time. This is display-only; notes and completion status are unchanged.
 
