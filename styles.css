@@ -1986,7 +1986,7 @@ body.is-mobile.is-phone.has-native-chrome:not(.is-sidebar-web-view):not(.has-nat
 
 /* Searchable, read-only appearance samples share the planner's renderers. */
 .setting-item.tasktime-example-row { flex-wrap: wrap; gap: 8px; }
-.tasktime-example-row:not(.tasktime-block-preview-row) > .setting-item-control { display: none; }
+.tasktime-folding-preview:not(.tasktime-block-preview-row) > .setting-item-control { display: none; }
 .tasktime-example-row.tasktime-block-preview-row > .setting-item-info { flex: 1 1 180px; }
 .tasktime-example-row > .setting-item-info { flex: 1 0 100%; }
 .tasktime-example { flex: 1 0 100%; min-width: 0; max-width: 100%; pointer-events: none; }
@@ -3543,7 +3543,7 @@ text.tt-clock-symbol { text-anchor: middle; dominant-baseline: central; font-siz
 .is-mobile .tasktime-mobile-setting :is(input:not([type="range"]), select, textarea) {
   font-size: 16px; scroll-margin-block: 72px;
 }
-.is-mobile .tasktime-mobile-setting > .setting-item-control:has(> textarea) {
+.is-mobile .tasktime-mobile-setting > .setting-item-control.tasktime-textarea {
   display: grid; grid-template-columns: minmax(0, 1fr); width: 100%;
 }
 .is-mobile .tasktime-mobile-setting .setting-item-control > textarea { width: 100%; resize: vertical; }
@@ -3551,7 +3551,7 @@ text.tt-clock-symbol { text-anchor: middle; dominant-baseline: central; font-siz
   display: grid; width: 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
 }
 .is-mobile .tasktime-weekend-picker button { padding: 0; width: 100%; }
-.is-mobile .tasktime-mobile-setting:has(.tasktime-preview-disclosure):not(.tasktime-block-preview-row) > .setting-item-info,
+.is-mobile .tasktime-mobile-setting.tasktime-folding-preview:not(.tasktime-block-preview-row) > .setting-item-info,
 .is-mobile .tasktime-mobile-setting.tasktime-block-preview-row .setting-item-description { display: none; }
 .is-mobile .tasktime-mobile-setting.tasktime-example-row { display: grid; grid-template-columns: minmax(0, 1fr); }
 .is-mobile .tasktime-mobile-setting .tasktime-preview-disclosure {
@@ -3561,19 +3561,19 @@ text.tt-clock-symbol { text-anchor: middle; dominant-baseline: central; font-siz
   min-height: 44px; line-height: 1.4; padding-block: 11px; color: var(--text-accent); cursor: pointer;
 }
 .is-mobile .tasktime-preview-disclosure .tasktime-example-clock .tasktime-dial { width: min(100%, 164px); }
-.is-mobile .tasktime-mobile-setting:has(.tasktime-preview-disclosure):not(.tasktime-block-preview-row) { padding-block: 2px; }
-.is-mobile .tasktime-mobile-setting > .setting-item-control:has(> input[type="range"]) {
+.is-mobile .tasktime-mobile-setting.tasktime-folding-preview:not(.tasktime-block-preview-row) { padding-block: 2px; }
+.is-mobile .tasktime-mobile-setting > .setting-item-control.tasktime-slider {
   min-height: 44px; align-items: center;
 }
 .is-mobile .tasktime-mobile-setting > .setting-item-control > input[type="range"] { flex: 1; min-width: 0; }
-.is-mobile .tasktime-mobile-setting:has(> .setting-item-control > input[type="time"]) {
+.is-mobile .tasktime-mobile-setting.tasktime-time-row {
   display: flex; flex-direction: column; align-items: stretch;
 }
-.is-mobile .tasktime-mobile-setting:has(> .setting-item-control > input[type="time"]) > * { width: 100%; }
-.is-mobile .setting-items:has(> .tasktime-mobile-setting > .setting-item-control > input[type="time"]) {
-  display: grid; column-gap: 6px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 172px), 1fr));
+.is-mobile .tasktime-mobile-setting.tasktime-time-row > * { width: 100%; }
+.is-mobile .setting-items.tasktime-time-group {
+  display: grid; gap: 0 6px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 172px), 1fr));
 }
-.is-mobile .setting-items:has(> .tasktime-mobile-setting > .setting-item-control > input[type="time"]) > :not(:has(> .setting-item-control > input[type="time"])) {
+.is-mobile .setting-items.tasktime-time-group > :not(.tasktime-time-row) {
   grid-column: 1 / -1;
 }
 .is-mobile .tasktime-mobile-setting input[type="time"] { width: 100%; }
@@ -3588,7 +3588,7 @@ text.tt-clock-symbol { text-anchor: middle; dominant-baseline: central; font-siz
 .is-mobile .tasktime-category-bar button[hidden], .is-mobile .tasktime-category-status:empty { display: none; }
 .is-mobile .tasktime-category-bar .tasktime-category-status { flex-basis: 100%; overflow-wrap: anywhere; }
 /* Reserve one disclosure column throughout a tree. Flat lists can use it for names. */
-.is-mobile .tasktime-mobile-rules:not(:has(.is-subcategory)) .tasktime-category-fold.is-placeholder { display: none; }
+.is-mobile .tasktime-mobile-rules:not(.tasktime-nested-rules) .tasktime-category-fold.is-placeholder { display: none; }
 .is-mobile .tasktime-mobile-rules .tasktime-color-rule.is-subcategory {
   margin-inline-start: calc(clamp(7px, 3cqi, 16px) * var(--tt-level, 1));
 }
@@ -3626,7 +3626,7 @@ text.tt-clock-symbol { text-anchor: middle; dominant-baseline: central; font-siz
   white-space: normal; overflow-wrap: anywhere; max-width: 100%; flex-basis: 100%;
 }
 .is-mobile .tasktime-mobile-rules .tasktime-category-field input { min-width: 0; }
-.is-mobile .tasktime-mobile-setting > .setting-item-control:has(> .checkbox-container) {
+.is-mobile .tasktime-mobile-setting > .setting-item-control.tasktime-toggle {
   flex: 0 0 44px; min-height: 44px; align-items: center;
 }
 .is-mobile .tasktime-mobile-setting .checkbox-container { position: relative; }
@@ -3724,7 +3724,7 @@ text.tt-clock-symbol { text-anchor: middle; dominant-baseline: central; font-siz
 .is-mobile .tasktime-view .tasktime-pills button.tasktime-icon-button { min-width: 36px; height: 40px; }
 .is-mobile .tasktime-day-calendar .tasktime-pill-name { line-height: 40px; }
 @container tt-calendar (min-width: 630px) {
-  .tasktime-day-calendar .tasktime-pills:has(.tasktime-card + .tasktime-card) {
+  .tasktime-day-calendar .tasktime-pills.tasktime-with-next {
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px;
   }
 }
@@ -3773,7 +3773,7 @@ text.tt-clock-symbol { text-anchor: middle; dominant-baseline: central; font-siz
   .tasktime-view .tasktime-cycle-head { gap: 4px; }
   .tasktime-view .tasktime-cycle-head select.tasktime-cycle-metric { flex: 1 1 0; min-width: 0; }
   .is-mobile .tasktime-view .tasktime-cycle-head select.tasktime-cycle-metric,
-  .tasktime-view .tasktime-cycle-head:has(.tasktime-cycle-mode-insights) select.tasktime-cycle-metric { order: 2; flex: 1 0 100%; width: 100%; }
+  .tasktime-view .tasktime-cycle-head.tasktime-with-insights select.tasktime-cycle-metric { order: 2; flex: 1 0 100%; width: 100%; }
   .tasktime-view .tasktime-cycle-head .tasktime-cycle-views button { padding-inline: 4px; font-size: var(--tt-caption); }
   .tasktime-view .tasktime-cycle-calculations select { flex: 1 0 100%; }
 }
@@ -3804,9 +3804,9 @@ text.tt-clock-symbol { text-anchor: middle; dominant-baseline: central; font-siz
 /* Keep the search origin steady when filtering removes rows. */
 .is-mobile .tasktime-sheet-host .modal.tasktime-paint-modal { height: 100%; }
 .is-mobile .tasktime-paint-modal .modal-content,
-.is-mobile .tasktime-editor:has(.tasktime-category-options) { overflow-anchor: none; }
-.is-mobile .tasktime-sheet-host .modal.tasktime-sheet:has(.tasktime-category-options) { height: 100%; }
-.is-mobile .tasktime-sheet-host:has(.tasktime-category-options) {
+.is-mobile .tasktime-category-open .tasktime-editor { overflow-anchor: none; }
+.is-mobile .tasktime-sheet-host.tasktime-category-open .modal.tasktime-sheet { height: 100%; }
+.is-mobile .tasktime-sheet-host.tasktime-category-open {
   align-items: flex-start; padding-top: max(6px, env(safe-area-inset-top, 0px));
 }
 .is-mobile .tasktime-category-options .tasktime-category-results {

@@ -36,6 +36,7 @@ export class AppearancePreviews {
     host.className = "tasktime-example tasktime-example-" + key;
     if (key === "categories") host.addClass("tasktime-example-blocks");
     if (setting.settingEl.hasClass("tasktime-mobile-setting") && key !== "hours" && key !== "grid") {
+      setting.settingEl.addClass("tasktime-folding-preview");
       const details = setting.settingEl.querySelector<HTMLDetailsElement>(".tasktime-preview-disclosure")
         ?? setting.settingEl.createEl("details", { cls: "tasktime-preview-disclosure" });
       const summary = details.querySelector("summary") ?? details.createEl("summary");

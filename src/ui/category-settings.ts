@@ -223,6 +223,7 @@ export function categorySettings(plugin: TaskTimePlugin,
         if (!groups.has(item.parent)) groups.set(item.parent, []);
         groups.get(item.parent)!.push(item);
       }
+      if (phone) list.toggleClass("tasktime-nested-rules", groups.size > 0);
       for (const item of drafts) {
         const buttons = controls.get(item)!;
         const nested = groups.get(item) ?? [];

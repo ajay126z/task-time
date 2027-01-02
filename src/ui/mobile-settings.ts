@@ -130,6 +130,14 @@ export function compactSettings(pages: SettingDefinitionPage[]) {
           setting.settingEl.addClass("tasktime-mobile-setting");
           if (inline.has(item.name)) setting.settingEl.addClass("tasktime-inline-choice");
           const cleanup = render(setting, parent);
+          const { controlEl, settingEl } = setting;
+          if (controlEl?.querySelector?.(":scope > textarea")) controlEl.addClass("tasktime-textarea");
+          if (controlEl?.querySelector?.(':scope > input[type="range"]')) controlEl.addClass("tasktime-slider");
+          if (controlEl?.querySelector?.(":scope > .checkbox-container")) controlEl.addClass("tasktime-toggle");
+          if (controlEl?.querySelector?.(':scope > input[type="time"]')) {
+            settingEl.addClass("tasktime-time-row");
+            settingEl.parentElement?.addClass("tasktime-time-group");
+          }
           if (!setting.settingEl.querySelector?.("input:not([type=checkbox], [type=range]), textarea")
             && !setting.settingEl.classList?.contains("tasktime-category-editor")) return cleanup;
           const detach = followKeyboard(setting.settingEl);

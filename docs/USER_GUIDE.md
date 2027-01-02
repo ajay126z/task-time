@@ -4,9 +4,24 @@ Plan timed and all-day activities in Day, Week and Cycle. Daily Notes and option
 
 This standalone TaskTime plugin uses the `tasktime` plugin ID and `.obsidian/plugins/tasktime/` folder. Its default Daily Note heading is `TaskTime`; choose any existing heading in settings to read tasks from your current notes.
 
-**[New in 1.5.0](releases/1.5.0.md)** · [Activity timer](#activity-timer) · [Mobile controls](#find-the-controls) · [Touch gestures](#move-resize-and-schedule) · [Blocks layout](#blocks-layout) · [Category icons](#category-icons) · [Task status](#task-status-indicators) · [Focus mode](#focus-mode)
+**[New in 1.6.0](releases/1.6.0.md)** · [Activity timer](#activity-timer) · [Mobile controls](#find-the-controls) · [Touch gestures](#move-resize-and-schedule) · [Blocks layout](#blocks-layout) · [Category icons](#category-icons) · [Task status](#task-status-indicators) · [Focus mode](#focus-mode)
 
 [Time strip](#day-week-and-cycle-progress) · [Duplicate and undo](#duplicate-and-undo) · [Appearance previews](#appearance-previews) · [Drag to select a duration](#drag-to-select-a-duration) · [Choose your weekend](#weekend-days) · [Set exact day hours](#day-hours) · [Understand partial blocks](#partial-blocks) · [Privacy and network access](#privacy-and-network-access)
+
+## Upgrading to 1.6.0
+
+**Daily and weekly notes now share one note source.** If you previously chose different providers, TaskTime keeps your daily source and applies it to Weekly Tasks. Both journal names are remembered. TaskTime leaves existing Markdown files in place.
+
+Before adding weekly tasks, open **Settings → TaskTime → Integrations → Note source**. If you already used matching providers, you can keep your current settings.
+
+| Your daily source | Where TaskTime looks for weekly tasks |
+| --- | --- |
+| Daily Notes / Periodic Notes | Weekly notes configured in Periodic Notes or Calendar |
+| Journals | The selected Weekly journal. Check that its week starts on the same day as TaskTime. |
+
+If a week looks empty after upgrading, open its original note in the vault and check the source before recreating any tasks. Switching providers changes both the daily and weekly schedules. TaskTime does not automatically transfer entries between providers.
+
+Use **Today** to return to the current period. In Week, tap a date for that day’s tasks or the calendar week number for grouped tasks. In Cycle, use **Insights** beside **Overview** and **Tasks** when Time Insights is enabled.
 
 ## Upgrading to 1.5.0
 

@@ -51,8 +51,10 @@ export function renderCategories(editor: HTMLElement, rules: ActivityColor[], sh
     return { button, rule };
   }) : [];
   let selected: ActivityColor | undefined;
+  const sheet = () => host.closest?.(".tasktime-sheet-host");
   let panel: HTMLElement | undefined;
   const close = () => {
+    sheet()?.removeClass("tasktime-category-open");
     panel?.remove();
     panel = undefined;
     trigger.setAttribute("aria-expanded", "false");
@@ -64,6 +66,7 @@ export function renderCategories(editor: HTMLElement, rules: ActivityColor[], sh
     trigger.setAttribute("aria-expanded", "true");
     const picker = host.createDiv({ cls: "tasktime-category-options" });
     panel = picker;
+    sheet()?.addClass("tasktime-category-open");
     const search = picker.createEl("input", { type: "search", placeholder: "Find category",
       attr: { "aria-label": "Find category" } });
     const results = picker.createDiv({ cls: "tasktime-category-results" });

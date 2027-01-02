@@ -57,6 +57,7 @@ export function drawCycleTabs(controls: HTMLElement, context: PlannerContext, di
     };
   }
   const existing = views.querySelector<HTMLButtonElement>(".tasktime-cycle-mode-insights");
+  controls.classList.toggle("tasktime-with-insights", !!(data.timeInsightsEnabled && insights));
   if (data.timeInsightsEnabled && insights) {
     const button = existing ?? views.createEl("button", { cls: "tasktime-cycle-mode-insights", text: "Insights",
       attr: { "aria-label": "Time insights", "data-tt-nav": "cycle-insights" } });

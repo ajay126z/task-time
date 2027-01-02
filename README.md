@@ -2,13 +2,22 @@
 
 Plan a day, a week or a longer cycle from your Daily Notes. Drag a task onto the calendar to give it a time, resize it when plans change, or move it back to **All-day**. TaskTime updates the Markdown in your vault.
 
-[Install](#install-or-update) · [User guide](docs/USER_GUIDE.md) · [What’s new in 1.5.0](docs/releases/1.5.0.md) · [Latest release](https://github.com/ajay126z/task-time/releases/latest)
+[Install](#install-or-update) · [User guide](docs/USER_GUIDE.md) · [What’s new in 1.6.0](docs/releases/1.6.0.md) · [Latest release](https://github.com/ajay126z/task-time/releases/latest)
 
 ![Week in Vertical layout with five days of color-coded activities and 20 hours available](docs/images/week-vertical.png)
 
 *Week view with Workweek, day hours and category colors enabled. Requires Obsidian 1.13.4 or later on desktop or mobile.*
 
-## What’s new in 1.5.0
+## What’s new in 1.6.0
+
+**Daily and weekly notes now share one source.** If you used different providers, TaskTime keeps your daily provider for both. Weekly tasks from the previous source may no longer appear in the planner. The original notes stay in your vault. Review **Settings → TaskTime → Integrations → Note source** before adding weekly tasks. [Read the upgrade guide](docs/USER_GUIDE.md#upgrading-to-160).
+
+- **Day** lets you position Now and Next and choose which layouts show it.
+- **Week** opens a day’s tasks from its date or grouped tasks from the calendar week number. The calendar stays visible.
+- **Cycle** keeps your selection as you switch between Overview, Tasks and optional Insights.
+- **Mobile** keeps search results steady in Quick Add and brings related actions together in the menu.
+
+### Highlights from 1.5.0
 
 **Quick Add and Paint share favorites.** Star your most-used categories in [Quick Add → Customize](docs/USER_GUIDE.md#quick-add-visibility-and-order). Search by name, path or tag, or browse the category tree to find the rest. Choose whether Quick Add opens with focus on Name or Category search.
 
@@ -86,7 +95,7 @@ Switch to **Overview** and choose **Grid → Compare categories → Weekly distr
 
 On a [phone](docs/USER_GUIDE.md#cycle-on-a-phone), Calendar keeps the month and weekday labels visible while you scroll. Tap a date or week number and switch between **Overview** and **Tasks** to inspect the same selection.
 
-Open **TaskTime: Open weekly planner in main pane** for a full tab. The ribbon opens the sidebar. On a phone, swipe the date bar to navigate. In the main pane, tap the grid in the header to change layouts. In the sidebar, full screen or a pane with a hidden header, use the layout and eye buttons in the planner.
+Open **TaskTime: Open weekly planner in main pane** for a full tab. The ribbon opens the sidebar. On a phone, swipe the date bar to navigate. In the main pane, tap the current layout icon in the header to change layouts. In the sidebar, full screen or a pane with a hidden header, use the layout and eye buttons in the planner.
 
 Select **Tasks** beside zoom in Day, or a date or week number in Week, to plan alongside the calendar. In Day, choose **Now and Next** from the view menu to show today’s summary in the current layout. Drag the divider to resize the panel or drag a task onto a free time. Cycle uses the same layout for its agenda. Choose the panel position in **Settings → TaskTime → Appearance**. Click the zoom percentage to choose a preset.
 

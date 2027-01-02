@@ -103,6 +103,7 @@ export class PlannerTaskLists {
     };
     row("Now", current, `${formatDuration(remaining)} left`);
     if (collapsed || nowOnly) return;
+    box.addClass("tasktime-with-next");
     if (next) {
       row("Next", next, formatClock(next.start, plugin.data.clockFormat));
       return;

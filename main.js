@@ -5751,8 +5751,14 @@ function renderCategories(editor, rules, shortcuts, choose) {
     return { button, rule };
   }) : [];
   let selected2;
+  const sheet = () => {
+    var _a;
+    return (_a = host.closest) == null ? void 0 : _a.call(host, ".tasktime-sheet-host");
+  };
   let panel;
   const close = () => {
+    var _a;
+    (_a = sheet()) == null ? void 0 : _a.removeClass("tasktime-category-open");
     panel == null ? void 0 : panel.remove();
     panel = void 0;
     trigger.setAttribute("aria-expanded", "false");
@@ -5762,11 +5768,12 @@ function renderCategories(editor, rules, shortcuts, choose) {
   };
   const expanded = /* @__PURE__ */ new Set();
   trigger.onclick = () => {
-    var _a;
+    var _a, _b;
     if (panel) return close();
     trigger.setAttribute("aria-expanded", "true");
     const picker = host.createDiv({ cls: "tasktime-category-options" });
     panel = picker;
+    (_a = sheet()) == null ? void 0 : _a.addClass("tasktime-category-open");
     const search = picker.createEl("input", {
       type: "search",
       placeholder: "Find category",
@@ -5775,7 +5782,7 @@ function renderCategories(editor, rules, shortcuts, choose) {
     const results = picker.createDiv({ cls: "tasktime-category-results" });
     const empty = picker.createDiv({ cls: "tasktime-hint", text: "No matching categories", attr: { role: "status" } });
     const option = (rule, container = results) => {
-      var _a2, _b;
+      var _a2, _b2;
       const name = rule ? path(rule) : "None";
       const button = container.createEl("button", { type: "button", attr: {
         "aria-label": name,
@@ -5784,7 +5791,7 @@ function renderCategories(editor, rules, shortcuts, choose) {
       } });
       if (rule) {
         button.style.setProperty("--tt-tint", rule.color);
-        button.toggleClass("is-child", !!((_b = parents.get(rule)) == null ? void 0 : _b.length));
+        button.toggleClass("is-child", !!((_b2 = parents.get(rule)) == null ? void 0 : _b2.length));
         if (!addCategoryIcon(button, rule.icon)) button.createSpan({ cls: "tasktime-category-dot" });
       } else (0, import_obsidian15.setIcon)(button.createSpan(), "circle-slash");
       button.createSpan({ text: rule ? categoryLabel(rule) : name });
@@ -5857,7 +5864,7 @@ function renderCategories(editor, rules, shortcuts, choose) {
       results.prepend(empty);
     } else search.focus({ preventScroll: true });
     picker.scrollIntoView({ block: "nearest" });
-    (_a = results.querySelector('[aria-pressed="true"]')) == null ? void 0 : _a.scrollIntoView({ block: "nearest" });
+    (_b = results.querySelector('[aria-pressed="true"]')) == null ? void 0 : _b.scrollIntoView({ block: "nearest" });
   };
   host.addEventListener("focusout", (e) => {
     if (panel && e.relatedTarget && !host.contains(e.relatedTarget)) close();
@@ -6768,11 +6775,19 @@ function compactSettings(pages) {
         }
         const render = item.render;
         item.render = (setting, parent) => {
-          var _a2, _b2, _c2;
+          var _a2, _b2, _c2, _d, _e, _f, _g, _h;
           setting.settingEl.addClass("tasktime-mobile-setting");
           if (inline.has(item.name)) setting.settingEl.addClass("tasktime-inline-choice");
           const cleanup = render(setting, parent);
-          if (!((_b2 = (_a2 = setting.settingEl).querySelector) == null ? void 0 : _b2.call(_a2, "input:not([type=checkbox], [type=range]), textarea")) && !((_c2 = setting.settingEl.classList) == null ? void 0 : _c2.contains("tasktime-category-editor"))) return cleanup;
+          const { controlEl, settingEl } = setting;
+          if ((_a2 = controlEl == null ? void 0 : controlEl.querySelector) == null ? void 0 : _a2.call(controlEl, ":scope > textarea")) controlEl.addClass("tasktime-textarea");
+          if ((_b2 = controlEl == null ? void 0 : controlEl.querySelector) == null ? void 0 : _b2.call(controlEl, ':scope > input[type="range"]')) controlEl.addClass("tasktime-slider");
+          if ((_c2 = controlEl == null ? void 0 : controlEl.querySelector) == null ? void 0 : _c2.call(controlEl, ":scope > .checkbox-container")) controlEl.addClass("tasktime-toggle");
+          if ((_d = controlEl == null ? void 0 : controlEl.querySelector) == null ? void 0 : _d.call(controlEl, ':scope > input[type="time"]')) {
+            settingEl.addClass("tasktime-time-row");
+            (_e = settingEl.parentElement) == null ? void 0 : _e.addClass("tasktime-time-group");
+          }
+          if (!((_g = (_f = setting.settingEl).querySelector) == null ? void 0 : _g.call(_f, "input:not([type=checkbox], [type=range]), textarea")) && !((_h = setting.settingEl.classList) == null ? void 0 : _h.contains("tasktime-category-editor"))) return cleanup;
           const detach = followKeyboard(setting.settingEl);
           return () => {
             detach();
@@ -9831,6 +9846,7 @@ var AppearancePreviews = class {
     host.className = "tasktime-example tasktime-example-" + key2;
     if (key2 === "categories") host.addClass("tasktime-example-blocks");
     if (setting.settingEl.hasClass("tasktime-mobile-setting") && key2 !== "hours" && key2 !== "grid") {
+      setting.settingEl.addClass("tasktime-folding-preview");
       const details = (_b = setting.settingEl.querySelector(".tasktime-preview-disclosure")) != null ? _b : setting.settingEl.createEl("details", { cls: "tasktime-preview-disclosure" });
       const summary = (_c = details.querySelector("summary")) != null ? _c : details.createEl("summary");
       summary.setText(key2 === "activity" ? "Activity preview" : key2 === "blocks" ? "Show example" : (_d = setting.nameEl.textContent) != null ? _d : "Preview");
@@ -10621,6 +10637,7 @@ function categorySettings(plugin, row, save, refreshSettings, preview) {
         if (!groups.has(item.parent)) groups.set(item.parent, []);
         groups.get(item.parent).push(item);
       }
+      if (phone) list2.toggleClass("tasktime-nested-rules", groups.size > 0);
       for (const item of drafts) {
         const buttons = controls.get(item);
         const nested = (_a2 = groups.get(item)) != null ? _a2 : [];
@@ -14384,6 +14401,7 @@ var PlannerTaskLists = class {
     };
     row("Now", current, `${formatDuration(remaining)} left`);
     if (collapsed || nowOnly) return;
+    box.addClass("tasktime-with-next");
     if (next) {
       row("Next", next, formatClock(next.start, plugin.data.clockFormat));
       return;
@@ -15959,6 +15977,7 @@ function drawCycleTabs(controls, context, display) {
     };
   }
   const existing = views.querySelector(".tasktime-cycle-mode-insights");
+  controls.classList.toggle("tasktime-with-insights", !!(data.timeInsightsEnabled && insights));
   if (data.timeInsightsEnabled && insights) {
     const button = existing != null ? existing : views.createEl("button", {
       cls: "tasktime-cycle-mode-insights",

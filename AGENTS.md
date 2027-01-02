@@ -31,6 +31,11 @@ TaskTime plans tasks and events in Obsidian across Day, Week and optional Cycle.
 - Validate timed writes in integer minutes from midnight, at least 10 minutes long and ending by midnight. The reader also accepts shorter ranges. Reject scheduling conflicts, including hidden entries and repeat previews. Preserve existing overlaps.
 - Categories use a root tag and one to five levels (default two). Preserve deeper paths and roll up minutes to the nearest visible ancestor when the limit drops. Preview path changes before rewriting TaskTime entries and repeat templates. Preserve unrelated text.
 
+## CSS compatibility
+
+- Avoid `:has()` in stylesheets. Set explicit classes in the renderer and update them when UI state changes.
+- Avoid browser features that Obsidian CSS lint flags as unexpected or partially supported. Use supported alternatives such as `gap: 0 6px` for horizontal grid spacing. Check stylesheet changes for compatibility warnings before release.
+
 ## UI invariants
 
 - Day offers Clock (`circle`, also the fallback for old horizontal settings), Vertical and Blocks. Week offers Vertical, Horizontal, Blocks and Tasks list. Optional Minimal Blocks works in Day and Week. Cycle offers Calendar and Grid.
