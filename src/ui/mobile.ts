@@ -5,8 +5,19 @@ export function mobileUI(doc?: Document) {
   return !!doc?.body?.classList?.contains?.("is-mobile");
 }
 
+/** Keep filtering local to the form, including when the keyboard overlays the planner. */
+export function pinSearch(form: HTMLElement, page: HTMLElement, search: HTMLInputElement) {
+  const reveal = () => {
+    const padding = parseFloat(form.ownerDocument.defaultView!.getComputedStyle(form).paddingTop);
+    form.scrollTop += page.getBoundingClientRect().top - form.getBoundingClientRect().top - padding;
+  };
+  search.addEventListener("focus", reveal);
+  search.addEventListener("input", reveal);
+  return reveal;
+}
+
 /** Keep one form and one set of actions. Only the presentation changes on phones. */
-export function presentTaskSheet(modal: Modal, actions: HTMLElement) {
+export function presentTaskSheet(modal: Modal, actions: HTMLElement, localScroll = false) {
   const { modalEl, containerEl, contentEl } = modal;
   const viewport = contentEl.ownerDocument.defaultView?.visualViewport;
   containerEl.addClass("tasktime-sheet-host");
@@ -18,7 +29,7 @@ export function presentTaskSheet(modal: Modal, actions: HTMLElement) {
     containerEl.style.setProperty("--tt-viewport", viewport.height + "px");
     containerEl.style.setProperty("--tt-viewport-top", viewport.offsetTop + "px");
     const input = contentEl.ownerDocument.activeElement;
-    if (input && contentEl.contains(input)) input.scrollIntoView({ block: "nearest" });
+    if (!localScroll && input && contentEl.contains(input) && !input.closest(".tasktime-category-options")) input.scrollIntoView({ block: "nearest" });
   };
   fit();
   viewport?.addEventListener("resize", fit);

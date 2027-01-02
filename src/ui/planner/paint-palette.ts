@@ -71,7 +71,8 @@ function paintPicker(plugin: PlannerContext["plugin"], rules: ActivityColor[], e
   if (mobile) {
     const actions = root.createDiv();
     actions.createEl("button", { text: "Cancel" }).onclick = () => modal.close();
-    modal.onClose = presentTaskSheet(modal, actions);
+    modal.containerEl.addClass("tasktime-mobile-quick");
+    modal.onClose = presentTaskSheet(modal, actions, true);
   }
   modal.open();
   initial.focus({ preventScroll: true });

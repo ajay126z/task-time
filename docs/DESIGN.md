@@ -19,6 +19,7 @@ TaskTime provides a compact calendar over tasks that remain readable and editabl
 
 - Use one proportional strip for Cycle, week and day overviews. Keep durations and shares aligned. Show the date range once and explain excluded days only when applicable.
 - Adapt to the panel width. Keep compact durations in narrow panes and full durations in wide panes. Category filters scroll horizontally, with a pinned return action and the active chip in view.
+- Mobile Quick Add anchors the sheet at the top and reserves space below search as the match count changes. The initial focus preference applies until the user interacts. Paint keeps its sheet height as results change. The task editor reserves space for category matches, and wiki-link suggestions use the visible viewport when choosing which side of the field to open on.
 - Quick Add uses two to four columns for Favorites and search results. All categories opens a tree with separate controls for expanding and selecting. Start in Name or Category search according to the user’s preference. Keyboard navigation follows the visible choices after filtering. Its shortcut order stays independent of the category settings list.
 
 ## Visual foundation

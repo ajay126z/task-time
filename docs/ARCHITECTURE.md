@@ -325,6 +325,8 @@ Day and Week share the vertical calendar header, all-day band and scroll surface
 
 `block-gestures.ts` maps tiles to dates and minute ranges within one grid. Each button captures its own activity ID, including continuations. The gesture checks actual destination intervals against the displayed plan and rechecks the pointer target on release. A timed move or resize uses `onMove`. Center drags also pass the hit element to `timedAllDayHover` in `all-day-drag.ts`, restricted to displayed dates and, for saved Week blocks, the matching weekly endpoint. Weekly transfers use the existing guarded note transfer service. An all-day drop calls `onToAllDay` once and uses the existing task service for conversion, note confirmation and undo. Cancellation clears both previews. The touch hold shares the scroll handoff in `range-selection.ts`, and `drag-lifecycle.ts` cancels active listeners when the view closes.
 
+In both panes the mobile Quick Add picker owns its form scroll, so viewport updates in `presentTaskSheet` only resize the host.
+
 For ordinary time selections, `calendar-bindings.ts` opens Quick Add for enabled category rules or the full editor when no rules are available. Quick Add uses the saved shortcut order and exclusions for Favorites. Search and browsing use the full depth-limited tree. In Schedule mode, `planner/category-picker.ts` saves on category selection, using the category name for a blank title. A named draft can also save without a category. `ui/editor-categories.ts` handles the full editor’s picker and shortcuts.
 
 ## Copy and undo

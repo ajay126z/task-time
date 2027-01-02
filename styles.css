@@ -3783,3 +3783,33 @@ text.tt-clock-symbol { text-anchor: middle; dominant-baseline: central; font-siz
 }
 .tasktime-appearance-picker::after { content: "▾"; color: var(--text-muted); }
 .is-mobile .tasktime-block-preview-row button.tasktime-appearance-picker { width: 100%; min-height: 44px; }
+
+/* Anchor mobile Quick Add above the keyboard even when the web view stays full height. */
+.is-mobile .modal-container.tasktime-sheet-host.tasktime-mobile-quick {
+  align-items: flex-start;
+  padding-top: max(6px, var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+}
+.is-mobile .tasktime-sheet-host.tasktime-mobile-quick .modal.tasktime-sheet {
+  height: 100%; max-height: 100%;
+}
+.tasktime-mobile-quick .modal-content.tasktime-quick-sheet {
+  display: block; overflow-anchor: none; scroll-behavior: auto;
+}
+.tasktime-mobile-categories { min-height: 100%; display: flow-root; }
+.tasktime-mobile-categories .tasktime-quick-toolbar {
+  position: sticky; top: 0; z-index: 2; background: var(--background-primary);
+}
+.tasktime-mobile-categories .tasktime-category-picker button { scroll-margin-top: 64px; }
+
+/* Keep the search origin steady when filtering removes rows. */
+.is-mobile .tasktime-sheet-host .modal.tasktime-paint-modal { height: 100%; }
+.is-mobile .tasktime-paint-modal .modal-content,
+.is-mobile .tasktime-editor:has(.tasktime-category-options) { overflow-anchor: none; }
+.is-mobile .tasktime-sheet-host .modal.tasktime-sheet:has(.tasktime-category-options) { height: 100%; }
+.is-mobile .tasktime-sheet-host:has(.tasktime-category-options) {
+  align-items: flex-start; padding-top: max(6px, env(safe-area-inset-top, 0px));
+}
+.is-mobile .tasktime-category-options .tasktime-category-results {
+  height: min(260px, 35vh, calc(var(--tt-viewport, 100dvh) - 210px));
+  min-height: 88px;
+}

@@ -3,7 +3,7 @@ import { timerOptions } from "../timer-options";
 import { currentFreeSlot, type Recording, type TimerSlot } from "../../domain/activity-timer";
 import { newEntryType } from "../../core/config";
 import { categoryBrowser } from "./category-browser";
-import { mobileUI, presentTaskSheet } from "../mobile";
+import { mobileUI, pinSearch, presentTaskSheet } from "../mobile";
 import { orderHandle } from "../category-order";
 import { Modal, Notice, Platform, setIcon, Setting, type ButtonComponent } from "obsidian";
 import type { ActivityColor } from "../../core/types";
@@ -136,8 +136,10 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
       }
     };
   }
+  const mobileSearch = mobile && rules.length > 0;
+  const browser = mobileSearch ? root.createDiv({ cls: "tasktime-mobile-categories" }) : root;
   const { search, toolbar, nav, list, empty, parents, matches, identity, renderChoices, showFavorites } =
-    categoryBrowser(root, rules, plugin.data, rule => {
+    categoryBrowser(browser, rules, plugin.data, rule => {
       const name = title ? withCategory(title, rule.tag, rules) : categoryTitle(rule);
       if (timer) begin(name);
       else scheduleEntry(name);
@@ -353,8 +355,40 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
       if (!e.repeat) scheduleEntry(title);
     });
   }
-  if (mobile) release = presentTaskSheet(picker, dock);
-  picker.open();
   const initial = rules.length && plugin.data.quickAddFocus === "search" ? search : nameRow.controlEl.querySelector("input");
+  if (mobile) release = presentTaskSheet(picker, dock, mobileSearch);
+  if (mobileSearch && initial) {
+    const host = picker.containerEl;
+    host.addClass("tasktime-mobile-quick");
+    const revealSearch = pinSearch(root, browser, search);
+    initial.autofocus = true;
+    const win = root.ownerDocument.defaultView!;
+    const finish = release;
+    let frame = 0;
+    let interacted = false;
+    const stop = () => { interacted = true; };
+    for (const type of ["pointerdown", "keydown", "input"]) host.addEventListener(type, stop, true);
+    const settle = () => {
+      if (closed || interacted || !root.isConnected || root.inert) return;
+      const active = root.ownerDocument.activeElement;
+      if (active !== initial && (active === root.ownerDocument.body || host.contains(active))) {
+        initial.focus({ preventScroll: true });
+      }
+      if (root.ownerDocument.activeElement === search) revealSearch();
+    };
+    picker.open();
+    initial.focus({ preventScroll: true });
+    frame = win.requestAnimationFrame(settle);
+    const timerId = win.setTimeout(settle, 300);
+    release = () => {
+      win.cancelAnimationFrame(frame);
+      win.clearTimeout(timerId);
+      for (const type of ["pointerdown", "keydown", "input"]) host.removeEventListener(type, stop, true);
+      host.removeClass("tasktime-mobile-quick");
+      finish?.();
+    };
+    return;
+  }
+  picker.open();
   initial?.focus({ preventScroll: true });
 }

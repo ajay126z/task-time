@@ -2747,6 +2747,48 @@ module.exports = class DesktopQA extends Plugin {
       try {
         t.data.activityColors = [...beforeMobile, ...Array.from({ length: 15 }, (_, i) => ({
           name: "Research project " + i, tag: "#task/work/research-" + i, color: "#4789e6" }))];
+        for (const sidebar of [true, false]) {
+          t.data.quickAddFocus = "search";
+          body.toggleClass("is-sidebar-web-view", sidebar);
+          try {
+            selectBlock();
+            const host = modal.containerEl, form = modal.contentEl;
+            const input = form.querySelector('input[type="search"]');
+            const name = form.querySelector(".tasktime-quick-activity input");
+            assert.ok(host.classList.contains("tasktime-mobile-quick"));
+            name.focus();
+            await wait(350);
+            assert.equal(form.ownerDocument.activeElement, input);
+            for (const width of phoneWidths) {
+              host.style.width = width + "px";
+              for (const height of [780, 380]) {
+                host.style.height = height + "px";
+                const keyboard = host.getBoundingClientRect().top + 380;
+                let top;
+                for (const value of ["research", "project 12", "unmatched", "project 12", ""]) {
+                  input.value = value;
+                  input.dispatchEvent(new Event("input", { bubbles: true }));
+                  await wait(20);
+                  const box = input.getBoundingClientRect();
+                  top ??= box.top;
+                  assert.ok(Math.abs(box.top - top) <= 1, "Stable mobile search " + width);
+                  const match = form.querySelector(".tasktime-category-picker button") ?? form.querySelector(".tasktime-mobile-categories .tasktime-hint");
+                  const rect = match.getBoundingClientRect();
+                  assert.ok(rect.height && rect.top >= box.bottom && rect.bottom <= Math.min(keyboard,
+                    form.getBoundingClientRect().bottom) + 1, JSON.stringify({width,height,value,box,rect,keyboard}));
+                }
+              }
+            }
+            modal.close();
+            await wait(120);
+            t.data.quickAddFocus = "name";
+            selectBlock();
+            assert.equal(modal.contentEl.ownerDocument.activeElement, modal.contentEl.querySelector(".tasktime-quick-activity input"));
+            modal.close();
+            await wait(120);
+            pass((sidebar ? "Sidebar" : "Main pane") + " Quick Add focus and stable results with overlay and resized keyboards");
+          } finally { body.removeClass("is-sidebar-web-view"); }
+        }
         t.data.quickAddFocus = "search";
         selectBlock();
         t.data.quickAddFocus = "name";
@@ -2837,7 +2879,7 @@ module.exports = class DesktopQA extends Plugin {
           for (const width of phoneWidths) {
             modal.containerEl.style.width = width + "px";
             assert.ok(form.scrollWidth <= form.clientWidth + 1 && results.scrollWidth <= results.clientWidth + 1);
-            assert.ok([...results.children].every(el => el.offsetHeight >= 44));
+            assert.ok([...results.children].filter(el => !el.classList.contains("tasktime-hint")).every(el => el.offsetHeight >= 44));
           }
           const fold = results.querySelector('[aria-label="Subcategories of Work"]');
           assert.equal(fold.getAttribute("aria-expanded"), "true");
@@ -2848,7 +2890,14 @@ module.exports = class DesktopQA extends Plugin {
             search.value = text;
             search.dispatchEvent(new Event("input"));
           };
+          modal.containerEl.style.height = "380px";
+          search.focus();
+          filterCategories("unmatched");
+          const searchTop = search.getBoundingClientRect().top;
           filterCategories("project 12");
+          const hit = results.querySelector("button.is-child:not([hidden])").getBoundingClientRect();
+          assert.ok(Math.abs(search.getBoundingClientRect().top - searchTop) <= 1 && hit.bottom <= form.getBoundingClientRect().bottom + 1,
+            JSON.stringify({searchTop, hit, form: form.getBoundingClientRect()}));
           assert.equal(fold.getAttribute("aria-expanded"), "true");
           assert.equal(results.querySelectorAll("button.is-child:not([hidden])").length, 1);
           filterCategories("");
@@ -3144,8 +3193,11 @@ module.exports = class DesktopQA extends Plugin {
             assert.ok(picker.scrollWidth <= picker.clientWidth + 1);
             assert.ok(picker.querySelector(".tasktime-quick-leaf").offsetHeight >= (weekly ? 44 : 36));
           }
+          if (weekly) modal.containerEl.style.height = "380px";
+          const paintTop = search.getBoundingClientRect().top;
           search.value = "work / yoga";
           search.dispatchEvent(new Event("input"));
+          if (weekly) assert.ok(Math.abs(search.getBoundingClientRect().top - paintTop) <= 1);
           assert.equal(picker.querySelectorAll(".tasktime-category-picker button[title]").length, 1);
           search.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
           assert.equal(findPaint().textContent, "Deep yoga");

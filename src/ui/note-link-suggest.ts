@@ -53,7 +53,13 @@ export class NoteLinkSuggest {
         e.preventDefault(); e.stopPropagation(); this.choose(this.selected);
       }
     });
-    if (doc.defaultView) listen(doc.defaultView, "resize", () => { if (!this.list.hidden) this.render(); });
+    const reposition = () => { if (!this.list.hidden) this.position(); };
+    if (doc.defaultView) listen(doc.defaultView, "resize", reposition);
+    const viewport = doc.defaultView?.visualViewport;
+    if (viewport) {
+      listen(viewport, "resize", reposition);
+      listen(viewport, "scroll", reposition);
+    }
   }
   private close() {
     this.list.hidden = true; this.query = null;
@@ -70,17 +76,23 @@ export class NoteLinkSuggest {
     this.selected = 0; this.list.hidden = false; this.input.setAttribute("aria-expanded", "true");
     this.render();
   }
-  private render() {
-    this.list.empty();
+  private position() {
     const rect = this.input.getBoundingClientRect(), win = this.input.ownerDocument.defaultView;
     const height = win?.innerHeight ?? 800, width = win?.innerWidth ?? 1200;
     const listWidth = Math.min(Math.max(rect.width, 240), width - 16);
-    const above = height - rect.bottom < 160 && rect.top > height / 2;
+    const viewport = win?.visualViewport;
+    const top = viewport?.offsetTop ?? 0;
+    const below = top + (viewport?.height ?? height) - rect.bottom;
+    const above = below < 160 && rect.top - top > below;
     this.list.style.left = `${Math.max(8, Math.min(rect.left, width - listWidth - 8))}px`;
     this.list.style.width = `${listWidth}px`;
     this.list.style.top = above ? "auto" : `${rect.bottom + 4}px`;
     this.list.style.bottom = above ? `${height - rect.top + 4}px` : "auto";
-    this.list.style.maxHeight = `${Math.max(80, Math.min(240, (above ? rect.top : height - rect.bottom) - 12))}px`;
+    this.list.style.maxHeight = `${Math.max(0, Math.min(240, (above ? rect.top - top : below) - 12))}px`;
+  }
+  private render() {
+    this.list.empty();
+    this.position();
     this.paths.forEach((path, index) => {
       const row = this.list.createDiv({ cls: `tasktime-note-suggestion${index === this.selected ? " is-selected" : ""}`,
         text: path.replace(/\.md$/i, ""), attr: { id: `${this.list.id}-${index}`, role: "option", "aria-selected": String(index === this.selected) } });

@@ -525,7 +525,7 @@ TaskTime uses the category name in the planner, legend, task dialog and quick pi
 
 Tap a parent name to select it for **Add category**. Tap the pencil to edit its name, tag, color or icon. Tap the chevron to show or hide its children. Drag the six-dot grip to reorder or nest a category. On mobile, the drag label shows the category and its destination. Swipe elsewhere on the row to scroll through settings. Hold near the top or bottom of the list to scroll, or tap the grip for move options.
 
-The Quick Add sheet shows two buttons per row. A smaller parent name distinguishes children with similar names. The footer stays within reach while you scroll.
+In the mobile main pane and sidebar, focusing category search scrolls the search field to the top of the form. Scroll back up to edit the name or type. The Quick Add sheet shows two buttons per row. A smaller parent name distinguishes children with similar names. The footer stays within reach while you scroll.
 
 Swipe the category row horizontally in Day, Week or Cycle. Tap **← All** to clear a filter. The selected category stays visible when you navigate to dates with no matching activity. In the Cycle grid, compact durations such as **30m**, **1h** and **1:30** appear below the date. **1:30** means one hour and thirty minutes.
 

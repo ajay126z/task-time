@@ -1,4 +1,4 @@
-import { mobileUI } from "./mobile";
+import { mobileUI, pinSearch } from "./mobile";
 import { addCategoryIcon } from "./category-icon";
 import { setIcon } from "obsidian";
 import type { ActivityColor } from "../core/types";
@@ -137,7 +137,11 @@ export function renderCategories(editor: HTMLElement, rules: ActivityColor[], sh
       const index = options.findIndex(el => el === e.target);
       options[index + (e.key === "ArrowDown" ? 1 : -1)]?.focus();
     };
-    if (!mobileUI(host.ownerDocument)) search.focus({ preventScroll: true });
+    if (mobileUI(host.ownerDocument)) {
+      const form = host.closest<HTMLElement>(".tasktime-editor");
+      if (form) pinSearch(form, picker, search);
+      results.prepend(empty);
+    } else search.focus({ preventScroll: true });
     picker.scrollIntoView({ block: "nearest" });
     results.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest" });
   };

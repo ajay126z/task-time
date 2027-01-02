@@ -1046,7 +1046,16 @@ function mobileUI(doc) {
   var _a, _b, _c;
   return !!((_c = (_b = (_a = doc == null ? void 0 : doc.body) == null ? void 0 : _a.classList) == null ? void 0 : _b.contains) == null ? void 0 : _c.call(_b, "is-mobile"));
 }
-function presentTaskSheet(modal, actions) {
+function pinSearch(form, page, search) {
+  const reveal = () => {
+    const padding = parseFloat(form.ownerDocument.defaultView.getComputedStyle(form).paddingTop);
+    form.scrollTop += page.getBoundingClientRect().top - form.getBoundingClientRect().top - padding;
+  };
+  search.addEventListener("focus", reveal);
+  search.addEventListener("input", reveal);
+  return reveal;
+}
+function presentTaskSheet(modal, actions, localScroll = false) {
   var _a;
   const { modalEl, containerEl, contentEl } = modal;
   const viewport = (_a = contentEl.ownerDocument.defaultView) == null ? void 0 : _a.visualViewport;
@@ -1059,7 +1068,7 @@ function presentTaskSheet(modal, actions) {
     containerEl.style.setProperty("--tt-viewport", viewport.height + "px");
     containerEl.style.setProperty("--tt-viewport-top", viewport.offsetTop + "px");
     const input = contentEl.ownerDocument.activeElement;
-    if (input && contentEl.contains(input)) input.scrollIntoView({ block: "nearest" });
+    if (!localScroll && input && contentEl.contains(input) && !input.closest(".tasktime-category-options")) input.scrollIntoView({ block: "nearest" });
   };
   fit();
   viewport == null ? void 0 : viewport.addEventListener("resize", fit);
@@ -4722,6 +4731,7 @@ var NoteLinkSuggest = class {
     this.selected = 0;
     this.query = null;
     this.removers = [];
+    var _a;
     const doc = input.ownerDocument;
     this.list = doc.body.createDiv({ cls: "tasktime-note-suggest", attr: { id: `tasktime-note-suggest-${++sequence}`, role: "listbox", "aria-label": "Note suggestions" } });
     this.list.hidden = true;
@@ -4755,9 +4765,15 @@ var NoteLinkSuggest = class {
         this.choose(this.selected);
       }
     });
-    if (doc.defaultView) listen(doc.defaultView, "resize", () => {
-      if (!this.list.hidden) this.render();
-    });
+    const reposition = () => {
+      if (!this.list.hidden) this.position();
+    };
+    if (doc.defaultView) listen(doc.defaultView, "resize", reposition);
+    const viewport = (_a = doc.defaultView) == null ? void 0 : _a.visualViewport;
+    if (viewport) {
+      listen(viewport, "resize", reposition);
+      listen(viewport, "scroll", reposition);
+    }
   }
   close() {
     this.list.hidden = true;
@@ -4783,18 +4799,25 @@ var NoteLinkSuggest = class {
     this.input.setAttribute("aria-expanded", "true");
     this.render();
   }
-  render() {
-    var _a, _b, _c;
-    this.list.empty();
+  position() {
+    var _a, _b, _c, _d;
     const rect = this.input.getBoundingClientRect(), win = this.input.ownerDocument.defaultView;
     const height = (_a = win == null ? void 0 : win.innerHeight) != null ? _a : 800, width = (_b = win == null ? void 0 : win.innerWidth) != null ? _b : 1200;
     const listWidth = Math.min(Math.max(rect.width, 240), width - 16);
-    const above = height - rect.bottom < 160 && rect.top > height / 2;
+    const viewport = win == null ? void 0 : win.visualViewport;
+    const top = (_c = viewport == null ? void 0 : viewport.offsetTop) != null ? _c : 0;
+    const below2 = top + ((_d = viewport == null ? void 0 : viewport.height) != null ? _d : height) - rect.bottom;
+    const above = below2 < 160 && rect.top - top > below2;
     this.list.style.left = `${Math.max(8, Math.min(rect.left, width - listWidth - 8))}px`;
     this.list.style.width = `${listWidth}px`;
     this.list.style.top = above ? "auto" : `${rect.bottom + 4}px`;
     this.list.style.bottom = above ? `${height - rect.top + 4}px` : "auto";
-    this.list.style.maxHeight = `${Math.max(80, Math.min(240, (above ? rect.top : height - rect.bottom) - 12))}px`;
+    this.list.style.maxHeight = `${Math.max(0, Math.min(240, (above ? rect.top - top : below2) - 12))}px`;
+  }
+  render() {
+    var _a;
+    this.list.empty();
+    this.position();
     this.paths.forEach((path, index) => {
       const row = this.list.createDiv({
         cls: `tasktime-note-suggestion${index === this.selected ? " is-selected" : ""}`,
@@ -4807,7 +4830,7 @@ var NoteLinkSuggest = class {
       };
       if (index === this.selected) this.input.setAttribute("aria-activedescendant", row.id);
     });
-    (_c = this.list.children[this.selected]) == null ? void 0 : _c.scrollIntoView({ block: "nearest" });
+    (_a = this.list.children[this.selected]) == null ? void 0 : _a.scrollIntoView({ block: "nearest" });
   }
   choose(index) {
     if (!this.query || !this.paths[index]) return;
@@ -5828,7 +5851,11 @@ function renderCategories(editor, rules, shortcuts, choose) {
       const index = options.findIndex((el) => el === e.target);
       (_a2 = options[index + (e.key === "ArrowDown" ? 1 : -1)]) == null ? void 0 : _a2.focus();
     };
-    if (!mobileUI(host.ownerDocument)) search.focus({ preventScroll: true });
+    if (mobileUI(host.ownerDocument)) {
+      const form = host.closest(".tasktime-editor");
+      if (form) pinSearch(form, picker, search);
+      results.prepend(empty);
+    } else search.focus({ preventScroll: true });
     picker.scrollIntoView({ block: "nearest" });
     (_a = results.querySelector('[aria-pressed="true"]')) == null ? void 0 : _a.scrollIntoView({ block: "nearest" });
   };
@@ -13454,7 +13481,9 @@ function showPicker(plugin, rules, choice) {
       }
     };
   }
-  const { search, toolbar, nav, list: list2, empty, parents, matches, identity, renderChoices, showFavorites } = categoryBrowser(root, rules, plugin.data, (rule) => {
+  const mobileSearch = mobile && rules.length > 0;
+  const browser = mobileSearch ? root.createDiv({ cls: "tasktime-mobile-categories" }) : root;
+  const { search, toolbar, nav, list: list2, empty, parents, matches, identity, renderChoices, showFavorites } = categoryBrowser(browser, rules, plugin.data, (rule) => {
     const name = title ? withCategory(title, rule.tag, rules) : categoryTitle(rule);
     if (timer) begin(name);
     else scheduleEntry(name);
@@ -13672,9 +13701,43 @@ function showPicker(plugin, rules, choice) {
       if (!e.repeat) scheduleEntry(title);
     });
   }
-  if (mobile) release = presentTaskSheet(picker, dock);
-  picker.open();
   const initial = rules.length && plugin.data.quickAddFocus === "search" ? search : nameRow.controlEl.querySelector("input");
+  if (mobile) release = presentTaskSheet(picker, dock, mobileSearch);
+  if (mobileSearch && initial) {
+    const host = picker.containerEl;
+    host.addClass("tasktime-mobile-quick");
+    const revealSearch = pinSearch(root, browser, search);
+    initial.autofocus = true;
+    const win = root.ownerDocument.defaultView;
+    const finish = release;
+    let frame = 0;
+    let interacted = false;
+    const stop = () => {
+      interacted = true;
+    };
+    for (const type of ["pointerdown", "keydown", "input"]) host.addEventListener(type, stop, true);
+    const settle = () => {
+      if (closed || interacted || !root.isConnected || root.inert) return;
+      const active3 = root.ownerDocument.activeElement;
+      if (active3 !== initial && (active3 === root.ownerDocument.body || host.contains(active3))) {
+        initial.focus({ preventScroll: true });
+      }
+      if (root.ownerDocument.activeElement === search) revealSearch();
+    };
+    picker.open();
+    initial.focus({ preventScroll: true });
+    frame = win.requestAnimationFrame(settle);
+    const timerId = win.setTimeout(settle, 300);
+    release = () => {
+      win.cancelAnimationFrame(frame);
+      win.clearTimeout(timerId);
+      for (const type of ["pointerdown", "keydown", "input"]) host.removeEventListener(type, stop, true);
+      host.removeClass("tasktime-mobile-quick");
+      finish == null ? void 0 : finish();
+    };
+    return;
+  }
+  picker.open();
   initial == null ? void 0 : initial.focus({ preventScroll: true });
 }
 
@@ -13747,7 +13810,8 @@ function paintPicker(plugin, rules, entries, select, reuse) {
   if (mobile) {
     const actions = root.createDiv();
     actions.createEl("button", { text: "Cancel" }).onclick = () => modal.close();
-    modal.onClose = presentTaskSheet(modal, actions);
+    modal.containerEl.addClass("tasktime-mobile-quick");
+    modal.onClose = presentTaskSheet(modal, actions, true);
   }
   modal.open();
   initial.focus({ preventScroll: true });
