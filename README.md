@@ -2,15 +2,24 @@
 
 Plan a day, a week or a longer cycle from your Daily Notes. Drag a task onto the calendar to give it a time, resize it when plans change, or move it back to **All-day**. TaskTime updates the Markdown in your vault.
 
-[Install](#install-or-update) · [User guide](docs/USER_GUIDE.md) · [What’s new in 1.6.0](docs/releases/1.6.0.md) · [Latest release](https://github.com/ajay126z/task-time/releases/latest)
+[Install](#install-or-update) · [User guide](docs/USER_GUIDE.md) · [What’s new in 1.7.0](docs/releases/1.7.0.md) · [Latest release](https://github.com/ajay126z/task-time/releases/latest)
 
 ![Week in Vertical layout with five days of color-coded activities and 20 hours available](docs/images/week-vertical.png)
 
 *Week view with Workweek, day hours and category colors enabled. Requires Obsidian 1.13.4 or later on desktop or mobile.*
 
-## What’s new in 1.6.0
+## What’s new in 1.7.0
+
+- **Follow note links** from Quick Add, activity dialogs, Blocks, tooltips and notifications. Type `[[` in Name to search your vault.
+- **Get start and end reminders** for tasks, events or both while Obsidian is running. Enable them under **Appearance → Activity notifications**.
+- **[Copy and paste in Blocks](docs/USER_GUIDE.md#copy-and-paste-in-blocks)** within a day or across the displayed week using keyboard shortcuts or touch menus.
+- **Mobile Quick Add** keeps Name visible as the keyboard opens in the main pane and sidebar.
+
+### Upgrading from before 1.6.0
 
 **Daily and weekly notes now share one source.** If you used different providers, TaskTime keeps your daily provider for both. Weekly tasks from the previous source may no longer appear in the planner. The original notes stay in your vault. Review **Settings → TaskTime → Integrations → Note source** before adding weekly tasks. [Read the upgrade guide](docs/USER_GUIDE.md#upgrading-to-160).
+
+### Highlights from 1.6.0
 
 - **Day** lets you position Now and Next and choose which layouts show it.
 - **Week** opens a day’s tasks from its date or grouped tasks from the calendar week number. The calendar stays visible.
