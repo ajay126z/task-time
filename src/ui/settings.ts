@@ -1,3 +1,5 @@
+import { mobileMenuTrigger, oncePerOpening, showPlannerMenu } from "./planner/icon-button";
+import type { Menu } from "obsidian";
 import { compactSettings } from "./mobile-settings";
 import { mobileUI } from "./mobile";
 import { timerLabels } from "./timer-labels";
@@ -221,16 +223,22 @@ export class TaskTimeSettingTab extends PluginSettingTab {
     row("Configure appearance", scope === "all" ? "Shared defaults for all layouts. Custom layouts keep their own settings."
       : "Preview and configure " + displayViews[scope] + ".", setting => {
       setting.settingEl.addClass("tasktime-block-preview-row");
-      setting.addDropdown(dd => {
-        dd.addOption("all", "All views");
-        for (const key of Object.keys(displayViews) as DisplayView[]) {
-          dd.addOption(key, displayViews[key] + (d.activityDisplayOverrides[key] ? " · Custom" : ""));
-        }
-        dd.setValue(scope).onChange(value => {
-          previews.view = value as typeof previews.view;
-          this.update();
-        });
-      });
+      // One menu owns activation even if the settings page rebuilds during dismissal.
+      const label = (key: typeof scope) => key === "all" ? "All views"
+        : displayViews[key] + (d.activityDisplayOverrides[key] ? " · Custom" : "");
+      const button = setting.controlEl.createEl("button", { cls: "tasktime-appearance-picker", text: label(scope),
+        attr: { type: "button", "aria-label": "Configure appearance · " + label(scope), "aria-haspopup": "menu",
+          "aria-expanded": "false", "data-scope": scope } });
+      const populate = (menu: Menu) => {
+        const keys: (typeof scope)[] = ["all", ...Object.keys(displayViews) as DisplayView[]];
+        for (const key of keys) menu.addItem(item => item.setTitle(label(key)).setChecked(key === scope)
+          .onClick(oncePerOpening(() => {
+            if (key === previews.view) return;
+            previews.view = key;
+            this.update();
+          })));
+      };
+      button.onclick = mobile ? mobileMenuTrigger(button, this.containerEl, populate) : () => showPlannerMenu(button, populate);
       previews.mount("activity", setting);
     });
     activityDisplaySettings(this.plugin, row, scope, () => this.update(), () => {

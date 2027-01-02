@@ -708,7 +708,7 @@ In **Calendar**, the month and weekdays stay visible as you scroll through each 
 
 ### Plan from Cycle
 
-Choose **Overview** or **Tasks** just below the time strip. In Grid, the visualization picker sits beside these buttons. The selected week or day stays in place when you switch. New installations start in Overview. TaskTime remembers the mode and continuous agenda setting across restarts.
+Choose **Overview**, **Tasks** or the optional **Insights** tab just below the time strip. In Grid, the visualization picker moves below the tabs on narrow screens. The selected week or day stays in place when you switch. New installations start in Overview. TaskTime remembers the mode and continuous agenda setting across restarts.
 
 | Selection | Overview | Tasks |
 | --- | --- | --- |
@@ -726,17 +726,17 @@ Drag onto another day’s All-day section to remove the time, even across weeks.
 
 To reach the weekend quickly, select a week, choose **Collapse all days** in the details header, then open Saturday or Sunday. **Expand all days** restores the full week when all days are closed. When Weekly Tasks is visible, **Collapse all tasks** and **Expand all tasks** include the weekly note section in both Week and Cycle. These controls leave completion unchanged.
 
-Use Left and Right to move one day and Up and Down to move seven days. Calendar month periods select the date immediately. In other periods, press Enter to select the focused date. Crossing a period boundary opens the adjacent period and selects the target date. Select the same item again, use the panel's **Clear selection** button or press Escape in the grid or panel to clear the selection without changing modes. Overview then shows the cycle. Tasks returns to the focused week or, with the continuous agenda enabled, the focused date.
+Use Left and Right to move one day and Up and Down to move seven days. Calendar month periods select the date immediately. In other periods, press Enter to select the focused date. Crossing a period boundary opens the adjacent period and selects the target date. Select the same day or week again, choose **Clear selection** (×) where available, or press Escape in the grid or panel to return directly to the full cycle Overview. To keep the selection, switch tabs instead. If Overview already shows one day or week, tap **Overview** again to see the whole cycle.
 
 The overview uses one strip to show category shares for the cycle, selected week or day. Expand a parent to see each child’s share of that parent. Wide panels place totals beside the category list. Narrow panels stack them.
 
-The panel follows your desktop placement preference and stacks below the grid in narrow panes and on mobile. Drag the divider to resize. TaskTime remembers the size on this device. Hide the panel from the overview or toggle **Details panel** in View options. Selecting a week or date brings it back.
+The panel follows your desktop placement preference and stacks below the grid in narrow panes and on mobile. Drag the divider to resize. TaskTime remembers the size on this device. Use **Hide details panel** at the end of the tab row or toggle **Details panel** in View options. Reopen it from **Overview** or **Tasks**, or select a week or date.
 
-Use **+** to add to the selected date. Drag the grip on a daily entry onto another date to keep its time or all-day status. In Tasks mode, select a week or clear the date selection to see the weekly note shelf when **Weekly Tasks** is enabled and visible. Drop a weekly item directly onto any Cycle date, even in another week, to move it to that Daily Note as an all-day task. The Week planner and transfers back to Weekly Tasks stay within the Weekly Note’s week. Use **Schedule** to assign a time. Drop a daily entry onto Weekly Tasks to return it to the selected week's note. TaskTime asks before creating a missing destination note. Browsing alone creates no notes.
+Use **+** to add to the selected date. Drag the grip on a daily entry onto another date to keep its time or all-day status. In Tasks mode, select a week number to see the weekly note shelf when **Weekly Tasks** is enabled and visible. Drop a weekly item directly onto any Cycle date, even in another week, to move it to that Daily Note as an all-day task. The Week planner and transfers back to Weekly Tasks stay within the Weekly Note’s week. Use **Schedule** to assign a time. Drop a daily entry onto Weekly Tasks to return it to the selected week's note. TaskTime asks before creating a missing destination note. Browsing alone creates no notes.
 
 ### Read the overview
 
-The compact time strip shows progress through the cycle. With Cycle blocks enabled, it uses the configured calculation hours and counted days, and shows the current block when one is active. Otherwise it follows calendar time. Expand the strip to compare capacity, elapsed time, remaining time, scheduled time across the cycle, scheduled time ahead and availability. Available counts only unused minutes from now onward. All-day entries and unscheduled weekly tasks consume no time.
+The compact time strip shows progress through the cycle. Expand it to include or exclude **Weekends**, choose the calculation range when day hours are enabled, or toggle **Cycle blocks** when time blocks are enabled. With Cycle blocks enabled, it uses the configured calculation hours and counted days, and shows the current block when one is active. Otherwise it follows calendar time. Expand the strip to compare capacity, elapsed time, remaining time, scheduled time across the cycle, scheduled time ahead and availability. Available counts only unused minutes from now onward. All-day entries and unscheduled weekly tasks consume no time.
 
 The Grid menu groups views by what you want to compare.
 
@@ -925,7 +925,7 @@ Use the disclosure button on a checklist or bullet list to collapse its details.
 
 ## Time insights
 
-In **Settings → TaskTime → Cycle**, turn on **Enable Cycle view**, then **Enable time insights**. Both are off by default. In Cycle, choose **Time insights** from View options or use the chart button when individual controls are visible.
+In **Settings → TaskTime → Cycle**, turn on **Enable Cycle view**, then **Enable time insights**. Both are off by default. In Cycle, choose **Insights** beside **Overview** and **Tasks**. You can also choose **Time insights** from View options or use the chart button when individual controls are visible. Return to either tab to resume your selection.
 
 Use the arrows or date picker to review earlier cycles without creating notes. Close the report with **×** to return to the selected cycle. Switching to Day or Week closes the report. To compare weeks within one cycle, enable activity colors and choose **Grid → Compare categories → Weekly distribution** in Cycle.
 

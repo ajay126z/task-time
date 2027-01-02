@@ -31,6 +31,7 @@ export class TimeInsights {
   private expanded?: string;
   private highlight?: string;
   private groups = new Set<string>();
+  private comparisonKey?: string;
   private request?: { key: string; days: Set<string>; status: "loading" | "ready" | "failed" };
 
   remapCategories(resolve: (key?: string) => string | undefined) {
@@ -44,14 +45,17 @@ export class TimeInsights {
     }
   }
 
-  close() {
+  close(keepContext = false) {
     this.open = false;
     this.history.close();
-    this.comparison = undefined;
-    this.draftRange = undefined;
-    this.highlight = undefined;
     this.request = undefined;
-    this.expanded = undefined;
+    if (!keepContext) {
+      this.comparisonKey = undefined;
+      this.comparison = undefined;
+      this.draftRange = undefined;
+      this.highlight = undefined;
+      this.expanded = undefined;
+    }
   }
 
   includes(changed: ReadonlySet<string>) {
@@ -145,10 +149,13 @@ export class TimeInsights {
     panel.createDiv({ cls: "tasktime-insight-caption", text: "Compared with " + dates(periods.previous) });
     if (this.request?.key !== key) {
       this.history.reset();
-      this.highlight = undefined;
+      if (this.comparisonKey !== key) {
+        this.highlight = undefined;
+        this.expanded = undefined;
+        this.comparisonKey = key;
+      }
       const request: NonNullable<TimeInsights["request"]> = { key, days, status: "loading" };
       this.request = request;
-      this.expanded = undefined;
       const finish = (status: "ready" | "failed") => {
         if (this.request !== request) return;
         request.status = status;

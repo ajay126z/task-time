@@ -30,8 +30,8 @@ import type TaskTimePlugin from "../main";
 import { cancelAllDayDrag } from "./calendar/all-day-drag";
 import { cyclePeriod } from "../domain/cycle";
 import { drawCycleAgenda } from "./planner/cycle-agenda";
-import { drawCyclePanel } from "./planner/cycle-panel";
-import { drawCycle, type CycleDisplay } from "./planner/cycle";
+import { clearCycleSelection, drawCyclePanel } from "./planner/cycle-panel";
+import { drawCycle, drawCycleTabs, type CycleDisplay } from "./planner/cycle";
 import { timelineScrollFor } from "./calendar/timeline-position";
 import { WEEK_HOUR_PX } from "./calendar/week";
 import type { ZoomPoint } from "./calendar/zoom";
@@ -106,6 +106,7 @@ export class TaskTimeView extends ItemView {
   private mode: PlannerContext["mode"] = "day";
   private readonly insights = new TimeInsights();
   private cycleDisplay: CycleDisplay = { metric: "workload", expanded: false };
+  private cycleOffsets = { overview: 0, tasks: 0, insights: 0, agenda: 0 };
   private loadedCycle = "";
   private half: 0 | 1 | null = null; // null = follow the current time (today) or AM (other days)
   private lastMinute = -1;
@@ -156,7 +157,7 @@ export class TaskTimeView extends ItemView {
         get open() { return view.insights.open; },
         toggle() {
           if (view.insights.open) {
-            view.insights.close();
+            view.insights.close(true);
             view.syncVisible();
           } else if (view.mode === "cycle" && view.plugin.data.cycleEnabled && view.plugin.data.timeInsightsEnabled) {
             view.insights.open = true;
@@ -384,7 +385,7 @@ export class TaskTimeView extends ItemView {
       this.syncVisible();
     }
     if (this.mode !== "cycle") this.loadedCycle = "";
-    if (this.mode !== "cycle" || this.plugin.data.hideCyclePanel) {
+    if (this.mode !== "cycle") {
       this.cycleDisplay.lastClick = undefined;
       this.cycleDisplay.selection = undefined;
       this.cycleDisplay.weekClick = undefined;
@@ -397,7 +398,18 @@ export class TaskTimeView extends ItemView {
     this.dayTimelineObserver?.disconnect();
     this.dayTimelineObserver = undefined;
     const root = this.contentEl;
-    const insightScroll = this.renderedDate === this.date ? root.querySelector(".tasktime-insights")?.scrollTop ?? 0 : 0;
+    // Read the outgoing panel before rebuilding it. A tab switch has already changed the preference.
+    const offsets = this.cycleOffsets;
+    if (this.mode !== "cycle" || this.renderedDate !== this.date || this.cycleDisplay.resetPanel) {
+      offsets.overview = offsets.tasks = offsets.insights = offsets.agenda = 0;
+    } else {
+      const previous = root.querySelector(".tasktime-cycle-panel");
+      if (previous) offsets[previous.getAttribute("data-panel") === "tasks" ? "tasks" : "overview"] = previous.scrollTop;
+      const insight = root.querySelector(".tasktime-insights");
+      // The loading placeholder cannot hold the report's scroll position.
+      if (insight?.querySelector(".tasktime-insight-cards")) offsets.insights = insight.scrollTop;
+      if (this.insights.open && !insight) this.cycleDisplay.scroll = root.querySelector(".tasktime-clock-pane")?.scrollTop;
+    }
     const oldScroll = root.querySelector(".tasktime-week-horizontal") ?? root.querySelector(".tasktime-tl-scroll");
     if (oldScroll && !this.centerTimeline) this.tlScroll = oldScroll.scrollLeft;
     if (this.mode === "week" && oldScroll && (!mobileUI(root.ownerDocument) || oldScroll.classList.contains("tasktime-week-horizontal"))) { this.horizontalWeekScroll = oldScroll.scrollLeft; this.horizontalWeekTop = oldScroll.scrollTop; }
@@ -416,8 +428,8 @@ export class TaskTimeView extends ItemView {
     const oldAgenda = this.mode === "cycle" && this.plugin.data.continuousCycleAgenda && !this.cycleDisplay.resetPanel
       ? root.querySelector<HTMLElement>(".tasktime-cycle-agenda-day.is-agenda-focus") : null;
     const agendaPanel = oldAgenda?.parentElement;
-    const agendaOffset = oldAgenda && agendaPanel ? Math.max(0, agendaPanel.getBoundingClientRect().top
-      + agendaPanel.clientTop - oldAgenda.getBoundingClientRect().top) : 0;
+    if (oldAgenda && agendaPanel) offsets.agenda = Math.max(0, agendaPanel.getBoundingClientRect().top
+      + agendaPanel.clientTop - oldAgenda.getBoundingClientRect().top);
     const listScroll = this.renderedDate === this.date ? root.querySelector(".tasktime-task-pane")?.scrollTop ?? 0 : 0;
     const upperScroll = this.renderedDate === this.date ? root.querySelector(".tasktime-clock-pane")?.scrollTop ?? 0 : 0;
     this.renderedDate = this.date;
@@ -455,9 +467,11 @@ export class TaskTimeView extends ItemView {
     }
     this.plugin.activityTimer?.render(root);
     if (this.insights.open) {
+      const tabs = root.createDiv({ cls: "tasktime-cycle-head tasktime-insight-tabs" });
+      drawCycleTabs(tabs, this.renderContext, this.cycleDisplay);
       this.insights.draw(root, this.renderContext, today, nowMin);
       const pane = root.querySelector<HTMLElement>(".tasktime-insights");
-      if (pane) pane.scrollTop = insightScroll;
+      if (pane) pane.scrollTop = offsets.insights;
       if (navFocus) root.querySelector<HTMLElement>('[data-tt-nav="' + navFocus + '"]')?.focus({ preventScroll: true });
       return;
     }
@@ -488,9 +502,10 @@ export class TaskTimeView extends ItemView {
         if (legend) legend.scrollLeft = legendScroll;
       }
       if (lower) {
+        lower.setAttribute("data-panel", this.plugin.data.cyclePanelMode);
         drawCyclePanel(lower, context, period, stats, display, today, nowMin);
         if (continuous && display.selection === "day") {
-          drawCycleAgenda(lower, upper, context, period.days, today, nowMin, agendaOffset, day => {
+          drawCycleAgenda(lower, upper, context, period.days, today, nowMin, offsets.agenda, day => {
             this.date = this.renderedDate = day;
             display.lastClick = undefined;
             updatePeriodNav(root, day, "cycle", period, this.plugin.data.cyclePeriod);
@@ -501,7 +516,7 @@ export class TaskTimeView extends ItemView {
             const later = period.days.slice(period.days.indexOf(week[week.length - 1]) + 1);
             if (later.length) drawCycleAgenda(lower, upper, context, later, today, nowMin, 0);
           }
-          lower.scrollTop = display.resetPanel ? 0 : listScroll;
+          lower.scrollTop = offsets[this.plugin.data.cyclePanelMode];
         }
       }
       if (navFocus && !retained?.contains(active)) root.querySelector<HTMLElement>('[data-tt-nav="' + navFocus + '"]')?.focus({ preventScroll: true });
@@ -516,9 +531,7 @@ export class TaskTimeView extends ItemView {
         }
         event.stopPropagation();
         event.preventDefault();
-        display.scroll = upper.scrollTop;
-        this.selectDate(this.date);
-        root.querySelector<HTMLElement>('[data-cycle-date="' + this.date + '"]')?.focus({ preventScroll: true });
+        clearCycleSelection(context, display);
       };
       upper.scrollTop = display.scroll ?? upperScroll;
       if (display.scroll === undefined && (display.resetPanel || this.cycleDisplay.reveal)) {
@@ -690,6 +703,7 @@ export class TaskTimeView extends ItemView {
       this.cycleDisplay.selection = selection;
       this.cycleDisplay.resetPanel = true;
       if (!selection) this.cycleDisplay.lastClick = undefined;
+      if (this.insights.open) this.cycleDisplay.scroll = undefined;
       if (selection && !this.insights.open && this.plugin.data.hideCyclePanel) {
         this.plugin.data.hideCyclePanel = false;
         void this.plugin.persist();

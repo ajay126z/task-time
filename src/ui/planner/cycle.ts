@@ -8,7 +8,9 @@ import { addDays, formatDuration, parseKey, toTime } from "../../domain/plan";
 import { formatBlocks } from "../../domain/time-blocks";
 import { isWeekend, weekNumber } from "../../domain/weekly";
 import { bindAllDayTarget } from "../calendar/all-day-drag";
-import { drawAllocation } from "./cycle-panel";
+import { iconButton } from "./icon-button";
+import { normalizeBlockRange } from "../../core/config";
+import { clearCycleSelection, drawAllocation } from "./cycle-panel";
 import { drawWeekBar, drawWeekLegend } from "./cycle-weekly";
 import type { PlannerContext } from "./context";
 
@@ -30,6 +32,62 @@ const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" });
 const hours = (minutes: number) => formatDuration(minutes).replace("hr", "h");
 const percent = (value: number) => Math.round(100 * value) + "%";
 
+export function drawCycleTabs(controls: HTMLElement, context: PlannerContext, display: CycleDisplay) {
+  const { plugin, insights } = context;
+  const data = plugin.data;
+  const views = controls.querySelector<HTMLElement>(".tasktime-cycle-views") ?? controls.createDiv({ cls: "tasktime-cycle-views tasktime-mode-switch", attr: { role: "group", "aria-label": "Cycle details" } });
+  for (const [key, label] of [["overview", "Overview"], ["tasks", "Tasks"]] as const) {
+    const active = !insights?.open && !data.hideCyclePanel && data.cyclePanelMode === key;
+    const cls = "tasktime-cycle-mode-" + key;
+    const button = views.querySelector<HTMLButtonElement>("." + cls) ??
+      views.createEl("button", { cls, text: label, attr: { "data-tt-nav": "cycle-" + key } });
+    button.setAttribute("aria-pressed", String(active));
+    button.onclick = () => {
+      if (active) {
+        if (key === "overview" && display.selection) clearCycleSelection(context, display);
+        return;
+      }
+      data.cyclePanelMode = key;
+      data.hideCyclePanel = false;
+      display.lastClick = undefined;
+      display.weekClick = undefined;
+      if (insights?.open) insights.toggle();
+      else context.render();
+      void plugin.persist();
+    };
+  }
+  const existing = views.querySelector<HTMLButtonElement>(".tasktime-cycle-mode-insights");
+  if (data.timeInsightsEnabled && insights) {
+    const button = existing ?? views.createEl("button", { cls: "tasktime-cycle-mode-insights", text: "Insights",
+      attr: { "aria-label": "Time insights", "data-tt-nav": "cycle-insights" } });
+    button.setAttribute("aria-pressed", String(insights.open));
+    button.onclick = () => { if (!insights.open) insights.toggle(); };
+  } else if (existing) views.removeChild(existing);
+}
+
+function calculationControls(details: HTMLElement, context: PlannerContext) {
+  const { plugin } = context;
+  const data = plugin.data;
+  const group = details.createDiv({ cls: "tasktime-cycle-calculations", attr: { role: "group", "aria-label": "Cycle calculations" } });
+  if (data.dayHoursEnabled) {
+    const range = group.createEl("select", { cls: "dropdown", attr: { "aria-label": "Cycle calculation range", "data-tt-nav": "cycle-range" } });
+    for (const [value, text] of [["calendar", "Follow calendar"], ["day-hours", "Day hours only"], ["full-day", "All 24 hours"]]) {
+      range.createEl("option", { value, text });
+    }
+    range.value = data.cycleRange;
+    range.onchange = () => {
+      data.cycleRange = normalizeBlockRange(range.value);
+      void plugin.persist();
+    };
+  }
+  const toggle = (name: string, key: string, enabled: boolean, change: () => void) => {
+    const button = group.createEl("button", { text: name, attr: { "aria-pressed": String(enabled), "data-tt-nav": key } });
+    button.onclick = () => { change(); void plugin.persist(); };
+  };
+  toggle("Weekends", "cycle-weekends", !data.excludeCycleWeekends, () => { data.excludeCycleWeekends = !data.excludeCycleWeekends; });
+  if (data.timeBlocksEnabled) toggle("Cycle blocks", "cycle-blocks", data.showCycleBlocks, () => { data.showCycleBlocks = !data.showCycleBlocks; });
+}
+
 export function drawCycle(root: HTMLElement, header: HTMLElement, context: PlannerContext, period: ReturnType<typeof cyclePeriod>,
   today: string, now: number, display: CycleDisplay) {
   const { plugin, date } = context;
@@ -47,24 +105,7 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
   const summary = header.querySelector<HTMLDetailsElement>(".tasktime-cycle-stats") ??
     header.createEl("details", { cls: "tasktime-block-panel tasktime-cycle-stats" });
   const controls = header.querySelector<HTMLElement>(".tasktime-cycle-head") ?? header.createDiv({ cls: "tasktime-cycle-head" });
-  const views = controls.querySelector<HTMLElement>(".tasktime-cycle-views") ?? controls.createDiv({ cls: "tasktime-cycle-views tasktime-mode-switch", attr: { role: "group", "aria-label": "Cycle details" } });
-  for (const [key, label] of [["overview", "Overview"], ["tasks", "Tasks"]] as const) {
-    const active = !data.hideCyclePanel && data.cyclePanelMode === key;
-    const cls = "tasktime-cycle-mode-" + key;
-    const button = views.querySelector<HTMLButtonElement>("." + cls) ??
-      views.createEl("button", { cls, text: label, attr: { "data-tt-nav": "cycle-" + key } });
-    button.setAttribute("aria-pressed", String(active));
-    button.onclick = () => {
-      if (active) return;
-      data.cyclePanelMode = key;
-      data.hideCyclePanel = false;
-      display.lastClick = undefined;
-      display.resetPanel = true;
-      display.scroll = root.scrollTop;
-      context.render();
-      void plugin.persist();
-    };
-  }
+  drawCycleTabs(controls, context, display);
   const picker = controls.querySelector<HTMLSelectElement>(".tasktime-cycle-metric");
   if (calendar && picker) controls.removeChild(picker);
   if (!calendar) {
@@ -92,6 +133,18 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
       display.metric = value === "workload" || value === "availability" || value === "weekly" ? value : "categories";
       context.render();
     };
+  }
+  const hide = controls.querySelector<HTMLButtonElement>(".tasktime-cycle-hide");
+  if (data.hideCyclePanel) {
+    if (hide) controls.removeChild(hide);
+  } else if (!hide) {
+    const button = iconButton(controls, mobileUI(root.ownerDocument) ? "panel-bottom-close" : "panel-right-close", "Hide details panel", () => {
+      display.lastClick = undefined;
+      display.weekClick = undefined;
+      data.hideCyclePanel = true;
+      void plugin.persist();
+    });
+    button.addClass("tasktime-cycle-hide");
   }
   const range = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
   const dates = range.formatRange(parseKey(period.start), parseKey(period.end));
@@ -128,6 +181,7 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
   }
   details.createDiv({ cls: "tasktime-block-scope", text: toTime(stats.from) + "–" + (stats.to === 1440 ? "24:00" : toTime(stats.to))
     + (data.excludeCycleWeekends ? " · Weekends excluded" : " · All days") });
+  calculationControls(details, context);
   if (colors && data.cyclePanelMode === "overview" && (data.hideCyclePanel || display.selection)) drawAllocation(details, stats, undefined, undefined, "Cycle", display, period.offset);
   function bindWeek(jump: HTMLElement, first: string, selected: boolean, key: string) {
     jump.onclick = event => {
@@ -140,7 +194,8 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
       display.weekClick = event?.detail ? { first, time: event.timeStamp } : undefined;
       display.scroll = root.scrollTop;
       display.lastClick = undefined;
-      context.selectDate(selected ? date : first, selected ? undefined : "week");
+      if (selected && !data.hideCyclePanel) clearCycleSelection(context, display);
+      else context.selectDate(selected ? date : first, "week");
       const target = jump.getAttribute("data-tt-nav");
       context.contentEl.querySelector<HTMLElement>(target ? '[data-tt-nav="' + target + '"]' : '[data-cycle-week="' + key + '"]')?.focus({ preventScroll: true });
     };
@@ -166,7 +221,9 @@ export function drawCycle(root: HTMLElement, header: HTMLElement, context: Plann
         display.lastClick = event?.detail ? event.timeStamp : undefined;
         display.scroll = root.scrollTop;
       }
-      context.selectDate(day, !(data.cyclePanelMode === "tasks" && data.continuousCycleAgenda) && display.selection === "day" && day === context.date ? undefined : "day");
+      if (context.mode === "cycle" && !data.hideCyclePanel && display.selection === "day" && day === context.date) {
+        clearCycleSelection(context, display);
+      } else context.selectDate(day, "day");
       context.contentEl.querySelector<HTMLElement>('[data-cycle-date="' + day + '"]')?.focus({ preventScroll: true });
     };
     bindAllDayTarget(cell, () => ({ date: day, preserveTime: true }),

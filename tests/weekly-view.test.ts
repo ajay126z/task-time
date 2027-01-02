@@ -2356,6 +2356,62 @@ it("groups Cycle measures and ranks the selected week's categories by included s
   expect(root.querySelector(".tasktime-cycle-stats")!.all().some(n => n.textContent === "Available")).toBe(true);
 });
 
+it.each(["grid", "calendar"])("restores %s day context across Insights and closes directly to Overview", cycleLayout => {
+  const { root, cells, plugin, data, view } = cycleFixture({ cycleLayout, cyclePanelMode: "tasks" });
+  const nav = (name: string) => root.all().find(n => n.attrs["data-tt-nav"] === "cycle-" + name);
+  expect(nav("insights")).toBeUndefined();
+  Object.assign(plugin, { syncInsightDays: vi.fn(() => new Promise(() => {})) });
+  data.timeInsightsEnabled = true;
+  view.refresh();
+  cells()[4].onclick!();
+  const panel = () => root.querySelector(".tasktime-cycle-panel")!;
+  panel().scrollTop = 78;
+  nav("insights")!.onclick!();
+  expect(nav("insights")!.attrs["aria-pressed"]).toBe("true");
+  nav("overview")!.onclick!();
+  expect(cells()[4].attrs["aria-pressed"]).toBe("true");
+  expect(panel().scrollTop).toBe(0);
+  nav("tasks")!.onclick!();
+  expect(panel().scrollTop).toBe(78);
+  root.all().find(n => n.attrs["aria-label"] === "Clear selection")!.onclick!();
+  expect(nav("overview")!.attrs["aria-pressed"]).toBe("true");
+  expect(cells().some(cell => cell.attrs["aria-pressed"] === "true")).toBe(false);
+  expect(root.querySelectorAll(".tasktime-week-task-day")).toHaveLength(0);
+});
+
+it("restores Insights scroll and comparison after the loading state", async () => {
+  const { root, plugin } = cycleFixture({ timeInsightsEnabled: true });
+  Object.assign(plugin, { syncInsightDays: () => Promise.resolve() });
+  const nav = (key: string) => root.all().find(n => n.attrs["data-tt-nav"] === key)!;
+  nav("cycle-insights").onclick!();
+  await Promise.resolve();
+  const compare = nav("insight-compare");
+  compare.value = "year";
+  compare.onchange!();
+  await Promise.resolve();
+  root.querySelector(".tasktime-insights")!.scrollTop = 123;
+  nav("cycle-overview").onclick!();
+  nav("cycle-insights").onclick!();
+  root.querySelector(".tasktime-insights")!.scrollTop = 0;
+  await Promise.resolve();
+  expect(nav("insight-compare").value).toBe("year");
+  expect(root.querySelector(".tasktime-insights")!.scrollTop).toBe(123);
+});
+
+it("updates the Cycle calculation preferences from the summary", () => {
+  const { root, data, plugin } = cycleFixture({ timeBlocksEnabled: true, dayHoursEnabled: true,
+    showCycleBlocks: true, excludeCycleWeekends: false });
+  const find = (name: string) => root.querySelector(".tasktime-cycle-calculations")!.all()
+    .find(n => n.attrs["data-tt-nav"] === "cycle-" + name)!;
+  const range = find("range");
+  range.value = "day-hours";
+  range.onchange!();
+  find("weekends").onclick!();
+  find("blocks").onclick!();
+  expect(configuration(data)).toMatchObject({ cycleRange: "day-hours", excludeCycleWeekends: true, showCycleBlocks: false });
+  expect(plugin.persist).toHaveBeenCalledTimes(3);
+});
+
 it("loads comparison notes only on demand and ignores late responses when navigating", async () => {
   const { root, view, data, plugin } = cycleFixture({ cycleWeeks: 2 });
   const pending: (() => void)[] = [];
@@ -2597,8 +2653,9 @@ it.each(["grid", "calendar"])("keeps Cycle mode independent of week and day sele
   mode("tasks").onclick!();
   expect(cells()[8].attrs["aria-pressed"]).toBe("true");
   cells()[8].onclick!();
-  expect(mode("tasks").attrs["aria-pressed"]).toBe("true");
-  expect(panel().querySelectorAll(".tasktime-week-task-day")).toHaveLength(7);
+  expect(mode("overview").attrs["aria-pressed"]).toBe("true");
+  expect(panel().querySelectorAll(".tasktime-week-task-day")).toHaveLength(0);
+  mode("tasks").onclick!();
   const restored = cycleFixture(configuration(data));
   expect(restored.root.querySelectorAll(".tasktime-week-task-day")).toHaveLength(7);
   mode("overview").onclick!();
@@ -2830,7 +2887,7 @@ it.each(["grid", "calendar"])("keeps weeks reachable in monthly %s when week num
     hideCycleWeekNumbers: true, cycleLayout });
   const action = (label: string) => root.all().find(n => n.attrs["aria-label"] === label);
   expect(cells()[8].attrs["aria-pressed"]).toBe("true");
-  expect(action("Clear selection")).toBeUndefined();
+  expect(action("Clear selection")).toBeTruthy();
   expect(action("Hide details panel")).toBeTruthy();
   for (const continuous of [false, true]) {
     data.continuousCycleAgenda = continuous;

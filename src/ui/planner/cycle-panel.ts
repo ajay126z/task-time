@@ -124,6 +124,18 @@ export function drawAllocation(root: HTMLElement, stats: Stats, days?: string[],
   }
 }
 
+/** Closing a drill-down always returns to the whole period, without selecting a fallback week. */
+export function clearCycleSelection(context: PlannerContext, display: CycleDisplay) {
+  const { plugin, date } = context;
+  const changed = plugin.data.cyclePanelMode !== "overview";
+  plugin.data.cyclePanelMode = "overview";
+  display.scroll = context.contentEl.querySelector(".tasktime-clock-pane")?.scrollTop;
+  display.weekClick = undefined;
+  context.selectDate(date);
+  if (changed) void plugin.persist();
+  context.contentEl.querySelector<HTMLElement>('[data-cycle-date="' + date + '"]')?.focus({ preventScroll: true });
+}
+
 export function drawCyclePanel(root: HTMLElement, context: PlannerContext, period: ReturnType<typeof cyclePeriod>,
   stats: ReturnType<typeof drawCycle>, display: CycleDisplay, today: string, now: number) {
   const { plugin, date } = context;
@@ -158,19 +170,8 @@ export function drawCyclePanel(root: HTMLElement, context: PlannerContext, perio
       context.selectDate(date);
     }).addClass("tasktime-cycle-open");
   }
-  // Clearing a monthly task date would immediately select the same day again.
-  const defaultDay = tasks && data.cyclePeriod === "month" && selection === "day";
-  if (display.selection && !defaultDay) {
-    iconButton(header, "x", "Clear selection", () => {
-      display.scroll = context.contentEl.querySelector(".tasktime-clock-pane")?.scrollTop;
-      context.selectDate(date);
-      context.contentEl.querySelector<HTMLElement>('[data-cycle-date="' + date + '"]')?.focus({ preventScroll: true });
-    });
-  } else {
-    iconButton(header, "panel-right-close", "Hide details panel", () => {
-      data.hideCyclePanel = true;
-      void plugin.persist();
-    });
+  if (display.selection) {
+    iconButton(header, "x", "Clear selection", () => clearCycleSelection(context, display));
   }
   if (tasks) {
     const lists = new PlannerTaskLists(context);

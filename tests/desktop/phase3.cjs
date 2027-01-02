@@ -1665,7 +1665,16 @@ module.exports = class DesktopQA extends Plugin {
               for (const el of [cycleControls(), navRoot.querySelector(".tasktime-clock-pane"), navRoot.querySelector(".tasktime-cycle-panel")]) {
                 assert.ok(el.scrollWidth <= el.clientWidth + 1, "Mobile Cycle overflow at " + width);
               }
-              assert.ok(cycleControls().querySelector("select").offsetHeight >= 44);
+              assert.ok(cycleControls().querySelector(".tasktime-cycle-metric").offsetHeight >= 44);
+              t.data.timeInsightsEnabled = true;
+              view.refresh();
+              const head = cycleRect(".tasktime-cycle-head");
+              const hide = cycleRect(".tasktime-cycle-hide");
+              const tabs = cycleRect(".tasktime-cycle-views");
+              assert.ok(hide.left >= tabs.right && Math.abs(hide.right - head.right) < 3, "Hide at outer edge " + width);
+              assert.ok(Math.abs(hide.top - tabs.top) < 5 && hide.height >= 44, "Hide alongside tabs " + width);
+              assert.ok(cycleControls().scrollWidth <= cycleControls().clientWidth + 1, "Insights fits " + width);
+              t.data.timeInsightsEnabled = false;
               for (const layout of ["calendar", "grid"]) {
                 t.data.cycleLayout = layout;
                 view.refresh();
@@ -1819,7 +1828,8 @@ module.exports = class DesktopQA extends Plugin {
           assert.equal(navRoot.querySelectorAll(".tasktime-list-day-body[hidden]").length, 0);
           navKey(navRoot.querySelector(".tasktime-cycle-week"), "Escape");
           assert.equal(navRoot.querySelector(".tasktime-cycle-week").getAttribute("aria-pressed"), "false", "Escape clears the week");
-          assert.equal(navRoot.querySelectorAll(".tasktime-week-task-day").length, 7);
+          assert.equal(navRoot.querySelectorAll(".tasktime-week-task-day").length, 0);
+          assert.equal(navRoot.querySelector(".tasktime-cycle-mode-overview").getAttribute("aria-pressed"), "true");
           switchMode("overview");
           assert.match(navRoot.querySelector(".tasktime-cycle-panel-head h4").textContent, / – /);
           t.data.cycleWeeks = 6;
@@ -1919,7 +1929,8 @@ module.exports = class DesktopQA extends Plugin {
           navRoot.style.minWidth = navRoot.style.maxWidth = "320px";
           view.refresh();
           assert.ok(navRoot.querySelector('[data-tt-nav="insights"] svg'), "Insights chart icon");
-          navRoot.querySelector('[data-tt-nav="insights"]').click();
+          navRoot.querySelector('[data-tt-nav="cycle-insights"]').click();
+          assert.equal(navRoot.querySelector(".tasktime-cycle-mode-insights").getAttribute("aria-pressed"), "true");
           await until(() => navRoot.querySelector(".tasktime-insight-cards"));
           const insights = navRoot.querySelector(".tasktime-insights");
           assert.ok(insights.scrollWidth <= insights.clientWidth + 1, "Cycle insights overflow");
@@ -3573,12 +3584,33 @@ module.exports = class DesktopQA extends Plugin {
       await until(() => settingRow("Activity labels"));
       const appearanceRow = () => settingRow("Configure appearance");
       const activityPreview = () => appearanceRow().querySelector(".tasktime-example");
-      const layout = () => appearanceRow().querySelector("select");
+      const layout = () => appearanceRow().querySelector(".tasktime-appearance-picker");
       const chooseLayout = async key => {
-        selectValue(layout(), key);
-        await until(() => layout().value === key && (key === "all" ? settingRow("Activity labels") : settingRow("Use shared appearance")));
+        const present = Menu.prototype.showAtPosition;
+        const labels = { all: "All views", blocks: "Blocks", vertical: "Vertical calendar", horizontal: "Horizontal timeline",
+          lists: "Task lists", focus: "Focus mode", clock: "Clock" };
+        let openings = 0;
+        try {
+          Menu.prototype.showAtPosition = function (...args) {
+            openings++;
+            this.setUseNativeMenu(false);
+            return present.apply(this, args);
+          };
+          const trigger = layout();
+          if (settingsRoot.body.classList.contains("is-mobile") && key === "lists") {
+            for (const type of ["pointerdown", "pointerup"]) trigger.dispatchEvent(new PointerEvent(type,
+              { pointerType: "touch", pointerId: 41, isPrimary: true, bubbles: true, cancelable: true }));
+            trigger.dispatchEvent(new MouseEvent("click", { detail: 1, bubbles: true }));
+          } else trigger.click();
+          const option = () => [...settingsRoot.querySelectorAll(".menu-item-title")].find(el =>
+            el.isShown() && el.textContent.startsWith(labels[key]));
+          await until(option);
+          option().closest(".menu-item").click();
+          await until(() => layout().dataset.scope === key && (key === "all" ? settingRow("Activity labels") : settingRow("Use shared appearance")));
+          assert.equal(openings, 1, "Single appearance menu for " + key);
+        } finally { Menu.prototype.showAtPosition = present; }
       };
-      assert.equal(layout().value, "all");
+      assert.equal(layout().dataset.scope, "all");
       assert.ok(!settingRow("Customize by view"));
       const originalOverrides = JSON.stringify(t.data.activityDisplayOverrides);
       for (const [key, selector] of [["vertical", ".tasktime-week-block"], ["horizontal", ".tasktime-bar"],
@@ -3607,7 +3639,7 @@ module.exports = class DesktopQA extends Plugin {
       await chooseLayout("vertical");
       toggleShared();
       await until(() => settingRow("Activity labels"));
-      assert.match(layout().selectedOptions[0].textContent, /Custom/);
+      assert.match(layout().textContent, /Custom/);
       selectValue(settingRow("Activity labels").querySelector("select"), "none");
       assert.equal(activityPreview().querySelector(".tasktime-week-block-name").textContent, "");
       assert.equal(t.data.blockLabelMode, "both");
@@ -3615,6 +3647,7 @@ module.exports = class DesktopQA extends Plugin {
       const mobileBefore = appearanceBody.classList.contains("is-mobile");
       appearanceBody.classList.add("is-mobile");
       try {
+        await chooseLayout("blocks");
         await chooseLayout("lists");
         await until(() => appearanceRow().querySelector(".tasktime-preview-disclosure"));
         const disclosure = appearanceRow().querySelector(".tasktime-preview-disclosure");

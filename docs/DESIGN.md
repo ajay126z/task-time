@@ -257,6 +257,10 @@ A single undo button appears when there is a schedule change to restore. The sam
 
 ## Cycle on narrow screens
 
+Keep Overview, Tasks and optional Insights together. The hide button belongs at the end of the tab row so it stays reachable as details scroll. Stack the Grid metric below the tabs on phones. Put calculation controls inside the expanded progress strip beside the totals they affect. Changing tabs retains context. Clearing a date or week returns directly to the whole cycle Overview, without an intermediate week.
+
+The Configure appearance picker uses a single Obsidian menu. Each choice updates the preview once, including when a touch also produces a click.
+
 Calendar keeps the month and weekday labels together while scrolling on phones. Grid keeps its weekday ruler and, in Weekly distribution, its horizontally scrollable legend. Date jumps account for these headers. The visualization menu wraps when space runs out so the mode buttons retain their touch targets.
 
 Weekly distribution uses one filter shared by the legend and the Overview category list. Matching dates show category hours and a proportional tint. The weekly bar and percentage use the same counted minutes. Switching metrics clears the filter. Task lists and checkbox status remain independent of the selected category.
