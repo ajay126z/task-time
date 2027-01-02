@@ -26,7 +26,7 @@ function parseClock(token: string): number | null {
   return hours * 60 + minutes;
 }
 
-export function parseNoteBlock(line: string): NoteBlock | null {
+export function parseNoteBlock(line: string, overnight = false): NoteBlock | null {
   const item = line.match(ITEM_RE);
   if (!item) return null;
   const done = item[1] === "x" || item[1] === "X";
@@ -37,8 +37,10 @@ export function parseNoteBlock(line: string): NoteBlock | null {
   const range = rest.match(RANGE_RE);
   if (!range) return null;
   const start = parseClock(range[1]);
-  const end = parseClock(range[2]);
-  if (start === null || end === null || end <= start) return null;
+  let end = parseClock(range[2]);
+  if (start === null || start >= 1440 || end === null) return null;
+  if (overnight && end < start) end += 1440;
+  if (end <= start) return null;
 
   rest = (prefix ? `${prefix.trim()} ` : "") + range[3];
 

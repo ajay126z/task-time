@@ -39,7 +39,9 @@ export class PlannerCalendarBindings {
     const display = activityDisplay(plugin.data, blocks ? "blocks" : isHorizontal ? "horizontal" : "vertical");
     if (blocks && !minimalBlocks) paintPalette(root, this.context, Object.values(plans).flat());
     const create = (day: string, start: number, duration: number) => this.createEntry(day, start, duration);
+    const clipboard = blocks && (minimalBlocks || !brush.open) ? plugin.blockClipboard?.actions(singleDay) : undefined;
     drawWeek(root, {
+      clipboard,
       weeklyTarget: !minimalBlocks && !singleDay && plugin.data.weeklyTasksEnabled && !plugin.data.hideWeeklyNoteTasks
         ? weeklyKey(weekStart(days[0], plugin.data.weekStartsOn)) : undefined,
       paint: blocks && !minimalBlocks && brush.open ? {
@@ -82,7 +84,7 @@ export class PlannerCalendarBindings {
       renderAllDay: hideAllDay ? undefined : this.context.drawAllDay,
       onToAllDay: (from, id, to) => this.context.plugin.moveTimedToAllDay(from, id, to),
       onAllDayDrop: (from, id, day, span) => this.context.plugin.moveAllDay(from, id, day, span.start, span.duration),
-      onMenu: (point, day, task) => this.context.plugin.showTaskMenu(point, day, task),
+      onMenu: (point, day, task) => plugin.showTaskMenu(point, day, task, clipboard && (() => clipboard.copy(day, task))),
       onChildDone: (day, id, line, done) => this.context.plugin.markChildDone(day, id, line, done),
       onOpen: (date, a) => this.context.plugin.openActivityModal(date, a),
       onNew: create,
@@ -127,6 +129,7 @@ export class PlannerCalendarBindings {
 
   renderDial(root: HTMLElement, plan: Activity[], half: 0 | 1, nowMin: number | null, available: number) {
     drawDial(root, {
+      onLink: (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, this.context.date),
       available,
       ...activityDisplay(this.context.plugin.data, "clock"),
       date: this.context.date,

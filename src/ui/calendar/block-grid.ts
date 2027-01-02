@@ -1,3 +1,4 @@
+import { readableTitle } from "../task-links";
 import { paintRange, tileGaps } from "../../domain/block-paint";
 import type { Activity, BlockDuration } from "../../core/types";
 import { outsideHours, visibleHours } from "../../domain/hours";
@@ -7,6 +8,7 @@ import { mobileUI } from "../mobile";
 import { applyLane, calendarLanes } from "./lanes";
 import type { TrackActivity } from "./activity-legend";
 import { blockAppearance } from "./block-appearance";
+import { bindBlockShortcut, bindPaste } from "./block-clipboard";
 import { blockGestures } from "./block-gestures";
 import { bindTaskTooltip, markRepeat } from "../task-tooltip";
 import { bindAllDayTarget, scheduledDestination } from "./all-day-drag";
@@ -157,7 +159,7 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
         if (!event.detail || !suppress()) paint?.save(day, span.start, span.duration);
       };
     };
-    const run = appearance.run(across);
+    const run = appearance.run(across, day);
     for (const [index, cell] of cells.entries()) {
       const { start, duration, entries } = cell;
       const end = start + duration;
@@ -208,7 +210,11 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
             task => o.onAllDayDrop!(task.date, task.id, day, { start, duration }));
         }
         if (paint) paintTarget(button, gap);
-        else button.onclick = event => { if (!event.detail || !suppress()) o.onNew(day, start, duration); };
+        else {
+          const create = () => o.onNew(day, start, duration);
+          const activate = o.clipboard ? bindPaste(button, o.clipboard, day, start, create) : create;
+          button.onclick = event => { if (!event.detail || !suppress()) activate(event); };
+        }
       };
       if (!entries.length) {
         free(cell);
@@ -219,7 +225,7 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
       for (const a of entries) {
         const name = displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors);
         const button = tile.createEl("button", { cls: a.plainBullet ? "tasktime-block-event" : "tasktime-block-task",
-          attr: { "aria-label": [day, range(a), a.plainBullet ? "Event" : a.done ? "Completed task" : "Task", name].join(" · ") } });
+          attr: { "aria-label": [day, range(a), a.plainBullet ? "Event" : a.done ? "Completed task" : "Task", readableTitle(name)].join(" · ") } });
         button.setAttribute("data-tt-slot", day + "/" + a.start);
         applyLane(button, lanes?.get(a));
         const until = positionInTile(button, cell, a, o.showBlockProgress === false ? null : now);
@@ -227,9 +233,13 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
         const title = o.showBlockTags === false ? displayTaskName(a.name, o.priorityTags, a.plainBullet, o.activityColors, false) : name;
         run(button, index, cell, until, a, name.trim(), title, category);
         markRepeat(button, a);
-        bindTaskTooltip(button, a, range(a) + " · " + formatDuration(a.duration), o.priorityTags, o.activityColors);
+        bindTaskTooltip(button, a, range(a) + " · " + formatDuration(a.duration), o.priorityTags, o.activityColors, o.onLink ? (target, newLeaf) => o.onLink!(day, target, newLeaf) : undefined);
         if (paint) button.disabled = true;
-        else gestures.bind(button, day, cell, a);
+        else {
+          const clipboard = o.clipboard;
+          if (clipboard) bindBlockShortcut(button, "c", () => clipboard.copy(day, a));
+          gestures.bind(button, day, cell, a);
+        }
       }
       for (const gap of tileGaps(cell, entries)) free(gap);
     }

@@ -11,6 +11,7 @@ import { mobileUI, presentTaskSheet } from "./mobile";
 import { renderDurationFields } from "./duration-fields";
 import { NestedEditor } from "./nested-editor";
 import { nestedDraft } from "../notes/children";
+import { weeklyKey } from "../domain/weekly";
 import { NoteLinkSuggest } from "./note-link-suggest";
 import { categoryShortcuts, editorCategoryTitle, renderCategories } from "./editor-categories";
 import { enabledActivityColors } from "./activity-tint";
@@ -189,7 +190,7 @@ export class ActivityModal extends Modal {
     new Setting(title).setName("Name").addText((t) => {
       nameInput = t;
       t.setPlaceholder("Deep work").setValue(this.name).onChange(typeName);
-      this.noteSuggest = new NoteLinkSuggest(this.app, t.inputEl, typeName);
+      this.noteSuggest = new NoteLinkSuggest(this.app, t.inputEl, typeName, () => this.plugin.notePath(this.weekly ? weeklyKey(this.date) : this.selectedDate));
       if (!mobile || !this.name) window.setTimeout(() => {
         if (t.inputEl.isConnected) t.inputEl.focus();
       }, 0);
@@ -227,7 +228,7 @@ export class ActivityModal extends Modal {
       const shortcuts = categoryShortcuts(rules, quickCategoryOrder, hiddenQuickCategories);
       syncCategory = renderCategories(contentEl, rules, shortcuts, tag => {
         updateName(categoryTitle.choose(this.name, tag));
-        nameInput?.setValue(this.name);
+        nameInput?.setValue(this.name); this.noteSuggest?.refreshLabel();
       });
       syncCategory(this.name);
     }
@@ -307,7 +308,7 @@ export class ActivityModal extends Modal {
         syncPriority();
         dd.onChange(value => {
           updateName(withPriority(this.name, value, tags));
-          nameInput?.setValue(this.name);
+          nameInput?.setValue(this.name); this.noteSuggest?.refreshLabel();
         });
       });
     }

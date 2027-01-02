@@ -111,6 +111,7 @@ export class TaskService {
   private acceptsEntry(entry: Activity) {
     return entry.allDay || this.data.timedTaskFormat === "mixed" || !!entry.plainBullet === (this.data.timedTaskFormat === "bullet");
   }
+  notePath(date: string) { return this.sources.get(date) ?? ""; }
   get sourceSignature() { return this.signature(); }
   private signature() { return `${this.revision}\n${this.data.repeatsEnabled}\n${this.data.repeatNotePath}\n${this.data.timedTaskFormat}\n${this.data.noteSource}\n${this.data.journalName}\n${this.data.noteHeading}\n${this.data.weeklyTasksEnabled}\n${this.data.weeklyJournalName}\n${this.data.weeklyTaskHeading}\n${this.data.weekStartsOn}`; }
   private enqueue<T>(work: () => Promise<T>): Promise<T> {
@@ -129,6 +130,26 @@ export class TaskService {
         this.data.activityColors === rules);
     });
   }
+  // Isolate overnight ranges from editable plans and the planner's repeat cache.
+  notificationEntries(days: string[]) {
+    const signature = this.signature();
+    return this.enqueue(async () => {
+      const preview = new RepeatPreview();
+      await preview.refresh(this.app.vault, this.data, () => {});
+      const results = [];
+      for (const day of days) {
+        const file = await findDailyNote(day, this.context());
+        const text = file ? await this.app.vault.cachedRead(file) : "";
+        const entries = readAllEntries(text, this.data.noteHeading, "notifications");
+        const plan = preview.display(day, entries, this.data);
+        for (const task of plan) {
+          if (!task.allDay && this.acceptsEntry(task)) results.push({ day, task, file });
+        }
+      }
+      return signature === this.signature() ? results : [];
+    });
+  }
+
   private async readDay(date: string) {
     if (isWeeklyKey(date)) {
       const start = endpointDate(date);

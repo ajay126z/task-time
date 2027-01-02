@@ -85,6 +85,10 @@ Open **Settings → TaskTime**. Each row opens a page. Editable pages show a cur
 
 Turn on optional features to reveal their controls. For example, enable **Weekly Tasks** in **Notes and storage** to set the heading and, if using Journals, choose the weekly journal in **Integrations**. **Troubleshooting → Sync now** rereads loaded notes without editing them.
 
+Under **Settings → TaskTime → Appearance → Activity notifications**, enable **Notify at start**, **Notify at end**, or both. Both switches start off. Use **Notify for** to choose tasks, events or both. Tap a note link in the notice to open that note, or tap elsewhere on the notice to open the entry. All-day entries and completed tasks are skipped.
+
+Alerts work only while Obsidian is running and able to run timers. Missed alerts are skipped after sleep or restart. TaskTime checks the latest schedule, including changes made directly in Markdown. A range such as `23:30 - 00:10` in the starting day’s note can trigger an end alert the next day. Tap that notice to open the original line. The planner still only schedules activities through midnight.
+
 Under **Appearance → Feedback**, turn off **Show planner tooltips** to hide hover hints or **Show notifications** to silence confirmations and Undo popups. Toolbar Undo, errors, confirmation dialogs and drag previews remain available.
 
 Most changes save immediately. Use **Save day hours**, **Save slices** and **Save all** in Categories to apply related edits together before leaving the page. **Reset** at the bottom of each editable page asks for confirmation and restores only that page’s settings. It leaves Markdown unchanged. Resetting Categories clears custom rules and pending tag mappings, so existing tags may lose their colors. Resetting Repeating activities clears the selection and keeps the rules file.
@@ -540,7 +544,7 @@ TaskTime uses the category name in the planner, legend, task dialog and quick pi
 
 Tap a parent name to select it for **Add category**. Tap the pencil to edit its name, tag, color or icon. Tap the chevron to show or hide its children. Drag the six-dot grip to reorder or nest a category. On mobile, the drag label shows the category and its destination. Swipe elsewhere on the row to scroll through settings. Hold near the top or bottom of the list to scroll, or tap the grip for move options.
 
-In the mobile main pane and sidebar, focusing category search scrolls the search field to the top of the form. Scroll back up to edit the name or type. The Quick Add sheet shows two buttons per row. A smaller parent name distinguishes children with similar names. The footer stays within reach while you scroll.
+In the mobile main pane and sidebar, choosing **Name** as the initial focus keeps the name field in view when the keyboard opens. Focusing category search scrolls the search field to the top of the form. Scroll back up to edit the name or type. The Quick Add sheet shows two buttons per row. A smaller parent name distinguishes children with similar names. The footer stays within reach while you scroll.
 
 Swipe the category row horizontally in Day, Week or Cycle. Tap **← All** to clear a filter. The selected category stays visible when you navigate to dates with no matching activity. In the Cycle grid, compact durations such as **30m**, **1h** and **1:30** appear below the date. **1:30** means one hour and thirty minutes.
 
@@ -617,6 +621,18 @@ A red outline and a message explain why the change would overlap another entry, 
 Select free time on the Clock or a Day or Week calendar. On a touchscreen, hold before dragging. With activity colors and categories configured, the [quick category picker](#quick-category-picker) opens automatically. Otherwise, the full editor opens. Existing entries still open for editing.
 
 To schedule the same activity in several slots, use [Paint](#paint-activities) in Day or Week Blocks.
+
+### Note links in Blocks
+
+In Day and Week Blocks, select the underlined note name to open it. Select the rest of the block to edit the activity. Link text appears when your layout displays titles and has room for the label. On desktop, you can also follow links from activity tooltips, including links in the checklist preview.
+
+### Copy and paste in Blocks
+
+In Day or Week Blocks, Shift-click a scheduled block or focus it with Tab, then press **Cmd/Ctrl+C**. Shift-click or focus a free slot and press **Cmd/Ctrl+V**. You can also right-click a block and choose **Copy**, then right-click a free slot and choose **Paste here**.
+
+On mobile, hold the block to select it, release, then tap the selected block and choose **Copy**. Tap a free slot and choose **Paste here**. Repeat as needed. Choose **Clear copy** to restore direct tap-to-add. Turn off Paint before using these controls.
+
+Day copies stay within that date. Week copies work across the same week according to your week start. Each mode has its own temporary copy. Pasting keeps duration, links, tags and nested items, resets checkboxes and removes block IDs. A paste needs enough free time and confirmation to create a missing note. Use **Undo** to reverse the latest paste.
 
 ### Quick category picker
 
@@ -1211,7 +1227,7 @@ Weekly-note planning is disabled by default. Disabling it hides the section with
 
 ## Note links in task dialogs
 
-In the Name field or nested-item editor of any daily or weekly task dialog, type `[[` to show vault Markdown notes, then type part of a note name or folder to filter. Use Up/Down and Enter or Tab to insert a link, or click a suggestion. Escape dismisses suggestions; existing text and tags stay intact. Suggestions show paths for context, but insert `[[ProjectName]]` when that name is unique in the vault. Duplicate names insert `[[Folder/ProjectName]]` for reliable resolution. You can also type a link to a note that does not exist yet; suggestions do not create notes.
+In Quick Add’s optional Name field (including the category picker), or in the name or nested items of a daily or weekly entry, type `[[` to show vault Markdown notes, then type part of a note name or folder to filter. Use Up/Down and Enter or Tab to insert a link, or click or tap a suggestion. Enter accepts the highlighted suggestion without submitting the form. The field then shows the clickable note name or alias. Click outside the link in the field or use the arrow keys to edit the original Markdown. The brackets and target remain in your note. Escape dismisses suggestions; existing text and tags stay intact. Obsidian chooses the target. Suggestions show paths for context and insert `[[ProjectName]]` when that name is unique in the vault. Duplicate names insert `[[Folder/ProjectName]]` for reliable resolution. You can also type a link to a note that does not exist yet; suggestions do not create notes.
 
 To open a Daily Note from Week, use the task menu or open the day and use the document icon.
 

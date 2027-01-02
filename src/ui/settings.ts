@@ -259,6 +259,22 @@ export class TaskTimeSettingTab extends PluginSettingTab {
         await this.plugin.persist();
       }));
     });
+    group("Activity notifications");
+    for (const [key, label] of [["notifyAtStart", "Notify at start"], ["notifyAtEnd", "Notify at end"]] as const) {
+      row(label, "Only while Obsidian is running. Excludes completed and all-day tasks.", setting => {
+        setting.addToggle(toggle => toggle.setValue(d[key]).onChange(async value => {
+          d[key] = value;
+          await this.plugin.persist();
+        }));
+      });
+    }
+    row("Notify for", "Choose which timed entries trigger start or end notices.", setting => {
+      setting.addDropdown(dd => dd.addOption("both", "Tasks and events").addOption("tasks", "Tasks").addOption("events", "Events")
+        .setValue(d.notificationType).onChange(async value => {
+          d.notificationType = value === "tasks" || value === "events" ? value : "both";
+          await this.plugin.persist();
+        }));
+    });
     group("Focus mode");
     row("Open Focus mode in full screen", "Fill the Obsidian window when you open Focus mode. Turn off to use the compact dialog.", setting => {
       setting.addToggle(toggle => toggle.setValue(d.focusFullScreen).onChange(async value => {

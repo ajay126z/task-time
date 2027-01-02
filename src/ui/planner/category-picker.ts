@@ -10,6 +10,7 @@ import type { ActivityColor } from "../../core/types";
 import { categoryLabel, quickCategories, withCategory } from "../../domain/activity-colors";
 import { categoryTitle } from "../../domain/block-paint";
 import { formatClock, formatDuration } from "../../domain/plan";
+import { NoteLinkSuggest } from "../note-link-suggest";
 import type TaskTimePlugin from "../../main";
 
 /** A single selection, independent of the pane's persistent Paint gesture. */
@@ -31,7 +32,9 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
   // Let a synchronous handoff to the full editor claim the selection first.
   let release: (() => void) | undefined;
   let closed = false;
+  let suggest: NoteLinkSuggest | undefined;
   const cleanup = () => {
+    suggest?.destroy();
     closed = true;
     release?.();
     if (slot) queueMicrotask(slot.clearPreview);
@@ -77,10 +80,12 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
   nameRow.settingEl.addClass("tasktime-primary-field");
   nameRow.addText(field => {
     field.inputEl.setAttribute("aria-label", nameLabel);
-    field.setPlaceholder(timer && !rules.length ? "Activity name" : "Use category name").onChange(value => {
+    const update = (value: string) => {
       title = value.trim();
       saveButton?.setDisabled(!title);
-    });
+    };
+    field.setPlaceholder(timer && !rules.length ? "Activity name" : "Use category name").onChange(update);
+    suggest = new NoteLinkSuggest(plugin.app, field.inputEl, update, () => slot ? plugin.notePath(slot.day) : "");
   });
   const fields = root.createDiv({ cls: "tasktime-quick-timer-options" });
   fields.hidden = !timer;
@@ -361,6 +366,18 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
     const host = picker.containerEl;
     host.addClass("tasktime-mobile-quick");
     const revealSearch = pinSearch(root, browser, search);
+    const name = nameRow.controlEl.querySelector("input")!;
+    const revealName = () => {
+      if (closed || root.ownerDocument.activeElement !== name) return;
+      const field = name.getBoundingClientRect(), form = root.getBoundingClientRect();
+      if (field.top < form.top || field.bottom > form.bottom) {
+        root.scrollTop += nameRow.settingEl.getBoundingClientRect().top - form.top - 8;
+      }
+    };
+    name.addEventListener("focus", revealName);
+    const viewport = root.ownerDocument.defaultView?.visualViewport;
+    viewport?.addEventListener("resize", revealName);
+    viewport?.addEventListener("scroll", revealName);
     initial.autofocus = true;
     const win = root.ownerDocument.defaultView!;
     const finish = release;
@@ -375,12 +392,16 @@ export function showPicker(plugin: TaskTimePlugin, rules: ActivityColor[], choic
         initial.focus({ preventScroll: true });
       }
       if (root.ownerDocument.activeElement === search) revealSearch();
+      else revealName();
     };
     picker.open();
     initial.focus({ preventScroll: true });
     frame = win.requestAnimationFrame(settle);
     const timerId = win.setTimeout(settle, 300);
     release = () => {
+      viewport?.removeEventListener("resize", revealName);
+      viewport?.removeEventListener("scroll", revealName);
+      name.removeEventListener("focus", revealName);
       win.cancelAnimationFrame(frame);
       win.clearTimeout(timerId);
       for (const type of ["pointerdown", "keydown", "input"]) host.removeEventListener(type, stop, true);

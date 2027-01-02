@@ -19,6 +19,8 @@ vi.mock("../src/integrations/daily", () => ({ findDailyNote: vi.fn(), createNote
 vi.mock("../src/ui/confirm-note", () => ({ confirmDailyNoteCreation: vi.fn() }));
 vi.mock("../src/ui/confirm-action", () => ({ confirmAction: vi.fn() }));
 import TaskTimePlugin from "../src/main";
+import { TaskService } from "../src/application/task-service";
+import { bindPaste } from "../src/ui/calendar/block-clipboard";
 import { TaskTimeView } from "../src/ui/view";
 import { configuration } from "../src/core/config";
 import { findDailyNote, createNoteFor } from "../src/integrations/daily";
@@ -1583,4 +1585,98 @@ it.each(["desktop", "mobile"])("keeps a failed automatic cutoff reviewable and s
     vi.useRealTimers();
     vi.unstubAllGlobals();
   }
+});
+
+it("limits repeatable Blocks paste to the same day or configured week and uses guarded creation and undo", async () => {
+  const { plugin, notes } = fixture();
+  const source = "## TaskTime\n- [x] 09:00 - 10:00 Work [[A]] #work ^one\n  - [x] Read ^two\n";
+  notes.set(sunday, source);
+  await plugin.syncDay(sunday);
+  const task = plugin.getPlan(sunday)[0], clipboard = plugin.blockClipboard;
+  clipboard.copy(true, sunday, task);
+  expect(await clipboard.paste(true, saturday, 600)).toBe(false);
+  expect(await clipboard.paste(false, sunday, 600)).toBe(false);
+  expect(await clipboard.paste(true, sunday, 550)).toBe(false);
+  expect(await clipboard.paste(true, sunday, 600)).toBe(true);
+  expect(await clipboard.paste(true, sunday, 660)).toBe(true);
+  expect(notes.get(sunday)).toContain("- [ ] 11:00 - 12:00 Work [[A]] #work\n    - [ ] Read");
+  expect(await plugin.undoSchedule()).toBe(true);
+  expect(notes.get(sunday)).not.toContain("12:00");
+  plugin.data.weekStartsOn = 1;
+  clipboard.copy(false, sunday, task);
+  expect(await clipboard.paste(false, "2026-12-07", 600)).toBe(false);
+  vi.mocked(confirmDailyNoteCreation).mockResolvedValueOnce(false);
+  expect(await clipboard.paste(false, saturday, 600)).toBe(false);
+  expect(notes.has(saturday)).toBe(false);
+  expect(await clipboard.paste(false, saturday, 600)).toBe(true);
+  expect(notes.get(saturday)).toContain("- [ ] 10:00 - 11:00 Work [[A]] #work\n    - [ ] Read");
+  plugin.data.weekStartsOn = 0;
+  expect(clipboard.available(false, saturday)).toBe(false);
+});
+
+it("reads the latest notification sources across edits, moves and deletion without writing or changing planner entries", async () => {
+  const { plugin, notes, process } = fixture();
+  plugin.app.vault.cachedRead = plugin.app.vault.read;
+  const service = new TaskService({ getApp: () => plugin.app, getData: () => plugin.data, onChange: vi.fn() });
+  const read = () => service.notificationEntries([sunday, saturday]);
+  expect(await read()).toMatchObject([{ day: sunday, task: { start: 540 } }]);
+  const updated = "## TaskTime\n- 23:15 - 00:15 Late\n- [ ] Inbox\n";
+  notes.set(sunday, updated);
+  expect(await read()).toMatchObject([{ day: sunday, task: { start: 1395, duration: 60 } }]);
+  notes.delete(sunday);
+  notes.set(saturday, updated);
+  expect(await read()).toMatchObject([{ day: saturday, task: { name: "Late" } }]);
+  notes.clear();
+  expect(await read()).toEqual([]);
+  expect(service.getPlan(sunday)).toEqual([]);
+  expect(createNoteFor).not.toHaveBeenCalled();
+  expect(process).not.toHaveBeenCalled();
+  expect(plugin.saveData).not.toHaveBeenCalled();
+});
+
+it("offers Copy and Paste here on touch without opening a draft or changing existing blocks", async () => {
+  const { plugin, notes } = fixture();
+  await plugin.syncDay(sunday);
+  const actions = plugin.blockClipboard.actions(true), task = plugin.getPlan(sunday)[0];
+  plugin.showTaskMenu({ x: 0, y: 0 }, sunday, task, () => actions.copy(sunday, task));
+  menuState.actions.get("Copy")!();
+  const create = vi.fn(), paste = vi.spyOn(plugin, "addActivity").mockResolvedValue(true);
+  const button = { addEventListener: vi.fn(), setAttribute: vi.fn(), ownerDocument: { body: { classList: { contains: () => true } } } };
+  const tap = bindPaste(button as never, actions, sunday, 600, create);
+  tap({ pointerType: "touch", clientX: 12, clientY: 16 } as PointerEvent);
+  menuState.actions.get("Paste here")!();
+  expect(paste).toHaveBeenCalledWith(sunday, expect.objectContaining({ start: 600, duration: 60 }), "- [ ] Child");
+  expect(create).not.toHaveBeenCalled();
+  expect(notes.get(sunday)).toBe(original);
+  menuState.actions.get("Clear copy")!();
+  tap({ pointerType: "touch" } as PointerEvent);
+  expect(create).toHaveBeenCalledOnce();
+});
+
+it("opens a refreshed timed entry from its notice and stores only the minute locally", async () => {
+  const { plugin } = upgradeFixture();
+  const { Notice } = await import("obsidian");
+  const open = vi.spyOn(plugin, "openActivityModal").mockImplementation(() => {});
+  vi.spyOn(plugin, "generateRepeats").mockResolvedValue(undefined);
+  vi.mocked(plugin.loadData).mockResolvedValue(configuration({ noteSource: "journals", journalName: "Personal", notifyAtStart: true }));
+  Object.assign(plugin.app.workspace, { detachLeavesOfType: vi.fn() });
+  Object.assign(plugin, { registerInterval: vi.fn() });
+  Object.assign(plugin.app, { loadLocalStorage: vi.fn(), saveLocalStorage: vi.fn() });
+  plugin.app.vault.cachedRead = plugin.app.vault.read;
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 11, 6, 8, 59, 59));
+  vi.stubGlobal("window", { setTimeout, clearTimeout, setInterval });
+  try {
+    await plugin.onload();
+    const containerEl = new EventTarget();
+    vi.mocked(Notice).mockImplementationOnce(class { containerEl = containerEl; } as never);
+    vi.mocked(plugin.app.workspace.onLayoutReady).mock.calls[0][0]();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(Notice).toHaveBeenCalledWith(expect.stringContaining("Starting · Work"), 10000);
+    expect(plugin.app.saveLocalStorage).toHaveBeenCalledWith("tasktime:last-notification-minute", Date.now());
+    containerEl.dispatchEvent(new Event("click"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(open).toHaveBeenCalledWith(sunday, expect.objectContaining({ start: 540, duration: 60 }));
+    plugin.onunload();
+  } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
 });

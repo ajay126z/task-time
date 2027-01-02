@@ -1,3 +1,4 @@
+import { renderTaskTitle } from "../task-links";
 import { indicator, blockInitials } from "../activity-display";
 export { blockInitials } from "../activity-display";
 import type { Activity, ActivityColor } from "../../core/types";
@@ -18,7 +19,7 @@ export function blockAppearance(o: WeekViewOptions, trackActivity: TrackActivity
   }
 
   // Span a label across adjacent rectangles without real overlaps, leaving each button independent.
-  function run(across: number) {
+  function run(across: number, day: string) {
     const rectangle = !o.blockShape || o.blockShape === "rectangle";
     const connect = rectangle && o.connectBlocks !== false;
     let content: HTMLElement | undefined, length = 1;
@@ -44,7 +45,9 @@ export function blockAppearance(o: WeekViewOptions, trackActivity: TrackActivity
       const firstVisible = index === 0 || activity.start >= cell.start;
       if (firstVisible && !continuation && mode !== "none") {
         content = button.createSpan({ cls: "tasktime-block-content" });
-        const label = content.createSpan({ cls: "tasktime-block-label", text: mode === "icon" ? "" : text });
+        const label = content.createSpan({ cls: "tasktime-block-label" });
+        if (mode !== "icon") renderTaskTitle(label, text, text.includes("[[") && o.onLink && !o.paint
+          ? (target, newLeaf) => o.onLink!(day, target, newLeaf) : undefined);
         const hasIcon = mode !== "text" && addCategoryIcon(label, category?.icon);
         if (mode === "icon") label.addClass("is-icon-only");
         const status = indicator(activity, o);

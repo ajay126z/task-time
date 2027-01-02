@@ -94,6 +94,12 @@ The Focus dialog gives the current activity and remaining time visual priority. 
 
 ## Task creation and editing
 
+Quick Add and the full editor share the note suggestion list. Obsidian resolves duplicate filenames. Accepting a suggestion edits the draft and leaves the dialog open. The field displays clickable note names until text editing resumes. The input retains the exact wikilink. In Blocks, tooltips and notifications, activating a link takes precedence over the surrounding activity action.
+
+Blocks uses focus or Shift-click for keyboard selection. A tap on an already selected mobile block opens its actions. With a copy available, tapping free time offers Paste here, ordinary creation and Clear copy. Regular drag and resize gestures remain available.
+
+Start and end notices are opt-in and independent of save confirmations. Clicking a notice opens the entry. An overnight Markdown range opens at the source line because the editor enforces a midnight end limit.
+
 The activity editor leads with the name and type, groups scheduling controls in one panel and keeps optional categories, priority, repeats and nested items below it. Mobile uses a separate action row above the keyboard. Weekly entries omit the schedule. All-day drafts hide the timing controls without clearing their values.
 
 The editor puts name, type and category first. A time selection opens with a collapsed Schedule summary. The toolbar and date-specific list actions expand Schedule with an all-day draft, while weekly note capture omits scheduling. Date and time errors reveal the relevant fields. Priority and repeat controls share a disclosure that follows the current entry type and enabled features. Existing settings and populated nested lists expand on open. Category shortcuts follow the first three visible entries in Quick Add order. Their order stays stable during editing. No usage counters are saved.

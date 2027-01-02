@@ -51,7 +51,7 @@ vi.mock("obsidian", () => ({
     onClick() { return this; }
   },
 }));
-vi.mock("../src/ui/note-link-suggest", () => ({ NoteLinkSuggest: class {} }));
+vi.mock("../src/ui/note-link-suggest", () => ({ NoteLinkSuggest: class { refreshLabel() {} } }));
 vi.mock("../src/ui/nested-editor", () => ({ NestedEditor: class {} }));
 vi.mock("../src/ui/confirm-action", () => ({ confirmAction: vi.fn() }));
 

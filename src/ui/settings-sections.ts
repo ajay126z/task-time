@@ -10,7 +10,7 @@ const fields = {
     "weeklyTasksEnabled", "weeklyTaskHeading", "weeklyHeadingLevel", "weeklyHeadingSeparator"],
   "Calendar preferences": ["weekStartsOn", "weekendDays", "shadeWeekends", "clockFormat"],
   "Activity timer": ["activityTimerEnabled", "activityTimerSync", "activityTimerFullScreen", "activityTimerAwake", "activityTimerMinutes", "activityTimerStopNext"],
-  Appearance: ["blockLabelMode", "blockTaskStatus", "showBlockEventDiamond", "softenCompletedBlocks", "showBlockTags", "strikeCompletedTitles", "activityDisplayOverrides", "focusFullScreen", "showPlannerTooltips", "showNotifications", "desktopViewOptions", "desktopTaskPanel", "gridInterval", "gridLightVisibility", "gridDarkVisibility"],
+  Appearance: ["blockLabelMode", "blockTaskStatus", "showBlockEventDiamond", "softenCompletedBlocks", "showBlockTags", "strikeCompletedTitles", "activityDisplayOverrides", "focusFullScreen", "showPlannerTooltips", "showNotifications", "notifyAtStart", "notifyAtEnd", "notificationType", "desktopViewOptions", "desktopTaskPanel", "gridInterval", "gridLightVisibility", "gridDarkVisibility"],
   Day: ["nowNext", "nowNextPosition", "showNowActivityTimer", "showNowFocusButton", "showDayTimeline", "ringHours", "clockTickInterval", "clockLabelInterval"],
   Week: ["weekDaysShown", "mobileWeekDaysShown", "enableWeekHorizontal"],
   Cycle: ["cycleEnabled", "cyclePanelMode", "continuousCycleAgenda", "cycleLayout", "timeInsightsEnabled", "cyclePeriod", "cycleWeeks", "cycleAnchor", "excludeCycleWeekends", "showCycleActivityDots", "showCycleWeekNumbers", "hideCycleWeekNumbers"],

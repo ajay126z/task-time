@@ -36,7 +36,7 @@ export class RepeatRuleModal extends Modal {
     new Setting(root).setClass("tasktime-primary-field").setName("Name").addText(t => {
       const update = (value: string) => { name = value.trim(); idInput.placeholder = suggestId() || "Enter a rule ID"; };
       t.setPlaceholder("Team meeting").onChange(update);
-      this.suggest = new NoteLinkSuggest(this.app, t.inputEl, update);
+      this.suggest = new NoteLinkSuggest(this.app, t.inputEl, update, () => this.path);
     });
     new Setting(root).setName("Start date").addText(t => {
       t.inputEl.type = "date";

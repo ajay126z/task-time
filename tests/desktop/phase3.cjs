@@ -2109,6 +2109,33 @@ module.exports = class DesktopQA extends Plugin {
             assert.ok(!root.querySelector(".is-category-hidden"));
           }
         } finally { t.data.activityColors = priorRules; t.getPlan = priorPlan; view.showPlanner("day-blocks"); view.refresh(); }
+        report("Checking linked Blocks and tooltip navigation");
+        const originalOpenLink = t.openTaskLink;
+        const visits = [];
+        try {
+          t.openTaskLink = (target, newLeaf, date) => visits.push([target, newLeaf, date]);
+          t.getPlan = date => date === day(1) ? [{ id: "link", name: "Read [[Books/Plan|Plan]]", start: 600, duration: 60 }] : [];
+          for (const layout of ["day-blocks", "week-blocks"]) {
+            view.showPlanner(layout);
+            view.selectDate(day(1));
+            view.refresh();
+            const button = root.querySelector(".tasktime-block-task");
+            const link = button.querySelector(".tasktime-task-link");
+            assert.equal(link?.textContent, "Plan", layout);
+            assert.equal(getComputedStyle(link).pointerEvents, "auto");
+            link.click();
+            assert.deepEqual(visits.at(-1), ["Books/Plan", false, day(1)]);
+            button.dispatchEvent(new MouseEvent("mouseenter"));
+            const popup = root.ownerDocument.querySelector(".tasktime-task-tooltip");
+            button.dispatchEvent(new MouseEvent("mouseleave", { relatedTarget: popup }));
+            popup.dispatchEvent(new MouseEvent("mouseenter"));
+            assert.ok(!popup.textContent.includes("[["));
+            popup.querySelector(".tasktime-task-link").dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
+            assert.deepEqual(visits.at(-1), ["Books/Plan", true, day(1)]);
+            popup.dispatchEvent(new MouseEvent("mouseleave"));
+          }
+        } finally { t.openTaskLink = originalOpenLink; t.getPlan = priorPlan; view.refresh(); }
+        pass("Day and Week Blocks links and tooltip targets");
         report("Checking activity colors across planner layouts");
         const oldOverrides = t.data.activityDisplayOverrides;
         t.data.activityDisplayOverrides = { lists: { showBlockTags: true, showBlockEventDiamond: true, blockLabelMode: "both", blockTaskStatus: "completed", softenCompletedBlocks: true, strikeCompletedTitles: false } };
@@ -2513,6 +2540,20 @@ module.exports = class DesktopQA extends Plugin {
       assert.ok(!plan(6).find(a => a.start === 720).done);
       assert.ok(app.commands.executeCommandById("tasktime:undo-schedule"));
       await until(async () => (await read(target)) === saved && !t.canUndoSchedule);
+      const copiedButton = view.contentEl.querySelector(".tasktime-block-task.is-block-done");
+      const freeButton = copiedButton.closest(".tasktime-block-column").children[72].querySelector("button");
+      for (const [button, key] of [[copiedButton, "c"], [freeButton, "v"]]) {
+        button.focus();
+        const shortcut = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key, metaKey: true });
+        button.dispatchEvent(shortcut);
+        assert.ok(shortcut.defaultPrevented, "Blocks shortcut " + key);
+      }
+      await until(() => plan(6).some(a => a.start === 720 && a.name === "Moved" && !a.done));
+      assert.equal((await read(target)).split("- [ ] Read").length, 3);
+      assert.ok(await t.undoSchedule());
+      await until(async () => (await read(target)) === saved && !t.canUndoSchedule);
+      t.blockClipboard.actions(true).clear();
+      pass("Day Blocks keyboard copy, paste and undo");
       const sourceTask = plan(6).find(a => a.start === 660);
       assert.ok(await t.moveActivity(day(6), sourceTask.id, 660, 50));
       await until(() => view.contentEl.querySelector('[aria-label="Undo last schedule change"]'));
@@ -2783,7 +2824,25 @@ module.exports = class DesktopQA extends Plugin {
             await wait(120);
             t.data.quickAddFocus = "name";
             selectBlock();
-            assert.equal(modal.contentEl.ownerDocument.activeElement, modal.contentEl.querySelector(".tasktime-quick-activity input"));
+            const quickName = modal.contentEl.querySelector(".tasktime-quick-activity input");
+            assert.equal(modal.contentEl.ownerDocument.activeElement, quickName);
+            const nameForm = modal.contentEl;
+            for (const width of phoneWidths) {
+              modal.containerEl.style.width = width + "px";
+              modal.containerEl.style.height = "380px";
+              nameForm.scrollTop = nameForm.scrollHeight;
+              quickName.ownerDocument.defaultView.visualViewport.dispatchEvent(new Event("resize"));
+              const box = quickName.getBoundingClientRect(), bounds = nameForm.getBoundingClientRect();
+              assert.ok(box.top >= bounds.top && box.bottom <= bounds.bottom, "Name visible at " + width);
+            }
+            quickName.value = "Plan [[";
+            quickName.dispatchEvent(new Event("input", { bubbles: true }));
+            const accept = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Enter" });
+            quickName.dispatchEvent(accept);
+            assert.ok(accept.defaultPrevented && quickName.value.endsWith("]]") && quickName.isConnected, quickName.value);
+            const preview = nameForm.querySelector(".tasktime-field-label");
+            assert.ok(!preview.hidden && preview.querySelector(".tasktime-task-link"));
+            assert.ok(!preview.textContent.includes("[[") && quickName.ownerDocument.activeElement === quickName);
             modal.close();
             await wait(120);
             pass((sidebar ? "Sidebar" : "Main pane") + " Quick Add focus and stable results with overlay and resized keyboards");

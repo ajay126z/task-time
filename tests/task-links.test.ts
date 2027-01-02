@@ -28,3 +28,31 @@ it("opens a link without bubbling into task edits, checkbox clicks or dragging",
   expect(event.preventDefault).toHaveBeenCalledOnce();
   expect(event.stopPropagation).toHaveBeenCalledTimes(2);
 });
+
+it("renders linked notices as safe text and opens the exact note separately from the entry", async () => {
+  const { noticeText, readableTitle } = await import("../src/ui/task-links");
+  const open = vi.fn();
+  const text: string[] = [];
+  let click: ((event: MouseEvent) => void) | undefined;
+  const fragment = { createSpan: () => ({
+    appendText: (value: string) => text.push(value),
+    createEl: (_tag: string, options: { text: string }) => {
+      text.push(options.text);
+      return { addEventListener: (kind: string, handler: (event: MouseEvent) => void) => {
+        if (kind === "click") click = handler;
+      } };
+    },
+  }) };
+  vi.stubGlobal("createFragment", () => fragment);
+  try {
+    const message = "Starting · Read [[Folder/Note#Book|Chapter]] · 10:00 – 10:30";
+    expect(noticeText(message, open)).toBe(fragment);
+    expect(text.join("")).toBe("Starting · Read Chapter · 10:00 – 10:30");
+    expect(readableTitle(message)).toBe(text.join(""));
+    const event = { preventDefault: vi.fn(), stopPropagation: vi.fn(), ctrlKey: false };
+    click!(event as unknown as MouseEvent);
+    expect(event.stopPropagation).toHaveBeenCalledOnce();
+    expect(open).toHaveBeenCalledWith("Folder/Note#Book", false);
+    expect(noticeText("Task added", open)).toBe("Task added");
+  } finally { vi.unstubAllGlobals(); }
+});

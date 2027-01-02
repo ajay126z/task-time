@@ -1,3 +1,4 @@
+import { renderTaskTitle } from "./task-links";
 import type { App } from "obsidian";
 
 export interface LinkQuery { start: number; end: number; query: string }
@@ -15,20 +16,39 @@ export function completeLink(value: string, query: LinkQuery, path: string) {
   const link = `[[${path.replace(/\.md$/i, "")}]]`;
   return { value: value.slice(0, query.start) + link + value.slice(query.end), caret: query.start + link.length };
 }
-export function noteLinkTarget(path: string, paths: string[]): string {
-  const stem = (value: string) => value.replace(/\.md$/i, "").slice(value.lastIndexOf("/") + 1);
-  const name = stem(path);
-  return paths.filter(other => stem(other).toLocaleLowerCase() === name.toLocaleLowerCase()).length === 1 ? name : path.replace(/\.md$/i, "");
-}
 let sequence = 0;
 /** A dialog-local suggestion list, compatible with the plugin's minimum Obsidian version. */
 export class NoteLinkSuggest {
   private list: HTMLElement;
+  private preview?: HTMLElement;
+
+  /** Keep native editing, selection and IME behavior. Only the resting label is projected. */
+  refreshLabel() {
+    const { input } = this;
+    if (!input.value.includes("[[") || !input.value.includes("]]") || !input.parentElement) {
+      this.edit();
+      return;
+    }
+    if (!this.preview) return;
+    this.preview.empty();
+    renderTaskTitle(this.preview, input.value, (target, newLeaf) => {
+      void this.app.workspace.openLinkText(target, this.source(), newLeaf);
+    });
+    const linked = !!this.preview.querySelector("a");
+    this.preview.hidden = !linked;
+    input.classList.toggle("tasktime-show-label", linked);
+  }
+
+  private edit() {
+    if (!this.preview) return;
+    this.preview.hidden = true;
+    this.input.classList.remove("tasktime-show-label");
+  }
   private paths: string[] = [];
   private selected = 0;
   private query: LinkQuery | null = null;
   private removers: (() => void)[] = [];
-  constructor(private app: App, private input: HTMLInputElement | HTMLTextAreaElement, private change: (value: string) => void) {
+  constructor(private app: App, private input: HTMLInputElement | HTMLTextAreaElement, private change: (value: string) => void, private source = () => "") {
     const doc = input.ownerDocument;
     this.list = doc.body.createDiv({ cls: "tasktime-note-suggest", attr: { id: `tasktime-note-suggest-${++sequence}`, role: "listbox", "aria-label": "Note suggestions" } });
     this.list.hidden = true;
@@ -37,12 +57,26 @@ export class NoteLinkSuggest {
     const listen = (target: EventTarget, type: string, fn: EventListener) => {
       target.addEventListener(type, fn); this.removers.push(() => target.removeEventListener(type, fn));
     };
-    listen(input, "input", () => this.update());
+    // Wrap before focus so accepting a suggestion never detaches the active keyboard target.
+    if (input.parentElement) {
+      const wrap = doc.createElement("div");
+      wrap.className = "tasktime-linked-field";
+      input.before(wrap);
+      wrap.appendChild(input);
+      this.preview = wrap.createDiv({ cls: "tasktime-field-label" });
+      this.refreshLabel();
+    }
+    listen(input, "pointerdown", () => this.edit());
+    listen(input, "input", () => { this.edit(); this.update(); });
     listen(input, "click", () => this.update());
     listen(input, "keyup", event => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes((event as KeyboardEvent).key)) this.update(); });
-    listen(input, "blur", () => this.close());
+    listen(input, "blur", () => {
+      this.close();
+      if (!this.preview || this.preview.hidden) this.refreshLabel();
+    });
     listen(input, "keydown", event => {
       const e = event as KeyboardEvent;
+      if (e.key !== "Tab" && e.key !== "Enter" && !e.metaKey && !e.ctrlKey) this.edit();
       if (this.list.hidden || e.isComposing) return;
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); this.close(); }
       else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -103,11 +137,20 @@ export class NoteLinkSuggest {
   }
   private choose(index: number) {
     if (!this.query || !this.paths[index]) return;
-    const result = completeLink(this.input.value, this.query, noteLinkTarget(this.paths[index], this.app.vault.getMarkdownFiles().map(file => file.path)));
+    const file = this.app.vault.getFileByPath(this.paths[index]);
+    if (!file) { this.close(); return; }
+    const target = this.app.metadataCache.fileToLinktext(file, this.source(), true);
+    const result = completeLink(this.input.value, this.query, target);
     this.input.value = result.value; this.change(result.value);
     this.close(); this.input.focus(); this.input.setSelectionRange(result.caret, result.caret);
+    this.refreshLabel();
   }
   destroy() {
+    if (this.preview) {
+      this.edit();
+      this.preview.parentElement?.replaceWith(this.input);
+      this.preview = undefined;
+    }
     this.close(); this.removers.forEach(remove => remove()); this.list.remove();
     this.input.removeAttribute("aria-autocomplete"); this.input.removeAttribute("aria-controls"); this.input.removeAttribute("aria-expanded");
   }

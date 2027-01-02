@@ -5,6 +5,9 @@ export function trackTaskDrag(host: Element, cancel: () => void): () => void {
   gestures.add(gesture);
   return () => gestures.delete(gesture);
 }
+export function taskDragActive(doc: Document) {
+  return [...gestures].some(gesture => gesture.host.ownerDocument === doc);
+}
 export function cancelTaskDrags(root: HTMLElement): void {
   for (const gesture of [...gestures]) {
     if (root.contains(gesture.host)) {

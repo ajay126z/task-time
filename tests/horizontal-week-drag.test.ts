@@ -2,7 +2,7 @@ import { cancelTaskDrags } from "../src/ui/calendar/drag-lifecycle";
 import { bindAllDaySource, bindAllDayTarget } from "../src/ui/calendar/all-day-drag";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("obsidian", () => ({ Modal: class {}, setIcon: vi.fn(), getIcon: (id: string) => id === "star" ? new Node(new Doc()) : null, moment: () => ({ format: () => "Dec" }) }));
-vi.mock("../src/ui/task-links", () => ({ renderTaskTitle: vi.fn() }));
+
 import { drawTimeline } from "../src/ui/calendar/timeline";
 import { blockInitials } from "../src/ui/calendar/block-appearance";
 import { drawWeek } from "../src/ui/calendar/week";

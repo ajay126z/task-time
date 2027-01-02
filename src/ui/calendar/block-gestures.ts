@@ -199,7 +199,10 @@ export function blockGestures(body: HTMLElement, o: WeekViewOptions, horizontal:
         const converted = allDay.finish(!!up && moved);
         if (active || touch) o.onBusy(false);
         if (converted) return;
-        if (up && (!active || (direct && !forced && !moved)) && !gesture.held(down, up)) o.onOpen(day, task);
+        if (up && (!active || (direct && !forced && !moved)) && !gesture.held(down, up)) {
+          if (direct && o.clipboard && o.onMenu) o.onMenu({ x: up.clientX, y: up.clientY }, day, task);
+          else o.onOpen(day, task);
+        }
         if (result && (result.day !== day || result.start !== task.start || result.duration !== task.duration)) {
           if (copying) o.onCopy?.(day, task.id, result.day, result.start);
           else o.onMove(day, task.id, result.day, result.start, result.duration);

@@ -1,3 +1,4 @@
+import { noticeText } from "./task-links";
 import { timerLabels } from "./timer-labels";
 import { TimerSync } from "../application/timer-sync";
 import { timerStage } from "./timer-stage";
@@ -568,7 +569,8 @@ export class ActivityTimer {
         committed = true;
         shared?.saved();
         await this.store();
-        if (automatic && plugin.data.showNotifications) new Notice("Recording saved at the next activity · " + this.label(r));
+        if (automatic && plugin.data.showNotifications) new Notice(noticeText("Recording saved at the next activity · " + this.label(r),
+          (target, newLeaf) => void plugin.openTaskLink(target, newLeaf, r.day)));
       }
     } catch (error) {
       new Notice(error instanceof Error ? error.message : String(error), 9000);

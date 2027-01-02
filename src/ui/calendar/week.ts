@@ -1,3 +1,5 @@
+import { readableTitle } from "../task-links";
+import type { BlockActions } from "./block-clipboard";
 import type { ActivityDisplay } from "../../core/types";
 import { bindEntryKeys } from "../task-actions";
 import { applyLane, calendarLanes } from "./lanes";
@@ -60,6 +62,7 @@ export interface WeekViewOptions extends Partial<ActivityDisplay> {
   showActivityLegend?: boolean;
   blockHighlight?: { tag?: string };
   priorityTags?: Record<TaskPriority, string>;
+  clipboard?: BlockActions;
   onMenu?(point: TaskMenuPoint, day: string, task: Activity): void;
   onToAllDay?(from: string, id: string, to: string): Promise<boolean>;
   hours?: DayHours;
@@ -286,7 +289,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
     block.style.height = `${Math.max((duration / 60) * hourPx, 12)}px`;
   };
   const titleFor = (a: Activity, start: number, duration: number) =>
-    `${a.plainBullet ? "Event · " : ""}${a.name}\n${formatClock(start, fmt)}–${formatClock(start + duration, fmt)}`;
+    `${a.plainBullet ? "Event · " : ""}${readableTitle(a.name)}\n${formatClock(start, fmt)}–${formatClock(start + duration, fmt)}`;
   // Top and bottom strips resize; the middle moves. Computed from the live
   // rectangle because dragged blocks change height with their duration.
   const edgeModeAt = (block: HTMLElement, clientY: number): "move" | "top" | "bottom" => {
@@ -361,7 +364,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
       bindEntryKeys(block, () => o.onOpen(day, a));
       block.setAttribute("aria-label", titleFor(a, a.start, a.duration));
       bindTaskTooltip(block, a, formatClock(a.start, fmt) + "–" + formatClock(a.start + a.duration, fmt)
-        + " · " + formatDuration(a.duration), o.priorityTags, o.activityColors);
+        + " · " + formatDuration(a.duration), o.priorityTags, o.activityColors, o.onLink ? (target, newLeaf) => o.onLink!(day, target, newLeaf) : undefined);
       if (a.plainBullet) block.classList.add("is-event");
       // CSS uses the actual rendered size, including changes during zoom and resize.
       calendarTitle(block.createDiv({ cls: "tasktime-week-block-name" }),

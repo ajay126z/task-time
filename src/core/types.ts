@@ -37,6 +37,9 @@ export interface TaskTimeData {
   focusFullScreen: boolean;
   showPlannerTooltips: boolean;
   showNotifications: boolean;
+  notifyAtStart: boolean;
+  notifyAtEnd: boolean;
+  notificationType: "tasks" | "events" | "both";
   desktopTaskPanel: "auto" | "left" | "right" | "bottom";
   desktopViewOptions: "auto" | "buttons" | "menu";
   gridInterval: GridInterval;

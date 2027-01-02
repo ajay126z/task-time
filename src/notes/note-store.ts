@@ -13,7 +13,7 @@ export function readEntries(text: string, heading: string): NoteEntry[] {
   return readAllEntries(text, heading).filter((entry) => !entry.allDay);
 }
 /** Untimed top-level checkboxes anywhere in the Daily Note; timed entries use the configured heading. */
-export function readAllEntries(text: string, heading: string): NoteEntry[] {
+export function readAllEntries(text: string, heading: string, mode?: "notifications"): NoteEntry[] {
   const { lines } = splitEol(text);
   const section = sectionLines(lines, heading);
 
@@ -27,7 +27,7 @@ export function readAllEntries(text: string, heading: string): NoteEntry[] {
   for (let i = frontmatterEnd + 1; i < lines.length; i++) {
     // Indented content belongs to the parent Markdown item, never a second task.
     if (fenced.has(i) || /^\s/.test(lines[i])) continue;
-    const timed = parseNoteBlock(lines[i]);
+    const timed = parseNoteBlock(lines[i], mode === "notifications");
     const checkbox = lines[i].match(/^(?:[-*+]|\d+[.)])\s+\[([ xX])\]\s+(.+?)\s*$/);
     // An unsupported or invalid timed line is not silently reclassified as all-day.
     const timedPrefix = checkbox && /^(?:#[\p{L}\p{N}_/-]+\s+)*\d{1,2}:\d{2}/u.test(checkbox[2]);

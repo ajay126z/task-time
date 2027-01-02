@@ -13,6 +13,8 @@ Keep the desktop session available. Before launching Obsidian, the runner uses t
 
 The editor checks cover disclosure, title and subtask keyboard handling, suggestion acceptance, category shortcuts, inline validation, duplicate submission, simulated write failure and retry, duration presets, custom minutes, midnight, all-day switching, task defaults, explicit event selection and a saved 45-minute task.
 
+The link checks follow an aliased note from Day and Week Blocks and from their hover tooltips. In the main pane and sidebar, the mobile Quick Add checks simulate a keyboard resize after the form scrolls away from Name. They verify the focused field is visible at each phone width and that Enter displays the accepted link while retaining the Markdown draft. Physical keyboard animation on iOS still requires device testing.
+
 The time strip checks cover compact height, expanded charts and fitting across all periods. Focus checks cover the countdown ring, task completion and waiting for tomorrow’s entry.
 
 Cycle checks cover direct dismissal to Overview, optional Insights navigation and the panel button at the edge of the tab row. The appearance checks count menu openings while changing layouts with mouse and simulated touch.

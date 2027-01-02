@@ -20,7 +20,7 @@ vi.mock("obsidian", () => {
   } };
 });
 vi.mock("../src/ui/nested-editor", () => ({ NestedEditor: class { destroy() {} } }));
-vi.mock("../src/ui/note-link-suggest", () => ({ NoteLinkSuggest: class { destroy() {} } }));
+vi.mock("../src/ui/note-link-suggest", () => ({ NoteLinkSuggest: class { refreshLabel() {} destroy() {} } }));
 import { ActivityModal } from "../src/ui/modal";
 import { configuration } from "../src/core/config";
 import { withPriority, DEFAULT_PRIORITY_TAGS, displayTaskName, effectivePriorityTags, priorityFromTitle } from "../src/domain/priority";

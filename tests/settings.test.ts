@@ -604,10 +604,14 @@ it("persists planner tooltips and notifications independently and resets them wi
   await f.render("Show planner tooltips").change(false);
   expect(configuration(f.plugin.data)).toMatchObject({ showPlannerTooltips: false, showNotifications: true });
   await f.render("Show notifications").change(false);
-  expect(configuration(f.plugin.data)).toMatchObject({ showPlannerTooltips: false, showNotifications: false });
+  expect(configuration(f.plugin.data)).toMatchObject({ showPlannerTooltips: false, showNotifications: false, notifyAtStart: false, notifyAtEnd: false });
+  await f.render("Notify at start").change(true);
+  await f.render("Notify at end").change(true);
+  await f.render("Notify for").change("events");
+  expect(configuration(f.plugin.data)).toMatchObject({ notifyAtStart: true, notifyAtEnd: true, notificationType: "events" });
   vi.mocked(confirmAction).mockResolvedValueOnce(true);
   await f.render("Reset Appearance").click();
-  expect(f.plugin.data).toMatchObject({ showPlannerTooltips: true, showNotifications: true });
+  expect(f.plugin.data).toMatchObject({ showPlannerTooltips: true, showNotifications: true, notifyAtStart: false, notifyAtEnd: false });
 });
 
 it("upgrades hidden block labels and saves all four display options", async () => {

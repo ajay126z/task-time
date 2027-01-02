@@ -19,8 +19,13 @@ export function taskTitleParts(title: string): TitlePart[] {
   return parts;
 }
 
+export function readableTitle(title: string) {
+  if (!title.includes("[[")) return title;
+  return taskTitleParts(title).map(part => part.text).join("");
+}
+
 export function renderTaskTitle(parent: HTMLElement, title: string, open?: OpenTaskLink): void {
-  if (!open) { parent.textContent = title; return; }
+  if (!open) { parent.textContent = readableTitle(title); return; }
   for (const part of taskTitleParts(title)) {
     if (!part.target) { parent.appendText(part.text); continue; }
     const target = part.target;
@@ -39,4 +44,11 @@ export function renderTaskTitle(parent: HTMLElement, title: string, open?: OpenT
       open(target, event.metaKey || event.ctrlKey);
     });
   }
+}
+
+export function noticeText(message: string, open: OpenTaskLink) {
+  if (!message.includes("[[")) return message;
+  const fragment = createFragment();
+  renderTaskTitle(fragment.createSpan(), message, open);
+  return fragment;
 }

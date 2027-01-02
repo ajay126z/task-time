@@ -32,10 +32,32 @@ import type { TaskMenuPoint } from "./ui/task-actions";
 import type { PlannerTarget } from "./ui/view";
 import { TaskTimeView, VIEW_TYPE } from "./ui/view";
 
+import { noticeText } from "./ui/task-links";
+import { BlockClipboard } from "./ui/calendar/block-clipboard";
+import { ActivityNotifications, type ScheduledEntry } from "./application/activity-notifications";
 import { ActivityTimer } from "./ui/activity-timer";
 
 export default class TaskTimePlugin extends Plugin {
   data!: TaskTimeData;
+  private notifications?: ActivityNotifications;
+  private async openNotification({ day, task, file }: ScheduledEntry) {
+    if (this.stopped) return;
+    await this.tasks.syncDay(day);
+    if (this.stopped) return;
+    const entry = this.getPlan(day).find(item => item.id === task.id);
+    if (entry) return this.openActivityModal(day, entry);
+    // Overnight Markdown is readable for alerts but cannot be edited by the day-only dialog.
+    if (file && this.tasks.notePath(day) === file.path && "line" in task && typeof task.line === "number") {
+      const [current] = (await this.tasks.notificationEntries([day])).filter(item => item.task.id === task.id);
+      if (current && !this.stopped) {
+        await this.app.workspace.getLeaf(false).openFile(file, { eState: { line: task.line } });
+        return;
+      }
+    }
+    if (!this.stopped) new Notice("This entry changed or was removed.");
+  }
+  readonly blockClipboard = new BlockClipboard((day, task, nested) => this.addActivity(day, task, nested), () => this.data.weekStartsOn,
+    (day, target, newLeaf) => void this.openTaskLink(target, newLeaf, day));
   readonly activityTimer = new ActivityTimer(this, () => this.refreshViews());
   private tasks = new TaskService({
     getApp: () => this.app, getData: () => this.data, onChange: changed => this.refreshViews(changed),
@@ -110,6 +132,15 @@ export default class TaskTimePlugin extends Plugin {
     }
     if (JSON.stringify(saved) !== JSON.stringify(this.data)) await this.saveData(configuration(this.data));
     this.app.workspace.onLayoutReady(() => {
+      if (this.stopped) return;
+      this.notifications = new ActivityNotifications(this.app, () => this.data, days => this.tasks.notificationEntries(days),
+        (entry, label) => {
+          const notice = new Notice(noticeText(label, (target, newLeaf) => void this.openTaskLink(target, newLeaf, entry.day)), 10000);
+          notice.containerEl.addEventListener("click", () => {
+            void this.openNotification(entry).catch(error => this.report(error));
+          }, { once: true });
+        });
+      this.notifications.configure();
       const tick = () => {
         const today = dateKey(new Date());
         if (this.lastDay === today || this.generating) return;
@@ -188,6 +219,7 @@ export default class TaskTimePlugin extends Plugin {
   onunload() {
     unregisterCategoryIcons();
     this.stopped = true;
+    this.notifications?.stop();
     this.activityTimer.dispose();
     this.feedback?.hide();
     this.focusModal?.close();
@@ -195,6 +227,7 @@ export default class TaskTimePlugin extends Plugin {
     if (this.generationTimer !== undefined) window.clearTimeout(this.generationTimer);
     if (this.refreshTimer !== undefined) window.clearTimeout(this.refreshTimer);
   }
+  notePath(date: string) { return this.tasks.notePath(date); }
   timerSchedule(date: string) { return this.tasks.timerSchedule(date); }
   getPlan(date: string): Activity[] { return this.tasks.getPlan(date); }
   getAllDay(date: string): Activity[] { return this.tasks.getAllDay(date); }
@@ -220,6 +253,7 @@ export default class TaskTimePlugin extends Plugin {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) if (leaf.view instanceof TaskTimeView) leaf.view.refresh(changed);
   }
   async persist() {
+    this.notifications?.configure();
     this.activityTimer.syncScreen();
     this.activityTimer.configureSync();
     if (!this.data.showNotifications) {
@@ -480,7 +514,7 @@ export default class TaskTimePlugin extends Plugin {
       " onward? All saved Daily Note entries will stay in place.", "Stop repeating")) await this.manageDate(edit, "stop");
   }
 
-  showTaskMenu(point: TaskMenuPoint, date: string, task: Activity) {
+  showTaskMenu(point: TaskMenuPoint, date: string, task: Activity, copy?: () => void) {
     const menu = new Menu();
     menu.addItem((item) => item.setTitle(task.plainBullet ? "Edit event…" : "Edit task…").setIcon("pencil").onClick(() => this.openActivityModal(date, task)));
     const now = new Date();
@@ -493,6 +527,7 @@ export default class TaskTimePlugin extends Plugin {
     if (currentFocusTask(date, task, now)) {
       menu.addItem(item => item.setTitle("Open focus mode").setIcon("focus").onClick(() => this.openFocus(task.id)));
     }
+    if (copy) menu.addItem(item => item.setTitle("Copy").setIcon("copy").onClick(copy));
     menu.addItem(item => item.setTitle(task.plainBullet ? "Duplicate event…" : "Duplicate task…").setIcon("copy")
       .onClick(() => this.duplicateActivity(date, task)));
     if (task.repeat) {

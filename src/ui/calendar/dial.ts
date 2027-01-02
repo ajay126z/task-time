@@ -1,3 +1,4 @@
+import { readableTitle } from "../task-links";
 import { getIcon } from "obsidian";
 import { activityColor } from "../../domain/activity-colors";
 import { displayTaskName } from "../../domain/priority";
@@ -68,6 +69,7 @@ export interface DialOptions extends Partial<ActivityDisplay> {
   clockTickInterval?: TaskTimeData["clockTickInterval"];
   clockLabelInterval?: TaskTimeData["clockLabelInterval"];
   nowMin: number | null; // absolute minute, or null when not today
+  onLink?: (target: string, newLeaf: boolean) => void;
   onOpen(a: Activity): void;
   onNew(start: number, duration: number): void;
   onCopy?(id: string, start: number): void;
@@ -379,7 +381,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
       const shown = active ? active.cur : { start: original.start, duration: original.duration };
       const label = range(shown.start, shown.duration);
 
-      path.setAttribute("aria-label", `${original.plainBullet ? "Event · " : ""}${original.name} ${label}`);
+      path.setAttribute("aria-label", `${original.plainBullet ? "Event · " : ""}${readableTitle(original.name)} ${label}`);
       if (o.trackActivity) applyActivityTint(path, o.trackActivity(path, original));
       else tintActivity(path, original.name, o.activityColors);
       if (original.plainBullet) path.classList.toggle("is-event", true);
@@ -413,7 +415,7 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
           } else svg(symbols, "text", { x, y, class: "tt-clock-symbol" }).textContent = status;
         }
       }
-      bindTaskTooltip(path, original, label, o.priorityTags, o.activityColors);
+      bindTaskTooltip(path, original, label, o.priorityTags, o.activityColors, o.onLink);
       path.classList.toggle("is-past", taskIsPast(original, !!o.pastDay, o.nowMin));
       if (original.done) path.classList.toggle("is-done", o.softenCompletedBlocks !== false);
       else if (o.nowMin !== null && o.nowMin >= original.start && o.nowMin < original.start + original.duration) path.classList.add("is-current");

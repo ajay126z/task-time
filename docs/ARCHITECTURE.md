@@ -329,7 +329,17 @@ In both panes the mobile Quick Add picker owns its form scroll, so viewport upda
 
 For ordinary time selections, `calendar-bindings.ts` opens Quick Add for enabled category rules or the full editor when no rules are available. Quick Add uses the saved shortcut order and exclusions for Favorites. Search and browsing use the full depth-limited tree. In Schedule mode, `planner/category-picker.ts` saves on category selection, using the category name for a blank title. A named draft can also save without a category. `ui/editor-categories.ts` handles the full editor’s picker and shortcuts.
 
+## Linked activity names
+
+`ui/task-links.ts` renders wikilink labels and keeps link gestures separate from parent controls. `ui/note-link-suggest.ts` retains the native input as the Markdown draft and overlays a linked label after completion or blur. The calendar passes date-aware open callbacks to Blocks and tooltips. The same link renderer handles notification fragments.
+
+## Activity notifications
+
+`application/activity-notifications.ts` arms one timer for the next minute while either alert is enabled. The serialized task service reads current provider notes and repeat previews at the boundary, including the previous date for end alerts. Only this read accepts overnight ranges. Its projections stay outside the editable plan cache. The scheduler drops late or invalidated callbacks and stores only the last notified minute in vault-local storage. `main.ts` routes notice clicks to the refreshed entry or its overnight source line.
+
 ## Copy and undo
+
+`ui/calendar/block-clipboard.ts` keeps separate Day and Week snapshots in plugin memory. Focused tile handlers and menus share the same period checks and guarded addition. Paint and active gestures retain their existing input paths.
 
 `domain/duplicate.ts` prepares an independent draft for the dialog and for direct calendar copies. The projection keeps Markdown content, removes trailing block references, resets child checkboxes outside fences and omits occurrence metadata. Direct copies use the same validated addition path as the editor. Gesture handlers capture the modifier at pointer down and check conflicts with the original still present.
 

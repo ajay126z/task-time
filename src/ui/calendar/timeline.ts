@@ -1,3 +1,4 @@
+import { readableTitle } from "../task-links";
 import type { ActivityDisplay } from "../../core/types";
 import { bindEntryKeys } from "../task-actions";
 import { applyLane, calendarLanes } from "./lanes";
@@ -167,17 +168,17 @@ export function drawTimeline(parent: HTMLElement, o: TimelineOptions): HTMLEleme
     bar.classList.add("tasktime-task-background");
     bar.classList.add("tasktime-task-foreground");
     bar.classList.toggle("is-done", !!a.done && !a.plainBullet && o.softenCompletedBlocks !== false);
-    if (!a.plainBullet) bar.setAttribute("aria-label", (a.done ? "Completed task" : "Task") + " · " + a.name + " · " + range(a.start, a.duration));
+    if (!a.plainBullet) bar.setAttribute("aria-label", (a.done ? "Completed task" : "Task") + " · " + readableTitle(a.name) + " · " + range(a.start, a.duration));
     if (a.plainBullet) {
       bar.classList.add("is-event");
-      bar.setAttribute("aria-label", `Event · ${a.name} · ${range(a.start, a.duration)}`);
+      bar.setAttribute("aria-label", `Event · ${readableTitle(a.name)} · ${range(a.start, a.duration)}`);
     }
     bindEntryKeys(bar, () => o.onOpen(a));
     calendarTitle(bar.createSpan({ cls: "tasktime-bar-name" }), a, o, o.onLink);
     if (o.blockLabelMode !== "icon" && o.blockLabelMode !== "none") {
       bar.createSpan({ cls: "tt-bar-time", text: formatClock(a.start, fmt) + "–" + formatClock(a.start + a.duration, fmt) });
     }
-    bindTaskTooltip(bar, a, range(a.start, a.duration), o.priorityTags, o.activityColors);
+    bindTaskTooltip(bar, a, range(a.start, a.duration), o.priorityTags, o.activityColors, o.onLink);
     bar.classList.toggle("is-past", taskIsPast(a, !!o.pastDay, o.nowMin));
 
 
