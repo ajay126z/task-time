@@ -17,7 +17,7 @@ type CalendarContext = Pick<PlannerContext, "groupedWeekTasks" | "openWeekTasks"
 /** Adapts view state and plugin actions to the calendar renderers and restores scroll. */
 export class PlannerCalendarBindings {
   constructor(private context: CalendarContext) { }
-  private createEntry(day: string, start: number, duration: number) {
+  createEntry(day: string, start: number, duration: number) {
     const { plugin } = this.context;
     const rules = enabledActivityColors(plugin.data);
     if (!rules?.length) return this.context.focusCapture(day, start, duration);
@@ -34,7 +34,7 @@ export class PlannerCalendarBindings {
 
     const { brush, plugin, minimalBlocks } = this.context;
     const blocks = minimalBlocks || (singleDay ? plugin.data.dayLayout : plugin.data.weekLayout) === "blocks";
-    const hideAllDay = minimalBlocks || this.context.hideAllDay || (singleDay && !!this.context.contentEl.querySelector(".tasktime-side-panel"));
+    const hideAllDay = minimalBlocks || this.context.hideAllDay || (singleDay && this.context.showTasks);
     const isHorizontal = !minimalBlocks && !singleDay && plugin.data.enableWeekHorizontal && plugin.data.weekLayout === "horizontal";
     const display = activityDisplay(plugin.data, blocks ? "blocks" : isHorizontal ? "horizontal" : "vertical");
     if (blocks && !minimalBlocks) paintPalette(root, this.context, Object.values(plans).flat());
@@ -125,8 +125,9 @@ export class PlannerCalendarBindings {
     }
   }
 
-  renderDial(root: HTMLElement, plan: Activity[], half: 0 | 1, nowMin: number | null) {
+  renderDial(root: HTMLElement, plan: Activity[], half: 0 | 1, nowMin: number | null, available: number) {
     drawDial(root, {
+      available,
       ...activityDisplay(this.context.plugin.data, "clock"),
       date: this.context.date,
       onMenu: (point, task) => this.context.plugin.showTaskMenu(point, this.context.date, task),

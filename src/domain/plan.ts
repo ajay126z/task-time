@@ -107,6 +107,16 @@ export function currentSlot(plan: Activity[], nowMin: number): { current: Slot |
 export const STEP = 10;
 export const MIN_ACTIVITY = 10;
 
+/** First schedulable gap from this minute through midnight, including an ongoing gap. */
+export function nextFreeSpan(schedule: Activity[], from: number): Span | undefined {
+  for (const slot of fillEmptyTime(schedule.filter(item => !item.allDay))) {
+    if (!slot.empty) continue;
+    const start = Math.max(from, slot.start);
+    const duration = slot.start + slot.duration - start;
+    if (duration >= MIN_ACTIVITY) return { start, duration };
+  }
+}
+
 export const snap = (m: number) => Math.round(m / STEP) * STEP;
 
 export type DragMode = "move" | "left" | "right";

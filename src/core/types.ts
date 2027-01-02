@@ -73,6 +73,10 @@ export interface TaskTimeData {
   gridLightVisibility: number;
   gridDarkVisibility: number;
   showDayTasks: boolean;
+  nowNext: Record<TaskTimeData["dayLayout"], boolean>;
+  showNowActivityTimer: boolean;
+  showNowFocusButton: boolean;
+  nowNextPosition: "above" | "below";
   showWeekTasks: boolean;
   hideDayAllDay: boolean;
   hideWeekAllDay: boolean;

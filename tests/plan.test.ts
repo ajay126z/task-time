@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyDrag, findOverlap, freeGapAt, selectedSpan, freeSlotAt, moveTarget, nearestFreeStart, neighbours,
+  applyDrag, findOverlap, nextFreeSpan, freeGapAt, selectedSpan, freeSlotAt, moveTarget, nearestFreeStart, neighbours,
   type Span,
 } from "../src/domain/plan";
 import type { Activity } from "../src/core/types";
@@ -103,4 +103,15 @@ describe("resize", () => {
     expect(applyDrag("left", spanB, -120, neighbours(plan, "b")))
       .toEqual({ start: 630, duration: 60 });
   });
+});
+
+it("finds the next usable gap across overlapping bookings, completed entries and midnight", () => {
+  expect(nextFreeSpan([], 1340)).toEqual({ start: 1340, duration: 100 });
+  expect(nextFreeSpan([], 1430)).toEqual({ start: 1430, duration: 10 });
+  expect(nextFreeSpan([], 1431)).toBeUndefined();
+  expect(nextFreeSpan([act("later", 855, 20)], 845)).toEqual({ start: 845, duration: 10 });
+  expect(nextFreeSpan([act("later", 854, 20)], 845)).toEqual({ start: 874, duration: 566 });
+  expect(nextFreeSpan([{ ...act("done", 930, 20), done: true }, act("busy", 840, 60),
+    act("overlap", 850, 62), { ...act("untimed", 0, 1440), allDay: true }], 880))
+    .toEqual({ start: 912, duration: 18 });
 });

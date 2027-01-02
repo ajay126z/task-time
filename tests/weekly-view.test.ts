@@ -388,7 +388,7 @@ it("renders each calendar layout without legacy inbox controls", () => {
   for (const layout of ["circle", "vertical"] as const) {
     vi.clearAllMocks(); data.dayLayout = layout; view.refresh();
     expect(drawDial).toHaveBeenCalledTimes(layout === "circle" ? 1 : 0);
-    expect(drawTimeline).toHaveBeenCalledTimes(layout === "circle" ? 1 : 0);
+    expect(drawTimeline).not.toHaveBeenCalled(); // Tight stacked panel leaves the dial usable.
     expect(drawWeek).toHaveBeenCalledTimes(layout === "vertical" ? 1 : 0);
     const rendered = layout === "circle" ? vi.mocked(drawDial).mock.calls[0][1]
       : vi.mocked(drawWeek).mock.calls[0][1];
@@ -628,7 +628,7 @@ it("orders layout, visibility and note controls before Add task across planner m
   const plugin = { data: configuration({ weekLayout: "vertical", dayHoursEnabled: true }), getPlan: () => [], getAllDay: () => [] };
   const view = new TaskTimeView({} as never, plugin as never), root = new Node();
   for (const [mode, labels] of [
-    ["day", ["Schedule layout", "Open focus mode", "Hide all-day tasks", "Show task panel", "Day hours only", "Open selected Daily Note", "Add task"]],
+    ["day", ["Schedule layout", "Open focus mode", "Hide all-day tasks", "Hide now and next", "Day hours only", "Open selected Daily Note", "Add task"]],
     ["week", ["Schedule layout", "Open focus mode", "Hide all-day tasks", "Show task panel", "Day hours only", "Add task"]],
   ] as const) {
     Object.assign(view, { contentEl: root, date: "2026-12-09", mode });
@@ -853,13 +853,13 @@ it.each([false, true])("keeps shared Day and Week actions in order with day hour
   const plugin = { data, getPlan: () => [], getAllDay: () => [], getWeeklyTasks: () => [], getWeeklyError: () => undefined };
   const view = new TaskTimeView({} as never, plugin as never), root = new Node();
   Object.assign(view, { contentEl: root, date: "2026-12-09" });
-  const shared = ["Hide all-day tasks", "Show task panel", ...(dayHoursEnabled ? ["Day hours only"] : [])];
+  const shared = (mode: string) => ["Hide all-day tasks", mode === "week" ? "Show task panel" : "Hide now and next", ...(dayHoursEnabled ? ["Day hours only"] : [])];
   for (const mode of ["day", "week"]) {
     Object.assign(view, { mode });
     view.refresh();
     const nav = root.querySelector(".tasktime-actions")!;
     const actions = nav.children.slice(0, nav.children.indexOf(nav.querySelector(".tasktime-action-separator")!));
-    expect(actions.filter(n => n.classList.contains("tasktime-visibility-shortcut")).map(n => n.attrs["aria-label"])).toEqual(["Open focus mode", ...(mode === "week" ? ["Hide Weekly Tasks"] : []), ...shared]);
+    expect(actions.filter(n => n.classList.contains("tasktime-visibility-shortcut")).map(n => n.attrs["aria-label"])).toEqual(["Open focus mode", ...(mode === "week" ? ["Hide Weekly Tasks"] : []), ...shared(mode)]);
   }
 });
 
@@ -1060,6 +1060,9 @@ it("hides all-day tasks independently across Day and Week without leaving a blan
   expect(vi.mocked(drawWeek).mock.lastCall![1].renderAllDay).toBeTypeOf("function");
   Object.assign(view, { mode: "day" }); view.refresh();
   toggle("Show all-day tasks");
+  expect(root.querySelector(".tasktime-day-panel")!.querySelector(".tasktime-all-day")).not.toBeNull();
+  expect(vi.mocked(drawWeek).mock.lastCall![1].renderAllDay).toBeUndefined();
+  toggle("Hide task panel");
   expect(vi.mocked(drawWeek).mock.lastCall![1].renderAllDay).toBeTypeOf("function");
   data.dayLayout = "circle"; view.refresh();
   expect(root.querySelector(".tasktime-all-day")).not.toBeNull();
@@ -1459,7 +1462,7 @@ it("offers checked visibility actions for the active layout and saves changes fr
     expect(plugin.openFocus).toHaveBeenCalled();
     return Object.fromEntries(menuItems.filter(item => item.title !== "Focus").map(item => [item.title, item.checked]));
   };
-  expect(open("day")).toEqual({ "All-day tasks": true, "Task panel": false, "Day hours only": false, "Time blocks": true });
+  expect(open("day")).toEqual({ "All-day tasks": true, "Task panel": false, "Now and Next": true, "Day hours only": false, "Time blocks": true });
   menuItems.find(i => i.title === "Task panel")!.click();
   expect(open("day")["Task panel"]).toBe(true);
   expect(open("week")["Weekly tasks"]).toBe(true);
@@ -1532,6 +1535,15 @@ it("restores independent Day and Week zoom after a restart and saves resets with
   click("Reset zoom to 100%");
   expect(root.all().find(n => n.attrs["aria-label"] === "Reset zoom to 100%")!.textContent).toBe("100%");
   expect(storage.size).toBe(2);
+  expect(display("day")).toBe("100%");
+  click("Zoom presets");
+  menuItems.find(i => i.title === "200%")!.click();
+  menu.dismiss();
+  expect(display("day")).toBe("200%");
+  click("Zoom presets");
+  menuItems.find(i => i.title === "100% (Reset)")!.click();
+  menu.dismiss();
+  expect(display("day")).toBe("100%");
   expect(persist).not.toHaveBeenCalled();
 });
 
@@ -1795,6 +1807,8 @@ it.each(["day", "week", "cycle"] as const)("handles each mobile %s view option o
   expect(titles.slice(0, 2)).toEqual(["Add task", mode === "week" ? "Weekly note" : "Daily note"]);
   expect(titles.slice(2, 5)).toEqual(["Undo schedule", "Activity timer", "Focus"]);
   expect(titles.includes("Task panel")).toBe(mode === "day");
+  expect(titles.includes("Now and Next")).toBe(mode === "day");
+  if (mode === "day") expect(titles[titles.indexOf("Task panel") + 1]).toBe("Now and Next");
   expect(titles.includes("Categories")).toBe(mode !== "cycle");
   expect(new Set(titles).size).toBe(titles.length);
   for (const title of titles) {
@@ -2907,4 +2921,158 @@ it.each(["vertical", "horizontal", "blocks", "minimal"] as const)("opens one dat
   expect(view).toMatchObject({ mode: "day", date: days[1], minimalBlocks: false });
   expect(data.showDayTasks).toBe(false);
   if (layout === "minimal") expect(plugin.persist).not.toHaveBeenCalled();
+});
+
+it("uses only the selected Day layout for the quick toggle and restores it across refreshes", () => {
+  vi.stubGlobal("document", { activeElement: null });
+  const data = configuration(null);
+  const plugin = { data, getAllDay: () => [], getPlan: () => [], persist: vi.fn() };
+  const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+  Object.assign(view, { contentEl: root, date: "2099-12-09" });
+  for (const layout of ["vertical", "circle", "blocks"] as const) {
+    data.dayLayout = layout;
+    view.refresh();
+    expect(root.querySelector(".tasktime-pills")).toBeNull();
+    root.querySelector(".tasktime-visibility-menu")!.onclick!();
+    expect(menuItems.find(item => item.title === "Now and Next")!.checked).toBe(true);
+    menuItems.find(item => item.title === "Now and Next")!.click();
+    expect(configuration(data).nowNext[layout]).toBe(false);
+    view.refresh();
+    root.all().find(n => n.attrs["aria-label"] === "Show now and next")!.onclick!();
+    expect(data.nowNext).toEqual({ circle: true, vertical: true, blocks: true });
+  }
+  expect(plugin.persist).toHaveBeenCalledTimes(6);
+});
+
+it("keeps hidden bookings reserved and lets free time open Focus or capture without starting a timer", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 11, 9, 14, 5));
+  vi.stubGlobal("document", { activeElement: null });
+  try {
+    const data = configuration({ activityTimerEnabled: true });
+    const timer = { render: vi.fn(), open: vi.fn(), menuLabel: "Activity timer" };
+    const hidden = { start: 860, duration: 30 };
+    const plugin = { data, activityTimer: timer, openFocus: vi.fn(), getPlan: () => [], getAllDay: () => [], timerSchedule: () => [hidden] };
+    const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+    Object.assign(view, { contentEl: root, date: "2026-12-09" });
+    const capture = vi.spyOn(view, "focusCapture").mockImplementation(() => {});
+    view.refresh();
+    expect(root.querySelectorAll(".tasktime-card")).toHaveLength(1);
+    expect(root.querySelector(".tasktime-now-focus")).toBeNull();
+    root.querySelector(".tasktime-focus-open")!.onclick!();
+    expect(plugin.openFocus).toHaveBeenCalledWith(undefined);
+    expect(timer.open).not.toHaveBeenCalled();
+    root.querySelector(".tasktime-now-timer")!.onclick!();
+    expect(timer.open).toHaveBeenCalledWith(undefined, expect.objectContaining({ day: "2026-12-09" }));
+    data.activityTimerEnabled = false;
+    view.refresh();
+    expect(root.querySelector(".tasktime-now-timer")).toBeNull();
+    expect(root.querySelector(".tasktime-focus-open")).toBeTruthy();
+    const title = root.querySelector(".tasktime-pill-name")!;
+    title.listeners.get("keydown")!({ target: title, key: "Enter", preventDefault() {}, stopPropagation() {} });
+    expect(capture).toHaveBeenCalledWith("2026-12-09", 845, 15);
+    hidden.start = 848;
+    view.refresh();
+    expect(root.querySelector(".tasktime-pill-name")!.attrs.role).toBeUndefined();
+    hidden.start = 840;
+    view.refresh();
+    expect(root.querySelector(".tasktime-pills")).toBeNull();
+  } finally { vi.useRealTimers(); }
+});
+
+it("restores the Clock timeline after a tight stacked panel and respects explicit folding", () => {
+  vi.stubGlobal("document", { activeElement: null });
+  const data = configuration({ dayLayout: "circle" });
+  const plugin = { data, getPlan: () => [], getAllDay: () => [], persist: vi.fn() };
+  const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+  Object.assign(view, { contentEl: root, date: "2026-12-09" });
+  view.refresh();
+  const panel = () => root.querySelector(".tasktime-day-tasks")!.onclick!();
+  const fold = () => root.querySelector(".tasktime-timeline-toggle")!.onclick!();
+  const expanded = () => root.querySelector(".tasktime-timeline-toggle")!.attrs["aria-expanded"];
+  expect(expanded()).toBe("true");
+  panel();
+  expect(expanded()).toBe("false");
+  panel();
+  expect(expanded()).toBe("true");
+  fold();
+  panel();
+  fold();
+  expect(expanded()).toBe("true");
+  panel();
+  expect(expanded()).toBe("false");
+});
+
+it("folds an empty Day all-day target once and honors an explicit expansion while moving the panel", () => {
+  vi.stubGlobal("document", { activeElement: null });
+  const data = configuration(null);
+  const plugin = { data, getPlan: () => [], getAllDay: () => [], persist: vi.fn() };
+  const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+  Object.assign(view, { contentEl: root, date: "2026-12-09" });
+  view.refresh();
+  const disclosure = () => root.querySelector(".tasktime-all-day-toggle")!;
+  expect(disclosure().attrs["aria-expanded"]).toBe("false");
+  disclosure().onclick!();
+  root.querySelector(".tasktime-day-tasks")!.onclick!();
+  expect(root.querySelectorAll(".tasktime-all-day")).toHaveLength(1);
+  expect(disclosure().attrs["aria-expanded"]).toBe("true");
+  expect(root.querySelector(".tasktime-day-panel")!.querySelector(".tasktime-all-day-empty")).toBeTruthy();
+});
+
+it("keeps an activity ten minutes away in Next and offers Add only when no unfinished activity follows", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 11, 9, 21, 32));
+  vi.stubGlobal("document", { activeElement: null });
+  try {
+    const today = "2026-12-09";
+    const activity = { name: "Work", id: "work", start: 1302, duration: 48 };
+    const plan = [activity];
+    const plugin = { data: configuration({ clockFormat: "24h" }), getPlan: () => plan, getAllDay: () => [], timerSchedule: () => plan };
+    const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+    Object.assign(view, { contentEl: root, date: today });
+    const capture = vi.spyOn(view, "focusCapture").mockImplementation(() => {});
+    view.refresh();
+    expect(root.querySelector(".tasktime-next-add")).toBeNull();
+    expect(root.querySelectorAll(".tasktime-left").map(n => n.textContent)).toEqual(["10m left", "21:42"]);
+    const title = root.querySelector(".tasktime-pill-name")!;
+    title.listeners.get("keydown")!({ target: title, key: "Enter", preventDefault() {}, stopPropagation() {} });
+    expect(capture).toHaveBeenCalledWith(today, 1292, 10);
+    activity.start = 1292;
+    view.refresh();
+    expect(root.querySelector(".tasktime-next-free")!.querySelector(".tasktime-left")!.textContent).toBe("22:20 · 1hr 40m free");
+    root.querySelector(".tasktime-next-add")!.onclick!();
+    expect(capture).toHaveBeenLastCalledWith(today, 1340, 30);
+    activity.duration = 138;
+    view.refresh();
+    root.querySelector(".tasktime-next-add")!.onclick!();
+    expect(capture).toHaveBeenLastCalledWith(today, 1430, 10);
+    activity.duration++;
+    view.refresh();
+    expect(root.querySelector(".tasktime-next-add")).toBeNull();
+    expect(root.querySelector(".tasktime-next-free")!.querySelector(".tasktime-left")!.textContent).toContain("No 10-minute gap");
+  } finally { vi.useRealTimers(); }
+});
+
+it.each([true, false])("shows the last free period once even when Next was folded = %s", folded => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2027, 0, 1, 21, 51));
+  vi.stubGlobal("document", { activeElement: null });
+  try {
+    const app = { loadLocalStorage: () => folded, saveLocalStorage: vi.fn() };
+    const plugin = { app, data: configuration(null), getPlan: () => [], getAllDay: () => [], timerSchedule: () => [] };
+    const view = new TaskTimeView({} as never, plugin as never), root = new Node();
+    Object.assign(view, { contentEl: root, date: "2027-01-01" });
+    const capture = vi.spyOn(view, "focusCapture").mockImplementation(() => {});
+    view.refresh();
+    expect(root.querySelectorAll(".tasktime-card")).toHaveLength(1);
+    expect(root.querySelector(".tasktime-now-toggle")).toBeNull();
+    expect(root.querySelector(".tasktime-left")!.textContent).toBe("2hr 9m left");
+    root.querySelector(".tasktime-next-add")!.onclick!();
+    expect(capture).toHaveBeenCalledWith("2027-01-01", 1311, 30);
+    vi.setSystemTime(new Date(2027, 0, 1, 23, 51));
+    view.refresh();
+    expect(root.querySelector(".tasktime-next-add")).toBeNull();
+    expect(root.querySelector(".tasktime-now-toggle")).toBeNull();
+    expect(app.saveLocalStorage).not.toHaveBeenCalled();
+  } finally { vi.useRealTimers(); }
 });

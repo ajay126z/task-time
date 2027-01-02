@@ -13,6 +13,121 @@ async function until(test) {
 
 const phoneWidths = [320, 360, 375, 390, 430];
 
+function checkDayLayouts(view, t) {
+  const root = view.contentEl, doc = root.ownerDocument, body = doc.body;
+  const saved = { ...t.data }, css = root.style.cssText, mode = view.mode, date = view.date;
+  const mobile = body.classList.contains("is-mobile"), persist = t.persist;
+  const plan = t.getPlan, allDay = t.getAllDay, schedule = t.timerSchedule;
+  const key = "tasktime:now-next:collapsed", folded = t.app.loadLocalStorage(key);
+  const find = selector => root.querySelector(selector);
+  try {
+    t.app.saveLocalStorage(key, false);
+    view.mode = "day";
+    view.date = moment().format("YYYY-MM-DD");
+    t.persist = async () => view.refresh();
+    t.getAllDay = () => [];
+    const minute = moment().hours() * 60 + moment().minutes();
+    const entries = [{ name: "Current", id: "today", start: minute, duration: 10 }];
+    if (minute < 1410) entries.push({ name: "Upcoming", id: "later", start: minute + 15, duration: 10 });
+    t.timerSchedule = t.getPlan = () => entries;
+    Object.assign(t.data, { nowNext: { circle: true, vertical: true, blocks: true },
+      showDayTasks: false, activityTimerEnabled: true, hideDayAllDay: false, showDayTimeline: true,
+      desktopTaskPanel: "auto", dayHoursEnabled: false, enableMinimalBlocks: true });
+    for (const phone of [false, true]) {
+      body.classList.toggle("is-mobile", phone);
+      for (const width of phone ? phoneWidths : [320, 492, 760, 893, 960, 1040, 1200]) {
+        root.style.minWidth = root.style.maxWidth = width + "px";
+        for (const layout of ["circle", "vertical", "blocks"]) {
+          const tag = [layout, width, phone].join(" ");
+          t.data.dayLayout = layout;
+          for (const position of ["above", "below"]) {
+            t.data.nowNextPosition = position;
+            view.refresh();
+            const cards = find(".tasktime-pills");
+            const calendar = find(layout === "circle" ? ".tasktime-clock-stage" : ".tasktime-week");
+            assert.ok(cards && cards.querySelector(".tasktime-now-timer svg.lucide-circle-play"), tag);
+            assert.equal(cards.querySelectorAll(".tasktime-focus-open").length, 1, tag);
+            assert.ok(!cards.querySelector(".tasktime-now-focus"), tag);
+            assert.ok(cards.scrollWidth <= cards.clientWidth + 1, tag);
+            assert.equal(cards.getBoundingClientRect().top < calendar.getBoundingClientRect().top, position === "above", tag);
+            assert.equal(root.querySelectorAll(".tasktime-card").length, 2, tag);
+            assert.equal(!!find(".tasktime-next-free"), entries.length === 1, tag);
+          }
+          const last = entries.length > 1 ? entries.pop() : undefined;
+          view.refresh();
+          assert.ok(find(".tasktime-next-free"), tag);
+          assert.equal(!!find(".tasktime-next-add"), minute + 20 <= 1440, tag);
+          const free = find(".tasktime-next-free");
+          assert.ok(free.scrollWidth <= free.clientWidth + 1, tag);
+          const active = entries.pop();
+          view.refresh();
+          assert.equal(root.querySelectorAll(".tasktime-card").length, 1, tag);
+          assert.ok(!find(".tasktime-now-toggle") && !find(".tasktime-next-free"), tag);
+          assert.equal(!!find(".tasktime-next-add"), minute + 10 <= 1440, tag);
+          const now = find(".tasktime-card");
+          assert.ok(now.scrollWidth <= now.clientWidth + 1, tag);
+          entries.push(active);
+          if (last) entries.push(last);
+          assert.ok(find('.tasktime-zoom-controls [aria-haspopup="menu"]'), tag);
+          for (const [focus, timer] of [[false, true], [false, false], [true, false], [true, true]]) {
+            t.data.showNowFocusButton = focus;
+            t.data.showNowActivityTimer = timer;
+            view.refresh();
+            assert.equal(!!find(".tasktime-focus-open"), focus, tag);
+            assert.equal(!!find(".tasktime-now-timer"), timer, tag);
+            assert.equal(find(".tasktime-card-label").textContent, "Now", tag);
+            assert.equal(find(".tasktime-card-label").tagName, focus ? "BUTTON" : "SPAN", tag);
+          }
+          find(".tasktime-now-toggle").click();
+          assert.equal(find(".tasktime-now-toggle").getAttribute("aria-expanded"), "false", tag);
+          assert.equal(root.querySelectorAll(".tasktime-card").length, 1, tag);
+          find(".tasktime-now-toggle").click();
+          assert.equal(find(".tasktime-all-day-toggle").getAttribute("aria-expanded"), "false", tag);
+          find(".tasktime-day-tasks").click();
+          assert.equal(find(".tasktime-day-tasks").getAttribute("aria-expanded"), "true", tag);
+          assert.equal(root.querySelectorAll(".tasktime-all-day").length, 1, tag);
+          assert.ok(find(".tasktime-day-panel .tasktime-all-day"), tag);
+          const header = find(".tasktime-day-panel .tasktime-task-list-header");
+          assert.ok(header.scrollWidth <= header.clientWidth + 1, tag);
+          assert.equal(!!header.querySelector('[aria-label="Open daily note"]'), phone, tag);
+          const close = find(".tasktime-day-close");
+          assert.equal(doc.activeElement, close, tag);
+          close.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+          assert.ok(!find(".tasktime-day-panel"), tag);
+          assert.equal(doc.activeElement, find(".tasktime-day-tasks"), tag);
+          if (layout === "vertical") assert.ok(find(".tasktime-week-now.is-occupied") && find(".tasktime-week-block.is-current"), tag);
+          if (layout === "blocks") for (const size of [10, 15, 30, 60]) {
+            t.data.blockDurations = { ...saved.blockDurations, day: size };
+            view.refresh();
+            const labels = root.querySelectorAll(".tasktime-block-minutes span");
+            assert.equal(labels.length, 60 / size, tag);
+            const tiles = root.querySelectorAll(".tasktime-block-tile");
+            labels.forEach((label, i) => {
+              const a = label.getBoundingClientRect(), b = tiles[i].getBoundingClientRect();
+              assert.ok(Math.abs(a.left + a.width / 2 - b.left - b.width / 2) < 2, tag);
+            });
+          }
+        }
+      }
+    }
+    view.minimalBlocks = true;
+    view.refresh();
+    assert.ok(!find(".tasktime-pills") && !find(".tasktime-block-minutes"));
+    view.minimalBlocks = false;
+    view.date = moment().add(1, "day").format("YYYY-MM-DD");
+    view.refresh();
+    assert.ok(!find(".tasktime-pills"));
+  } finally {
+    t.persist = persist; t.getPlan = plan; t.getAllDay = allDay; t.timerSchedule = schedule;
+    t.app.saveLocalStorage(key, folded ?? null);
+    Object.assign(t.data, saved);
+    body.classList.toggle("is-mobile", mobile);
+    root.style.cssText = css;
+    view.minimalBlocks = false; view.mode = mode; view.date = date;
+    view.refresh();
+  }
+}
+
 async function checkMobileSettings(app, t, report) {
   const pages = ["Notes and storage", "Calendar preferences", "Appearance", "Day", "Week", "Cycle", "Blocks",
     "Day hours", "Time blocks", "Activity timer", "Categories", "Priorities", "Repeating activities", "Integrations", "Troubleshooting"];
@@ -51,6 +166,7 @@ async function checkMobileSettings(app, t, report) {
           assert.equal(find("Note source").querySelector("select").value, "journals");
           assert.ok(find("Daily journal") && !find("Daily-note source") && !find("Weekly note source"));
         }
+        if (page === "Day") assert.ok(find("Show Activity Timer button in Now") && find("Enable Focus Timer button on Now"));
         if (page === "Missing rules") assert.ok(find("Create repeat rules note"));
         if (page === "Repeating activities") assert.ok(find("Review recovery"));
         if (page === "Appearance") assert.ok(!find("Desktop view options") && !find("Task panel position"));
@@ -1289,6 +1405,9 @@ module.exports = class DesktopQA extends Plugin {
         }
         pass("Today alignment, weekday, date picker and cross-year ranges at phone and desktop widths");
       }
+      report("Checking Day controls, Now and Next and calendar geometry");
+      checkDayLayouts(view, t);
+      pass("Day panels, keyboard focus, Now and Next placement and Blocks intervals on desktop and mobile");
       report("Checking Week date selection and shared list controls");
       {
         const previous = { ...t.data }, date = view.date, persist = t.persist, weekly = t.getWeeklyTasks;

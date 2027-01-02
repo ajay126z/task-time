@@ -58,6 +58,7 @@ export interface DialOptions extends Partial<ActivityDisplay> {
   onAllDayDrop?(from: string, id: string, span: AllDaySpan): Promise<boolean>;
   hours?: DayHours;
   zoom?: number;
+  available?: number;
   quickAdd?: boolean;
   selection?: Span;
   plan: Activity[]; // sorted by start
@@ -210,7 +211,8 @@ export function drawDial(parent: HTMLElement, o: DialOptions): void {
   const viewport = o.zoom === undefined ? parent : parent.createDiv({ cls: "tasktime-dial-viewport" });
   const host = viewport.createDiv({ cls: "tasktime-dial" });
   if (o.zoom !== undefined) {
-    host.style.width = `${fittedClockSize(parent.clientWidth, parent.ownerDocument?.defaultView?.innerHeight ?? 0, o.zoom)}px`;
+    if (o.available) viewport.style.maxHeight = o.available + "px";
+    host.style.width = `${fittedClockSize(parent.clientWidth, parent.ownerDocument?.defaultView?.innerHeight ?? 0, o.zoom, o.available)}px`;
     host.classList.add("tasktime-centered");
   }
   if (fullDay) host.classList.add("is-24h");

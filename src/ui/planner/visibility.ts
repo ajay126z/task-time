@@ -34,7 +34,8 @@ function visibilityOptions(context: VisibilityContext, parent?: HTMLElement) {
     };
     section.push({ title, icon, checked, toggle });
     const label = title === "Weekly tasks" ? "Weekly Tasks" : title.toLowerCase();
-    if (!parent) return;
+    // Day already has a dedicated checklist button beside zoom.
+    if (!parent || (mode === "day" && title === "Task panel")) return;
     const button = iconButton(parent, icon, tooltip ?? `${checked ? "Hide" : "Show"} ${label}`, toggle);
     button.addClass("tasktime-visibility-shortcut");
     if (!tooltip) button.setAttribute("aria-expanded", String(checked));
@@ -92,6 +93,10 @@ function visibilityOptions(context: VisibilityContext, parent?: HTMLElement) {
   if (hasTimeline && (mode !== "week" || parent)) {
     add("Task panel", "list-checks", context.showTasks, () => { context.showTasks = !context.showTasks; });
   }
+  if (mode === "day") {
+    const layout = data.dayLayout;
+    add("Now and Next", "list-start", data.nowNext[layout], () => { data.nowNext[layout] = !data.nowNext[layout]; });
+  }
   if (!parent && data.activityColorsEnabled && data.activityColors.length) {
     add("Categories", "tags", data.showMobileActivityLegend, () => {
       data.showMobileActivityLegend = !data.showMobileActivityLegend;
@@ -127,7 +132,7 @@ function visibilityOptions(context: VisibilityContext, parent?: HTMLElement) {
 export function paneMenuVersion(context: VisibilityContext, pinned?: boolean) {
   const week = context.mode === "week";
   return JSON.stringify([
-    "tasktime", pinned, context.mode, context.date, context.minimalBlocks, context.plugin.canUndoSchedule,
+    "tasktime", pinned, context.mode, context.date, context.mode === "day" && context.plugin.data.dayLayout, context.minimalBlocks, context.plugin.canUndoSchedule,
     week && context.displayedDays, week && context.plugin.data.weekStartsOn,
     visibilityOptions(context).map(group => group.map(option => [option.title, option.checked])),
   ]);

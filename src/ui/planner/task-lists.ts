@@ -1,3 +1,4 @@
+import { currentFreeSlot, currentTimerTask } from "../../domain/activity-timer";
 import { mobileUI } from "../mobile";
 import { renderActivityLabel } from "../activity-label";
 import { enabledActivityColors, tintActivity } from "../activity-tint";
@@ -7,7 +8,7 @@ import { iconButton } from "./icon-button";
 import { moment } from "../../integrations/moment";
 import { setIcon } from "obsidian";
 import type { Activity, Slot } from "../../core/types";
-import { currentSlot, dateKey, formatClock, formatDuration, parseKey, slotColor, weekdayName } from "../../domain/plan";
+import { currentSlot, dateKey, MIN_ACTIVITY, nextFreeSpan, formatClock, formatDuration, parseKey, slotColor, weekdayName } from "../../domain/plan";
 import { displayTaskName, priorityFromTitle } from "../../domain/priority";
 import { isWeekend, weekNumber, weekStart, weeklyKey } from "../../domain/weekly";
 import type TaskTimePlugin from "../../main";
@@ -17,7 +18,7 @@ import { bindEntryKeys, bindTaskContext } from "../task-actions";
 import { calendarTitle, decorateTitle } from "../activity-display";
 import { activityDisplay } from "../../core/config";
 import type { PlannerContext } from "./context";
-type TaskListContext = Pick<PlannerContext, "groupedWeekTasks" | "closeWeekTasks" | "minimalBlocks" | "displayedDays" | "plugin" | "date" | "mode" | "selectDate" | "hideAllDay" | "collapsedListDays" | "collapsedSchedules" | "collapsedAllDay" | "expandedAllDay" | "contentEl" | "render" | "busy" | "dirty" | "priorityTags" | "childDisclosure" | "weeklyTasksCollapsed">;
+type TaskListContext = Pick<PlannerContext, "groupedWeekTasks" | "closeWeekTasks" | "minimalBlocks" | "displayedDays" | "plugin" | "date" | "mode" | "selectDate" | "hideAllDay" | "collapsedListDays" | "collapsedSchedules" | "showTasks" | "expandedEmptyDays" | "collapsedAllDay" | "expandedAllDay" | "contentEl" | "render" | "busy" | "dirty" | "priorityTags" | "childDisclosure" | "weeklyTasksCollapsed">;
 
 /** Daily, weekly-note, and grouped task presentation; mutations stay in the plugin API. */
 export class PlannerTaskLists {
@@ -29,36 +30,102 @@ export class PlannerTaskLists {
     if (this.display.showBlockEventDiamond) row.createSpan({ cls: "tasktime-event-marker", attr: { role: "img", "aria-label": "Event", title: "Event" } });
   }
 
-  drawPills(root: HTMLElement, plan: ReturnType<TaskTimePlugin["getPlan"]>, nowMin: number) {
+  drawPills(root: HTMLElement, plan: ReturnType<TaskTimePlugin["getPlan"]>, nowMin: number, create: (start: number, duration: number) => void) {
+    const { plugin, date } = this.context;
+    const schedule = plugin.timerSchedule?.(date);
     const { current } = currentSlot(plan, nowMin);
     const next = plan.find(task => task.start > nowMin && !task.done);
-    if (!current && !next) return;
-    const box = root.createDiv({ cls: "tasktime-pills" });
-    const row = (label: string, entry: Slot, time: string) => {
+    if (!current) return;
+    // Filtered bookings still reserve time. Never suggest a free slot over one.
+    const slot = { day: date, start: current.start, duration: current.duration };
+    if (current.empty && !currentFreeSlot(slot, schedule, new Date())) return;
+    const end = current.start + current.duration;
+    const remaining = (current.empty ? (schedule ?? []).reduce((until, item) =>
+      !item.allDay && item.start > nowMin ? Math.min(until, item.start) : until, end) : end) - nowMin;
+    const gap = !next && schedule ? nextFreeSpan(schedule, current.empty ? nowMin : end) : undefined;
+    // A gap already in progress belongs to Now, even if the user folded Next earlier.
+    const nowOnly = current.empty && !next && (!gap || gap.start === nowMin);
+    const addGap = (card: HTMLElement) => {
+      if (!gap) return;
+      const start = formatClock(gap.start, plugin.data.clockFormat);
+      const duration = formatDuration(gap.duration);
+      const add = card.createEl("button", { cls: "tasktime-next-add", text: "+ Add",
+        attr: { type: "button", "aria-label": `Add activity at ${start} · ${duration} free` } });
+      add.onclick = () => create(gap.start, Math.min(30, gap.duration));
+    };
+    const key = "tasktime:now-next:collapsed";
+    const collapsed = plugin.app?.loadLocalStorage?.(key) === true;
+    const box = root.createDiv({ cls: "tasktime-pills", attr: { "data-position": plugin.data.nowNextPosition } });
+    const openFocus = () => plugin.openFocus(current.empty ? undefined : current.id);
+    const row = (label: "Now" | "Next", entry: Slot, time: string) => {
       const card = box.createDiv({ cls: "tasktime-card" });
       if (!entry.empty) tintActivity(card, entry.name, this.colors);
       markRepeat(card, entry);
       if (!entry.empty) bindTaskContext(card, point => this.context.plugin.showTaskMenu(point, this.context.date, entry));
-      if (label === "Now") {
+      if (label === "Now" && plugin.data.showNowFocusButton) {
         const focus = card.createEl("button", { cls: "tasktime-card-label tasktime-focus-open", text: label,
           attr: { "aria-label": "Open focus mode", title: "Open focus mode" } });
-        focus.onclick = () => this.context.plugin.openFocus();
+        focus.onclick = openFocus;
       } else card.createSpan({ cls: "tasktime-card-label", text: label });
       const title = card.createSpan({ cls: "tasktime-pill-name" });
       if (entry.plainBullet) card.addClass("is-event");
       calendarTitle(title, entry, { ...this.display, priorityTags: this.context.priorityTags, activityColors: this.colors },
         (target, newLeaf) => void this.context.plugin.openTaskLink(target, newLeaf, this.context.date), true);
+      if (!entry.empty || remaining >= MIN_ACTIVITY) {
+        const open = () => entry.empty ? create(nowMin, Math.min(remaining, 30)) : plugin.openActivityModal(date, entry);
+        title.setAttribute("role", "button");
+        bindEntryKeys(title, open);
+        title.onclick = event => {
+          if (!event.defaultPrevented && !(event.target as Element).closest("a,button")) open();
+        };
+      }
       card.createSpan({ cls: "tasktime-left", text: time });
+      if (label === "Now") {
+        const timer = plugin.activityTimer;
+        if (plugin.data.showNowActivityTimer && timer && (timer.active ||
+          (plugin.data.activityTimerEnabled && (entry.empty || currentTimerTask(date, entry, new Date()))))) {
+          iconButton(card, timer.active ? "timer" : "circle-play", timer.menuLabel, () => {
+            if (timer.active) timer.open();
+            else if (entry.empty) timer.open(undefined, slot);
+            else timer.open(entry);
+          }).addClass("tasktime-now-timer");
+        }
+        if (nowOnly) return addGap(card);
+        const toggle = iconButton(card, collapsed ? "chevron-down" : "chevron-up",
+          (collapsed ? "Expand" : "Collapse") + " Now and Next", () => {
+            plugin.app.saveLocalStorage(key, !collapsed);
+            this.context.render();
+            this.context.contentEl.querySelector<HTMLElement>(".tasktime-now-toggle")?.focus({ preventScroll: true });
+          });
+        toggle.addClass("tasktime-now-toggle");
+        toggle.setAttribute("aria-expanded", String(!collapsed));
+      }
     };
-    if (current) row("Now", current, `${formatDuration(current.start + current.duration - nowMin)} left`);
-    if (next) row("Next", next, formatClock(next.start, this.context.plugin.data.clockFormat));
+    row("Now", current, `${formatDuration(remaining)} left`);
+    if (collapsed || nowOnly) return;
+    if (next) {
+      row("Next", next, formatClock(next.start, plugin.data.clockFormat));
+      return;
+    }
+
+    const card = box.createDiv({ cls: "tasktime-card tasktime-next-free" });
+    card.createSpan({ cls: "tasktime-card-label", text: "Next" });
+    if (!gap) {
+      card.createSpan({ cls: "tasktime-left", text: schedule ? "No 10-minute gap left today" : "Schedule unavailable" });
+      return;
+    }
+    const start = formatClock(gap.start, plugin.data.clockFormat);
+    const duration = formatDuration(gap.duration);
+    addGap(card);
+    card.createSpan({ cls: "tasktime-left", text: `${start} · ${duration} free` });
   }
 
   drawAllDay(root: HTMLElement, day: string, variant?: "count" | "drawer") {
     if (this.context.hideAllDay) return;
     const host = root.createDiv({ cls: "tasktime-all-day" });
     const items = this.context.plugin.getAllDay(day);
-    const collapsed = variant ? this.context.expandedAllDay !== day : this.context.collapsedAllDay.has(day);
+    const collapsed = variant ? this.context.expandedAllDay !== day : this.context.collapsedAllDay.has(day) ||
+      (this.context.mode === "day" && !items.length && !this.context.expandedEmptyDays.has(day));
     if (variant === "drawer") {
       host.createDiv({ cls: "tasktime-all-day-label", text: weekdayName(day) + " · " + day });
     } else {
@@ -74,9 +141,15 @@ export class PlannerTaskLists {
       }
       toggle.onclick = () => {
         if (count) this.context.expandedAllDay = collapsed ? day : undefined;
-        else if (collapsed) this.context.collapsedAllDay.delete(day);
-        else this.context.collapsedAllDay.add(day);
+        else if (collapsed) {
+          this.context.collapsedAllDay.delete(day);
+          if (!items.length && this.context.mode === "day") this.context.expandedEmptyDays.add(day);
+        } else {
+          this.context.collapsedAllDay.add(day);
+          this.context.expandedEmptyDays.delete(day);
+        }
         this.context.render();
+        if (this.context.mode === "day") this.context.contentEl.querySelector<HTMLElement>(".tasktime-all-day-toggle")?.focus({ preventScroll: true });
         if (count) this.context.contentEl.querySelector<HTMLElement>(`.tasktime-all-day-toggle[data-day="${day}"]`)?.focus({ preventScroll: true });
       };
     }
@@ -303,7 +376,29 @@ export class PlannerTaskLists {
       this.context.mode = "day";
       this.context.selectDate(date);
     });
+    if (this.context.mode === "day" && mobileUI(root.ownerDocument)) {
+      iconButton(header, "file-text", "Open daily note", () => void this.context.plugin.openDailyNote(date));
+    }
     iconButton(header, "plus", `Add task for ${date}`, () => this.context.plugin.openTaskFromList(date)).addClass("tasktime-task-list-add");
+    if (this.context.mode === "day") {
+      const close = () => {
+        if (this.context.busy) return;
+        this.context.showTasks = false;
+        this.context.render();
+        void this.context.plugin.persist();
+        this.context.contentEl.querySelector<HTMLElement>(".tasktime-day-tasks")?.focus({ preventScroll: true });
+      };
+      const button = iconButton(header, "x", "Close task panel", close);
+      button.addClass("tasktime-day-close");
+      button.setAttribute("data-tt-nav", "day-close");
+      root.onkeydown = event => {
+        if (event.key !== "Escape" || event.defaultPrevented || this.context.busy ||
+          (event.target as Element).closest('textarea,input:not([type="checkbox"]),[contenteditable="true"]') ||
+          root.ownerDocument.querySelector(".menu, .modal-container")) return;
+        event.stopPropagation();
+        close();
+      };
+    }
     return heading;
   }
 
@@ -311,9 +406,9 @@ export class PlannerTaskLists {
     const side = root.closest(".tasktime-side-panel");
     if (this.context.mode === "day") {
       this.drawTaskListHeader(root, date, "Tasks");
-      if (side) this.drawAllDay(root, date);
+      this.drawAllDay(root, date);
     }
-    if (side && plan.length) {
+    if (this.context.mode === "day" || (side && plan.length)) {
       const section = root.createEl("details", { cls: "tasktime-panel-schedule" });
       section.createEl("summary", { text: "Scheduled · " + plan.length });
       const folded = this.context.collapsedSchedules;

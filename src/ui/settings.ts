@@ -298,6 +298,35 @@ export class TaskTimeSettingTab extends PluginSettingTab {
     }
 
     page(views, "Day", () => d.ringHours + (mobile ? " hr" : "-hour ring"), "Clock and timeline");
+    group("Now and Next");
+    for (const layout of ["circle", "vertical", "blocks"] as const) {
+      const name = layout === "circle" ? "Clock" : layout === "vertical" ? "Vertical" : "Blocks";
+      row("Now and Next in " + name, layout === "blocks" ? "Show today’s activities outside Minimal Blocks." : "Show the current and next activities today.", setting => {
+        setting.addToggle(toggle => toggle.setValue(d.nowNext[layout]).onChange(async value => {
+          d.nowNext[layout] = value;
+          await this.plugin.persist();
+        }));
+      });
+    }
+    row("Now and Next position", "Applies to all Day layouts.", setting => {
+      setting.addDropdown(dd => dd.addOption("above", "Above calendar").addOption("below", "Below calendar")
+        .setValue(d.nowNextPosition).onChange(async value => {
+          d.nowNextPosition = value === "below" ? "below" : "above";
+          await this.plugin.persist();
+        }));
+    });
+    row("Show Activity Timer button in Now", "Show the timer shortcut for eligible activities and free time when Activity timer is enabled.", setting => {
+      setting.addToggle(toggle => toggle.setValue(d.showNowActivityTimer).onChange(async value => {
+        d.showNowActivityTimer = value;
+        await this.plugin.persist();
+      }));
+    });
+    row("Enable Focus Timer button on Now", "Select the Now label to open Focus. Turn this off to make Now plain text.", setting => {
+      setting.addToggle(toggle => toggle.setValue(d.showNowFocusButton).onChange(async value => {
+        d.showNowFocusButton = value;
+        await this.plugin.persist();
+      }));
+    });
     group("Clock and timeline");
     row("Clock preview", "Sample morning schedule at 09:25.", setting => previews.mount("clock", setting));
     row("Show horizontal timeline in Day", "Show the collapsible timeline beneath the Clock view.", setting => {

@@ -11,7 +11,7 @@ const fields = {
   "Calendar preferences": ["weekStartsOn", "weekendDays", "shadeWeekends", "clockFormat"],
   "Activity timer": ["activityTimerEnabled", "activityTimerSync", "activityTimerFullScreen", "activityTimerAwake", "activityTimerMinutes", "activityTimerStopNext"],
   Appearance: ["blockLabelMode", "blockTaskStatus", "showBlockEventDiamond", "softenCompletedBlocks", "showBlockTags", "strikeCompletedTitles", "activityDisplayOverrides", "focusFullScreen", "showPlannerTooltips", "showNotifications", "desktopViewOptions", "desktopTaskPanel", "gridInterval", "gridLightVisibility", "gridDarkVisibility"],
-  Day: ["showDayTimeline", "ringHours", "clockTickInterval", "clockLabelInterval"],
+  Day: ["nowNext", "nowNextPosition", "showNowActivityTimer", "showNowFocusButton", "showDayTimeline", "ringHours", "clockTickInterval", "clockLabelInterval"],
   Week: ["weekDaysShown", "mobileWeekDaysShown", "enableWeekHorizontal"],
   Cycle: ["cycleEnabled", "cyclePanelMode", "continuousCycleAgenda", "cycleLayout", "timeInsightsEnabled", "cyclePeriod", "cycleWeeks", "cycleAnchor", "excludeCycleWeekends", "showCycleActivityDots", "showCycleWeekNumbers", "hideCycleWeekNumbers"],
   Blocks: ["enableMinimalBlocks", "blockDensity", "blockShape", "blockSpacing", "connectBlocks", "showBlockProgress"],

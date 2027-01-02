@@ -170,6 +170,15 @@ export function configuration(raw: unknown): TaskTimeData {
     dayHoursEnabled: d.dayHoursEnabled === true,
     hideOutsideHours: d.hideOutsideHours === true,
     showDayTasks: d.showDayTasks === true,
+    // A missing settings file is a new install. Older files showed Clock pills below the dial.
+    nowNext: {
+      circle: d.nowNext?.circle !== false,
+      vertical: raw == null || d.nowNext?.vertical === true,
+      blocks: raw == null || d.nowNext?.blocks === true,
+    },
+    showNowActivityTimer: d.showNowActivityTimer !== false,
+    showNowFocusButton: d.showNowFocusButton !== false,
+    nowNextPosition: raw == null || d.nowNextPosition === "above" ? "above" : "below",
     showWeekTasks: d.showWeekTasks === true,
     hideDayAllDay: d.hideDayAllDay === true,
     hideWeekAllDay: d.hideWeekAllDay === true,

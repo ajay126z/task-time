@@ -361,7 +361,8 @@ The toolbar stays visible as you scroll. In a narrow phone pane, the first row s
 | --- | --- |
 | Create an entry without picking a time | **Add task**. This also opens a timed event if you chose Event as your Mixed mode default. Week uses the selected date if it is visible, otherwise the first displayed day. |
 | Read the source note | **Daily note** in Day or Cycle. In Week, **Weekly note** appears when Weekly Tasks is enabled. |
-| Show the task panel | **Task panel** in Day. In Week, tap a date or the calendar’s week number. Each view remembers its own choice. |
+| Show the task panel | The checklist beside zoom or **Task panel** in Day’s menu. In Week, tap a date or the calendar’s week number. Each view remembers its own choice. |
+| Toggle today’s summary | **Now and Next** in Day’s menu. Each layout remembers its own choice. |
 | Bring back category chips | **Categories** on the Clock, timelines or Blocks with activity colors enabled. |
 | Reverse the last eligible change | **Undo schedule** or tap **Undo** in the confirmation. |
 | Expand the planner | **Full screen**. Tap **Exit full screen** to return. |
@@ -399,7 +400,7 @@ In lists, drag the grip on the left to move an activity. Tap the clock beside an
 #### Navigate and scroll
 
 - Swipe left or right on the date bar to move by the same step as the arrows. You can also swipe across a vertical or Blocks grid when it fits the pane width.
-- Swipe immediately to scroll. Flick to glide, touch again to stop, or pause before lifting for a precise stop. On mobile, tap the zoom percentage to reset it.
+- Swipe immediately to scroll. Flick to glide, touch again to stop, or pause before lifting for a precise stop. Tap the percentage in Day for zoom presets, including **100% (Reset)**. In Week, tap it to reset directly.
 - Horizontal timelines keep short activities wide enough to select. Scroll sideways to see other hours. In a narrow Week pane, tap the All-day count to open that day’s list.
 - A saved time change briefly highlights the new slot. Completing a task or subtask shows a checkmark. Use **Appearance → Feedback** to silence routine notices. With reduced motion enabled, swipes stop when you lift your finger, edge scrolling slows down and decorative animations are suppressed.
 
@@ -790,6 +791,22 @@ Week numbers appear beside each month row; click one to open that week. Week vie
 
 Calendar month arrows preserve the day where possible, clamping to the last valid date for shorter months. Browsing a month never creates notes.
 
+## Now and Next in Day
+
+Open **Settings → TaskTime → Day → Now and Next**. Choose Clock, Vertical and Blocks independently, then choose **Above calendar** or **Below calendar** for all three. On a new installation all three start above the calendar. Existing installations keep the summary below the Clock and can turn it on in the other layouts.
+
+Use **Now and Next** in the **•••** menu, eye menu or desktop shortcuts to change just the active layout. The summary appears only for today, outside Minimal Blocks. Use the chevron to fold it to **Now**. TaskTime remembers the fold on this device.
+
+Two settings under **Settings → TaskTime → Day** apply to all three layouts. Both default to on.
+
+- **Show Activity Timer button in Now** adds a timer icon beside the remaining time when Activity timer is enabled and the current activity or free time is eligible. Select it to open setup or return to a recording or review.
+- **Enable Focus Timer button on Now** makes the **Now** label open Focus. Turn it off to leave the label as plain text.
+
+Select an activity’s name to edit it. The remaining time appears alongside the current activity.
+
+- Select **Free time** to schedule up to 30 minutes, limited by the next booking and midnight. This action needs at least 10 free minutes. It uses Quick Add when categories are available.
+- **Next** shows the next unfinished scheduled activity and its start time. Select its name to edit it. During the last activity, expand **Next** to see the first available start time and how long you have. If you’re already free and nothing follows, only **Now** appears, with **+ Add** beside the remaining time when at least 10 minutes are free. Select **+ Add** to open Quick Add or the editor for up to 30 minutes in that gap. If the last activity leaves no usable gap, **Next** explains why you can’t add another activity.
+
 ## Clock and timeline
 
 Under **Settings → TaskTime → Day**, **Clock ring** controls the dial. **Calendar preferences → Clock format** controls time labels and newly written ranges. The defaults are a 12-hour ring and 24-hour time labels. You can also choose **AM**, **PM**, or **24h** at the upper right of the clock. TaskTime saves the 12-hour or 24-hour ring preference. Switching between AM and PM only changes the current view. If the visible hours fall entirely in one half of the day, the other half is disabled.
@@ -803,6 +820,10 @@ Moving and resizing existing activities uses five-minute steps on the Clock. Day
 Hover over a free arc to preview a new task’s start and end, then click to open the dialog. Dragging a block or its edges updates the center with the proposed times. Use Tab to focus an arc and Enter or Space to edit a task or add one at the start of a free interval.
 
 All Day layouts show the date once, beside the abbreviated weekday. Click the time at the upper left of the clock to jump to now. On other dates this button reads **Now**. It returns to today, selects the current AM/PM half, and reveals the timeline. In Day Vertical, click **Today** to return to today and center the current time. The clock defaults to 10-minute ticks with longer half-hour and hour marks. Adjust **Clock ticks** and **Clock numbers** in [Day view settings](#appearance-previews). Use **Settings → TaskTime → Day → Show horizontal timeline in Day** to hide the timeline, or **Settings → TaskTime → Week → Enable horizontal Week view** to remove that layout. Both are enabled by default. Turning off Week Horizontal switches it to Vertical. Hover over or focus a Clock or horizontal task for a styled popup with its name, time, priority (when enabled), completion, subtasks, and bullets. Long lists show the first ten items with a remaining count; open the task for the full list.
+
+The Clock fits the space left by the surrounding controls. When a stacked task panel leaves little room, the timeline folds temporarily. You can still expand it. Closing the panel restores your earlier choice.
+
+In Vertical, the red line stops at the edge of an active entry so its text remains readable. In Blocks, the headings show each column’s minute offset. The current tile has a red outline. A free tile shows the current time when there’s room.
 
 Timed tasks whose end time has passed, including tasks on previous dates, appear faded in calendar blocks and task lists. Current and future tasks keep their normal emphasis. All-day tasks are not faded based on time. This is display-only; notes and completion status are unchanged.
 
@@ -824,7 +845,9 @@ All-day Schedule buttons use the same compact size in Day and Week views.
 
 ## Resizable weekly panes
 
-Day and Week calendars hide their task-list pane by default. On mobile, use **Task panel** in Day’s menu or tap a Week calendar header. You can also use **Show task panel** and **Hide task panel** in the desktop toolbar. Day and Week remember separate visibility preferences across Obsidian restarts. These are plugin configuration, not task metadata. The explicit Week / Tasks list layout remains available.
+Day and Week calendars hide their task-list pane by default. In Day, select **Tasks** beside zoom. Narrow panes show a checklist icon. You can also use **Task panel** in the menu. In Week, tap a calendar header. Day and Week remember separate visibility preferences across Obsidian restarts. These are plugin configuration, not task metadata. The explicit Week / Tasks list layout remains available.
+
+In Day, the panel header stays visible as you scroll. It shows checkbox progress, **+** to add a task and **×** to close. On mobile, the document icon opens the Daily Note. Press **Escape** with focus in the panel to close it and return to the toolbar. Fold **All-day** and **Scheduled** independently. The visible All-day section moves into the panel when you open it. An empty section starts folded and still accepts drops.
 
 In a Week calendar, tap the week number in the top-left corner (for example, **W53**) to see tasks grouped by displayed date alongside the calendar. Weekly Tasks appear once at the top when enabled and visible. Drag the divider to resize the panel or use **×** to close it. Tap a date header to switch to just that day. Tap the selected date or week number again to close the panel. The document button opens that date’s existing Daily Note, the calendar button takes you to Day, **+** adds a task for that date and **×** closes the panel. The selected date stays highlighted while the panel is open. In Minimal Blocks the panel is temporary.
 
@@ -1089,7 +1112,7 @@ Enable **Hide hours outside day hours** to shorten horizontal and vertical calen
 
 ## Zoom
 
-Use **− / percentage / +** to zoom. Day starts at 100% (the previous 50% size) and goes up to 800%. Week retains its 50–400% range. Day and Week each remember separate desktop and mobile zoom levels across Obsidian restarts. New panes use the most recent zoom for each view in this vault on this device. On desktop, click the percentage and pick a preset or **100% (Reset)**. On mobile, tap the percentage to reset directly. Pinch on a trackpad or touchscreen, or use Ctrl/Command + mouse wheel over the calendar. Ordinary wheel scrolling remains native. On touchscreens, drag blank calendar space to pan; a second finger starts zooming and cancels any task drag.
+Use **− / percentage / +** to zoom. Day starts at 100% and goes up to 800%. Week retains its 50–400% range. Day and Week each remember separate desktop and mobile zoom levels across Obsidian restarts. New panes use the most recent zoom for each view in this vault on this device. On desktop and in mobile Day, select the percentage to pick a preset or **100% (Reset)**. Narrow Day panes hide the minus and plus buttons. In mobile Week, tap the percentage to reset directly. Pinch on a trackpad or touchscreen, or use Ctrl/Command + mouse wheel over the calendar. Ordinary wheel scrolling remains native. On touchscreens, drag blank calendar space to pan; a second finger starts zooming and cancels any task drag.
 
 Timeline axes expand with zoom and display finer time marks. Clock view enlarges the ring; scroll or pan to reach its edges. Scroll positions and draft selections stay local to the open pane. Zoom is stored in Obsidian’s local storage for this vault, so you can use different zoom levels on desktop and mobile. At 100% on desktop, horizontal calendars fit the visible time range to the available pane width, including cropped day hours. Mobile timelines use at least 15 pixels per 10 minutes, so you may need to scroll sideways even at 100%. Zoom expands the timeline from that starting size. Vertical columns stretch to the pane width, and Clock scales to the available width and viewport height rather than a fixed 300px cap. Resizing the pane recalculates the fit. In **Settings → TaskTime → Appearance**, choose 10, 15, 30, or 60-minute grid divisions for Day and Week horizontal/vertical calendars. Separate **Light mode line visibility** and **Dark mode line visibility** sliders control contrast from 0 (hidden) to 100 (maximum). Hour lines remain stronger than minor divisions; labels adapt separately to available space. The default grid interval is 30 minutes, with light and dark contrast set to 34 and 40 respectively. Preferences persist across restarts and do not change task times, drag snapping, or Clock tick spacing.
 

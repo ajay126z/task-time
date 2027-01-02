@@ -186,6 +186,9 @@ export function drawBlockGrid(wrap: HTMLElement, body: HTMLElement, o: WeekViewO
         const label = day + " · " + range(gap) + (short ? " · Less than 10 minutes" : " · Add task or event");
         const button = tile.createEl("button", { cls: "tasktime-block-free",
           attr: { "aria-label": label, title: label } });
+        if (single && !o.minimalBlocks && !partial && now !== null && cell.start <= now && now < end) {
+          button.createSpan({ cls: "tasktime-block-now", text: clock(now) });
+        }
         if (partial) {
           button.addClass(paint && !short ? "tasktime-paint-gap" : "tasktime-block-remainder");
           positionInTile(button, cell, gap, o.showBlockProgress === false ? null : now);

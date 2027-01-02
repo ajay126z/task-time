@@ -23,6 +23,7 @@ export interface PlannerContext {
   expandedAllDay?: string;
   readonly collapsedListDays: Set<string>;
   readonly collapsedSchedules: Set<string>;
+  readonly expandedEmptyDays: Set<string>;
   readonly collapsedAllDay: Set<string>;
   busy: boolean;
   dirty: boolean;

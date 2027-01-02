@@ -88,7 +88,7 @@ On a [phone](docs/USER_GUIDE.md#cycle-on-a-phone), Calendar keeps the month and 
 
 Open **TaskTime: Open weekly planner in main pane** for a full tab. The ribbon opens the sidebar. On a phone, swipe the date bar to navigate. In the main pane, tap the grid in the header to change layouts. In the sidebar, full screen or a pane with a hidden header, use the layout and eye buttons in the planner.
 
-On desktop, turn on **Tasks list** in Day or Week to plan beside your calendar. Drag the divider to resize the panel or drag a task onto a free time. Cycle uses the same layout for its agenda. Choose the panel position in **Settings → TaskTime → Appearance**. Click the zoom percentage to choose a preset.
+Select **Tasks** beside zoom in Day, or a date or week number in Week, to plan alongside the calendar. In Day, choose **Now and Next** from the view menu to show today’s summary in the current layout. Drag the divider to resize the panel or drag a task onto a free time. Cycle uses the same layout for its agenda. Choose the panel position in **Settings → TaskTime → Appearance**. Click the zoom percentage to choose a preset.
 
 ## Make it yours
 

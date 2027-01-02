@@ -803,3 +803,35 @@ it.each(["daily", "journals"])("unifies legacy mixed sources under %s without lo
   expect(names()).toContain("Daily journal");
   expect(names()).not.toContain("Weekly journal");
 });
+
+it("keeps the previous Clock placement on upgrade and indexes independent Day settings", async () => {
+  const fresh = configuration(null);
+  expect(fresh.nowNext).toEqual({ circle: true, vertical: true, blocks: true });
+  expect(fresh.nowNextPosition).toBe("above");
+  const f = fixture({ schema: 9 });
+  expect(f.plugin.data.nowNext).toEqual({ circle: true, vertical: false, blocks: false });
+  expect(f.plugin.data.nowNextPosition).toBe("below");
+  await f.render("Now and Next in Clock").change(false);
+  await f.render("Now and Next in Blocks").change(true);
+  await f.render("Now and Next in Vertical").change(true);
+  await f.render("Now and Next position").change("above");
+  const saved = configuration(f.plugin.data);
+  expect(saved.nowNext).toEqual({ circle: false, vertical: true, blocks: true });
+  expect(saved.nowNextPosition).toBe("above");
+  expect(f.plugin.persist).toHaveBeenCalledTimes(4);
+  expect(configuration({ nowNext: { blocks: "false", circle: false, extra: 2 }, nowNextPosition: "bad" }))
+    .toMatchObject({ nowNext: { circle: false, vertical: false, blocks: false }, nowNextPosition: "below" });
+});
+
+it("saves the Now shortcuts independently without enabling the activity timer", async () => {
+  const f = fixture({ activityTimerEnabled: false });
+  const before = configuration(f.plugin.data);
+  expect(before).toMatchObject({ showNowFocusButton: true, showNowActivityTimer: true });
+  await f.render("Enable Focus Timer button on Now").change(false);
+  expect(configuration(f.plugin.data)).toEqual({ ...before, showNowFocusButton: false });
+  await f.render("Show Activity Timer button in Now").change(false);
+  expect(configuration(f.plugin.data)).toEqual({ ...before, showNowFocusButton: false, showNowActivityTimer: false });
+  await f.render("Enable Focus Timer button on Now").change(true);
+  expect(configuration(f.plugin.data)).toEqual({ ...before, showNowActivityTimer: false });
+  expect(f.plugin.persist).toHaveBeenCalledTimes(3);
+});

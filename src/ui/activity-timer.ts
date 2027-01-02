@@ -388,14 +388,14 @@ export class ActivityTimer {
     else root.querySelector<HTMLButtonElement>(".mod-cta")?.focus({ preventScroll: true });
   }
 
-  open(task?: Activity) {
+  open(task?: Activity, slot?: TimerSlot) {
     if (this.busy) return;
     this.tick();
     if (this.busy) return;
     const r = this.current;
     if (!r) {
       const data = this.plugin.data;
-      if (data.activityTimerEnabled) void this.prepare({ task });
+      if (data.activityTimerEnabled) void this.prepare({ task, slot });
       return;
     }
     this.showRecording(r, this.dialog);

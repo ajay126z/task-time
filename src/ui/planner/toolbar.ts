@@ -65,6 +65,19 @@ export function renderPlannerToolbar(context: ToolbarContext, root: HTMLElement,
   const tools = toolbar.createDiv({ cls: "tasktime-nav tasktime-tools-row", attr: { role: "group", "aria-label": context.mode === "cycle" ? "Date and period" : "Date and zoom" } });
   const fitDate = renderPeriodNav(context, tools, selectedDate, isToday);
   if (hasTimeline) renderZoom(context, tools);
+  if (context.mode === "day" && !context.minimalBlocks) {
+    tools.addClass("tasktime-day-tools");
+    const button = iconButton(tools, "list-checks", context.showTasks ? "Hide task panel" : "Show task panel", () => {
+      context.showTasks = !context.showTasks;
+      context.render();
+      void context.plugin.persist();
+      context.contentEl.querySelector<HTMLElement>(context.showTasks ? ".tasktime-day-close" : ".tasktime-day-tasks")?.focus({ preventScroll: true });
+    });
+    button.addClass("tasktime-day-tasks");
+    button.setAttribute("data-tt-nav", "day-tasks");
+    button.setAttribute("aria-expanded", String(context.showTasks));
+    button.createSpan({ text: "Tasks" });
+  }
   fitDate();
 }
 
@@ -77,22 +90,24 @@ function renderZoom(context: ToolbarContext, tools: HTMLElement) {
   const reset = zoomTools.createEl("button", { text: `${Math.round(context.zoom / baseline * 100)}%`, attr: { "aria-label": "Reset zoom to 100%", title: "Reset zoom · pinch or Ctrl/Command + scroll to zoom" } });
   reset.setAttribute("data-tt-nav", "reset");
   reset.setAttribute("data-zoomed", String(context.zoom !== baseline));
-  if (mobileUI(context.contentEl.ownerDocument)) {
+  const mobile = mobileUI(context.contentEl.ownerDocument);
+  if (mobile && context.mode !== "day") {
     reset.onclick = reset.ondblclick = () => context.setZoom(baseline);
   } else {
     reset.setAttribute("aria-label", "Zoom presets");
     reset.setAttribute("title", "Zoom presets · 100% resets zoom");
     reset.setAttribute("aria-haspopup", "menu");
     reset.setAttribute("aria-expanded", "false");
-    reset.onclick = () => showPlannerMenu(reset, menu => {
+    const populate = (menu: Menu) => {
       for (const percent of [50, 75, 100, 125, 150, 175, 200, 250, 300, 400, 600, 800]) {
         const scale = percent / 100 * baseline;
         if (scale < MIN_ZOOM || scale > MAX_ZOOM) continue;
         menu.addItem(item => item.setTitle(percent === 100 ? "100% (Reset)" : percent + "%")
           .setChecked(Math.abs(context.zoom - scale) < 0.001)
-          .onClick(() => context.setZoom(scale)));
+          .onClick(oncePerOpening(() => context.setZoom(scale))));
       }
-    });
+    };
+    reset.onclick = mobile ? mobileMenuTrigger(reset, context.contentEl, populate) : () => showPlannerMenu(reset, populate);
   }
   const moreZoom = zoomTools.createEl("button", { text: "+", attr: { "aria-label": "Zoom in" } });
   moreZoom.setAttribute("data-tt-nav", "in");

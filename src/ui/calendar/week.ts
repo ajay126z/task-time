@@ -233,6 +233,13 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
     }
   }
 
+  if (o.showDayHeaders === false && o.blockSize && !o.minimalBlocks) {
+    const minutes = wrap.createDiv({ cls: "tasktime-block-minutes", attr: { "aria-hidden": "true" } });
+    minutes.style.paddingInlineStart = gutterWidth;
+    for (let offset = 0; offset < 60; offset += o.blockSize) {
+      minutes.createSpan({ text: ":" + String((from + offset) % 60).padStart(2, "0") });
+    }
+  }
   const body = wrap.createDiv({ cls: "tasktime-week-body" });
   body.setAttribute("data-period", o.showDayHeaders === false ? "day" : "week");
   if (o.blockSize) {
@@ -323,8 +330,11 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
       line.style.top = `${(minute - from) / 60 * hourPx}px`;
     }
 
+    const minute = isToday && o.showDayHeaders === false ? o.nowMin : null;
+    const current = (a: Activity) => minute !== null && a.start <= minute && minute < a.start + a.duration;
     if (isToday && o.nowMin !== null && o.nowMin >= from && o.nowMin < to) {
       const now = col.createDiv({ cls: "tasktime-week-now" });
+      if (plan.some(current)) now.addClass("is-occupied");
       now.style.top = `${((o.nowMin - from) / 60) * hourPx}px`;
     }
 
@@ -339,6 +349,7 @@ export function drawWeek(root: HTMLElement, o: WeekViewOptions): void {
       if (a.start >= to || a.start + a.duration <= from) continue;
       const block = col.createDiv({ cls: "tasktime-week-block" });
       block.setAttribute("data-tt-slot", day + "/" + a.start);
+      if (current(a)) block.addClass("is-current");
       applyLane(block, lanes.get(a));
       applyActivityTint(block, trackActivity?.(block, a));
       block.style.top = `${((a.start - from) / 60) * hourPx}px`;

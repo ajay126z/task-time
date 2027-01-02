@@ -13,6 +13,9 @@ it("spaces labels legibly on narrow views and fits the clock without its old fix
   expect(fittedClockSize(1000, 1000)).toBe(600);
   expect(fittedClockSize(260, 1000)).toBe(260);
   expect(fittedClockSize(260, 1000, 2)).toBe(520);
+  expect(fittedClockSize(980, 1000, 0.5, 720)).toBe(720);
+  expect(fittedClockSize(320, 1000, 0.5, 420)).toBe(320);
+  expect(fittedClockSize(320, 1000, 1, 250)).toBe(500);
 });
 
 it("keeps horizontal grids filling the pane below 100% and uses the fitted zoom for anchoring", () => {

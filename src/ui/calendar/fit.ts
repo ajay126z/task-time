@@ -1,4 +1,4 @@
-import { clampZoom } from "./zoom";
+import { clampZoom, DAY_DEFAULT_ZOOM } from "./zoom";
 /** Zoom is relative to fitting the visible time range, not a fixed 24-hour canvas. */
 export function fittedMinuteScale(minutes: number, width: number, zoom = 1, fallback = 1): number {
   return (Number.isFinite(width) && width > 0 ? width / Math.max(1, minutes) : fallback) * clampZoom(zoom);
@@ -6,7 +6,8 @@ export function fittedMinuteScale(minutes: number, width: number, zoom = 1, fall
 export function fittedTickStep(scale: number): number {
   return [10, 15, 30, 60, 120, 180, 240, 360, 720].find(step => step * scale >= 44) ?? 720;
 }
-export function fittedClockSize(width: number, height: number, zoom = 1): number {
+export function fittedClockSize(width: number, height: number, zoom = 1, available?: number): number {
+  if (available && width > 0) return Math.min(width, available) * clampZoom(zoom) / DAY_DEFAULT_ZOOM;
   return Math.max(1, Math.min(width > 0 ? width : 300, height > 0 ? height * .6 : 300)) * clampZoom(zoom);
 }
 
